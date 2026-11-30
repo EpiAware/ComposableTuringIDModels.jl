@@ -21,4 +21,5 @@ jobs:
     with:
       timeout_minutes: 240
       julia_num_threads: 'auto'
-    secrets: inherit  # pragma: allowlist secret
+    secrets:
+      DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
