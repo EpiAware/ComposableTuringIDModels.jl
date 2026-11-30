@@ -13,6 +13,10 @@ const QA_CONFIG = (
     # Path to the isolated JET environment (see test/jet/Project.toml).
     jet_env = joinpath(@__DIR__, "..", "jet"),
 
+    # Path to the isolated formatter environment, which pins Runic (see
+    # test/formatter/Project.toml).
+    formatter_env = joinpath(@__DIR__, "..", "formatter"),
+
     # Per-check Aqua relaxations, e.g. (; ambiguities = false). Empty = all on.
     # `undocumented_names` is off because the package reexports all of
     # Distributions and Turing (`@reexport`), pulling their public names into

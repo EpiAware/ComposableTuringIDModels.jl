@@ -53,9 +53,9 @@ end
     n_time = size(window, 2)
     hand = [
         sum(
-                K[gg, h, i] * window[h, n_time - i + 1]
+            K[gg, h, i] * window[h, n_time - i + 1]
                 for h in 1:n_strata, i in 1:n_lags
-            )
+        )
             for gg in 1:n_strata
     ]
     # The reversed generation interval `g` is unused: the array carries the
