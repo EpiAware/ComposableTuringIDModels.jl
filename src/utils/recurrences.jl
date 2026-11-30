@@ -3,10 +3,9 @@
 
 const _UNIT_LAG = [1.0]
 
-# Collected because Enzyme cannot differentiate the `vcat` of a view, which a
-# drawn vector often is, with the recurrence's output.
+# A scalar seed is one lag.
 _history(x::Real) = [x]
-_history(x::AbstractVector) = collect(x)
+_history(x::AbstractVector) = x
 _strata_history(x::Real) = [x]
 _strata_history(x::AbstractVector) = reshape(x, :, 1)
 
