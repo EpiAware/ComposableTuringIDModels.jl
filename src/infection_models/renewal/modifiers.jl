@@ -90,8 +90,9 @@ const _RecurrenceModifier = Union{
 }
 const _RenewalModifier = Union{AbstractRenewalModifier, _RecurrenceModifier}
 
-# The modifiers that draw nothing, and the plain function resolving each.
-# The pre-scan seam resolves these without a submodel.
+# The modifiers that draw nothing, and the plain function resolving each,
+# used by `_resolve_modifiers` below. `n` is unused for a fixed CR modifier but
+# kept so every method shares one signature.
 const _FixedModifier = Union{_RecurrenceModifier, SusceptibleDepletion}
 _fixed_modifier(mod::_RecurrenceModifier, n) = mod
 function _fixed_modifier(mod::SusceptibleDepletion, n)
@@ -162,10 +163,8 @@ end
 # The resolved modifiers are passed down and returned from the last level, not
 # splatted back up: Enzyme rejects the splat when the levels mix a modifier
 # that draws parameters with one that draws none.
-# A modifier that draws nothing is resolved by a plain function rather than a
-# submodel, and a run of them ends the recursion.
-# Each prefixed submodel level costs far more under reverse-mode AD than the
-# recurrence itself, so a renewal whose modifiers all draw nothing takes none.
+# Modifiers that draw nothing are resolved by a plain function, with no
+# submodel level.
 @model function _resolve_modifiers(
         mods::Tuple{Vararg{_FixedModifier}}, n, index, resolved
     )
@@ -173,7 +172,6 @@ end
 end
 
 @model function _resolve_modifiers(mods::Tuple, n, index, resolved)
-    # The branch is on the modifier's type, so it is decided at compile time.
     if first(mods) isa _FixedModifier
         modifier = _fixed_modifier(first(mods), n)
     else
