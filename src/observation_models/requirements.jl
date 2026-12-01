@@ -389,9 +389,9 @@ function _requirements(model, y_t, n::Int, strata::Int = 1)
     else
         [
             _stream_requirement(
-                    k, streams[k], _stream(lead_in, k), deepest,
-                    _stream(y_t, k), n, strata
-                ) for k in keys(streams)
+                k, streams[k], _stream(lead_in, k), deepest,
+                _stream(y_t, k), n, strata
+            ) for k in keys(streams)
         ]
     end
     return DataRequirements(n, n + deepest, entries)

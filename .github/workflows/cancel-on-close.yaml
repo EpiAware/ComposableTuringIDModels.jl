@@ -22,4 +22,3 @@ permissions:
 jobs:
   cancel-on-close:
     uses: EpiAware/.github/.github/workflows/cancel-on-close.yml@59ec75be81cbc2cf83d9cb172bf22e29e1391a91
-    secrets: inherit  # pragma: allowlist secret

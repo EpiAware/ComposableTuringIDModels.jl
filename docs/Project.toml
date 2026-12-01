@@ -47,7 +47,7 @@ ComposableTuringIDModels = {path = ".."}
 ComposableRecurrences = "0.2"
 Dates = "1.11"
 Enzyme = "0.13.199"
-EpiAwarePackageTools = "0.3, 0.4"
+EpiAwarePackageTools = "0.4.2"
 ADTypes = "1"
 AbstractGPs = "0.5"
 Accessors = "0.1"
