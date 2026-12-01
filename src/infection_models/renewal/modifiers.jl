@@ -90,8 +90,16 @@ const _RecurrenceModifier = Union{
 }
 const _RenewalModifier = Union{AbstractRenewalModifier, _RecurrenceModifier}
 
+# The modifiers that draw nothing, and the plain function resolving each.
+# The pre-scan seam resolves these without a submodel.
+const _FixedModifier = Union{_RecurrenceModifier, SusceptibleDepletion}
+_fixed_modifier(mod::_RecurrenceModifier, n) = mod
+function _fixed_modifier(mod::SusceptibleDepletion, n)
+    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
+end
+
 @model function as_turing_model(mod::_RecurrenceModifier, n)
-    return mod
+    return _fixed_modifier(mod, n)
 end
 
 # A modifier with no resolution would otherwise fail with a bare `MethodError`
@@ -115,7 +123,7 @@ ComposableRecurrences `Depletion` the recurrence applies.
   - `n`: the renewal's [`ModelShape`](@ref).
 "
 @model function as_turing_model(mod::SusceptibleDepletion, n)
-    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
+    return _fixed_modifier(mod, n)
 end
 
 # A population is one value shared by every stratum or one value per stratum.
@@ -154,15 +162,28 @@ end
 # The resolved modifiers are passed down and returned from the last level, not
 # splatted back up: Enzyme rejects the splat when the levels mix a modifier
 # that draws parameters with one that draws none.
-@model function _resolve_modifiers(mods::Tuple{}, n, index, resolved)
-    return resolved
+# A modifier that draws nothing is resolved by a plain function rather than a
+# submodel, and a run of them ends the recursion.
+# Each prefixed submodel level costs far more under reverse-mode AD than the
+# recurrence itself, so a renewal whose modifiers all draw nothing takes none.
+@model function _resolve_modifiers(
+        mods::Tuple{Vararg{_FixedModifier}}, n, index, resolved
+    )
+    return (resolved..., map(m -> _fixed_modifier(m, n), mods)...)
 end
 
 @model function _resolve_modifiers(mods::Tuple, n, index, resolved)
-    modifier ~ to_submodel(
-        prefix(as_turing_model(first(mods), n), Symbol(:modifier_, index)),
-        false
-    )
+    # The branch is on the modifier's type, so it is decided at compile time.
+    if first(mods) isa _FixedModifier
+        modifier = _fixed_modifier(first(mods), n)
+    else
+        modifier ~ to_submodel(
+            prefix(
+                as_turing_model(first(mods), n), Symbol(:modifier_, index)
+            ),
+            false
+        )
+    end
     complete ~ to_submodel(
         _resolve_modifiers(
             Base.tail(mods), n, index + 1, (resolved..., modifier)
