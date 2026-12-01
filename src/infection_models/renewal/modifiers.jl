@@ -90,17 +90,8 @@ const _RecurrenceModifier = Union{
 }
 const _RenewalModifier = Union{AbstractRenewalModifier, _RecurrenceModifier}
 
-# The modifiers that draw nothing, and the plain function resolving each,
-# used by `_resolve_modifiers` below. `n` is unused for a fixed CR modifier but
-# kept so every method shares one signature.
-const _FixedModifier = Union{_RecurrenceModifier, SusceptibleDepletion}
-_fixed_modifier(mod::_RecurrenceModifier, n) = mod
-function _fixed_modifier(mod::SusceptibleDepletion, n)
-    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
-end
-
 @model function as_turing_model(mod::_RecurrenceModifier, n)
-    return _fixed_modifier(mod, n)
+    return mod
 end
 
 # A modifier with no resolution would otherwise fail with a bare `MethodError`
@@ -124,7 +115,7 @@ ComposableRecurrences `Depletion` the recurrence applies.
   - `n`: the renewal's [`ModelShape`](@ref).
 "
 @model function as_turing_model(mod::SusceptibleDepletion, n)
-    return _fixed_modifier(mod, n)
+    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
 end
 
 # A population is one value shared by every stratum or one value per stratum.
@@ -154,39 +145,49 @@ end
 #
 # A scan is a deterministic function, so a modifier that needs sampled
 # parameters cannot draw them inside it.
-# The modifiers are resolved once beforehand, in order.
+# The modifiers are resolved once beforehand, in order, each through its own
+# `as_turing_model`, whether it draws anything or not.
 
-# The recursion is structural, over the tuple rather than an index into it, so
-# each level has a concrete tuple type.
-# Each modifier is prefixed by its position, so two modifiers of the same kind
-# cannot collide on a variable name.
-# The resolved modifiers are passed down and returned from the last level, not
-# splatted back up: Enzyme rejects the splat when the levels mix a modifier
-# that draws parameters with one that draws none.
-# Modifiers that draw nothing are resolved by a plain function, with no
-# submodel level.
-@model function _resolve_modifiers(
-        mods::Tuple{Vararg{_FixedModifier}}, n, index, resolved
-    )
-    return (resolved..., map(m -> _fixed_modifier(m, n), mods)...)
+# The names the modifiers' draws are prefixed with, one per position.
+# They are folded at compile time into a tuple of singleton `VarName`s, so the
+# type of every variable name in the seam is known to the compiler.
+# A name built at run time leaves the type of each resolved modifier, and of
+# the incidence path computed from them, unknown.
+Base.@assume_effects :foldable function _modifier_names(::Val{N}) where {N}
+    return ntuple(i -> VarName{Symbol(:modifier_, i)}(), N)
 end
 
-@model function _resolve_modifiers(mods::Tuple, n, index, resolved)
-    if first(mods) isa _FixedModifier
-        modifier = _fixed_modifier(first(mods), n)
-    else
-        modifier ~ to_submodel(
-            prefix(
-                as_turing_model(first(mods), n), Symbol(:modifier_, index)
-            ),
-            false
-        )
-    end
-    complete ~ to_submodel(
-        _resolve_modifiers(
-            Base.tail(mods), n, index + 1, (resolved..., modifier)
-        ),
-        false
+function _resolve_modifiers(mods::Tuple, n)
+    return _resolve_modifiers(mods, n, _modifier_names(Val(length(mods))))
+end
+
+@model function _resolve_modifiers(mods::Tuple{}, n, names::Tuple{})
+    return ()
+end
+
+# One modifier: its own model under its positional name.
+@model function _resolve_modifiers(mods::Tuple{Any}, n, names::Tuple{Any})
+    modifier ~ to_submodel(
+        prefix(as_turing_model(only(mods), n), only(names)), false
     )
-    return complete
+    return (modifier,)
+end
+
+# Several modifiers: the first, then the rest.
+# A model that calls itself is only inferred when Julia's recursion limit
+# sees each inner call as no more complex than the one it is inside.
+# That holds when the submodels in this method are all this same model, on
+# shorter tuples, and share one left-hand name, since that name is part of
+# the call's type.
+# The resolved modifiers are therefore joined on the way back up, not passed
+# down, and `resolved` is used for both statements.
+@model function _resolve_modifiers(mods::Tuple, n, names::Tuple)
+    resolved ~ to_submodel(
+        _resolve_modifiers((first(mods),), n, (first(names),)), false
+    )
+    head = resolved
+    resolved ~ to_submodel(
+        _resolve_modifiers(Base.tail(mods), n, Base.tail(names)), false
+    )
+    return (head..., resolved...)
 end
