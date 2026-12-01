@@ -23,12 +23,14 @@ end
 @testitem "modifier names are positional and fixed at compile time" begin
     using ComposableTuringIDModels: _modifier_names
     using DynamicPPL: @varname
-    using Test: @inferred
     @test _modifier_names(Val(0)) == ()
-    names = @inferred _modifier_names(Val(3))
-    @test names ==
+    expected =
         (@varname(modifier_1), @varname(modifier_2), @varname(modifier_3))
-    @test isconcretetype(typeof(names))
+    @test _modifier_names(Val(3)) == expected
+    # Folded where the count comes from a tuple's type, as in the seam.
+    names_for(mods) = _modifier_names(Val(length(mods)))
+    types = Base.return_types(names_for, (NTuple{3, Int},))
+    @test only(types) == typeof(expected)
 end
 
 @testitem "a mixed modifier tuple keeps positional prefixes on draws" begin
