@@ -148,11 +148,9 @@ end
 # The modifiers are resolved once beforehand, in order, each through its own
 # `as_turing_model`, whether it draws anything or not.
 
-# The names the modifiers' draws are prefixed with, one per position.
-# They are folded at compile time into a tuple of singleton `VarName`s, so the
-# type of every variable name in the seam is known to the compiler.
-# A name built at run time leaves the type of each resolved modifier, and of
-# the incidence path computed from them, unknown.
+# The positional names the modifiers' draws are prefixed with.
+# Singleton `VarName`s, folded at compile time: a name built at run time
+# leaves the resolved modifiers' types unknown to inference.
 Base.@assume_effects :foldable function _modifier_names(::Val{N}) where {N}
     return ntuple(i -> VarName{Symbol(:modifier_, i)}(), N)
 end
@@ -168,24 +166,21 @@ end
 # One modifier: its own model under its positional name.
 @model function _resolve_modifiers(mods::Tuple{Any}, n, names::Tuple{Any})
     modifier ~ to_submodel(
-        prefix(as_turing_model(only(mods), n), only(names)), false
+        prefix(as_turing_model(first(mods), n), first(names)), false
     )
     return (modifier,)
 end
 
 # Several modifiers: the first, then the rest.
-# A model that calls itself is only inferred when Julia's recursion limit
-# sees each inner call as no more complex than the one it is inside.
-# That holds when the submodels in this method are all this same model, on
-# shorter tuples, and share one left-hand name, since that name is part of
-# the call's type.
-# The resolved modifiers are therefore joined on the way back up, not passed
-# down, and `resolved` is used for both statements.
+# Inferred only if every submodel here is this same model on a shorter tuple,
+# with one shared left-hand name, which is part of the call's type.
+# Results are joined on the way back up, not passed down.
 @model function _resolve_modifiers(mods::Tuple, n, names::Tuple)
     resolved ~ to_submodel(
         _resolve_modifiers((first(mods),), n, (first(names),)), false
     )
     head = resolved
+    # The same left-hand name again, as above.
     resolved ~ to_submodel(
         _resolve_modifiers(Base.tail(mods), n, Base.tail(names)), false
     )

@@ -53,9 +53,8 @@ end
     @test resolved[3] === mods[3]
 end
 
-# A renewal whose modifiers are not inferred runs its recurrence through
-# dynamic dispatch, which costs a reverse-mode gradient two orders of
-# magnitude.
+# Modifiers that are not inferred push the recurrence through dynamic
+# dispatch.
 @testitem "a renewal is inferred whatever its modifiers draw" begin
     using ComposableTuringIDModels, Distributions, Turing
     using ComposableTuringIDModels: AbstractRenewalModifier,
