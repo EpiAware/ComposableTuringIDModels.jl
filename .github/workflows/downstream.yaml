@@ -28,7 +28,8 @@ jobs:
       github.event.label.name == 'downstream' ||
       github.event.label.name == 'reverse-deps'
     uses: EpiAware/.github/.github/workflows/downstream.yml@59ec75be81cbc2cf83d9cb172bf22e29e1391a91
-    secrets: inherit  # pragma: allowlist secret
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     with:
       # JSON list of downstreams. Each entry needs `repo` (owner/name) and may
       # set `group` (GROUP env for the downstream suite) and `allow_fail` (true

@@ -107,10 +107,10 @@ end
         L = reduce(
             hcat,
             begin
-                    e = zeros(n)
-                    e[j] = 1.0
-                    fix(mdl, (ℓ = ℓ, σ = σ, z = e))()
-                end for j in 1:n
+                e = zeros(n)
+                e[j] = 1.0
+                fix(mdl, (ℓ = ℓ, σ = σ, z = e))()
+            end for j in 1:n
         )
         inflation = maximum(diag(L * L')) / σ^2 - 1
         @test 0 <= inflation < 10 * jitter
@@ -221,10 +221,10 @@ end
         A = reduce(
             hcat,
             begin
-                    e = zeros(k)
-                    e[j] = 1.0
-                    fix(mdl, (ℓ = ℓ, σ = σ, weight => e))()
-                end for j in 1:k
+                e = zeros(k)
+                e[j] = 1.0
+                fix(mdl, (ℓ = ℓ, σ = σ, weight => e))()
+            end for j in 1:k
         )
         return A * A'
     end
@@ -494,10 +494,10 @@ end
         L = reduce(
             hcat,
             begin
-                    e = zeros(n)
-                    e[j] = 1.0
-                    fix(mdl, (ℓ = ℓ, σ = σ, z = e))()
-                end for j in 1:n
+                e = zeros(n)
+                e[j] = 1.0
+                fix(mdl, (ℓ = ℓ, σ = σ, z = e))()
+            end for j in 1:n
         )
         # `ExactGP` adds a relative nugget to the diagonal, so it reproduces the
         # Gram matrix only up to that; everything else must be exact.

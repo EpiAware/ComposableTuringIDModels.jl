@@ -41,13 +41,15 @@ repos:
 #####
 # Julia
 # Runic builds its own hook environment from `additional_dependencies`, so
-# the pinned version here is the single source `runic-check.yml` greps the
-# repo for. Keep it in step with the isolated formatter test environment.
+# the bound here is the single source `runic-check.yml` greps the repo for.
+# A floor rather than an exact pin: the hook resolves the newest Runic at or
+# above it when its environment is built. Keep it in step with the test
+# environment and the isolated formatter environment.
 - repo: https://github.com/fredrikekre/runic-pre-commit
   rev: v2.2.0
   hooks:
   - id: runic
-    additional_dependencies: ['Runic@1.9.0']
+    additional_dependencies: ['Runic@1.10']
     # Runic is AST-based and errors rather than skips on the `{{PLACEHOLDER}}`
     # tokens in templates/, which are not valid Julia until substituted.
     # No-op in a normal package.

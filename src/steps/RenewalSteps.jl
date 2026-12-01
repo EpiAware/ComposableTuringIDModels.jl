@@ -94,11 +94,11 @@ function renewal_pressure(
     last_lag = size(window, 2)
     return sum(
         vec(
-                sum(
-                    view(K, :, :, i) .*
+            sum(
+                view(K, :, :, i) .*
                     reshape(view(window, :, last_lag - i + 1), 1, :); dims = 2
-                )
-            ) for i in axes(K, 3)
+            )
+        ) for i in axes(K, 3)
     )
 end
 
