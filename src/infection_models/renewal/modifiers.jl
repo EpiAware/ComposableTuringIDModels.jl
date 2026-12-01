@@ -29,9 +29,14 @@ importation rate.
 A ComposableRecurrences modifier with fixed values (a `Depletion`, flows
 included, a `Redistribute`, an `Allocate` or a `Transform`) is passed to
 [`Renewal`](@ref) as it is, with no wrapper.
-A new kind of step-level behaviour is a ComposableRecurrences modifier (a type
-with a `ComposableRecurrences.forward!` method for the `Step` role), wrapped
+A new kind of step-level behaviour is a ComposableRecurrences modifier, wrapped
 by a renewal modifier that returns it.
+That modifier is a type with a pure step,
+`ComposableRecurrences.step(m, θ, v, s)`, which takes the parameters `θ`, one
+stratum's value `v` and its state `s`, and returns the new value and state.
+An `init` method gives the starting state, and without one it starts at zero.
+ComposableRecurrences differentiates the step itself, so a modifier needs no
+pullback of its own.
 
 Modifiers apply in the order given.
 Each modifier's sampled variables are prefixed by its **position** in the

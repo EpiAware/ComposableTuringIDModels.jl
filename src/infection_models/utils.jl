@@ -107,10 +107,11 @@ expected_Rt([0.2, 0.3, 0.5], [100.0, 200, 300, 400, 500])
 function expected_Rt(gen_int::AbstractVector, infections::Vector{<:Real})
     n = length(gen_int)
     @assert n < length(infections) "Infections vector must be longer than the generation interval"
-    denom_Rt = [
-        dot(reverse(gen_int), infections[(t - n):(t - 1)])
-            for t in (n + 1):length(infections)
-    ]
+    # The generation-interval convolution of the past, lag 0 carrying no
+    # weight.
+    denom_Rt = Convolution(vcat(zero(eltype(gen_int)), gen_int))(
+        infections; start = n + 1
+    )
     return infections[(n + 1):end] ./ denom_Rt
 end
 
