@@ -30,10 +30,10 @@ ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 ComposableTuringIDModelsCatalystExt = ["Catalyst", "ModelingToolkit"]
 ComposableTuringIDModelsEnzymeExt = "Enzyme"
 
-# ComposableRecurrences 0.2 is not yet registered, so a main commit is pinned.
+# ComposableRecurrences 0.2 is not yet registered, so a commit is pinned.
 # Drop this once it is.
 [sources]
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "142ae789d6f38a1cf9f8cddcdbf40c5e9363487d"}  # pragma: allowlist secret
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "ba059035c6b820fa73bce60b96a735c5cce9181c"}  # pragma: allowlist secret
 
 [compat]
 Catalyst = "16, 17.0"

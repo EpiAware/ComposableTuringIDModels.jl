@@ -288,7 +288,12 @@ function CR.forward!(m::Ring, ::CR.Pressure, q, p, t)
     end
     return nothing
 end
+
+CR.islinear(::Ring) = true
 ```
+
+The pressure is linear in `p` and does not depend on time, and `islinear` says so.
+ComposableRecurrences then builds the coupling matrix from `forward!` and differentiates it like a fixed matrix, so the coupling needs no pullback of its own.
 
 It is passed exactly where the matrix and the [`Gravity`](@ref) model were.
 

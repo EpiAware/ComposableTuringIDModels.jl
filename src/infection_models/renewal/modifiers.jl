@@ -29,9 +29,14 @@ importation rate.
 A ComposableRecurrences modifier with fixed values (a `Depletion`, flows
 included, a `Redistribute`, an `Allocate` or a `Transform`) is passed to
 [`Renewal`](@ref) as it is, with no wrapper.
-A new kind of step-level behaviour is a ComposableRecurrences modifier (a type
-with a `ComposableRecurrences.forward!` method for the `Step` role), wrapped
+A new kind of step-level behaviour is a ComposableRecurrences modifier, wrapped
 by a renewal modifier that returns it.
+That modifier is a type with a pure step,
+`ComposableRecurrences.step(m, θ, v, s)`, which takes the parameters `θ`, one
+stratum's value `v` and its state `s`, and returns the new value and state.
+An `init` method gives the starting state, and without one it starts at zero.
+ComposableRecurrences differentiates the step itself, so a modifier needs no
+pullback of its own.
 
 Modifiers apply in the order given.
 Each modifier's sampled variables are prefixed by its **position** in the
@@ -85,8 +90,17 @@ const _RecurrenceModifier = Union{
 }
 const _RenewalModifier = Union{AbstractRenewalModifier, _RecurrenceModifier}
 
+# The modifiers that draw nothing, and the plain function resolving each,
+# used by `_resolve_modifiers` below. `n` is unused for a fixed CR modifier but
+# kept so every method shares one signature.
+const _FixedModifier = Union{_RecurrenceModifier, SusceptibleDepletion}
+_fixed_modifier(mod::_RecurrenceModifier, n) = mod
+function _fixed_modifier(mod::SusceptibleDepletion, n)
+    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
+end
+
 @model function as_turing_model(mod::_RecurrenceModifier, n)
-    return mod
+    return _fixed_modifier(mod, n)
 end
 
 # A modifier with no resolution would otherwise fail with a bare `MethodError`
@@ -110,7 +124,7 @@ ComposableRecurrences `Depletion` the recurrence applies.
   - `n`: the renewal's [`ModelShape`](@ref).
 "
 @model function as_turing_model(mod::SusceptibleDepletion, n)
-    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
+    return _fixed_modifier(mod, n)
 end
 
 # A population is one value shared by every stratum or one value per stratum.
@@ -149,15 +163,25 @@ end
 # The resolved modifiers are passed down and returned from the last level, not
 # splatted back up: Enzyme rejects the splat when the levels mix a modifier
 # that draws parameters with one that draws none.
-@model function _resolve_modifiers(mods::Tuple{}, n, index, resolved)
-    return resolved
+# Modifiers that draw nothing are resolved by a plain function, with no
+# submodel level.
+@model function _resolve_modifiers(
+        mods::Tuple{Vararg{_FixedModifier}}, n, index, resolved
+    )
+    return (resolved..., map(m -> _fixed_modifier(m, n), mods)...)
 end
 
 @model function _resolve_modifiers(mods::Tuple, n, index, resolved)
-    modifier ~ to_submodel(
-        prefix(as_turing_model(first(mods), n), Symbol(:modifier_, index)),
-        false
-    )
+    if first(mods) isa _FixedModifier
+        modifier = _fixed_modifier(first(mods), n)
+    else
+        modifier ~ to_submodel(
+            prefix(
+                as_turing_model(first(mods), n), Symbol(:modifier_, index)
+            ),
+            false
+        )
+    end
     complete ~ to_submodel(
         _resolve_modifiers(
             Base.tail(mods), n, index + 1, (resolved..., modifier)
