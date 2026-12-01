@@ -412,4 +412,9 @@ end
     @test_throws "ComposableRecurrences modifiers" Renewal(;
         generation_time = gen_int, modifiers = (1.0,)
     )
+    # Resolved on its own, a ComposableRecurrences modifier is returned as it
+    # is, and a `SusceptibleDepletion` becomes the floored `Depletion`.
+    imports = CR.Transform(+, 1.0)
+    @test as_turing_model(imports, 40)() === imports
+    @test as_turing_model(SusceptibleDepletion(50.0), 40)() isa CR.Depletion
 end
