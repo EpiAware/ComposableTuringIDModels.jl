@@ -158,8 +158,8 @@ convolution relies on. `Δd` is the discretisation bin width.
 
   - `UncertainDelay(family, params; D, Δd = 1.0)` — `family` is a distribution
     constructor (e.g. `LogNormal`, `Gamma`) called as `family(θ...)`, and `params`
-    is a vector of priors (a `Distribution` or a process), one per positional
-    parameter of `family`.
+    is a vector or tuple of priors (a `Distribution` or a process), one per
+    positional parameter of `family`.
 
 ## Fields
 
@@ -191,7 +191,7 @@ tv_obs = LatentDelay(NegativeBinomialError(), tv)
 as_turing_model(tv_obs, missing, fill(100.0, 40))().y_t
 ```
 "
-struct UncertainDelay{P <: AbstractVector, F, T <: Real, TV} <: AbstractPriorModel
+struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
     params::P
     family::F
     D::T
@@ -201,7 +201,9 @@ struct UncertainDelay{P <: AbstractVector, F, T <: Real, TV} <: AbstractPriorMod
     # supplies and the keyword constructor below has no signature for.
     # `TV` is read off `params` rather than taken, so it cannot come to describe
     # parameters the delay no longer holds.
-    function UncertainDelay(params::AbstractVector, family, D, Δd)
+    function UncertainDelay(
+            params::Union{AbstractVector, Tuple}, family, D, Δd
+        )
         @assert !isnothing(D) "UncertainDelay needs a fixed horizon `D` so the delay PMF length is constant across draws"
         @assert Δd > 0.0 "Δd must be positive"
         @assert all(p -> p isa Distribution || p isa AbstractPriorModel, params) "Each UncertainDelay parameter must be a `Distribution` (constant → uncertain) or a process (an `AbstractPriorModel` → time-varying)"
@@ -211,21 +213,28 @@ struct UncertainDelay{P <: AbstractVector, F, T <: Real, TV} <: AbstractPriorMod
         # type parameter so the `LatentDelay` convolution branch stays
         # type-stable.
         tv = any(p -> p isa AbstractPriorModel, params)
-        return new{typeof(params), typeof(family), typeof(Dp), tv}(
-            params, family, Dp, Δdp
+        # Held as a `Tuple` so priors of different types keep their own
+        # concrete types, which a constant delay draws as one product.
+        ps = Tuple(params)
+        return new{typeof(ps), typeof(family), typeof(Dp), tv}(
+            ps, family, Dp, Δdp
         )
     end
 end
 
-function UncertainDelay(family, params::AbstractVector; D, Δd = 1.0)
+function UncertainDelay(
+        family, params::Union{AbstractVector, Tuple}; D, Δd = 1.0
+    )
     return UncertainDelay(params, family, D, Δd)
 end
 
 # An all-constant delay gives a single time-invariant pmf.
-# The parameters are sampled through the priors seam as one `θ` slot, then the
-# delay is rebuilt and discretised per draw.
+# The parameters are drawn as one `θ` from a product over the prior tuple, then
+# the delay is rebuilt and discretised per draw.
+# A tuple product keeps each prior's concrete type, where a product of a vector
+# of mixed priors has an abstract element type that Enzyme rejects.
 @model function as_turing_model(u::UncertainDelay{P, F, T, false}) where {P, F, T}
-    θ ~ as_turing_submodel(u.params, length(u.params))
+    θ ~ Distributions.ProductDistribution(u.params)
     return _discretised_pmf(u.family(θ...); Δd = u.Δd, D = u.D)
 end
 
@@ -276,21 +285,10 @@ keeps every pmf the same length.
 @model function as_turing_model(u::UncertainDelay{P, F, T, true}, n::Int) where {
         P, F, T,
     }
-    np = length(u.params)
-    # Each parameter's submodel is drawn under its own explicit prefix so a
-    # single `~` left-hand side holds the return.
-    # `as_turing_model(prior, n)` is used directly rather than through the seam's
-    # scalar short-circuit, so a constant parameter is a prefixable submodel too.
-    params = Vector{Any}(undef, np)
-    for i in 1:np
-        drawn ~ to_submodel(
-            prefix(as_turing_model(u.params[i], n), Symbol(:param, i)), false
-        )
-        params[i] = drawn
-    end
-    # Freeze into a `Tuple`, because a `Vector{Any}` keeps every element boxed
-    # and the draws then reach `at` as `Base.RefValue`s it cannot index.
-    params_t = Tuple(params)
+    # Each parameter's submodel is drawn under its own explicit prefix,
+    # `param1`, `param2`, ..., through a recursion over the prior tuple, so
+    # every draw keeps its own concrete type.
+    params_t ~ to_submodel(_draw_delay_params(u.params, n, 1, ()), false)
     return map(1:n) do t
         # `_at_all` reads each element at a static position, because indexing a
         # heterogeneous tuple with a runtime `i` would return a `Union` that
@@ -301,6 +299,26 @@ keeps every pmf the same length.
 end
 
 # Read every drawn parameter at time `t`, one static tuple position at a time.
+# The draws of a time-varying delay's priors, `drawn` accumulating them.
+# `as_turing_model(prior, n)` is used directly rather than through the seam's
+# scalar short-circuit, so a constant parameter is a prefixable submodel too.
+@model function _draw_delay_params(params::Tuple{}, n, index, drawn)
+    return drawn
+end
+@model function _draw_delay_params(params::Tuple, n, index, drawn)
+    param ~ to_submodel(
+        prefix(as_turing_model(first(params), n), Symbol(:param, index)),
+        false
+    )
+    complete ~ to_submodel(
+        _draw_delay_params(
+            Base.tail(params), n, index + 1, (drawn..., param)
+        ),
+        false
+    )
+    return complete
+end
+
 _at_all(::Tuple{}, t) = ()
 function _at_all(params::Tuple, t)
     return (at(first(params), t), _at_all(Base.tail(params), t)...)
