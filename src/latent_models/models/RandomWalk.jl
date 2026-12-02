@@ -53,5 +53,8 @@ end
     @assert n > 0 "n must be greater than 0"
     init ~ as_turing_submodel(model.init, 1; prefix = true)
     ϵ_t ~ as_turing_submodel(model.ϵ_t, n - 1)
-    return _extend(_UNIT_LAG, 1.0, init, ϵ_t)
+    # The running total of the innovations from `init`, returned first.
+    return Recurrence(_UNIT_LAG)(;
+        history = init, add = ϵ_t, include_history = true
+    )
 end

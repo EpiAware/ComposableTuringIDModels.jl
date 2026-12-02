@@ -418,3 +418,40 @@ end
     @test as_turing_model(imports, 40)() === imports
     @test as_turing_model(SusceptibleDepletion(50.0), 40)() isa CR.Depletion
 end
+
+@testitem "a renewal takes a pure-step modifier defined outside the package" begin
+    using ComposableTuringIDModels, Distributions
+    using DynamicPPL: fix
+    import ComposableRecurrences as CR
+    # A stateless step with no supertype: it halves each step's infections.
+    struct Halve end
+    CR.isstateless(::Halve) = true
+    CR.step(::Halve, θ, v, s) = (v / 2, s)
+
+    gen_int = [0.2, 0.3, 0.5]
+    args = (; rt = FixedIntercept(log(1.5)), initialisation = Normal())
+    run(model) = fix(
+        as_turing_model(model, 20), (init_incidence = log(1.0),)
+    )().I_t
+    halved = Renewal(gen_int, Halve(); args...)
+    @test halved.modifiers === (Halve(),)
+    keyword = Renewal(;
+        generation_time = gen_int, modifiers = Halve(), args...
+    )
+    @test keyword.modifiers === (Halve(),)
+    # The same step as the built-in `Transform` that halves.
+    @test run(halved) ≈
+        run(Renewal(gen_int, CR.Transform(v -> v / 2); args...))
+    @test all(run(halved) .< run(Renewal(gen_int; args...)))
+    # It draws nothing and resolves to itself.
+    @test isempty(keys(rand(as_turing_model(Halve(), 20))))
+    @test as_turing_model(Halve(), 20)() === Halve()
+    # Beside a modifier that draws, the draw keeps its positional prefix.
+    mixed = Renewal(gen_int, Halve(), ImportedCases(Normal(-1.0, 0.1)); args...)
+    names = string.(collect(keys(rand(as_turing_model(mixed, 20)))))
+    @test any(startswith("modifier_2.import_rates"), names)
+    # What is not a modifier is still rejected, with the generic error on
+    # its own.
+    @test_throws "ComposableRecurrences modifiers" Renewal(gen_int, 1.0)
+    @test_throws "no `as_turing_model` method" as_turing_model(1.0, 20)
+end

@@ -195,3 +195,19 @@ end
     # arima is a differenced arma.
     @test arima() isa DiffLatentModel
 end
+
+@testitem "DiffLatentModel integrates as repeated cumsum does" begin
+    using ComposableTuringIDModels: _combine_diff
+    using Random
+    rng = MersenneTwister(1903)
+    for d in 1:4
+        init, diff = randn(rng, d), randn(rng, 20)
+        reference = vcat(init, diff)
+        for _ in 1:d
+            reference = cumsum(reference)
+        end
+        combined = _combine_diff(init, diff, d)
+        @test combined ≈ reference
+        @test (@inferred _combine_diff(init, diff, d)) isa Vector{Float64}
+    end
+end

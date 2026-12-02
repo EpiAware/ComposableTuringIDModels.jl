@@ -1,5 +1,9 @@
 # Renewal infection process model.
 
+# What a generation time is given as: a pmf, a distribution to discretise or a
+# prior model that draws the pmf.
+const _GenerationTime = Union{AbstractVector, Distribution, AbstractPriorModel}
+
 @doc raw"
 Model unobserved infections via a time-varying renewal process driven by an
 internally generated (log) reproduction number.
@@ -195,8 +199,8 @@ struct Renewal{
     modifiers::M
 
     function Renewal(
-            gen_int, transformation::F, rt, initialisation::S,
-            mixing::K, modifiers::M
+            gen_int::_GenerationTime, transformation::F, rt,
+            initialisation::S, mixing::K, modifiers::M
         ) where {F <: Function, S <: PriorLike, K, M <: Tuple}
         # `rt` is a length-`n` path slot, so a bare `Distribution` is wrapped in
         # an `Intercept` rather than left as a scalar.
@@ -228,8 +232,7 @@ end
 # modifiers applied to each step.
 # It delegates to the keyword form, so there is one construction path.
 function Renewal(
-        generation_time::Union{AbstractVector, Distribution, AbstractPriorModel},
-        modifiers::_RenewalModifier...;
+        generation_time::_GenerationTime, modifiers...;
         rt = RandomWalk(), mixing = I, initialisation = Normal(),
         transformation::Function = exp, D_gen = nothing, Δd = 1.0
     )
@@ -244,11 +247,10 @@ end
 # the modifier types concrete.
 # The keyword form has no signature to constrain it, so what it was given is
 # checked here rather than failing as a `MethodError` from inside the seam.
-_modifier_tuple(mod::_RenewalModifier) = (mod,)
-
 function _modifier_tuple(mods)
+    _is_renewal_modifier(mods) && return (mods,)
     tup = Tuple(mods)
-    all(m -> m isa _RenewalModifier, tup) || throw(
+    all(_is_renewal_modifier, tup) || throw(
         ArgumentError(
             "`modifiers` takes `AbstractRenewalModifier`s or " *
                 "ComposableRecurrences modifiers, but was given " *

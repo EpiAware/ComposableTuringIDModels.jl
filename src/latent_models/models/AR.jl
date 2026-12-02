@@ -121,12 +121,16 @@ end
         # `transform` broadcasts over a scalar or a path.
         ρ := model.transform.(damp)
         ϵ_t ~ as_turing_submodel(model.ϵ_t, n - 1)
-        return _extend(_UNIT_LAG, ρ, init, ϵ_t)
+        return Recurrence(_UNIT_LAG)(
+            ρ; history = init, add = ϵ_t, include_history = true
+        )
     end
     damp ~ as_turing_submodel(model.damp, p; prefix = true)
     ϵ_t ~ as_turing_submodel(model.ϵ_t, n - p)
     # The kernel runs lag 1 first, so `damp[i]` multiplies the lag-`i` term
     # `Z_{t-i}` as the documented recursion `Z_t = Σ ρ_i Z_{t-i}` says.
     # `init` runs oldest to newest, `[Z_1, …, Z_p]`, and is returned first.
-    return _extend(damp, 1.0, init, ϵ_t)
+    return Recurrence(damp)(;
+        history = init, add = ϵ_t, include_history = true
+    )
 end

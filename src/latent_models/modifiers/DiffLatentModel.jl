@@ -86,9 +86,14 @@ end
     return _combine_diff(init, diff, d)
 end
 
+# `cumsum` applied `d` times to `[init; diff]`.
+# The first is a running total from the summed `init`, which returns the two
+# parts joined without `vcat`.
 function _combine_diff(init, diff, d)
-    combined = vcat(collect(init), collect(diff))
-    for _ in 1:d
+    combined = Recurrence(_UNIT_LAG)(;
+        history = cumsum(init), add = diff, include_history = true
+    )
+    for _ in 2:d
         combined = cumsum(combined)
     end
     return combined
