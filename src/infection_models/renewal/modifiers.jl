@@ -26,17 +26,20 @@ A modifier carrying priors draws them here, through
 [`as_turing_submodel`](@ref), and returns a modifier holding the drawn values,
 as [`ImportedCases`](@ref) returns a `Transform(+, ι)` of the drawn
 importation rate.
-A ComposableRecurrences modifier with fixed values (a `Depletion`, flows
-included, a `Redistribute`, an `Allocate` or a `Transform`) is passed to
+A ComposableRecurrences modifier with fixed values is passed to
 [`Renewal`](@ref) as it is, with no wrapper.
-A new kind of step-level behaviour is a ComposableRecurrences modifier, wrapped
-by a renewal modifier that returns it.
-That modifier is a type with a pure step,
-`ComposableRecurrences.step(m, θ, v, s)`, which takes the parameters `θ`, one
-stratum's value `v` and its state `s`, and returns the new value and state.
-An `init` method gives the starting state, and without one it starts at zero.
+That is any object `ComposableRecurrences.ismodifier` accepts: a `Depletion`,
+flows included, a `Redistribute`, an `Allocate`, a `Transform`, or a type of
+your own with a pure step.
+A pure step is a method `ComposableRecurrences.step(m, θ, v, s)`, which takes
+the parameters `θ`, one stratum's value `v` and its state `s`, and returns the
+new value and state.
+A step that keeps state also defines `ComposableRecurrences.init`, which gives
+the starting state.
 ComposableRecurrences differentiates the step itself, so a modifier needs no
 pullback of its own.
+A new kind of step-level behaviour that draws its parameters is such a type
+returned by a renewal modifier.
 
 Modifiers apply in the order given.
 Each modifier's sampled variables are prefixed by its **position** in the
@@ -83,24 +86,31 @@ struct SusceptibleDepletion{T} <: AbstractRenewalModifier
     pop_size::T
 end
 
-# The ComposableRecurrences modifiers a renewal takes as they are, since they
-# hold no priors and resolve to themselves.
-const _RecurrenceModifier = Union{
-    CR.Depletion, CR.Redistribute, CR.Allocate, CR.Transform,
-}
-const _RenewalModifier = Union{AbstractRenewalModifier, _RecurrenceModifier}
+# A renewal takes its own modifiers and anything ComposableRecurrences runs
+# as a modifier, which holds no priors and is used as it is.
+function _is_renewal_modifier(mod)
+    return mod isa AbstractRenewalModifier || CR.ismodifier(mod)
+end
 
-# The modifiers that draw nothing, and the plain function resolving each,
-# used by `_resolve_modifiers` below. `n` is unused for a fixed CR modifier but
-# kept so every method shares one signature.
-const _FixedModifier = Union{_RecurrenceModifier, SusceptibleDepletion}
-_fixed_modifier(mod::_RecurrenceModifier, n) = mod
+# Whether a modifier draws nothing, and the plain function resolving one that
+# does not.
+# Both follow from the modifier's type.
+_draws_nothing(mod) = !(mod isa AbstractRenewalModifier)
+_draws_nothing(::SusceptibleDepletion) = true
+_fixed_modifier(mod, n) = mod
 function _fixed_modifier(mod::SusceptibleDepletion, n)
     return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
 end
 
-@model function as_turing_model(mod::_RecurrenceModifier, n)
-    return _fixed_modifier(mod, n)
+# Resolved on its own, a ComposableRecurrences modifier is returned as it is.
+# Any other type falls through to the generic error.
+function as_turing_model(mod, n)
+    CR.ismodifier(mod) && return _as_given(mod)
+    return invoke(as_turing_model, Tuple{Any, Vararg{Any}}, mod, n)
+end
+
+@model function _as_given(mod)
+    return mod
 end
 
 # A modifier with no resolution would otherwise fail with a bare `MethodError`
@@ -165,14 +175,11 @@ end
 # that draws parameters with one that draws none.
 # Modifiers that draw nothing are resolved by a plain function, with no
 # submodel level.
-@model function _resolve_modifiers(
-        mods::Tuple{Vararg{_FixedModifier}}, n, index, resolved
-    )
-    return (resolved..., map(m -> _fixed_modifier(m, n), mods)...)
-end
-
 @model function _resolve_modifiers(mods::Tuple, n, index, resolved)
-    if first(mods) isa _FixedModifier
+    if all(_draws_nothing, mods)
+        return (resolved..., map(m -> _fixed_modifier(m, n), mods)...)
+    end
+    if _draws_nothing(first(mods))
         modifier = _fixed_modifier(first(mods), n)
     else
         modifier ~ to_submodel(
