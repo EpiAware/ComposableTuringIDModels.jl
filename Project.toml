@@ -33,7 +33,7 @@ ComposableTuringIDModelsEnzymeExt = "Enzyme"
 # ComposableRecurrences 0.2 is not yet registered, so a commit is pinned.
 # Drop this once it is.
 [sources]
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "ba059035c6b820fa73bce60b96a735c5cce9181c"}  # pragma: allowlist secret
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "cc74265e4d0fef5ad36b91311216ad1030d56ffa"}  # pragma: allowlist secret
 
 [compat]
 Catalyst = "16, 17.0"
