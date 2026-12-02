@@ -88,8 +88,9 @@ end
     )
     # The running total from the seed along time, each stratum's row
     # independently for a strata × time matrix.
+    seed = _strata_history(_seed(init_incidence, n))
     I_t = model.transformation.(
-        _cumulate(_strata_history(_seed(init_incidence, n)), Z_t)
+        Recurrence(_UNIT_LAG)(; history = seed, add = Z_t)
     )
     return (; I_t, Z_t)
 end
