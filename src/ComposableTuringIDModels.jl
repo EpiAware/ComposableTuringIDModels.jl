@@ -26,7 +26,7 @@ module ComposableTuringIDModels
 # write `using ComposableTuringIDModels, Distributions, Turing`.
 # Only the names the package itself uses or extends are imported below.
 
-using DynamicPPL: DynamicPPL, @model, to_submodel, prefix
+using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, VarName
 using Turing: Turing, filldist, predict
 using FlexiChains: FlexiChains
 using CensoredDistributions: double_interval_censored
