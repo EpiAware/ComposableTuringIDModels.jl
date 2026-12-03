@@ -1,24 +1,24 @@
-|                                                                    | v0.1.2            | v0.1.1             | v0.1.0             | c72a96c7524b01... |
-|:-------------------------------------------------------------------|:-----------------:|:------------------:|:------------------:|:-----------------:|
-| AD gradients/AR latent logjoint/ForwardDiff                        | 18.2 ± 14 μs      | 13.1 ± 3 μs        | 13.7 ± 9.4 μs      | 13.4 ± 4.5 μs     |
-| AD gradients/AR latent logjoint/Mooncake reverse                   | 7.05 ± 1.3 μs     | 6.33 ± 0.97 μs     | 6.35 ± 0.95 μs     | 6.92 ± 1.5 μs     |
-| AD gradients/AR latent logjoint/ReverseDiff (tape)                 | 0.0416 ± 0.006 ms | 0.045 ± 0.0074 ms  | 0.0441 ± 0.0074 ms | 0.041 ± 0.0059 ms |
-| AD gradients/DirectInfections+Poisson posterior/Enzyme reverse     | 3.21 ± 0.32 μs    | 0.0774 ± 0.0016 ms | 0.0782 ± 0.0016 ms | 3.33 ± 0.35 μs    |
-| AD gradients/DirectInfections+Poisson posterior/ForwardDiff        | 21.2 ± 3.4 μs     | 0.246 ± 0.012 ms   | 0.246 ± 0.011 ms   | 21.7 ± 3.4 μs     |
-| AD gradients/DirectInfections+Poisson posterior/Mooncake reverse   | 7.75 ± 1.1 μs     | 0.0854 ± 0.0026 ms | 0.0856 ± 0.0014 ms | 8.1 ± 1.5 μs      |
-| AD gradients/DirectInfections+Poisson posterior/ReverseDiff (tape) | 0.105 ± 0.015 ms  | 0.162 ± 0.018 ms   | 0.162 ± 0.018 ms   | 0.104 ± 0.015 ms  |
-| Model evaluation/AR latent/forward                                 | 1.19 ± 0.7 μs     | 1.19 ± 0.69 μs     | 1.18 ± 0.68 μs     | 1.19 ± 0.7 μs     |
-| Model evaluation/AR latent/rand                                    | 1.39 ± 0.83 μs    | 0.765 ± 0.81 μs    | 0.744 ± 0.79 μs    | 1.37 ± 0.8 μs     |
-| Model evaluation/DirectInfections+Poisson/forward                  | 1.7 ± 0.15 μs     | 0.0766 ± 0.0023 ms | 0.0769 ± 0.0016 ms | 1.74 ± 0.16 μs    |
-| Model evaluation/DirectInfections+Poisson/rand                     | 1.42 ± 0.83 μs    | 0.0755 ± 0.0017 ms | 0.0759 ± 0.0014 ms | 1.4 ± 0.83 μs     |
-| Model evaluation/RandomWalk latent/forward                         | 0.924 ± 0.52 μs   | 0.924 ± 0.53 μs    | 0.918 ± 0.54 μs    | 0.93 ± 0.51 μs    |
-| Model evaluation/RandomWalk latent/rand                            | 1.08 ± 0.64 μs    | 1.08 ± 0.66 μs     | 1.07 ± 0.64 μs     | 1.08 ± 0.65 μs    |
-| Model evaluation/Renewal+NegativeBinomial/forward                  | 6.48 ± 1.6 μs     | 0.0816 ± 0.0037 ms | 0.0807 ± 0.002 ms  | 6.45 ± 1.6 μs     |
-| Model evaluation/Renewal+NegativeBinomial/rand                     | 4.17 ± 2.1 μs     | 0.0786 ± 0.0023 ms | 0.0783 ± 0.0015 ms | 4.15 ± 2.1 μs     |
-| Sampling/NUTS (DirectInfections+Poisson, 50 draws)                 | 0.145 ± 0.01 s    | 1.08 ± 0.059 s     | 1.07 ± 0.016 s     | 0.14 ± 0.0065 s   |
-| time_to_load                                                       | 5.17 ± 0.085 s    | 5.16 ± 0.026 s     | 5.12 ± 0.095 s     | 4.21 ± 0.012 s    |
+|                                                                    | v0.1.2             | v0.1.1              | v0.1.0              | be27610154183a... |
+|:-------------------------------------------------------------------|:------------------:|:-------------------:|:-------------------:|:-----------------:|
+| AD gradients/AR latent logjoint/ForwardDiff                        | 12.6 ± 1.4 μs      | 12.5 ± 2.9 μs       | 12.5 ± 15 μs        | 12.6 ± 1.2 μs     |
+| AD gradients/AR latent logjoint/Mooncake reverse                   | 6.05 ± 0.84 μs     | 6.2 ± 0.52 μs       | 6 ± 0.86 μs         | 6.03 ± 0.85 μs    |
+| AD gradients/AR latent logjoint/ReverseDiff (tape)                 | 0.0347 ± 0.0066 ms | 0.037 ± 0.0081 ms   | 0.0381 ± 0.0081 ms  | 0.0348 ± 0.007 ms |
+| AD gradients/DirectInfections+Poisson posterior/Enzyme reverse     | 3.32 ± 0.32 μs     | 0.0565 ± 0.00067 ms | 0.0562 ± 0.00073 ms | 3.51 ± 0.31 μs    |
+| AD gradients/DirectInfections+Poisson posterior/ForwardDiff        | 17 ± 1.4 μs        | 0.174 ± 0.0092 ms   | 0.176 ± 0.011 ms    | 17.1 ± 1.2 μs     |
+| AD gradients/DirectInfections+Poisson posterior/Mooncake reverse   | 7.52 ± 0.6 μs      | 0.0623 ± 0.00095 ms | 0.0624 ± 0.0012 ms  | 7.44 ± 0.67 μs    |
+| AD gradients/DirectInfections+Poisson posterior/ReverseDiff (tape) | 0.092 ± 0.018 ms   | 0.131 ± 0.021 ms    | 0.131 ± 0.019 ms    | 0.0922 ± 0.018 ms |
+| Model evaluation/AR latent/forward                                 | 0.566 ± 0.87 μs    | 0.567 ± 0.87 μs     | 0.562 ± 0.85 μs     | 0.544 ± 0.87 μs   |
+| Model evaluation/AR latent/rand                                    | 0.717 ± 0.99 μs    | 0.648 ± 0.98 μs     | 0.655 ± 0.97 μs     | 0.662 ± 1 μs      |
+| Model evaluation/DirectInfections+Poisson/forward                  | 1.84 ± 0.14 μs     | 0.0551 ± 0.0012 ms  | 0.0546 ± 0.00081 ms | 1.85 ± 0.13 μs    |
+| Model evaluation/DirectInfections+Poisson/rand                     | 0.713 ± 1 μs       | 0.0546 ± 0.0011 ms  | 0.0541 ± 0.00087 ms | 0.74 ± 1.1 μs     |
+| Model evaluation/RandomWalk latent/forward                         | 1.01 ± 0.66 μs     | 1 ± 0.67 μs         | 0.987 ± 0.66 μs     | 0.995 ± 0.67 μs   |
+| Model evaluation/RandomWalk latent/rand                            | 1.11 ± 0.8 μs      | 1.11 ± 0.78 μs      | 1.12 ± 0.79 μs      | 1.11 ± 0.79 μs    |
+| Model evaluation/Renewal+NegativeBinomial/forward                  | 6.35 ± 1.6 μs      | 0.0594 ± 0.0022 ms  | 0.0592 ± 0.0014 ms  | 6.35 ± 2.1 μs     |
+| Model evaluation/Renewal+NegativeBinomial/rand                     | 3.58 ± 2.4 μs      | 0.0572 ± 0.0015 ms  | 0.0572 ± 0.0013 ms  | 3.64 ± 2.4 μs     |
+| Sampling/NUTS (DirectInfections+Poisson, 50 draws)                 | 0.104 ± 0.0012 s   | 0.804 ± 0.028 s     | 0.81 ± 0.038 s      | 0.105 ± 0.0051 s  |
+| time_to_load                                                       | 3.79 ± 0.011 s     | 3.77 ± 0.013 s      | 3.76 ± 0.0021 s     | 3.04 ± 0.013 s    |
 
-|                                                                    | v0.1.2                    | v0.1.1                    | v0.1.0                    | c72a96c7524b01...         |
+|                                                                    | v0.1.2                    | v0.1.1                    | v0.1.0                    | be27610154183a...         |
 |:-------------------------------------------------------------------|:-------------------------:|:-------------------------:|:-------------------------:|:-------------------------:|
 | AD gradients/AR latent logjoint/ForwardDiff                        | 0.059 k allocs: 0.0512 MB | 0.056 k allocs: 0.0508 MB | 0.056 k allocs: 0.0508 MB | 0.059 k allocs: 0.0512 MB |
 | AD gradients/AR latent logjoint/Mooncake reverse                   | 0.043 k allocs: 4.64 kB   | 0.036 k allocs: 4.42 kB   | 0.036 k allocs: 4.42 kB   | 0.043 k allocs: 4.64 kB   |
@@ -36,5 +36,5 @@
 | Model evaluation/Renewal+NegativeBinomial/forward                  | 0.153 k allocs: 8.28 kB   | 0.57 k allocs: 23.7 kB    | 0.57 k allocs: 23.7 kB    | 0.153 k allocs: 8.28 kB   |
 | Model evaluation/Renewal+NegativeBinomial/rand                     | 0.148 k allocs: 8.38 kB   | 0.567 k allocs: 23 kB     | 0.567 k allocs: 23 kB     | 0.148 k allocs: 8.38 kB   |
 | Sampling/NUTS (DirectInfections+Poisson, 50 draws)                 | 0.369 M allocs: 0.252 GB  | 2.88 M allocs: 0.354 GB   | 2.88 M allocs: 0.354 GB   | 0.369 M allocs: 0.252 GB  |
-| time_to_load                                                       | 0.204 k allocs: 11.9 kB   | 0.2 k allocs: 11.8 kB     | 0.2 k allocs: 11.8 kB     | 0.2 k allocs: 11.8 kB     |
+| time_to_load                                                       | 0.2 k allocs: 11.8 kB     | 0.2 k allocs: 11.8 kB     | 0.2 k allocs: 11.8 kB     | 0.2 k allocs: 11.8 kB     |
 
