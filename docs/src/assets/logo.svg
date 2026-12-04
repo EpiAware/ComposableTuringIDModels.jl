@@ -1,13 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" role="img" aria-label="ComposableTuringIDModels.jl logo">
-  <style>
-    @media (prefers-color-scheme: dark) {
-      .ink { fill: #e2e8f0; }
-      .ink-soft { fill: #cbd5e1; }
-      .edge { stroke: #cbd5e1; }
-    }
-  </style>
   <title>ComposableTuringIDModels.jl logo</title>
-  <polygon class="edge" points="200,30 364.5,125 364.5,315 200,410 35.5,315 35.5,125" fill="none" stroke="#64748b" stroke-width="2" stroke-linejoin="round" opacity="0.4"/>
+  <polygon points="200,30 364.5,125 364.5,315 200,410 35.5,315 35.5,125" fill="none" stroke="#71809a" stroke-width="2" stroke-linejoin="round" opacity="0.7"/>
 
   <!-- Connection Arrows -->
   <path d="M 200,125 L 200,145" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
@@ -20,8 +13,8 @@
   <text x="200" y="112" font-family="monospace" font-size="14" fill="#8b5cf6" text-anchor="middle">LatentModel</text>
 
   <!-- Node 2: EpiModel with Turing.jl Visualizer -->
-  <rect class="edge" x="130" y="150" width="140" height="85" rx="6" fill="none" stroke="#64748b" stroke-width="2"/>
-  <text class="ink" x="200" y="172" font-family="monospace" font-size="14" fill="#64748b" text-anchor="middle">EpiModel</text>
+  <rect x="130" y="150" width="140" height="85" rx="6" fill="none" stroke="#71809a" stroke-width="2"/>
+  <text x="200" y="172" font-family="monospace" font-size="14" fill="#71809a" text-anchor="middle">EpiModel</text>
 
   <!-- Turing.jl classic intersecting distributions -->
   <path d="M 145,220 C 160,220 170,185 180,185 C 190,185 200,220 215,220" fill="none" stroke="#ef4444" stroke-width="2.5" opacity="0.8"/>
@@ -33,7 +26,7 @@
   <text x="200" y="282" font-family="monospace" font-size="14" fill="#0ea5e9" text-anchor="middle">ObservationModel</text>
 
   <!-- Typography -->
-  <text class="ink" x="200" y="335" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" fill="#64748b" text-anchor="middle">Composable</text>
-  <text class="ink" x="200" y="355" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500" fill="#64748b" text-anchor="middle">TuringID</text>
-  <text class="ink-soft" x="200" y="375" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="400" fill="#94a3b8" text-anchor="middle">Models.jl</text>
+  <text x="200" y="335" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" fill="#71809a" text-anchor="middle">Composable</text>
+  <text x="200" y="355" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500" fill="#71809a" text-anchor="middle">TuringID</text>
+  <text x="200" y="375" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="400" fill="#8090a6" text-anchor="middle">Models.jl</text>
 </svg>
