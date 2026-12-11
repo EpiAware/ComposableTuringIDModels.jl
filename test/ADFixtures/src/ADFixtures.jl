@@ -40,6 +40,9 @@ function _logdensity(model; seed::Int = 1)
     return f, θ0, dim
 end
 
+# Shared line prefix for sampling smoke child-parent communication.
+const SMOKE_MARKER = "SMOKE"
+
 # A representative generation interval shared by the infection-model scenarios.
 const _GEN_INT = [0.2, 0.3, 0.5]
 

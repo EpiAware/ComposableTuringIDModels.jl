@@ -19,9 +19,8 @@ using ForwardDiff, ReverseDiff, Enzyme, Mooncake
 using Turing: NUTS, sample
 using Random: Random
 
-# Prefix marking a result line, so the parent can pick it out of the sampler's
-# own chatter on the same stream.
-const MARKER = "SMOKE"
+# Prefix marking a result line, shared with `test/ad/sampling.jl` via `ADFixtures`.
+const MARKER = ADFixtures.SMOKE_MARKER
 
 # Reported once the packages are loaded, so the parent's per-scenario clock
 # starts at the first scenario rather than at process start.

@@ -22,6 +22,7 @@
     const POLL_INTERVAL = 5
 
     const SKIPPED = "skipped by the registry"
+    const _SMOKE_PREFIX = ADFixtures.SMOKE_MARKER * "\t"
 
     # Run the child over `names`, returning its output and how it exited. The
     # output goes to a file rather than a pipe so it survives a process that
@@ -80,7 +81,7 @@
     function child_results(out)
         results = Dict{String, String}()
         for line in eachline(IOBuffer(out))
-            startswith(line, "SMOKE\t") || continue
+            startswith(line, _SMOKE_PREFIX) || continue
             # The last line can be cut short when the child is killed
             # mid-write, so it is dropped rather than destructured.
             parts = split(line, '\t'; limit = 3)
