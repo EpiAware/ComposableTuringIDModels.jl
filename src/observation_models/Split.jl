@@ -240,8 +240,8 @@ function _split_names(m::Split, y_t)
     # with no data names the streams the way a data matrix would.
     m.map === nothing || return "group" .* string.(1:size(m.map, 1))
     error(
-        "A strata Split needs a NamedTuple or AbstractMatrix `y_t` to name " *
-            "its streams"
+        "A strata Split needs a NamedTuple or AbstractMatrix `y_t`, or a " *
+            "weight `map` on the Split itself, to name its streams."
     )
 end
 
