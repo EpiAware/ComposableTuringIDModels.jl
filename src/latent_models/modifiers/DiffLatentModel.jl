@@ -90,7 +90,7 @@ end
 # The first is a running total from the summed `init`, which returns the two
 # parts joined without `vcat`.
 function _combine_diff(init, diff, d)
-    combined = Recurrence(_UNIT_LAG)(;
+    combined = Recurrence()(;
         history = cumsum(init), add = diff, include_history = true
     )
     for _ in 2:d

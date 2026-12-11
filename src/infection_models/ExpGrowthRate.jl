@@ -90,7 +90,7 @@ end
     # independently for a strata × time matrix.
     seed = _strata_history(_seed(init_incidence, n))
     I_t = model.transformation.(
-        Recurrence(_UNIT_LAG)(; history = seed, add = Z_t)
+        Recurrence()(; history = seed, add = Z_t)
     )
     return (; I_t, Z_t)
 end

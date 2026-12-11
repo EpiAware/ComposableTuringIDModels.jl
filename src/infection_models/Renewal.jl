@@ -2,7 +2,7 @@
 
 # What a generation time is given as: a pmf, a distribution to discretise or a
 # prior model that draws the pmf.
-const _GenerationTime = Union{AbstractVector, Distribution, AbstractPriorModel}
+const GenerationTime = Union{AbstractVector, Distribution, AbstractPriorModel}
 
 @doc raw"
 Model unobserved infections via a time-varying renewal process driven by an
@@ -199,7 +199,7 @@ struct Renewal{
     modifiers::M
 
     function Renewal(
-            gen_int::_GenerationTime, transformation::F, rt,
+            gen_int::GenerationTime, transformation::F, rt,
             initialisation::S, mixing::K, modifiers::M
         ) where {F <: Function, S <: PriorLike, K, M <: Tuple}
         # `rt` is a length-`n` path slot, so a bare `Distribution` is wrapped in
@@ -232,7 +232,7 @@ end
 # modifiers applied to each step.
 # It delegates to the keyword form, so there is one construction path.
 function Renewal(
-        generation_time::_GenerationTime, modifiers...;
+        generation_time::GenerationTime, modifiers...;
         rt = RandomWalk(), mixing = I, initialisation = Normal(),
         transformation::Function = exp, D_gen = nothing, Δd = 1.0
     )
@@ -313,16 +313,6 @@ _n_lags(g::AbstractMatrix) = size(g, 2)
 _first_step(Rt::AbstractVector) = first(Rt)
 _first_step(Rt::AbstractMatrix) = Rt[:, 1]
 
-# The incidence window before the first step, decaying at the growth rate
-# implied by ``\mathcal R_1``, seeded at `I₀`. One series is a vector and
-# several strata a `strata × lags` matrix, one row each at that stratum's own
-# seed and rate.
-function _renewal_history(gen_int, I₀, Rt₀)
-    return CR.exponential_history(
-        I₀, _init_rate(Rt₀, gen_int), _n_lags(gen_int)
-    )
-end
-
 @model function as_turing_model(infection::Renewal, n::ModelShape)
     Z_t ~ as_turing_submodel(infection.rt, n)
     Rt = infection.transformation.(Z_t)
@@ -357,11 +347,11 @@ end
     # Resolve the coupling and the modifiers before the scan, so a mixing
     # model or a modifier carrying priors draws them here and hands back what
     # the recurrence uses.
-    coupling ~ to_submodel(_resolve_coupling(infection.mixing, n), false)
+    coupling ~ to_submodel(resolve_coupling(infection.mixing, n), false)
     modifiers ~ to_submodel(
-        _resolve_modifiers(infection.modifiers, n, 1, ()), false
+        resolve_modifiers(infection.modifiers, n), false
     )
-    renewal = _renewal_recurrence(gen_int, coupling, modifiers)
+    renewal = renewal_recurrence(gen_int, coupling, modifiers)
 
     # A seeding path is the incidence window itself; a level is decayed into one
     # at the growth rate implied by ``\mathcal R_1``.
@@ -373,7 +363,9 @@ end
             "$(_n_lags(gen_int)) lags"
     else
         I₀ = infection.transformation.(_seed(init_incidence, n))
-        I_seed = _renewal_history(gen_int, I₀, _first_step(Rt))
+        I_seed = CR.exponential_history(
+            I₀, _init_rate(_first_step(Rt), gen_int), _n_lags(gen_int)
+        )
     end
     I_t = renewal(Rt; history = I_seed)
     return (; I_t, Z_t, I_seed)

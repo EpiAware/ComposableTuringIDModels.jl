@@ -121,7 +121,7 @@ end
         # `transform` broadcasts over a scalar or a path.
         ρ := model.transform.(damp)
         ϵ_t ~ as_turing_submodel(model.ϵ_t, n - 1)
-        return Recurrence(_UNIT_LAG)(
+        return Recurrence()(
             ρ; history = init, add = ϵ_t, include_history = true
         )
     end

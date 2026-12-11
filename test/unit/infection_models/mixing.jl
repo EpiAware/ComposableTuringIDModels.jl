@@ -5,14 +5,14 @@
 # plain `gravity` function underneath it), and `pairwise_gen_int`.
 
 @testsnippet FirstStep begin
-    using ComposableTuringIDModels: _renewal_recurrence
+    using ComposableTuringIDModels: renewal_recurrence
     # The first step's new infections at R = 1: the generation-interval
     # weighted pressure on each stratum, after the coupling.
     first_step(g, mixing, window::AbstractVector) =
-        only(_renewal_recurrence(g, mixing, ())([1.0]; history = window))
+        only(renewal_recurrence(g, mixing, ())([1.0]; history = window))
     function first_step(g, mixing, window::AbstractMatrix)
         R = ones(size(window, 1), 1)
-        return vec(_renewal_recurrence(g, mixing, ())(R; history = window))
+        return vec(renewal_recurrence(g, mixing, ())(R; history = window))
     end
     # The window runs oldest to newest, so lag `l` is column `end - l + 1`.
     lag(window::AbstractVector, l) = window[end - l + 1]
@@ -327,14 +327,14 @@ end
 
 @testitem "a pairwise mixing array replaces the shared generation interval" begin
     using ComposableTuringIDModels
-    using ComposableTuringIDModels: _renewal_recurrence
+    using ComposableTuringIDModels: renewal_recurrence
     # The per-pair intervals carry the convolution, so the shared interval
     # changes nothing in the recurrence itself; it only sets the growth rate
     # the seeding window decays at.
     K = pairwise_gen_int([0.9 0.1; 0.2 0.8], [0.2, 0.3, 0.5])
     window = [1.0 2.0 3.0; 2.0 1.0 0.5]
     R = fill(1.2, 2, 6)
-    a = _renewal_recurrence([0.2, 0.3, 0.5], K, ())(R; history = window)
-    b = _renewal_recurrence([0.6, 0.3, 0.1], K, ())(R; history = window)
+    a = renewal_recurrence([0.2, 0.3, 0.5], K, ())(R; history = window)
+    b = renewal_recurrence([0.6, 0.3, 0.1], K, ())(R; history = window)
     @test a == b
 end

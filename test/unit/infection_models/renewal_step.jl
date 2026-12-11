@@ -28,48 +28,48 @@
 end
 
 @testitem "the renewal recurrence matches a hand-written renewal loop" setup = [RenewalReference] begin
-    using ComposableTuringIDModels: _renewal_recurrence, _renewal_history,
-        R_to_r
+    using ComposableTuringIDModels: renewal_recurrence, R_to_r
+    import ComposableRecurrences as CR
     using LinearAlgebra: I
     g = [0.2, 0.3, 0.5]
     Rt = [1.5, 1.2, 1.0, 0.8, 1.1, 1.3]
-    window = _renewal_history(g, 5.0, first(Rt))
-    # The window decays into the seed at the growth rate implied by R_1.
     r = R_to_r(first(Rt), g)
+    window = CR.exponential_history(5.0, r, length(g))
+    # The window decays into the seed at the growth rate implied by R_1.
     @test window ≈ 5.0 .* exp.(-r .* [2, 1, 0])
-    I_t = _renewal_recurrence(g, I, ())(Rt; history = window)
+    I_t = renewal_recurrence(g, I, ())(Rt; history = window)
     @test I_t ≈ renewal_reference(g, window, Rt)
 end
 
 @testitem "the renewal recurrence with depletion matches a hand-written loop" setup = [RenewalReference] begin
     using ComposableTuringIDModels
-    using ComposableTuringIDModels: _renewal_recurrence
+    using ComposableTuringIDModels: renewal_recurrence
     using LinearAlgebra: I
     g = [0.2, 0.3, 0.5]
     N = 1000.0
     Rt = [1.6, 1.4, 1.2, 1.0, 0.9, 0.8]
     window = 5.0 .* exp.(-0.1 .* [2, 1, 0])
     depletion = as_turing_model(SusceptibleDepletion(N), 6)()
-    comp = _renewal_recurrence(g, I, (depletion,))(Rt; history = window)
+    comp = renewal_recurrence(g, I, (depletion,))(Rt; history = window)
     @test comp ≈ renewal_reference(g, window, Rt; N = N)
     # Depletion never raises incidence above the unconstrained renewal path.
-    plain = _renewal_recurrence(g, I, ())(Rt; history = window)
+    plain = renewal_recurrence(g, I, ())(Rt; history = window)
     @test all(comp .<= plain .+ 1.0e-8)
     # The floor binds once the pool is exhausted.
     small = as_turing_model(SusceptibleDepletion(20.0), 6)()
-    @test _renewal_recurrence(g, I, (small,))(10 .* Rt; history = window) ≈
+    @test renewal_recurrence(g, I, (small,))(10 .* Rt; history = window) ≈
         renewal_reference(g, window, 10 .* Rt; N = 20.0)
 end
 
 @testitem "the renewal recurrence with depletion is ForwardDiff-differentiable" setup = [RenewalReference] begin
     using ComposableTuringIDModels
-    using ComposableTuringIDModels: _renewal_recurrence
+    using ComposableTuringIDModels: renewal_recurrence
     using ForwardDiff
     using LinearAlgebra: I
     g = [0.2, 0.3, 0.5]
     window = 5.0 .* exp.(-0.1 .* [2, 1, 0])
     depletion = as_turing_model(SusceptibleDepletion(1000.0), 4)()
-    f(Rt) = sum(_renewal_recurrence(g, I, (depletion,))(Rt; history = window))
+    f(Rt) = sum(renewal_recurrence(g, I, (depletion,))(Rt; history = window))
     ref(Rt) = sum(renewal_reference(g, window, Rt; N = 1000.0))
     Rt = [1.6, 1.4, 1.2, 1.0]
     @test ForwardDiff.gradient(f, Rt) ≈ ForwardDiff.gradient(ref, Rt)

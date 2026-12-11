@@ -2,34 +2,34 @@
 
 @testitem "modifiers that draw nothing resolve without a submodel" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: _resolve_modifiers
+    using ComposableTuringIDModels: resolve_modifiers
     import ComposableRecurrences as CR
     fixed = (SusceptibleDepletion(1.0e3), CR.Depletion(5.0e2, CR.Floor()))
-    resolved = _resolve_modifiers(fixed, 10, 1, ())()
+    resolved = resolve_modifiers(fixed, 10)()
     @test length(resolved) == 2
     @test resolved[1] isa CR.Depletion
     # The same value the modifier's own model gives.
     @test resolved[1] == as_turing_model(SusceptibleDepletion(1.0e3), 10)()
     @test resolved[2] === fixed[2]
     # Nothing is sampled.
-    @test isempty(keys(rand(_resolve_modifiers(fixed, 10, 1, ()))))
+    @test isempty(keys(rand(resolve_modifiers(fixed, 10))))
 end
 
 @testitem "the empty modifier tuple returns what was resolved" begin
-    using ComposableTuringIDModels: _resolve_modifiers
-    @test _resolve_modifiers((), 10, 1, ())() == ()
+    using ComposableTuringIDModels: resolve_modifiers, _resolve_modifiers
+    @test resolve_modifiers((), 10)() == ()
     @test _resolve_modifiers((), 10, 3, (1, 2))() == (1, 2)
 end
 
 @testitem "a mixed modifier tuple keeps positional prefixes on draws" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: _resolve_modifiers
+    using ComposableTuringIDModels: resolve_modifiers
     import ComposableRecurrences as CR
     mods = (
         SusceptibleDepletion(1.0e3), ImportedCases(Normal(-1.0, 0.1)),
         CR.Transform(+, 0.1),
     )
-    model = _resolve_modifiers(mods, 10, 1, ())
+    model = resolve_modifiers(mods, 10)
     ks = string.(collect(keys(rand(model))))
     @test any(k -> startswith(k, "modifier_2.import_rates"), ks)
     @test !any(k -> startswith(k, "modifier_1."), ks)

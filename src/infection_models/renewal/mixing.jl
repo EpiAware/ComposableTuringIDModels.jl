@@ -23,13 +23,30 @@ coupling differ in the chain and nowhere else.
 "
 abstract type AbstractMixingModel <: AbstractComposableModel end
 
-# A fixed coupling samples nothing and is used as it is; `n` is the shape a
-# drawn one is built at.
-@model function _resolve_coupling(mixing, n)
+@doc raw"
+Resolve a renewal's `mixing` slot into the coupling passed to
+[`renewal_recurrence`](@ref).
+
+A fixed coupling (such as `I`, a matrix, or a ComposableRecurrences coupling)
+samples nothing and is returned unchanged.
+An [`AbstractMixingModel`](@ref) is drawn as a submodel prefixed with `mixing`.
+
+# Arguments
+
+  - `mixing`: a fixed coupling or an [`AbstractMixingModel`](@ref).
+  - `n`: the renewal's [`ModelShape`](@ref).
+
+# Examples
+```@example resolve_coupling
+using ComposableTuringIDModels, LinearAlgebra
+ComposableTuringIDModels.resolve_coupling(I, 10)()
+```
+"
+@model function resolve_coupling(mixing, n)
     return mixing
 end
 
-@model function _resolve_coupling(model::AbstractMixingModel, n)
+@model function resolve_coupling(model::AbstractMixingModel, n)
     mixing ~ as_turing_submodel(model, n; prefix = true)
     return mixing
 end
@@ -43,13 +60,34 @@ end
 _renewal_kernel(gen_int::AbstractVector) = gen_int
 _renewal_kernel(gen_int::AbstractMatrix) = PerStratum(gen_int)
 
-function _renewal_recurrence(gen_int, coupling, modifiers)
+@doc raw"
+Build the ComposableRecurrences `Recurrence` for a renewal process from a
+generation interval, a resolved coupling and a tuple of resolved modifiers.
+
+A vector `gen_int` is shared across strata, a `strata × lags` matrix gives one
+interval per stratum, and a `strata × strata × lags` coupling supplies one
+generation interval per ordered pair of strata (see [`pairwise_gen_int`](@ref)).
+
+# Arguments
+
+  - `gen_int`: discrete generation interval vector or `strata × lags` matrix.
+  - `coupling`: resolved coupling operator (e.g. `I`, a matrix, or a 3-D array).
+  - `modifiers`: tuple of resolved ComposableRecurrences modifiers.
+
+# Examples
+```@example renewal_recurrence
+using ComposableTuringIDModels, LinearAlgebra
+rec = ComposableTuringIDModels.renewal_recurrence([0.2, 0.3, 0.5], I, ())
+rec([1.5, 1.2, 1.0]; history = [10.0, 12.0, 15.0])
+```
+"
+function renewal_recurrence(gen_int, coupling, modifiers)
     return Recurrence(
         _renewal_kernel(gen_int); coupling = coupling, modifiers = modifiers
     )
 end
 
-function _renewal_recurrence(
+function renewal_recurrence(
         gen_int, coupling::AbstractArray{<:Any, 3}, modifiers
     )
     size(coupling, 3) == _n_lags(gen_int) || throw(

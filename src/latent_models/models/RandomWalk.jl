@@ -54,7 +54,7 @@ end
     init ~ as_turing_submodel(model.init, 1; prefix = true)
     ϵ_t ~ as_turing_submodel(model.ϵ_t, n - 1)
     # The running total of the innovations from `init`, returned first.
-    return Recurrence(_UNIT_LAG)(;
+    return Recurrence()(;
         history = init, add = ϵ_t, include_history = true
     )
 end

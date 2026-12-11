@@ -166,6 +166,28 @@ end
 # parameters cannot draw them inside it.
 # The modifiers are resolved once beforehand, in order.
 
+@doc raw"
+Resolve a tuple of renewal modifiers into a tuple of ComposableRecurrences
+modifiers before the scan.
+
+Each modifier carrying priors is drawn in order as a submodel prefixed by its
+position (`modifier_1`, `modifier_2`, ...).
+Modifiers that draw nothing resolve without adding a submodel level.
+
+# Arguments
+
+  - `mods`: tuple of [`AbstractRenewalModifier`](@ref)s or ComposableRecurrences
+    modifiers.
+  - `n`: the renewal's [`ModelShape`](@ref).
+
+# Examples
+```@example resolve_modifiers
+using ComposableTuringIDModels
+ComposableTuringIDModels.resolve_modifiers((SusceptibleDepletion(1_000.0),), 10)()
+```
+"
+resolve_modifiers(mods::Tuple, n) = _resolve_modifiers(mods, n, 1, ())
+
 # The recursion is structural, over the tuple rather than an index into it, so
 # each level has a concrete tuple type.
 # Each modifier is prefixed by its position, so two modifiers of the same kind

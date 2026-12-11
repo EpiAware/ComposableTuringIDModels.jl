@@ -353,7 +353,7 @@ end
 
 @testitem "a renewal with importation is ForwardDiff-differentiable" begin
     using ComposableTuringIDModels, Distributions, ForwardDiff
-    using ComposableTuringIDModels: _renewal_recurrence, SusceptibleDepletion
+    using ComposableTuringIDModels: renewal_recurrence, SusceptibleDepletion
     import ComposableRecurrences as CR
     using LinearAlgebra: I
     gen_int = [0.2, 0.3, 0.5]
@@ -364,7 +364,7 @@ end
     # through the sampled importation rate exactly as it does through `Rt`.
     function total(θ)
         imports = CR.Transform(+, CR.TimeVarying(fill(θ[2], n)))
-        r = _renewal_recurrence(gen_int, I, (depletion, imports))
+        r = renewal_recurrence(gen_int, I, (depletion, imports))
         return sum(r(fill(θ[1], n); history = window))
     end
     g = ForwardDiff.gradient(total, [1.1, 0.5])

@@ -36,11 +36,6 @@ using CensoredDistributions: double_interval_censored
 using ComposableRecurrences: ComposableRecurrences, Recurrence, Convolution,
     TimeVarying, PerStratum, Pairwise
 const CR = ComposableRecurrences
-# A recurrence on this kernel carries each value forward, so a call adds `add`
-# to a running value: a cumulative sum, a random walk or, with a gain, an
-# autoregression of order one.
-# The kernel is built once, so a call allocates none.
-const _UNIT_LAG = [1.0]
 # `Accessors` and `rewrap` rebuild a component through
 # `ConstructionBase.constructorof`. No component here declares one. `rewrap`'s
 # docstring says what a derived field needs instead.
@@ -143,6 +138,7 @@ export IDProblem, forecast
 # the namespace of a `using` call.
 public ModelShape, across_shape, infection_strata,
     AbstractRenewalModifier,
+    resolve_coupling, resolve_modifiers, renewal_recurrence,
     MissingObservations, AbstractBroadcastRule,
     at, path_prior, prior_order, assert_prior_length,
     wrapped_models, observation_components, rewrap, swap
@@ -191,8 +187,6 @@ include("latent_models/combinations/arima.jl")
 include("infection_models/DirectInfections.jl")
 include("infection_models/ExpGrowthRate.jl")
 include("infection_models/SeedingPath.jl")
-# The renewal's modifiers and couplings, resolved into the ComposableRecurrences
-# `Recurrence` the renewal runs.
 include("infection_models/renewal/modifiers.jl")
 include("infection_models/renewal/mixing.jl")
 include("infection_models/renewal/Gravity.jl")
