@@ -42,17 +42,21 @@ on. See [`Renewal`](@ref) for coupled strata.
     `Distribution` or prior model, sampled through [`as_turing_submodel`](@ref)).
 
 # Examples
-```@example ExpGrowthRate
+```jldoctest ExpGrowthRate; output = false
 using ComposableTuringIDModels, Distributions
 egr = ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal())
 rand(as_turing_model(egr, 10))
+nothing
+# output
 ```
 
 Stratified, each stratum an independent growth-rate path:
 
-```@example ExpGrowthRate
+```jldoctest ExpGrowthRate; output = false
 strat = ExpGrowthRate(; rt = Replicate(RandomWalk()), initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
+nothing
+# output
 ```
 "
 struct ExpGrowthRate{L <: PriorLike, F <: Function, S <: PriorLike} <:
@@ -81,16 +85,16 @@ function ExpGrowthRate(;
     return ExpGrowthRate(rt, transformation, initialisation)
 end
 
-# Cumulative sum along the time axis: the whole path for a single series, each
-# stratum's row independently for a strata × time matrix.
-_cumsum(Z_t::AbstractVector) = cumsum(Z_t)
-_cumsum(Z_t::AbstractMatrix) = cumsum(Z_t; dims = 2)
-
 @model function as_turing_model(model::ExpGrowthRate, n::ModelShape)
     Z_t ~ as_turing_submodel(model.rt, n)
     init_incidence ~ as_turing_submodel(
         model.initialisation, _n_strata(n); prefix = true
     )
-    I_t = model.transformation.(_seed(init_incidence, n) .+ _cumsum(Z_t))
+    # The running total from the seed along time, each stratum's row
+    # independently for a strata × time matrix.
+    seed = _strata_history(_seed(init_incidence, n))
+    I_t = model.transformation.(
+        Recurrence()(; history = seed, add = Z_t)
+    )
     return (; I_t, Z_t)
 end

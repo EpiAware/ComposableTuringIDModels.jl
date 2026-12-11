@@ -26,11 +26,13 @@ point via `at`, so a process makes the observation noise time-varying with no
 other change.
 
 # Examples
-```@example NormalError
+```jldoctest NormalError; output = false
 using ComposableTuringIDModels, Distributions
 ne = NormalError()
 mdl = as_turing_model(ne, missing, fill(10.0, 10))
 rand(mdl)
+nothing
+# output
 ```
 "
 struct NormalError{S <: PriorLike} <: AbstractObservationErrorModel

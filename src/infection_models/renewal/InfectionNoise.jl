@@ -48,15 +48,16 @@ The same specification drives both parameterisations.
 
 A wider family and no cap, used by a [`StochasticRenewal`](@ref).
 
-```@example InfectionNoise
-using ComposableTuringIDModels, Distributions
+```jldoctest InfectionNoise; output = false
+using ComposableTuringIDModels, Distributions, Random
 noise = InfectionNoise(; dist = Normal, overdispersion = 0.3, cv_cap = Inf)
 sr = StochasticRenewal(
     [0.2, 0.3, 0.5]; rt = FixedIntercept(0.0),
     initialisation = Normal(log(500.0), 0.0), noise = noise
 )
-using Random
 as_turing_model(sr, 8)(Xoshiro(1)).I_t
+nothing
+# output
 ```
 
 ## Fields
@@ -107,11 +108,15 @@ end
 # coefficient of variation smaller than that. The capped value is therefore used
 # only while it is positive, and below that a cap of 0.5 is nowhere near
 # binding.
-function _noise_sd(noise::InfectionNoise, ι, ξ)
-    ι > 0 || return convert(typeof(float(ι * ξ * noise.cv_cap)), NaN)
+function _noise_sd(ι, ξ, cv_cap, cv_sharpness)
+    ι > 0 || return convert(typeof(float(ι * ξ * cv_cap)), NaN)
     raw = sqrt(inv(ι) + ξ^2)
-    capped = _soft_upper(raw, noise.cv_cap, noise.cv_sharpness)
+    capped = _soft_upper(raw, cv_cap, cv_sharpness)
     return (capped > 0 ? capped : raw) * ι
+end
+
+function _noise_sd(noise::InfectionNoise, ι, ξ)
+    return _noise_sd(ι, ξ, noise.cv_cap, noise.cv_sharpness)
 end
 
 # The per-step distribution the CENTRED form scores `I_t` against.
@@ -120,8 +125,8 @@ function _noise_dist(noise::InfectionNoise, ι, ξ)
 end
 
 # The per-step draw the NON-CENTRED form transforms a standard normal into.
-function _noise_draw(noise::InfectionNoise, ι, ξ, z)
-    return _moment_draw(noise.dist, ι, _noise_sd(noise, ι, ξ), z)
+function _noise_draw(dist, ι, ξ, z, cv_cap, cv_sharpness)
+    return _moment_draw(dist, ι, _noise_sd(ι, ξ, cv_cap, cv_sharpness), z)
 end
 
 # The overdispersion slot, drawn once per model. A fixed scalar is a constant
@@ -141,54 +146,39 @@ end
 
 # --- the non-centred modifier -----------------------------------------------
 
-@doc raw"
-A resolved [`InfectionNoise`](@ref) modifier: the drawn standard normals,
-ready to scan.
-
-This is what an [`InfectionNoise`](@ref) used as a renewal modifier returns
-from its pre-scan `as_turing_model` seam, following the [`ImportedCases`](@ref)
-→ [`ImportedRate`](@ref) pattern. Its substate is the step counter, so step
-``t`` reads its own ``\tilde I_t``.
-
-## Fields
-
-  - `raw`: the standard normal draws ``\tilde I_t``, one per time, or a
-    `strata x time` block for a stratified renewal.
-  - `noise`: the [`InfectionNoise`](@ref) specification.
-  - `overdispersion`: the resolved ``\xi``.
-"
-struct InfectionNoiseDraws{V, N, X} <: AbstractRenewalModifier
-    "The standard normal draws, one per time, or per stratum per time."
-    raw::V
-    "The noise specification: the family and the soft cap."
-    noise::N
-    "The resolved overdispersion."
+# Pure ComposableRecurrences step applying `InfectionNoise` per stratum and
+# time. Keeps the distribution family `D` in the type parameter only and stores
+# only parameter fields so `ComposableRecurrences` runs its pure-step adjoint;
+# passive state `s` enables `CR.trace` of the pre-noise expectation.
+struct _InfectionNoiseStep{D, C, X, V}
+    cv_cap::C
+    cv_sharpness::C
     overdispersion::X
+    raw::V
 end
 
-modifier_init_state(::InfectionNoiseDraws, window) = 0
-
-function apply_modifier(mod::InfectionNoiseDraws, incidence, t)
-    drawn = _noise_step(
-        mod.noise, incidence, at(mod.overdispersion, t + 1), at(mod.raw, t + 1)
+function _infection_noise_step(noise::InfectionNoise{Type{D}}, ξ, raw) where {D}
+    return _InfectionNoiseStep{D, typeof(noise.cv_cap), typeof(ξ), typeof(raw)}(
+        noise.cv_cap, noise.cv_sharpness, ξ, raw
     )
-    return drawn, t + 1
 end
 
-# `at` reads a per-time draw as a scalar and a `strata x time` draw as that
-# step's column, so the two shapes differ only in whether the moment solve is
-# broadcast. The scalar method keeps a single series free of broadcast
-# machinery.
-_noise_step(noise, ι::Real, ξ, z) = _noise_draw(noise, ι, ξ, z)
+CR.init(::_InfectionNoiseStep, θ, history) = zero(float(first(history)))
 
-function _noise_step(noise, ι::AbstractVector, ξ, z)
-    return _noise_draw.(Ref(noise), ι, ξ, z)
+function CR.step(::_InfectionNoiseStep{D}, θ, v, s) where {D}
+    drawn = _noise_draw(
+        D, v, θ.overdispersion, θ.raw, θ.cv_cap, θ.cv_sharpness
+    )
+    return drawn, s
 end
+
+CR.ntrace(::_InfectionNoiseStep, S) = S
+CR.trace(::_InfectionNoiseStep, θ, v, s, v′, s′) = (v,)
 
 # The incidence entering this modifier is the last point at which it is still
 # the renewal expectation.
 is_noise(::InfectionNoise) = true
-is_noise(::InfectionNoiseDraws) = true
+is_noise(::_InfectionNoiseStep) = true
 
 # A stratified shape wraps the `IID` in a `Replicate`, which is the answer the
 # shape guard gives any path model asked for a strata axis, so every stratum
@@ -199,17 +189,27 @@ _noise_raw(::Dims{2}) = Replicate(IID(Normal()))
 @doc raw"
 Sample the **non-centred** infection noise ahead of the scan.
 
-Draws `n` standard normals through the [`IID`](@ref) seam and resolves the overdispersion slot, returning the `InfectionNoiseDraws` the scan uses.
+Draws `n` standard normals through the [`IID`](@ref) seam and resolves the
+overdispersion slot, returning the ComposableRecurrences modifier the recurrence
+runs.
 A fixed scalar `overdispersion` costs no parameter.
-The draws are named `I_raw`, prefixed by the modifier's position in the renewal step's modifier tuple.
+The draws are named `I_raw`, prefixed by the modifier's position in the renewal's
+modifier tuple.
 
-A `Dims{2}` shape wraps the [`IID`](@ref) seam in a [`Replicate`](@ref), giving a `strata x time` block of standard normals, one per stratum per step, which the scan reads a column at a time with [`at`](@ref).
-Each stratum therefore gets its own noise about its own expectation, in the same way a [`Stratify`](@ref) or [`Replicate`](@ref) rate gives [`ImportedCases`](@ref) one exogenous stream per stratum.
-The draws are then named `I_raw.stratum<g>.ϵ_t` under the modifier's position, following `Replicate`'s own naming.
-A process-valued `overdispersion` still draws one path, so wrap it to vary that across strata too.
+A `Dims{2}` shape wraps the [`IID`](@ref) seam in a [`Replicate`](@ref), giving
+a `strata x time` block of standard normals, one per stratum per step, read via
+`TimeVarying(PerStratum(...))`.
+Each stratum therefore gets its own noise about its own expectation, in the same
+way a [`Stratify`](@ref) or [`Replicate`](@ref) rate gives [`ImportedCases`](@ref)
+one exogenous stream per stratum.
+The draws are then named `I_raw.stratum<g>.ϵ_t` under the modifier's position,
+following `Replicate`'s own naming.
+A process-valued `overdispersion` still draws one path, so wrap it to vary that
+across strata too.
 
-The parameterisation is non-centred because the modifier seam gives it no choice.
-`apply_modifier` is deterministic and a modifier's priors resolve before the scan, so the sampled quantity has to be the standard normal ``\tilde I_t``, with the location and scale applied against ``\iota_t`` inside the scan.
+The parameterisation is non-centred because a recurrence modifier is
+deterministic. The sampled quantity is the standard normal ``\tilde I_t``, with
+the location and scale applied against ``\iota_t`` inside the step.
 
 !!! warning \"Non-centred is the known-worse parameterisation here\"
     When the observations inform the infections, which is the usual case for a renewal model, a non-centred latent path costs sampling efficiency.
@@ -223,17 +223,19 @@ The parameterisation is non-centred because the modifier seam gives it no choice
   - `n`: the length of the renewal series.
 
 # Examples
-```@example InfectionNoiseModifier
+```jldoctest InfectionNoiseModifier; output = false
 using ComposableTuringIDModels, Distributions, Random
 r = Renewal(
     [0.2, 0.3, 0.5], InfectionNoise();
     rt = FixedIntercept(0.0), initialisation = Normal(log(500.0), 0.0)
 )
 as_turing_model(r, 8)(Xoshiro(1)).I_t
+nothing
+# output
 ```
 "
 @model function as_turing_model(mod::InfectionNoise, n)
     I_raw ~ as_turing_submodel(_noise_raw(n), n; prefix = true)
     ξ ~ to_submodel(_noise_overdispersion(mod, n), false)
-    return InfectionNoiseDraws(I_raw, mod, ξ)
+    return _infection_noise_step(mod, _time_param(ξ), _time_param(I_raw))
 end

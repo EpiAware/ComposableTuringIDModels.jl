@@ -15,8 +15,8 @@ sets the self-weight relative to a typical pairwise term, so the default of
 `1.0` makes a stratum's own history count about as much as a neighbour's.
 
 Populations are taken in units of their mean and each row is normalised to sum
-to one. Both are required rather than optional: [`renewal_pressure`](@ref)
-computes ``R_g \sum_h K_{gh} \Lambda_h``, so any overall scale on `K` is
+to one. Both are required rather than optional: the renewal computes
+``R_g \sum_h K_{gh} \Lambda_h``, so any overall scale on `K` is
 indistinguishable from scaling ``R_t``. Normalising leaves `K` carrying only
 where a stratum's force comes from and ``R_t`` carrying its size. `pop` can
 therefore be raw counts.
@@ -40,11 +40,13 @@ row factor divides out and ``\alpha`` cancels.
     (default `1.0`).
 
 # Examples
-```@example gravity
+```jldoctest gravity; output = false
 using ComposableTuringIDModels
 pop = [1.0e6, 2.0e5]
 dist = [0.0 50.0; 50.0 0.0]
 gravity(pop, dist; α = 0.0, β = 1.0, γ = 2.0)
+nothing
+# output
 ```
 "
 function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
@@ -66,7 +68,7 @@ rebuilt from sampled values on every draw.
 The coupling between strata is therefore estimated rather than assumed.
 Handing one to [`Renewal`](@ref)'s `mixing` keyword is the only difference
 from a fixed matrix.
-The renewal draws it through the step seam before the scan.
+The renewal draws it before the scan.
 
 Each exponent slot takes a bare `Distribution` (one scalar draw), a
 [`FixedIntercept`](@ref) to hold it fixed, or any other prior model, so a
@@ -85,13 +87,15 @@ so they cannot drift.
   - `within`: the own-stratum weight, relative to a typical pairwise term.
 
 # Examples
-```@example Gravity
+```jldoctest Gravity; output = false
 using ComposableTuringIDModels, Distributions
 pop = [1.0e6, 2.0e5]
 dist = [0.0 50.0; 50.0 0.0]
 g = Gravity(pop, dist; α = Normal(0, 0.5), β = Normal(0, 0.5),
     γ = truncated(Normal(2, 0.5), 0, Inf))
 size(as_turing_model(g, (2, 20))())
+nothing
+# output
 ```
 "
 struct Gravity{P, D, A <: PriorLike, B <: PriorLike, C <: PriorLike, W} <:
@@ -130,7 +134,7 @@ end
 @doc raw"
 Fold per-pair generation intervals into a coupling operator.
 
-Returns the `strata × strata × lags` array [`renewal_pressure`](@ref) takes,
+Returns the `strata × strata × lags` array a [`Renewal`](@ref)'s `mixing` takes,
 with entry `[g, h, i]` equal to `K[g, h] * G[g, h, i]`: the weight stratum `h`
 puts on stratum `g` at lag `i`. A between-stratum transmission can therefore
 carry a longer effective interval than a within-stratum one, which a single
@@ -146,10 +150,12 @@ Lags are indexed forwards, so `[:, :, 1]` is lag 1.
     used for every pair.
 
 # Examples
-```@example pairwise_gen_int
+```jldoctest pairwise_gen_int; output = false
 using ComposableTuringIDModels
 K = [0.9 0.1; 0.05 0.95]
 size(pairwise_gen_int(K, [0.2, 0.3, 0.5]))
+nothing
+# output
 ```
 "
 function pairwise_gen_int(K::AbstractMatrix, G::AbstractArray{<:Any, 3})

@@ -74,6 +74,16 @@ end
     @test all(>(0), rt)
 end
 
+@testitem "r_to_R is the reciprocal of the discounted interval" begin
+    using ComposableTuringIDModels
+    using ComposableTuringIDModels: neg_MGF
+    gen_int = [0.2, 0.3, 0.5]
+    for r in (-0.2, 0.0, 0.1, 0.5)
+        @test r_to_R(r, gen_int) ≈ 1 / neg_MGF(r, gen_int)
+    end
+    @test r_to_R(0.0, gen_int) ≈ 1.0
+end
+
 @testitem "_safe_int_floor rejects non-finite input with a clear DomainError" begin
     using ComposableTuringIDModels: _safe_int_floor
     # A non-finite value must raise a `DomainError` naming the offending value,

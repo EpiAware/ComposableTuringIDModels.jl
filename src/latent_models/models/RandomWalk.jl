@@ -1,5 +1,4 @@
-# Random walk latent process model. Its accumulation step (`RWStep`) lives in
-# `src/steps/`.
+# Random walk latent process model.
 
 @doc raw"
 Model the latent process ``Z_t`` as a random walk.
@@ -21,11 +20,13 @@ a bare `Distribution` is auto-wrapped in an [`Intercept`](@ref), giving a
 [`IID`](@ref) for `n` independent increments.
 
 # Examples
-```@example RandomWalk
+```jldoctest RandomWalk; output = false
 using ComposableTuringIDModels, Distributions
 rw = RandomWalk()
 mdl = as_turing_model(rw, 10)
 rand(mdl)
+nothing
+# output
 ```
 "
 struct RandomWalk{D <: PriorLike, E <: PriorLike} <: AbstractLatentModel
@@ -54,6 +55,8 @@ end
     @assert n > 0 "n must be greater than 0"
     init ~ as_turing_submodel(model.init, 1; prefix = true)
     ϵ_t ~ as_turing_submodel(model.ϵ_t, n - 1)
-    rw = accumulate_scan(RWStep(), only(init), ϵ_t)
-    return rw
+    # The running total of the innovations from `init`, returned first.
+    return Recurrence()(;
+        history = init, add = ϵ_t, include_history = true
+    )
 end

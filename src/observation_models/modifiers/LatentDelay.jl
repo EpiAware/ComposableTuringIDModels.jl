@@ -1,11 +1,11 @@
-# Reporting-delay observation modifier. Its accumulation step (`LDStep`) lives in
-# `src/steps/`.
+# Reporting-delay observation modifier: a ComposableRecurrences causal
+# convolution of the expected observations with the delay PMF.
 
 @doc raw"
 Apply a reporting delay to an underlying observation model.
 
-The expected observations are convolved with the (reversed) delay PMF before
-being passed to the wrapped `model`. `LatentDelay` shortens the expected
+The expected observations are convolved with the delay PMF before being passed
+to the wrapped `model`. `LatentDelay` shortens the expected
 observation vector by the length of the delay PMF to avoid fitting to partially
 observed data.
 
@@ -16,7 +16,7 @@ whose distribution's parameters are prior slots, sampled and rediscretised per
 draw so the delay is inferred), or **time-varying** (a delay that changes with
 time). A time-varying delay is either a deterministic per-time sequence of PMFs or
 an [`UncertainDelay`](@ref) with a process-valued parameter; it is applied with a
-time-indexed convolution (one reversed kernel per step). The uncertain and
+time-indexed convolution (one kernel per step). The uncertain and
 process-valued cases thread their parameters through the same
 [`as_turing_submodel`](@ref) seam every other component uses, so a prior on the
 delay composes exactly like a prior anywhere else in the model.
@@ -45,37 +45,43 @@ delay composes exactly like a prior anywhere else in the model.
   - `delay`: the delay specification — the fixed delay PMF (a vector), a
     per-time sequence of PMFs, or an [`UncertainDelay`](@ref) component that
     samples the delay parameters and builds the PMF(s) per draw. It is held as
-    it was given and reversed for the convolution when the model is built.
+    it was given, lag 0 first.
 
 # Examples
 
 A fixed delay:
 
-```@example LatentDelay
+```jldoctest LatentDelay; output = false
 using ComposableTuringIDModels, Distributions
 obs = LatentDelay(NegativeBinomialError(), truncated(Normal(5.0, 2.0), 0.0, Inf))
 mdl = as_turing_model(obs, missing, fill(10, 30))
 mdl()
+nothing
+# output
 ```
 
 A fixed delay with an explicit horizon expressed on the distribution itself
 (truncating above at 15, rather than passing `D = 15.0` separately):
 
-```@example LatentDelay
+```jldoctest LatentDelay; output = false
 bounded = LatentDelay(
     NegativeBinomialError(), truncated(Normal(5.0, 2.0), 0.0, 15.0)
 )
 length(bounded.delay)
+nothing
+# output
 ```
 
 A deterministic time-varying delay — a PMF per time point (here sharpening over
 time), all the same length:
 
-```@example LatentDelay
+```jldoctest LatentDelay; output = false
 n = 30
 pmfs = [(w = [0.6 - 0.01t, 0.3, 0.1 + 0.01t]; w ./ sum(w)) for t in 1:n]
 tv = LatentDelay(PoissonError(), pmfs)
 as_turing_model(tv, missing, fill(100.0, n))().y_t
+nothing
+# output
 ```
 "
 struct LatentDelay{M <: AbstractObservationModel, D} <: AbstractObservationModel
@@ -107,8 +113,8 @@ end
 
 # A deterministic time-varying delay is one PMF per time point, all the same
 # length.
-# Each is validated and the sequence is stored forward, then reversed per step in
-# the `@model` for the `TimeVaryingLDStep`.
+# Each is validated and the sequence is stored forward, then stacked into the
+# `lags × time` kernel of a time-varying convolution in the `@model`.
 function LatentDelay(
         model::AbstractObservationModel,
         pmfs::AbstractVector{<:AbstractVector{<:Real}}
@@ -158,8 +164,8 @@ convolution relies on. `Δd` is the discretisation bin width.
 
   - `UncertainDelay(family, params; D, Δd = 1.0)` — `family` is a distribution
     constructor (e.g. `LogNormal`, `Gamma`) called as `family(θ...)`, and `params`
-    is a vector of priors (a `Distribution` or a process), one per positional
-    parameter of `family`.
+    is a vector or tuple of priors (a `Distribution` or a process), one per
+    positional parameter of `family`.
 
 ## Fields
 
@@ -172,26 +178,30 @@ convolution relies on. `Δd` is the discretisation bin width.
 
 An uncertain (time-invariant) delay whose `LogNormal` parameters carry priors:
 
-```@example UncertainDelay
+```jldoctest UncertainDelay; output = false
 using ComposableTuringIDModels, Distributions
 delay = UncertainDelay(
     LogNormal, [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0)
 obs = LatentDelay(NegativeBinomialError(), delay)
 mdl = as_turing_model(obs, missing, fill(100.0, 40))
 rand(mdl)
+nothing
+# output
 ```
 
 A time-varying delay: the `LogNormal` meanlog is a `RandomWalk` (it drifts with
 time) while the sdlog carries a constant prior:
 
-```@example UncertainDelay
+```jldoctest UncertainDelay; output = false
 tv = UncertainDelay(
     LogNormal, [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0)
 tv_obs = LatentDelay(NegativeBinomialError(), tv)
 as_turing_model(tv_obs, missing, fill(100.0, 40))().y_t
+nothing
+# output
 ```
 "
-struct UncertainDelay{P <: AbstractVector, F, T <: Real, TV} <: AbstractPriorModel
+struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
     params::P
     family::F
     D::T
@@ -201,7 +211,9 @@ struct UncertainDelay{P <: AbstractVector, F, T <: Real, TV} <: AbstractPriorMod
     # supplies and the keyword constructor below has no signature for.
     # `TV` is read off `params` rather than taken, so it cannot come to describe
     # parameters the delay no longer holds.
-    function UncertainDelay(params::AbstractVector, family, D, Δd)
+    function UncertainDelay(
+            params::Union{AbstractVector, Tuple}, family, D, Δd
+        )
         @assert !isnothing(D) "UncertainDelay needs a fixed horizon `D` so the delay PMF length is constant across draws"
         @assert Δd > 0.0 "Δd must be positive"
         @assert all(p -> p isa Distribution || p isa AbstractPriorModel, params) "Each UncertainDelay parameter must be a `Distribution` (constant → uncertain) or a process (an `AbstractPriorModel` → time-varying)"
@@ -211,21 +223,28 @@ struct UncertainDelay{P <: AbstractVector, F, T <: Real, TV} <: AbstractPriorMod
         # type parameter so the `LatentDelay` convolution branch stays
         # type-stable.
         tv = any(p -> p isa AbstractPriorModel, params)
-        return new{typeof(params), typeof(family), typeof(Dp), tv}(
-            params, family, Dp, Δdp
+        # Held as a `Tuple` so priors of different types keep their own
+        # concrete types, which a constant delay draws as one product.
+        ps = Tuple(params)
+        return new{typeof(ps), typeof(family), typeof(Dp), tv}(
+            ps, family, Dp, Δdp
         )
     end
 end
 
-function UncertainDelay(family, params::AbstractVector; D, Δd = 1.0)
+function UncertainDelay(
+        family, params::Union{AbstractVector, Tuple}; D, Δd = 1.0
+    )
     return UncertainDelay(params, family, D, Δd)
 end
 
 # An all-constant delay gives a single time-invariant pmf.
-# The parameters are sampled through the priors seam as one `θ` slot, then the
-# delay is rebuilt and discretised per draw.
+# The parameters are drawn as one `θ` from a product over the prior tuple, then
+# the delay is rebuilt and discretised per draw.
+# A tuple product keeps each prior's concrete type, where a product of a vector
+# of mixed priors has an abstract element type that Enzyme rejects.
 @model function as_turing_model(u::UncertainDelay{P, F, T, false}) where {P, F, T}
-    θ ~ as_turing_submodel(u.params, length(u.params))
+    θ ~ Distributions.ProductDistribution(u.params)
     return _discretised_pmf(u.family(θ...); Δd = u.Δd, D = u.D)
 end
 
@@ -276,21 +295,10 @@ keeps every pmf the same length.
 @model function as_turing_model(u::UncertainDelay{P, F, T, true}, n::Int) where {
         P, F, T,
     }
-    np = length(u.params)
-    # Each parameter's submodel is drawn under its own explicit prefix so a
-    # single `~` left-hand side holds the return.
-    # `as_turing_model(prior, n)` is used directly rather than through the seam's
-    # scalar short-circuit, so a constant parameter is a prefixable submodel too.
-    params = Vector{Any}(undef, np)
-    for i in 1:np
-        drawn ~ to_submodel(
-            prefix(as_turing_model(u.params[i], n), Symbol(:param, i)), false
-        )
-        params[i] = drawn
-    end
-    # Freeze into a `Tuple`, because a `Vector{Any}` keeps every element boxed
-    # and the draws then reach `at` as `Base.RefValue`s it cannot index.
-    params_t = Tuple(params)
+    # Each parameter's submodel is drawn under its own explicit prefix,
+    # `param1`, `param2`, ..., through a recursion over the prior tuple, so
+    # every draw keeps its own concrete type.
+    params_t ~ to_submodel(_draw_delay_params(u.params, n, 1, ()), false)
     return map(1:n) do t
         # `_at_all` reads each element at a static position, because indexing a
         # heterogeneous tuple with a runtime `i` would return a `Union` that
@@ -301,6 +309,26 @@ keeps every pmf the same length.
 end
 
 # Read every drawn parameter at time `t`, one static tuple position at a time.
+# The draws of a time-varying delay's priors, `drawn` accumulating them.
+# `as_turing_model(prior, n)` is used directly rather than through the seam's
+# scalar short-circuit, so a constant parameter is a prefixable submodel too.
+@model function _draw_delay_params(params::Tuple{}, n, index, drawn)
+    return drawn
+end
+@model function _draw_delay_params(params::Tuple, n, index, drawn)
+    param ~ to_submodel(
+        prefix(as_turing_model(first(params), n), Symbol(:param, index)),
+        false
+    )
+    complete ~ to_submodel(
+        _draw_delay_params(
+            Base.tail(params), n, index + 1, (drawn..., param)
+        ),
+        false
+    )
+    return complete
+end
+
 _at_all(::Tuple{}, t) = ()
 function _at_all(params::Tuple, t)
     return (at(first(params), t), _at_all(Base.tail(params), t)...)
@@ -314,16 +342,8 @@ _delay_timevarying(::AbstractVector{<:AbstractVector{<:Real}}) = true
 _delay_timevarying(::AbstractPriorModel) = false
 _delay_timevarying(::UncertainDelay{P, F, T, TV}) where {P, F, T, TV} = TV
 
-# The convolution wants the fixed PMF reversed, done here once per model build
-# rather than in the `@model` body, which is on the differentiated path.
-# The other specifications build their PMFs per draw and reverse them there.
-_reversed_fixed_delay(spec::AbstractVector{<:Real}) = reverse(spec)
-_reversed_fixed_delay(spec) = spec
-
 function as_turing_model(obs_model::LatentDelay, y_t, Y_t)
-    return _latent_delay(
-        obs_model, _reversed_fixed_delay(obs_model.delay), y_t, Y_t
-    )
+    return _latent_delay(obs_model, obs_model.delay, y_t, Y_t)
 end
 
 @model function _latent_delay(obs_model::LatentDelay, spec, y_t, Y_t)
@@ -345,8 +365,8 @@ end
     # type, so this branch is type-stable and the fast time-invariant path is
     # untouched.
     if _delay_timevarying(spec)
-        # A reversed kernel per time drives `TimeVaryingLDStep`, with the kernel
-        # at time `t` applied to the window ending at `t`.
+        # A kernel per time, column `t` of the `lags × time` kernel weighting
+        # the inputs reaching time `t`.
         if spec isa AbstractPriorModel
             delay ~ as_turing_submodel(spec, n; prefix = true)
             pmfs = delay
@@ -354,31 +374,25 @@ end
             pmfs = spec
         end
         @assert length(pmfs) == n "A per-time delay needs one PMF per time point (length must equal the observation vector)"
-        rev_pmfs = reverse.(pmfs)
-        d = length(first(rev_pmfs))
+        d = length(first(pmfs))
         @assert d <= n "The delay PMF must be no longer than the observation vector"
-        expected_obs = accumulate_scan(
-            TimeVaryingLDStep(),
-            (; val = 0, current = Y_t[1:d]),
-            collect(zip(vcat(Y_t[(d + 1):end], 0.0), rev_pmfs[d:end]))
+        # Only the times with a full delay window, `d:n`, are reported.
+        expected_obs = Convolution(TimeVarying(reduce(hcat, pmfs)))(
+            Y_t; start = d
         )
     else
-        # A single reversed pmf drives `LDStep`, which is the fast path.
-        # A fixed PMF arrives already reversed; an all-constant uncertain delay
-        # builds its forward PMF per draw, which is reversed here.
+        # A single PMF, which is the fast path.
+        # An all-constant uncertain delay builds its PMF per draw.
         if spec isa AbstractPriorModel
             delay ~ as_turing_submodel(spec; prefix = true)
-            rev_pmf = reverse(delay)
+            pmf = delay
         else
-            rev_pmf = spec
+            pmf = spec
         end
-        d = length(rev_pmf)
+        d = length(pmf)
         @assert d <= n "The delay PMF must be no longer than the observation vector"
-        expected_obs = accumulate_scan(
-            LDStep(rev_pmf),
-            (; val = 0, current = Y_t[1:d]),
-            vcat(Y_t[(d + 1):end], 0.0)
-        )
+        # Only the times with a full delay window, `d:n`, are reported.
+        expected_obs = Convolution(pmf)(Y_t; start = d)
     end
 
     inner ~ as_turing_submodel(obs_model.model, y_t, expected_obs)

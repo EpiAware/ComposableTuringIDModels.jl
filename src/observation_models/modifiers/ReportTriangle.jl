@@ -36,12 +36,14 @@ total is split across delays.
     `Dmax + 1`, delays `0 … Dmax`).
 
 # Examples
-```@example ReportingTriangle
+```jldoctest ReportingTriangle; output = false
 using ComposableTuringIDModels
 # A 4 × 3 matrix (reference days 1..4, delays 0..2); now = 4.
 N = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
 rt = define_y_t(ReportTriangle(PoissonError(), [0.5, 0.3, 0.2]), N, fill(20.0, 4))
 rt.observed
+nothing
+# output
 ```
 "
 struct ReportingTriangle{A <: AbstractMatrix, M <: AbstractMatrix{Bool}}
@@ -91,10 +93,12 @@ delay PMF, the seam an estimated / time-varying delay grows from.
   - `ReportingPMF(pmf)` — from a precomputed delay PMF (non-negative, sums to 1).
 
 # Examples
-```@example ReportingPMF
+```jldoctest ReportingPMF; output = false
 using ComposableTuringIDModels, Distributions
 c = ReportingPMF(truncated(Normal(2.0, 1.0), 0.0, Inf))
 as_turing_model(c, 10)()
+nothing
+# output
 ```
 
 ## Fields
@@ -187,12 +191,14 @@ triangle (`now = n + Dmax`) of `missing` cells and fills them predictively.
     default [`ReportingPMF`](@ref) holds a fixed PMF.
 
 # Examples
-```@example ReportTriangle
+```jldoctest ReportTriangle; output = false
 using ComposableTuringIDModels, Distributions
 obs = ReportTriangle(PoissonError(), truncated(Normal(2.0, 1.0), 0.0, Inf))
 # Simulate a triangle for 15 reference days of expected total 50.
 sim = as_turing_model(obs, missing, fill(50.0, 15))()
 sim.y_t.observed
+nothing
+# output
 ```
 "
 @kwdef struct ReportTriangle{
@@ -261,11 +267,13 @@ the per-time-point error families). It accepts:
     (defaults `:reference`, `:delay`, `:count`).
 
 # Examples
-```@example define_y_t_triangle
+```jldoctest define_y_t_triangle; output = false
 using ComposableTuringIDModels
 obs = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])      # Dmax = 2
 N = [10 5 2; 12 6 3; 14 7 4]                            # 3 reference days
 define_y_t(obs, N, fill(20.0, 3)).observed
+nothing
+# output
 ```
 "
 function define_y_t(obs_model::ReportTriangle, y_t::ReportingTriangle, Y_t)

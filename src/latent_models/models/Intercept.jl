@@ -8,11 +8,13 @@ The field `intercept` sets the prior the intercept is drawn from — a
 length `n`).
 
 # Examples
-```@example Intercept
+```jldoctest Intercept; output = false
 using ComposableTuringIDModels, Distributions
 int = Intercept(Normal(0, 1))
 mdl = as_turing_model(int, 10)
 rand(mdl)
+nothing
+# output
 ```
 "
 struct Intercept{D <: Distribution} <: AbstractLatentModel

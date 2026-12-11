@@ -48,12 +48,14 @@ shared [`define_y_t`](@ref) hook unpacks the `y` field that every error model
 scores, and `BinomialError` additionally reads the `N` field it needs.
 
 # Examples
-```@example BinomialError
+```jldoctest BinomialError; output = false
 using ComposableTuringIDModels
 be = BinomialError()
 # 20 trials per time point; the expected series is a success probability.
 mdl = as_turing_model(be, (y = missing, N = fill(20, 10)), fill(0.3, 10))
 rand(mdl)
+nothing
+# output
 ```
 "
 struct BinomialError <: AbstractObservationErrorModel end

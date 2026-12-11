@@ -10,11 +10,13 @@ time-varying, overdispersion). It is drawn through the single
 makes the overdispersion time-varying with no other change.
 
 # Examples
-```@example NegativeBinomialError
+```jldoctest NegativeBinomialError; output = false
 using ComposableTuringIDModels, Distributions
 nb = NegativeBinomialError()
 mdl = as_turing_model(nb, missing, fill(10, 10))
 rand(mdl)
+nothing
+# output
 ```
 "
 struct NegativeBinomialError{S <: PriorLike} <: AbstractObservationErrorModel

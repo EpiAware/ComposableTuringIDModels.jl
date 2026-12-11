@@ -17,11 +17,13 @@ no [`is_noise`](@ref) modifier, is its own expectation.
   - `n`: the shape to generate, as [`as_turing_model`](@ref) takes it.
 
 # Examples
-```@example with_expected_infections
+```jldoctest with_expected_infections; output = false
 using ComposableTuringIDModels, Distributions
 inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
 out = ComposableTuringIDModels.with_expected_infections(inf, 5)()
 out.exp_I_t == out.I_t
+nothing
+# output
 ```
 "
 @model function with_expected_infections(
@@ -50,7 +52,7 @@ A model used unwrapped computes no expectation at all.
   - `model`: the infection model whose expectation is recorded.
 
 # Examples
-```@example RecordExpectedInfections
+```jldoctest RecordExpectedInfections; output = false
 using ComposableTuringIDModels, Distributions, Random
 rec = RecordExpectedInfections(
     Renewal(
@@ -60,6 +62,8 @@ rec = RecordExpectedInfections(
 )
 out = as_turing_model(rec, 8)(Xoshiro(1))
 out.exp_I_t
+nothing
+# output
 ```
 
 ## Fields

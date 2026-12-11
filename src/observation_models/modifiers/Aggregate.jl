@@ -45,11 +45,13 @@ window the delay only partially uncovers still has values to sum and is kept.
   - `Y_t`: the expected-observation series.
 
 # Examples
-```@example Aggregate
+```jldoctest Aggregate; output = false
 using ComposableTuringIDModels
 obs = Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
 mdl = as_turing_model(obs, missing, fill(10.0, 14))
 rand(mdl)
+nothing
+# output
 ```
 
 ## Fields
@@ -115,9 +117,8 @@ end
     # kept.
     scored = filter(>(offset), idx)
     @assert !isempty(scored) "Every reporting window ends before the start of the expected observations, so there is nothing to score. Shorten the delay applied outside the aggregation, or lengthen the series."
-    agg_Y_t = map(scored) do i
-        sum(Y_t[max(1, i - aggregation[i] + 1 - offset):(i - offset)])
-    end
+    starts = [max(1, i - aggregation[i] + 1 - offset) for i in scored]
+    agg_Y_t = CR.window_sums(Y_t, starts, scored .- offset)
     inner ~ as_turing_submodel(ag.model, y_t[present], agg_Y_t)
     # Scatter counts and means back into length-`n` vectors (zeros where absent).
     y_t = _return_aggregate(inner.y_t, idx, n)

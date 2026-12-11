@@ -18,4 +18,4 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 ComposableTuringIDModels = {path = ".."}
 
 [compat]
-EpiAwarePackageTools = "0.3, 0.4"
+EpiAwarePackageTools = "0.5.3"

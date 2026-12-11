@@ -30,7 +30,7 @@ re-prefixed to it rather than nested under it.
   - `Y_t`: the expected-observation series.
 
 # Examples
-```@example Ascertainment
+```jldoctest Ascertainment; output = false
 using ComposableTuringIDModels, Distributions
 # The default transform reads the effect on the log scale, so `log(0.1)` is a 10%
 # ascertainment rate.
@@ -39,6 +39,8 @@ rand(as_turing_model(obs, missing, fill(10.0, 5)))
 # A bare Distribution / prior gives a single constant ascertainment factor.
 obs_const = Ascertainment(PoissonError(), Normal(0.0, 0.1))
 rand(as_turing_model(obs_const, missing, fill(10.0, 5)))
+nothing
+# output
 ```
 
 ## Fields

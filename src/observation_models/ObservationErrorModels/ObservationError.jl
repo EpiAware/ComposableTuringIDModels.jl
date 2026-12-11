@@ -42,11 +42,13 @@ It is sampled under the name `σ`.
   - `relative`: whether the spread scales with the expected value.
 
 # Examples
-```@example ObservationError
+```jldoctest ObservationError; output = false
 using ComposableTuringIDModels, Distributions
 # A relative-noise gamma: 20% coefficient of variation about the expectation.
 oe = ObservationError(Gamma; sd = HalfNormal(0.2), relative = true)
 rand(as_turing_model(oe, missing, fill(100.0, 5)))
+nothing
+# output
 ```
 
 ## Fields
@@ -118,10 +120,12 @@ Equivalent to `ObservationError(LogNormal; sd = cv, relative = true)`, which
 is what to reach for with any other family.
 
 # Examples
-```@example LogNormalError
+```jldoctest LogNormalError; output = false
 using ComposableTuringIDModels, Distributions
 lne = LogNormalError()
 rand(as_turing_model(lne, missing, fill(100.0, 5)))
+nothing
+# output
 ```
 
 ## Fields

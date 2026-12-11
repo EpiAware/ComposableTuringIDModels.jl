@@ -14,11 +14,13 @@ returned chain alongside the inner model's variables.
   - `Y_t`: the expected-observation series.
 
 # Examples
-```@example RecordExpectedObs
+```jldoctest RecordExpectedObs; output = false
 using ComposableTuringIDModels
 obs = RecordExpectedObs(PoissonError())
 mdl = as_turing_model(obs, missing, fill(10.0, 5))
 rand(mdl)
+nothing
+# output
 ```
 
 ## Fields

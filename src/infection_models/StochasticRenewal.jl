@@ -35,10 +35,8 @@ A stratified renewal needs one draw per stratum per step, which this does not pr
   - `rt`: the latent process model generating the (log) reproduction number.
   - `initialisation`: prior for the unconstrained infections at ``t_0``, or a
     [`SeedingPath`](@ref).
-  - `recurrent_step`: the renewal accumulation step (`nothing` when the
-    generation interval is inferred).
   - `mixing`: the coupling operator, which is `I` because this is single-series.
-  - `modifiers`: the renewal modifiers composed onto the step.
+  - `modifiers`: the renewal modifiers applied to each step's new infections.
   - `noise`: the [`InfectionNoise`](@ref) specification.
 
 ## Constructors
@@ -53,7 +51,7 @@ Both mirror [`Renewal`](@ref)'s, with a `noise` keyword added:
 Infections are stochastic, so two draws differ even with ``R_t`` and the
 seeding held fixed:
 
-```@example StochasticRenewal
+```jldoctest StochasticRenewal; output = false
 using ComposableTuringIDModels, Distributions, Random
 sr = StochasticRenewal(
     [0.2, 0.3, 0.5]; rt = FixedIntercept(0.0),
@@ -62,16 +60,20 @@ sr = StochasticRenewal(
 a = as_turing_model(sr, 12)(Xoshiro(1)).I_t
 b = as_turing_model(sr, 12)(Xoshiro(2)).I_t
 all(>(0), a), isapprox(a, b)
+nothing
+# output
 ```
 
 Infections carry their own variable in the chain:
 
-```@example StochasticRenewal
+```jldoctest StochasticRenewal; output = false
 keys(rand(Xoshiro(1), as_turing_model(sr, 12)))
+nothing
+# output
 ```
 "
 struct StochasticRenewal{
-        G, F <: Function, L <: PriorLike, S <: PriorLike, A, K, M <: Tuple, N,
+        G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple, N,
     } <: AbstractInfectionModel
     "Discrete generation interval, or a pmf-producing prior model when inferred."
     gen_int::G
@@ -81,11 +83,9 @@ struct StochasticRenewal{
     rt::L
     "Prior for the unconstrained infections at ``t_0``, or a `SeedingPath`."
     initialisation::S
-    "The renewal accumulation step (`nothing` when the interval is inferred)."
-    recurrent_step::A
-    "The coupling operator applied to the incidence window before `R_t`."
+    "The coupling between strata, applied before `R_t`."
     mixing::K
-    "The renewal modifiers composed onto the step."
+    "The renewal modifiers applied to each step's new infections."
     modifiers::M
     "The infection-noise specification."
     noise::N
@@ -93,17 +93,14 @@ struct StochasticRenewal{
     # The derived fields are settled here, as `Renewal` settles its own, so no
     # construction path can bypass them. See `rewrap`'s docstring.
     function StochasticRenewal(
-            gen_int, transformation::F, rt, initialisation::S,
-            _recurrent_step, mixing::K, modifiers::M, noise::N
+            gen_int::GenerationTime, transformation::F, rt, initialisation::S,
+            mixing::K, modifiers::M, noise::N
         ) where {F <: Function, S <: PriorLike, K, M <: Tuple, N}
         path = path_prior(rt)
         interval = _renewal_gen_int(gen_int)
-        step = _renewal_step_for(interval, mixing, modifiers)
-        return new{
-            typeof(interval), F, typeof(path), S, typeof(step), K, M, N,
-        }(
-            interval, transformation, path, initialisation, step,
-            mixing, modifiers, noise
+        return new{typeof(interval), F, typeof(path), S, K, M, N}(
+            interval, transformation, path, initialisation, mixing,
+            modifiers, noise
         )
     end
 end
@@ -115,7 +112,7 @@ function StochasticRenewal(;
     )
     gen_int = _renewal_gen_int(generation_time; D_gen = D_gen, Δd = Δd)
     return StochasticRenewal(
-        gen_int, transformation, rt, initialisation, nothing,
+        gen_int, transformation, rt, initialisation,
         mixing, _modifier_tuple(modifiers), noise
     )
 end
@@ -123,8 +120,7 @@ end
 # Positional modifier form, delegating to the keyword one exactly as
 # `Renewal`'s does, so there is one construction path.
 function StochasticRenewal(
-        generation_time::Union{AbstractVector, Distribution, AbstractPriorModel},
-        modifiers::AbstractRenewalModifier...;
+        generation_time::GenerationTime, modifiers...;
         rt = RandomWalk(), mixing = I, initialisation = Normal(),
         transformation::Function = exp, D_gen = nothing, Δd = 1.0,
         noise = InfectionNoise()
@@ -136,23 +132,36 @@ function StochasticRenewal(
     )
 end
 
+# Advance one step of the centred renewal loop with `CR.advance!`, then commit
+# `drawn` into the history window while keeping each modifier's updated state.
+function _commit_step(state, drawn, n_lags::Int)
+    raw = vec(state)
+    T = promote_type(eltype(raw), typeof(drawn))
+    next = T.(raw)
+    next[n_lags] = drawn
+    return CR.State(state, next)
+end
+
 @model function as_turing_model(infection::StochasticRenewal, n::Int)
     setup ~ to_submodel(_renewal_setup(infection, n), false)
     ξ ~ to_submodel(_noise_overdispersion(infection.noise, n), false)
 
-    scan_step, init, Rts = setup.scan_step, setup.init, setup.Rts
-
-    # The recursion, written out because each step's distribution depends on
-    # the step before it. `I_t` is typed from the state it starts in, so the
-    # container holds whatever the AD backend in use puts in it.
-    state = init
-    I_t = Vector{typeof(init.val * first(Rts))}(undef, n)
+    renewal = renewal_recurrence(
+        setup.gen_int, setup.coupling, setup.modifiers
+    )
+    state = renewal(; history = setup.I_seed, stop = 0, record = CR.Resume()).state
+    n_lags = _n_lags(setup.gen_int)
+    T = typeof(first(setup.I_seed) * first(setup.Rt))
+    I_t = Vector{T}(undef, n)
     for t in 1:n
-        ι, _, substates = _propose(scan_step, state, Rts[t])
+        step_out = CR.advance!(renewal, state, setup.Rt; stop = t)
+        ι = only(step_out.y)
         I_t[t] ~ _noise_dist(infection.noise, ι, at(ξ, t))
-        state = _commit(scan_step, state, I_t[t], substates)
+        if t < n
+            state = _commit_step(step_out.state, I_t[t], n_lags)
+        end
     end
-    return (; I_t, Z_t = setup.Z_t, I_seed = init.window)
+    return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed)
 end
 
 # The loop is written twice rather than always building the expectation and
@@ -162,19 +171,24 @@ end
     setup ~ to_submodel(_renewal_setup(infection, n), false)
     ξ ~ to_submodel(_noise_overdispersion(infection.noise, n), false)
 
-    scan_step, init, Rts = setup.scan_step, setup.init, setup.Rts
-
-    state = init
-    T = typeof(init.val * first(Rts))
+    renewal = renewal_recurrence(
+        setup.gen_int, setup.coupling, setup.modifiers
+    )
+    state = renewal(; history = setup.I_seed, stop = 0, record = CR.Resume()).state
+    n_lags = _n_lags(setup.gen_int)
+    T = typeof(first(setup.I_seed) * first(setup.Rt))
     I_t = Vector{T}(undef, n)
     exp_I_t = Vector{T}(undef, n)
     for t in 1:n
-        ι, _, substates = _propose(scan_step, state, Rts[t])
+        step_out = CR.advance!(renewal, state, setup.Rt; stop = t)
+        ι = only(step_out.y)
         exp_I_t[t] = ι
         I_t[t] ~ _noise_dist(infection.noise, ι, at(ξ, t))
-        state = _commit(scan_step, state, I_t[t], substates)
+        if t < n
+            state = _commit_step(step_out.state, I_t[t], n_lags)
+        end
     end
-    return (; I_t, Z_t = setup.Z_t, I_seed = init.window, exp_I_t)
+    return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t)
 end
 
 # The loop draws once per step, so a strata axis it cannot fill is refused

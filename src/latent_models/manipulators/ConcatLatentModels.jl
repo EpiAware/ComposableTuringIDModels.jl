@@ -13,10 +13,12 @@ and the segments are concatenated.
   - `n`: the total length of the latent series to generate.
 
 # Examples
-```@example ConcatLatentModels
+```jldoctest ConcatLatentModels; output = false
 using ComposableTuringIDModels, Distributions
 combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))
+nothing
+# output
 ```
 
 ## Fields
@@ -107,9 +109,11 @@ default `dimension_adaptor` for [`ConcatLatentModels`](@ref).
   - `m`: the number of segments.
 
 # Examples
-```@example equal_dimensions
+```jldoctest equal_dimensions; output = false
 using ComposableTuringIDModels
 ComposableTuringIDModels.equal_dimensions(10, 3)
+nothing
+# output
 ```
 "
 function equal_dimensions(n::Int, m::Int)::Vector{Int}

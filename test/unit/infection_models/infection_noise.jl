@@ -4,56 +4,92 @@
 
 @testitem "InfectionNoise draws the log-scale non-centred transform" begin
     using ComposableTuringIDModels, Distributions
-    import ComposableTuringIDModels: InfectionNoiseDraws, apply_modifier,
-        modifier_init_state
+    import ComposableRecurrences as CR
+    import ComposableTuringIDModels: _infection_noise_step, _time_param
 
     # sigma2 = log1p(cv^2); I = exp(log(iota) - sigma2/2 + raw*sigma), with the
     # coefficient of variation uncapped so it is the exact one.
     raw = [0.5, -1.25, 2.0]
     ξ = 0.1
     noise = InfectionNoise(; overdispersion = ξ, cv_cap = Inf)
-    mod = InfectionNoiseDraws(raw, noise, ξ)
+    mod = _infection_noise_step(noise, ξ, _time_param(raw))
     ιs = (100.0, 2500.0, 7.0)
-    # Thread the substate by folding, so each step reads its own draw.
-    got = accumulate(
-        (acc, i) -> apply_modifier(mod, ιs[i], acc[2]), eachindex(ιs);
-        init = (0.0, modifier_init_state(mod, nothing))
-    )
+    s0 = CR.init(mod, (;), [10.0])
     for (i, ι) in enumerate(ιs)
+        θ = (;
+            overdispersion = ξ, raw = raw[i],
+            cv_cap = noise.cv_cap, cv_sharpness = noise.cv_sharpness,
+        )
+        drawn, s_next = CR.step(mod, θ, ι, s0)
         σ² = log1p(1 / ι + ξ^2)
-        @test got[i][1] ≈ exp(log(ι) - σ² / 2 + raw[i] * sqrt(σ²))
+        @test drawn ≈ exp(log(ι) - σ² / 2 + raw[i] * sqrt(σ²))
+        @test s_next == s0
+        @test CR.trace(mod, (; overdispersion = ξ, raw = raw[i]), ι, s0, drawn, s_next) == (ι,)
     end
-    # The substate is the step counter, so it advances once per step.
-    @test last(got)[2] == length(ιs)
 end
 
 @testitem "InfectionNoise takes the noise family as an argument" begin
     using ComposableTuringIDModels, Distributions
-    import ComposableTuringIDModels: InfectionNoiseDraws, apply_modifier
+    import ComposableRecurrences as CR
+    import ComposableTuringIDModels: _infection_noise_step, _time_param
 
     ξ, ι, z = 0.1, 400.0, 1.25
     cv = 0.5 - log1p(exp(10.0 * (0.5 - sqrt(1 / ι + ξ^2)))) / 10.0
 
     linear = InfectionNoise(; dist = Normal, overdispersion = ξ)
-    got_n, _ = apply_modifier(InfectionNoiseDraws([z], linear, ξ), ι, 0)
+    mod_n = _infection_noise_step(linear, ξ, _time_param([z]))
+    got_n, _ = CR.step(
+        mod_n,
+        (;
+            overdispersion = ξ, raw = z,
+            cv_cap = linear.cv_cap, cv_sharpness = linear.cv_sharpness,
+        ),
+        ι,
+        0.0,
+    )
     # The linear form: I = iota + z cv iota.
     @test got_n ≈ ι + z * cv * ι
 
     positive = InfectionNoise(; overdispersion = ξ)
-    got_l, _ = apply_modifier(InfectionNoiseDraws([z], positive, ξ), ι, 0)
+    mod_l = _infection_noise_step(positive, ξ, _time_param([z]))
+    got_l, _ = CR.step(
+        mod_l,
+        (;
+            overdispersion = ξ, raw = z,
+            cv_cap = positive.cv_cap, cv_sharpness = positive.cv_sharpness,
+        ),
+        ι,
+        0.0,
+    )
     σ² = log1p(cv^2)
     @test got_l ≈ exp(log(ι) - σ² / 2 + z * sqrt(σ²))
 
     # The positive family is the default, because the linear one can take the
     # incidence below zero and the modifier cannot bound it.
-    below, _ = apply_modifier(
-        InfectionNoiseDraws([-6.0], InfectionNoise(; dist = Normal, cv_cap = Inf), ξ),
-        1.0, 0
+    n_uncapped = InfectionNoise(; dist = Normal, cv_cap = Inf)
+    mod_below = _infection_noise_step(n_uncapped, ξ, _time_param([-6.0]))
+    below, _ = CR.step(
+        mod_below,
+        (;
+            overdispersion = ξ, raw = -6.0,
+            cv_cap = n_uncapped.cv_cap, cv_sharpness = n_uncapped.cv_sharpness,
+        ),
+        1.0,
+        0.0,
     )
     @test below < 0
+    ln_uncapped = InfectionNoise(; cv_cap = Inf)
     for z in (-50.0, -8.0, 0.0, 8.0), ι in (1.0e-3, 1.0, 1.0e4)
-        above, _ = apply_modifier(
-            InfectionNoiseDraws([z], InfectionNoise(; cv_cap = Inf), ξ), ι, 0
+        mod_above = _infection_noise_step(ln_uncapped, ξ, _time_param([z]))
+        above, _ = CR.step(
+            mod_above,
+            (;
+                overdispersion = ξ, raw = z,
+                cv_cap = ln_uncapped.cv_cap,
+                cv_sharpness = ln_uncapped.cv_sharpness,
+            ),
+            ι,
+            0.0,
         )
         @test above > 0
         @test isfinite(above)
@@ -132,18 +168,19 @@ end
 
 @testitem "is_noise marks the modifier that draws infections" begin
     using ComposableTuringIDModels, Distributions
-    import ComposableTuringIDModels: is_noise, InfectionNoiseDraws,
-        SusceptibleDepletion, ImportedRate
+    import ComposableRecurrences as CR
+    import ComposableTuringIDModels: is_noise, _infection_noise_step,
+        SusceptibleDepletion, _time_param
 
-    # A trait beside `apply_modifier`, false for every modifier that only
+    # A trait beside the recurrence step, false for every modifier that only
     # transforms the expectation.
     @test !is_noise(SusceptibleDepletion(1000.0))
     @test !is_noise(ImportedCases(Normal()))
-    @test !is_noise(ImportedRate([1.0]))
+    @test !is_noise(CR.Transform(+, CR.TimeVarying([1.0])))
     # True for the one that replaces it with a draw, resolved or not, since
-    # the scan sees the resolved modifier.
+    # the trace lookup inspects the resolved modifier tuple.
     @test is_noise(InfectionNoise())
-    @test is_noise(InfectionNoiseDraws([0.0], InfectionNoise(), 0.1))
+    @test is_noise(_infection_noise_step(InfectionNoise(), 0.1, _time_param([0.0])))
 end
 
 @testitem "InfectionNoise composes with the other modifiers" begin
@@ -166,14 +203,15 @@ end
     free_I = fix(as_turing_model(free, 20), fixinit)(Xoshiro(4)).I_t
     @test bounded_I[end] < free_I[end]
     @test all(>(0), bounded_I)
-    @test length(r.recurrent_step.modifiers) == 2
+    @test length(r.modifiers) == 2
 end
 
 @testitem "the noisy renewal scan step infers concretely" begin
     using ComposableTuringIDModels, Distributions
-    import ComposableTuringIDModels: InfectionNoiseDraws, apply_modifier
+    import ComposableRecurrences as CR
+    import ComposableTuringIDModels: _infection_noise_step, _time_param
 
-    # The scan runs this once per timestep inside the differentiated log
+    # The recurrence runs this once per timestep inside the differentiated log
     # density, so an abstract return type here is paid on every gradient.
     for family in (LogNormal, Normal)
         noise = InfectionNoise(; dist = family)
@@ -184,11 +222,15 @@ end
         @test Base.isdispatchelem(ft)
         @test !(ft isa UnionAll)
 
-        draws = InfectionNoiseDraws(randn(8), noise, noise.overdispersion)
-        rt = only(
-            Base.return_types(apply_modifier, (typeof(draws), Float64, Int))
+        mod = _infection_noise_step(noise, noise.overdispersion, _time_param(randn(8)))
+        θ = (;
+            overdispersion = noise.overdispersion, raw = 0.5,
+            cv_cap = noise.cv_cap, cv_sharpness = noise.cv_sharpness,
         )
-        @test rt === Tuple{Float64, Int}
+        rt = only(
+            Base.return_types(CR.step, (typeof(mod), typeof(θ), Float64, Float64))
+        )
+        @test rt === Tuple{Float64, Float64}
     end
 end
 

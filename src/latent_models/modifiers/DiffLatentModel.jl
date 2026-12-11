@@ -32,18 +32,22 @@ such a call silently pins nothing.
 Composing `DiffLatentModel` over an `AR` gives an ARIMA-style latent process.
 
 # Examples
-```@example DiffLatentModel
+```jldoctest DiffLatentModel; output = false
 using ComposableTuringIDModels, Distributions
 diff = DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()])
 mdl = as_turing_model(diff, 10)
 rand(mdl)
+nothing
+# output
 ```
 
 The names the composition produces:
 
-```@example DiffLatentModel
+```jldoctest DiffLatentModel; output = false
 using DynamicPPL: VarInfo
 keys(VarInfo(mdl))
+nothing
+# output
 ```
 "
 struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractLatentModel
@@ -86,9 +90,14 @@ end
     return _combine_diff(init, diff, d)
 end
 
+# `cumsum` applied `d` times to `[init; diff]`.
+# The first is a running total from the summed `init`, which returns the two
+# parts joined without `vcat`.
 function _combine_diff(init, diff, d)
-    combined = vcat(collect(init), collect(diff))
-    for _ in 1:d
+    combined = Recurrence()(;
+        history = cumsum(init), add = diff, include_history = true
+    )
+    for _ in 2:d
         combined = cumsum(combined)
     end
     return combined

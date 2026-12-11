@@ -148,7 +148,6 @@ end
     sr = StochasticRenewal(;
         generation_time = gen, rt = RandomWalk(), initialisation = Normal()
     )
-    @test isnothing(sr.recurrent_step)
     drawn = rand(Xoshiro(6), as_turing_model(sr, 10))
     names = string.(collect(keys(drawn)))
     @test any(contains("gen"), names)
@@ -211,27 +210,31 @@ end
     @test !all(iszero, g)
 end
 
-@testitem "the propose/commit split leaves the deterministic scan unchanged" begin
-    using ComposableTuringIDModels, Distributions, Random
-    import ComposableTuringIDModels: ConstantRenewalStep, RenewalStep,
-        SusceptibleDepletion, renewal_init_state, _propose, _commit
+@testitem "the centred step loop matches the deterministic recurrence" begin
+    using ComposableTuringIDModels, Distributions
+    using LinearAlgebra: I
+    import ComposableRecurrences as CR
+    import ComposableTuringIDModels: renewal_recurrence, _commit_step
 
-    # The stochastic loop and the scan run the same arithmetic, so a step must
-    # be exactly its own proposal committed.
-    rev = reverse([0.2, 0.3, 0.5])
-    for step in (
-            ConstantRenewalStep(rev),
-            RenewalStep(ConstantRenewalStep(rev)),
-            RenewalStep(ConstantRenewalStep(rev), (SusceptibleDepletion(1000.0),)),
-        )
-        state = renewal_init_state(step, 10.0, 0.1, 3)
-        inc, expectation, subs = _propose(step, state, 1.4)
-        got = _commit(step, state, inc, subs)
-        want = step(state, 1.4)
-        @test got.val ≈ want.val
-        @test got.window ≈ want.window
-        # Nothing here draws, so the proposal is its own expectation.
-        @test expectation == inc
+    # Committing the deterministic proposal at each step must reproduce the
+    # full-horizon `Recurrence` run identically.
+    gen = [0.2, 0.3, 0.5]
+    seed = CR.exponential_history(10.0, 0.1, length(gen))
+    Rts = [1.4, 1.3, 1.2, 1.1]
+    for mods in ((), (CR.Depletion(1000.0, CR.Floor()),))
+        r = renewal_recurrence(gen, I, mods)
+        want = r(Rts; history = seed)
+        state = r(; history = seed, stop = 0, record = CR.Resume()).state
+        got = Float64[]
+        for t in eachindex(Rts)
+            out = CR.advance!(r, state, Rts; stop = t)
+            ι = only(out.y)
+            push!(got, ι)
+            if t < length(Rts)
+                state = _commit_step(out.state, ι, length(gen))
+            end
+        end
+        @test got ≈ want
     end
 end
 

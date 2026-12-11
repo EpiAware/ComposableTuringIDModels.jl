@@ -6,6 +6,7 @@ license = "Apache-2.0"
 
 [deps]
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
+ComposableRecurrences = "4e7e49c6-d082-4112-9a58-49588f39a74b"
 ConstructionBase = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
@@ -33,6 +34,7 @@ ComposableTuringIDModelsEnzymeExt = "Enzyme"
 [compat]
 Catalyst = "16, 17.0"
 CensoredDistributions = "0.2.22"
+ComposableRecurrences = "0.2"
 ConstructionBase = "1.6.0"
 Distributions = "0.25.128"
 DocStringExtensions = "0.9.5, 0.10"
@@ -49,7 +51,7 @@ ReparameterisedDistributions = "0.3.0"
 Statistics = "1.11, 1.12"
 Tables = "1.13.0"
 Turing = "0.46, 0.47, 0.49"
-julia = "1.11, 1.12"
+julia = "1.12"
 
 [workspace]
 projects = ["test", "docs"]
