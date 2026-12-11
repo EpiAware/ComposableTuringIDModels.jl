@@ -240,7 +240,7 @@ jobs:
           version: ${{ env.BENCHMARK_JULIA_VERSION }}
 
       - name: Restore cached results
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: results
           key: bench-${{ env.BENCHMARK_CACHE_EPOCH }}-${{ matrix.slug }}-${{ steps.setup-julia.outputs.julia-version }}-${{ env.JULIA_NUM_THREADS }}-${{ hashFiles('benchmark/**', 'test/ADFixtures/**') }}-${{ github.sha }}
