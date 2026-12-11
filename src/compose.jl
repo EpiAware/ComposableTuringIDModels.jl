@@ -75,7 +75,10 @@ in reverse mode. Narrowing avoids both the copy and the failure.
 
 A vector with any `missing` in it is split into a [`MissingObservations`](@ref)
 carrier instead: a concrete value vector plus a presence mask, neither of which
-admits `Missing` in its type. This is also what detaches the data from the
+admits `Missing` in its type. An all-missing vector (such as
+`Vector{Union{Missing, Int}}(missing, n)`) is the exception: it returns a fresh
+`Vector{Missing}` sized off the input, taking the predictive route instead of a
+carrier. This is also what detaches the data from the
 caller: the carrier is scored by reading it, so a blank's draw can never be
 written back into the array that was handed over. Data reached through a
 `NamedTuple` field or a struct field is not a model argument, so this is the

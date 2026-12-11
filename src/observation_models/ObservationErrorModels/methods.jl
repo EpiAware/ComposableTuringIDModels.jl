@@ -167,14 +167,16 @@ _restore_missing(y::MissingObservations) = map((v, p) -> p ? v : missing, y.valu
 # arrives by.
 # Narrowing it with `concrete_observations` turns a gap into a
 # [`MissingObservations`](@ref) carrier that is scored by reading only, and a
-# series with nothing observed in it into the predictive form.
-# A series reached through a `NamedTuple` field is not a model argument, so
-# DynamicPPL neither copies nor promotes it and the `y_t[i] ~ …` sugar would
-# otherwise write a blank's draw straight back into the caller's array.
+# series with nothing observed in it into the predictive form — ensuring a
+# bare `y_t` argument takes the same marginalisation and predictive rules
+# rather than sampling gaps as latents.
 function _scored_series(obs_model, y_t, Y_t)
     return concrete_observations(define_y_t(obs_model, y_t, Y_t))
 end
 _scored_series(obs_model, y_t::MissingObservations, Y_t) = y_t
+# A series reached through a `NamedTuple` field is not a model argument, so
+# DynamicPPL neither copies nor promotes it and the `y_t[i] ~ …` sugar would
+# otherwise write a blank's draw straight back into the caller's array.
 function _scored_series(obs_model, y_t::NamedTuple, Y_t)
     y_t.y isa MissingObservations && return y_t.y
     return concrete_observations(define_y_t(obs_model, y_t, Y_t))
