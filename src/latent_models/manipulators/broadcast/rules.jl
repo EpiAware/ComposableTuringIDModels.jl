@@ -5,9 +5,11 @@ Broadcast rule that repeats the latent process at each position within a period
 (e.g. a fixed day-of-week effect).
 
 # Examples
-```@example RepeatEach
+```jldoctest RepeatEach; output = false
 using ComposableTuringIDModels
 broadcast_rule(RepeatEach(), [1, 2], 10, 2)
+nothing
+# output
 ```
 "
 struct RepeatEach <: AbstractBroadcastRule end
@@ -25,9 +27,11 @@ Broadcast rule that repeats the latent process in blocks of length `period`
 (e.g. a piecewise-constant weekly process).
 
 # Examples
-```@example RepeatBlock
+```jldoctest RepeatBlock; output = false
 using ComposableTuringIDModels
 broadcast_rule(RepeatBlock(), [1, 2, 3, 4, 5], 10, 2)
+nothing
+# output
 ```
 "
 struct RepeatBlock <: AbstractBroadcastRule end
@@ -48,9 +52,11 @@ The inner process is generated over `length(window)` steps, so it costs nothing
 outside the window and its own dynamics run only across it.
 
 # Examples
-```@example InWindow
+```jldoctest InWindow; output = false
 using ComposableTuringIDModels
 broadcast_rule(InWindow(2:3), [1.0, 2.0], 5, 1)
+nothing
+# output
 ```
 
 ## Fields

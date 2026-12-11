@@ -13,10 +13,12 @@ submodel, so its variables appear as `prefix.varname`.
     whatever the inner model accepts.
 
 # Examples
-```@example PrefixLatentModel
+```jldoctest PrefixLatentModel; output = false
 using ComposableTuringIDModels
 pm = PrefixLatentModel(; model = HierarchicalNormal(), prefix = \"Test\")
 rand(as_turing_model(pm, 10))
+nothing
+# output
 ```
 
 The `model` slot takes a raw component: a latent model, or a `Distribution` (or a

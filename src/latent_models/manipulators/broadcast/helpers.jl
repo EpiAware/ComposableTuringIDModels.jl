@@ -11,9 +11,11 @@ inner model repeated across a 7-day period.
     constraining the week effects to sum to 7).
 
 # Examples
-```@example broadcast_dayofweek
+```jldoctest broadcast_dayofweek; output = false
 using ComposableTuringIDModels
 broadcast_dayofweek(RandomWalk())
+nothing
+# output
 ```
 "
 function broadcast_dayofweek(model::AbstractLatentModel; link = x -> 7 * softmax(x))
@@ -28,9 +30,11 @@ Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
   - `model`: the inner latent model.
 
 # Examples
-```@example broadcast_weekly
+```jldoctest broadcast_weekly; output = false
 using ComposableTuringIDModels
 broadcast_weekly(RandomWalk())
+nothing
+# output
 ```
 "
 function broadcast_weekly(model::AbstractLatentModel)
@@ -55,11 +59,13 @@ Windows touching either end of the series are ordinary cases here.
   - `window`: the index window the effect applies on.
 
 # Examples
-```@example broadcast_window
+```jldoctest broadcast_window; output = false
 using ComposableTuringIDModels, Distributions
 base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
 windowed = CombineLatentModels([base, broadcast_window(Normal(1, 0.2), 20:30)])
 rand(as_turing_model(windowed, 40))
+nothing
+# output
 ```
 "
 function broadcast_window(model, window::AbstractUnitRange{<:Integer})

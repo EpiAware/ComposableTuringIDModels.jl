@@ -9,6 +9,10 @@ name: AD
 # single source of truth) rather than left to the reusable's own default,
 # so the CI matrix can never drift from the badges/codecov flags this
 # package generates.
+#
+# `timeout_minutes` is passed only when the package sets `ad_timeout`, so a
+# package whose slowest backend runs close to the reusable's own cap can
+# raise it while every other package keeps the default.
 
 on:
   push:
@@ -29,12 +33,16 @@ on:
   merge_group:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A pull request keeps one group, so a new push cancels its superseded
+  # run. Every other run (each merge to `main`) gets its own group and
+  # completes.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   ad:
-    uses: EpiAware/.github/.github/workflows/ad.yml@2c7ce73459772f11dad46ac7f456e35f0d296faf
+    uses: EpiAware/.github/.github/workflows/ad.yml@fb512c88cb89de49c3a3cb5a0fe147a15ab854f4
     with:
       backends: '[{"name":"ForwardDiff","tag":"forwarddiff","flag":"ad-forwarddiff"},{"name":"ReverseDiff (tape)","tag":"reversediff","flag":"ad-reversediff"},{"name":"ReverseDiff (compiled)","tag":"reversediff_compiled","flag":"ad-reversediff-compiled"},{"name":"Enzyme forward","tag":"enzyme_forward","flag":"ad-enzyme-forward"},{"name":"Enzyme reverse","tag":"enzyme_reverse","flag":"ad-enzyme-reverse"},{"name":"Mooncake reverse","tag":"mooncake_reverse","flag":"ad-mooncake-reverse"},{"name":"Mooncake forward","tag":"mooncake_forward","flag":"ad-mooncake-forward"}]'
-    secrets: inherit  # pragma: allowlist secret
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

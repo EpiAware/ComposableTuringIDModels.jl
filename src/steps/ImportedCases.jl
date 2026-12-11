@@ -39,7 +39,7 @@ time-varying ``\iota_t`` stays positive even as the underlying path crosses
 zero.
 
 The rate is drawn before the scan through the modifier seam (see
-[`AbstractRenewalModifier`](@ref)), giving an [`ImportedRate`](@ref) that adds
+[`AbstractRenewalModifier`](@ref)), giving an `ImportedRate` that adds
 ``\iota_t`` at step ``t``. Where it sits in the modifier tuple therefore decides
 how it composes: placed *after* a [`SusceptibleDepletion`](@ref) the imports are
 added to the depleted incidence, so they are not scaled by the susceptible
@@ -80,27 +80,33 @@ Drawing the modifier through its pre-scan seam shows the rate the scan will
 add. A bare `Distribution` gives one constant, here with median
 ``\exp(-1) \approx 0.37`` imports per unit time:
 
-```@example ImportedCases
+```jldoctest ImportedCases; output = false
 using ComposableTuringIDModels, Distributions, Random
 Random.seed!(189)
 as_turing_model(ImportedCases(Normal(-1.0, 0.5)), 5)().rate
+nothing
+# output
 ```
 
 A latent process gives a path, positive at every time despite the walk itself
 being unconstrained:
 
-```@example ImportedCases
+```jldoctest ImportedCases; output = false
 Random.seed!(189)
 as_turing_model(ImportedCases(RandomWalk()), 5)().rate
+nothing
+# output
 ```
 
 Either goes onto a renewal process as a positional modifier, where the rate
 joins the model's parameters under the modifier's position:
 
-```@example ImportedCases
+```jldoctest ImportedCases; output = false
 r = Renewal([0.2, 0.3, 0.5], ImportedCases(Normal(-1.0, 0.5));
     rt = FixedIntercept(0.0), initialisation = Normal())
 keys(rand(as_turing_model(r, 5)))
+nothing
+# output
 ```
 
 ## Fields
@@ -163,7 +169,7 @@ Sample the importation rate ahead of the scan.
 Draws the unconstrained rate slot through [`as_turing_submodel`](@ref) — a bare
 `Distribution` giving one constant rate, a process giving a length-`n` path —
 maps it onto the positive scale with the modifier's `transformation`, and
-returns the [`ImportedRate`](@ref) the scan uses. The map is broadcast, so a
+returns the `ImportedRate` the scan uses. The map is broadcast, so a
 constant stays a scalar (no length-`n` allocation) and the scan reads either
 shape with [`at`](@ref).
 

@@ -17,9 +17,11 @@ the scan, and `ϵ_t` is the driving sequence. The returned value is assembled by
   - `ϵ_t`: the driving sequence accumulated over.
 
 # Examples
-```@example accumulate_scan
+```jldoctest accumulate_scan; output = false
 using ComposableTuringIDModels
 accumulate_scan(ComposableTuringIDModels.RWStep(), 0.0, [1.0, 2.0, 3.0])
+nothing
+# output
 ```
 "
 function accumulate_scan(acc_step::AbstractAccumulationStep, initial_state, ϵ_t)
@@ -42,9 +44,11 @@ accumulated state. Step structs whose state is a named tuple (e.g. the `MA` and
   - `state`: the raw accumulated output produced by `accumulate`.
 
 # Examples
-```@example get_state
+```jldoctest get_state; output = false
 using ComposableTuringIDModels
 accumulate_scan(ComposableTuringIDModels.RWStep(), 0.0, [1.0, 2.0, 3.0])
+nothing
+# output
 ```
 "
 function get_state(acc_step::AbstractAccumulationStep, initial_state, state)

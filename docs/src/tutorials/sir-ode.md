@@ -98,7 +98,7 @@ model = IDModel(sir_process, observation)
 
 Fitting recovers the SIR parameters from the observed "in bed" counts.
 This page differentiates with **ForwardDiff**, not the package's recommended [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) default.
-Reverse-mode NUTS through the ODE solver is not available yet, a pre-existing Turing + Mooncake + `SciMLSensitivity` integration gap that affects every ODE infection model (tracked in [issue #46](https://github.com/EpiAware/ComposableTuringIDModels.jl/issues/46)).
+Reverse-mode NUTS through the ODE solver is not available yet for the ODE infection models.
 Forward-mode autodiff suits a system this small anyway.
 We draw two chains in parallel with `MCMCThreads()` so a cross-chain ``\hat R`` is available.
 
@@ -148,7 +148,8 @@ All three parameters collapse from broad priors onto tight, correlated posterior
 ## Posterior trajectories
 
 A compartmental model has no time-varying ``R_t``, so the infection signal is the infectious proportion ``I(t)`` solved from the ODE.
-[`generated_observables`](@ref) recovers ``I_t`` per draw, and the posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`.
+`returned` re-runs the fitted model over the chain to recover ``I_t`` per draw.
+The posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`.
 Two small helpers reduce the per-draw trajectories to credible bands.
 
 ```@setup sir
@@ -185,7 +186,7 @@ end
 ```
 
 ```@example sir
-gens = vec(generated_observables(posterior, y_obs, chain).generated)
+gens = vec(returned(posterior, chain))
 It = credible_bands(reduce(hcat, (g.I_t for g in gens)))
 
 pred = predict(as_turing_model(model, fill(missing, n), n), chain)

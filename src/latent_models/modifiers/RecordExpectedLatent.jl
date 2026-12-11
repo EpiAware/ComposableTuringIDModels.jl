@@ -10,10 +10,12 @@ Record the inner latent vector as a tracked generated quantity (`exp_latent`).
     whatever the inner model accepts.
 
 # Examples
-```@example RecordExpectedLatent
+```jldoctest RecordExpectedLatent; output = false
 using ComposableTuringIDModels
 rm = RecordExpectedLatent(FixedIntercept(0.1))
 rand(as_turing_model(rm, 1))
+nothing
+# output
 ```
 
 The `model` slot is a length-`n` PATH slot: a bare `Distribution` there is

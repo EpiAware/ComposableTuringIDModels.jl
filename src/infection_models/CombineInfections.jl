@@ -36,13 +36,15 @@ models](@ref case-study-patches) for the couplable case.
     `Z_t` NamedTuple keys.
 
 # Examples
-```@example CombineInfections
+```jldoctest CombineInfections; output = false
 using ComposableTuringIDModels, Distributions
 north = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
 south = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2))
 model = CombineInfections([north, south], [\"north\", \"south\"])
 sim = as_turing_model(model, 12)()
 size(sim.I_t)   # 2 strata x 12 time points
+nothing
+# output
 ```
 "
 struct CombineInfections{M <: AbstractVector, P <: AbstractVector{<:String}} <:
