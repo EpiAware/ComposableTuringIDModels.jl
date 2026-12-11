@@ -170,17 +170,19 @@ end
 @doc raw"
 Convenience 2-argument form: read the infection process's shape from the data.
 
-The observation model and the data together fix the shape of the infection
-process, so nothing about it needs to be supplied explicitly or stored on the
-model. `as_turing_model(model, Y)` is `as_turing_model(model, Y, shape)` with
-`shape` resolved the same way [`IDProblem`](@ref) resolves it. The observation
-model states what it can of its own stratum count (see
-[`infection_strata`](@ref)), and the data's row count is read only where the
-model leaves that count open.
+`as_turing_model(model, y_t)` is `as_turing_model(model, y_t, shape)` with
+`shape` read from `y_t` the same way [`IDProblem`](@ref) resolves it. The
+observation model states what it can of its own stratum count (see
+[`infection_strata`](@ref)), and the data is read only where the model leaves
+that count open. A plain vector, a `strata x time` matrix, or a `NamedTuple` of
+per-stream series gives the time length, and for stratified data the number of
+infection strata the observation model consumes. Three age strata observed as
+one hospitalisation stream is `Split(NegativeBinomialError(), [1.0 1.0 1.0])`,
+and a `1 x T` data matrix then builds a 3-stratum infection process.
 
-Three age strata observed as one hospitalisation stream is
-`Split(NegativeBinomialError(), [1.0 1.0 1.0])`; a `1 x T` data matrix then
-builds a 3-stratum infection process.
+A scalar `missing` has no length to read, so simulating from the prior at a
+chosen length is `as_turing_model(model, missing, n)`, or the two-argument form
+over a blank series such as `Vector{Missing}(missing, n)`.
 
 # Examples
 ```@example IDModel_shape
@@ -197,13 +199,51 @@ sim = as_turing_model(model, Ymiss)()
 size(sim.I_t)
 ```
 "
-function as_turing_model(model::IDModel, Y::AbstractMatrix)
-    return as_turing_model(model, Y, _shape(model, Y))
+function as_turing_model(model::IDModel, y_t)
+    return as_turing_model(model, y_t, _data_shape(model, y_t))
 end
 
-function _shape(model::IDModel, Y::AbstractMatrix)
-    return _obs_data_shape(model.observation_model, Y, size(Y, 2))
+_data_shape(model::IDModel, y_t) = _obs_data_shape(
+    model.observation_model, y_t,
+    _series_time_length(model.observation_model, y_t)
+)
+
+# A reporting triangle's rows are reference days and its columns reporting
+# delays, so its time axis is the first dimension rather than the second.
+function _series_time_length(obs::AbstractObservationModel, y_t)
+    return _series_time_length(y_t)
 end
+function _series_time_length(obs::AbstractObservationModel, y_t::AbstractMatrix)
+    return _data_contract(_consumer(obs)).shape === :triangle ?
+        size(y_t, 1) : size(y_t, 2)
+end
+
+# The two-argument `as_turing_model` is public, so a value with no time axis is
+# refused by name rather than by a `MethodError` from a private helper.
+# A `NamedTuple` of streams shares one time length, read off its first stream.
+function _series_time_length(y_t)
+    throw(
+        ArgumentError(
+            "cannot read a number of observations from data of type " *
+                "$(typeof(y_t)); pass it explicitly, as " *
+                "`as_turing_model(model, y_t, n)`"
+        )
+    )
+end
+
+function _series_time_length(::Missing)
+    throw(
+        ArgumentError(
+            "a scalar `missing` carries no length to read a model shape from; \
+            pass the number of observations, as `as_turing_model(model, missing, n)`, \
+            or simulate over a blank series such as `Vector{Missing}(missing, n)`"
+        )
+    )
+end
+_series_time_length(y_t::AbstractVector) = length(y_t)
+_series_time_length(y_t::AbstractMatrix) = size(y_t, 2)
+_series_time_length(y_t::ReportingTriangle) = size(y_t.counts, 1)
+_series_time_length(y_t::NamedTuple) = _series_time_length(first(y_t))
 
 @doc raw"
 The number of infection strata an observation model consumes.

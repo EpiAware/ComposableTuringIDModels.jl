@@ -31,7 +31,7 @@ interface:
     extra. A prior-carrying modifier implements this method, draws its slots
     through [`as_turing_submodel`](@ref), and returns a *resolved* scan
     modifier holding the drawn values — e.g. [`ImportedCases`](@ref) resolves
-    to an [`ImportedRate`](@ref) and implements no scan interface of its own.
+    to an `ImportedRate` and implements no scan interface of its own.
 
 [`RenewalStep`](@ref) resolves its whole modifier tuple through this one seam
 (see its `as_turing_model` method), so a sampling modifier needs no special
@@ -259,7 +259,9 @@ end
     # directly, so a drawn coupling operator is named the same way whether or not
     # the step carries modifiers.
     core ~ as_turing_submodel(step.core, n)
-    modifiers ~ to_submodel(_resolve_modifiers(step.modifiers, n, 1), false)
+    modifiers ~ to_submodel(
+        _resolve_modifiers(step.modifiers, n, 1, ()), false
+    )
     return RenewalStep(core, modifiers)
 end
 
@@ -267,17 +269,23 @@ end
 # each level has a concrete tuple type.
 # Each modifier is prefixed by its position, so two modifiers of the same kind
 # cannot collide on a variable name.
-@model function _resolve_modifiers(mods::Tuple{}, n, index)
-    return ()
+# The resolved modifiers are passed down and returned from the last level, not
+# splatted back up: Enzyme rejects the splat when the levels mix a modifier
+# that draws parameters with one that draws none.
+@model function _resolve_modifiers(mods::Tuple{}, n, index, resolved)
+    return resolved
 end
 
-@model function _resolve_modifiers(mods::Tuple, n, index)
+@model function _resolve_modifiers(mods::Tuple, n, index, resolved)
     modifier ~ to_submodel(
         prefix(as_turing_model(first(mods), n), Symbol(:modifier_, index)),
         false
     )
-    rest ~ to_submodel(
-        _resolve_modifiers(Base.tail(mods), n, index + 1), false
+    complete ~ to_submodel(
+        _resolve_modifiers(
+            Base.tail(mods), n, index + 1, (resolved..., modifier)
+        ),
+        false
     )
-    return (modifier, rest...)
+    return complete
 end

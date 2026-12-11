@@ -17,8 +17,9 @@ concurrency:
 
 jobs:
   Documenter:
-    uses: EpiAware/.github/.github/workflows/documentation.yml@2c7ce73459772f11dad46ac7f456e35f0d296faf
+    uses: EpiAware/.github/.github/workflows/documentation.yml@24b63398788bbfbdd86147ba52817798f1c60d81
     with:
       timeout_minutes: 240
       julia_num_threads: 'auto'
-    secrets: inherit  # pragma: allowlist secret
+    secrets:
+      DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
