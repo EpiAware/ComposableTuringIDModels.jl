@@ -101,3 +101,32 @@ end
     @test all(d -> length(d) == 20, draws)
     @test all(isfinite, reduce(vcat, draws))
 end
+
+@testitem "RecordExpectedInfections differentiates when StochasticRenewal has fixed priors" begin
+    using ComposableTuringIDModels, Distributions, ForwardDiff, DynamicPPL, LogDensityProblems
+    using DynamicPPL: LogDensityFunction
+
+    y = [120, 145, 160, 190]
+    models = (
+        StochasticRenewal(
+            [0.2, 0.3, 0.5];
+            rt = FixedIntercept(0.0),
+            initialisation = FixedIntercept(log(100.0)),
+            noise = InfectionNoise(; overdispersion = 0.2)
+        ),
+        StochasticRenewal(
+            [0.2, 0.3, 0.5], ImportedCases(Normal(-1.0, 0.5));
+            rt = FixedIntercept(0.0),
+            initialisation = FixedIntercept(log(100.0)),
+            noise = InfectionNoise(; overdispersion = 0.2)
+        ),
+    )
+    for inf in models
+        dm = IDModel(RecordExpectedInfections(inf), NegativeBinomialError())
+        m = as_turing_model(dm, y, length(y))
+        ldf = LogDensityFunction(m)
+        θ = VarInfo(m)[:]
+        g = ForwardDiff.gradient(x -> LogDensityProblems.logdensity(ldf, x), θ)
+        @test all(isfinite, g)
+    end
+end
