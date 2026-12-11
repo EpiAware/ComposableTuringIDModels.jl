@@ -25,7 +25,7 @@ const TUTORIALS = [
     "Time-varying damping in an AR process" => "time-varying-damping.md",
     "Partial pooling across groups" => "hierarchy-stacked.md",
     "Coupled patch models" => "patch-models.md",
-    "Renewal modifiers: depletion and importation" => "renewal-modifiers.md",
+    "Renewal modifiers" => "renewal-modifiers.md",
 ]
 
 const HOW_TO_GUIDES = [

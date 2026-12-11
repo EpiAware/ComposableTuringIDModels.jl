@@ -41,7 +41,7 @@ pages = [
         "Time-varying damping in an AR process" => "tutorials/time-varying-damping.md",
         "Partial pooling across groups" => "tutorials/hierarchy-stacked.md",
         "Coupled patch models" => "tutorials/patch-models.md",
-        "Renewal modifiers: depletion and importation" => "tutorials/renewal-modifiers.md",
+        "Renewal modifiers" => "tutorials/renewal-modifiers.md",
     ],
     "How-to guides" => [
         "Installation" => "how-to/installation.md",

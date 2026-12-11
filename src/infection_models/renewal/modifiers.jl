@@ -52,6 +52,30 @@ modifier therefore renames the variables of every modifier after it.
 abstract type AbstractRenewalModifier end
 
 @doc raw"
+Whether a modifier is the one that gives infections their noise.
+
+A trait, `false` for every modifier by default.
+A stochastic-infection modifier sets it `true`, marking the point in the
+modifier tuple where the renewal expectation stops being an expectation.
+The incidence entering the first such modifier is the last value that still is
+one, and the incidence after it is a draw.
+
+# Arguments
+
+  - `mod`: the modifier.
+
+# Examples
+```jldoctest is_noise; output = false
+using ComposableTuringIDModels, Distributions
+import ComposableTuringIDModels: is_noise
+is_noise(SusceptibleDepletion(1000.0)), is_noise(InfectionNoise())
+nothing
+# output
+```
+"
+is_noise(::Any) = false
+
+@doc raw"
 Susceptible-depletion modifier for a [`Renewal`](@ref).
 
 Scales the proposed incidence by the available susceptible fraction and depletes
