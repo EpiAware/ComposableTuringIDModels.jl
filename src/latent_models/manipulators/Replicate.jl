@@ -34,12 +34,14 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
   - `model`: the path model drawn independently for each stratum.
 
 # Examples
-```@example Replicate
+```jldoctest Replicate; output = false
 using ComposableTuringIDModels, Distributions
 # 3 fully independent random-walk paths over a 20-step time axis; the strata
 # count arrives through the shape, not a field.
 rep = Replicate(RandomWalk())
 size(as_turing_model(rep, (3, 20))())
+nothing
+# output
 ```
 "
 struct Replicate{M <: PriorLike} <: AbstractPriorModel

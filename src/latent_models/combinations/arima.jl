@@ -17,15 +17,19 @@ under `diff` (`diff.damp`, `diff.θ`, `diff.init`) and the bare `init` is the
 differencing initial conditions. See [`DiffLatentModel`](@ref).
 
 # Examples
-```@example arima
+```jldoctest arima; output = false
 using ComposableTuringIDModels, Distributions
 model = arima()
 rand(as_turing_model(model, 10))
+nothing
+# output
 ```
 
-```@example arima
+```jldoctest arima; output = false
 using DynamicPPL: VarInfo
 keys(VarInfo(as_turing_model(model, 10)))
+nothing
+# output
 ```
 "
 function arima(;

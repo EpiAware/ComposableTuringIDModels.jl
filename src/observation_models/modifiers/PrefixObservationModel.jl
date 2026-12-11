@@ -14,11 +14,13 @@ submodel, so its variables appear as `prefix.varname`.
   - `Y_t`: the expected-observation series.
 
 # Examples
-```@example PrefixObservationModel
+```jldoctest PrefixObservationModel; output = false
 using ComposableTuringIDModels
 pm = PrefixObservationModel(; model = PoissonError(), prefix = \"Test\")
 mdl = as_turing_model(pm, missing, fill(10.0, 5))
 rand(mdl)
+nothing
+# output
 ```
 
 ## Fields

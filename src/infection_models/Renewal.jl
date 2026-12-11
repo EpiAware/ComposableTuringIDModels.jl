@@ -120,17 +120,19 @@ A partially pooled generation interval therefore needs no new component, e.g.
 
 A fixed generation interval:
 
-```@example Renewal
+```jldoctest Renewal; output = false
 using ComposableTuringIDModels, Distributions
 renewal = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
+nothing
+# output
 ```
 
 An inferred generation interval — an uncertain discretised distribution used as
 the generation interval, whose `LogNormal` parameters carry priors:
 
-```@example Renewal
+```jldoctest Renewal; output = false
 gen = UncertainDelay(
     LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0)
 renewal = Renewal(; generation_time = gen, rt = RandomWalk(),
@@ -141,34 +143,42 @@ rand(as_turing_model(renewal, 20))
 depleting = Renewal([0.2, 0.3, 0.5], SusceptibleDepletion(1000.0);
     rt = RandomWalk(), initialisation = Normal())
 rand(as_turing_model(depleting, 20))
+nothing
+# output
 ```
 
 A continuous generation time discretised by the constructor, carrying a
 modifier:
 
-```@example Renewal
+```jldoctest Renewal; output = false
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
     D_gen = 15.0, rt = RandomWalk(), initialisation = Normal(log(50), 0.2))
 length(discretised.gen_int)
+nothing
+# output
 ```
 
 An estimated seeding window rather than a decaying one, through
 [`SeedingPath`](@ref):
 
-```@example Renewal
+```jldoctest Renewal; output = false
 seeded = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
 as_turing_model(seeded, 20)().I_seed
+nothing
+# output
 ```
 
 A stratified renewal: one recursion per stratum, sharing a random walk in
 `R_t`-space with partially pooled per-stratum deviations, left uncoupled
 (`mixing` defaults to `I`):
 
-```@example Renewal
+```jldoctest Renewal; output = false
 strat = Renewal(; generation_time = [0.2, 0.3, 0.5],
     rt = Stratify(RandomWalk(), Hierarchy()), initialisation = Normal())
 size(as_turing_model(strat, (3, 20))().I_t)
+nothing
+# output
 ```
 "
 struct Renewal{

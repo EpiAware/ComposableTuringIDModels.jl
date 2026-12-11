@@ -38,9 +38,11 @@ return `NaN`, which would silently propagate into the basis weights. A new
 method should assert the same.
 
 # Examples
-```@example spectral_density
+```jldoctest spectral_density; output = false
 using ComposableTuringIDModels
 spectral_density(SqExponentialKernel(), [0.0, 1.0, 2.0], 1.0, 0.8)
+nothing
+# output
 ```
 "
 function spectral_density(::SqExponentialKernel, ω, σ, ℓ)
@@ -200,22 +202,26 @@ hyperparameters become `gp.ℓ` and `gp.σ`. [Composable design](@ref) covers
 why names are generic and prefixes local.
 
 # Examples
-```@example HilbertSpaceGP
+```jldoctest HilbertSpaceGP; output = false
 using ComposableTuringIDModels, Distributions
 gp = HilbertSpaceGP()
 mdl = as_turing_model(gp, 30)
 rand(mdl)
+nothing
+# output
 ```
 
 A rougher prior with a Matérn-3/2 kernel:
-```@example HilbertSpaceGP
+```jldoctest HilbertSpaceGP; output = false
 gp_matern = HilbertSpaceGP(kernel = Matern32Kernel())
 length(as_turing_model(gp_matern, 30)())
+nothing
+# output
 ```
 
 Composed with an error model that owns a `σ` of its own, prefixed so the two
 scales stay apart:
-```@example HilbertSpaceGP
+```jldoctest HilbertSpaceGP; output = false
 using DynamicPPL: VarInfo
 composed = IDModel(
     Renewal(;
@@ -226,6 +232,8 @@ composed = IDModel(
     NormalError()
 )
 keys(VarInfo(as_turing_model(composed, fill(10.0, 20), 20)))
+nothing
+# output
 ```
 "
 struct HilbertSpaceGP{
@@ -298,9 +306,11 @@ of a single point is zero.
   - `n`: the series length.
 
 # Examples
-```@example standardised_index
+```jldoctest standardised_index; output = false
 using ComposableTuringIDModels
 standardised_index(5)
+nothing
+# output
 ```
 "
 function standardised_index(n::Int)

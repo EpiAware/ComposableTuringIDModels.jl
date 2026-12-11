@@ -52,19 +52,23 @@ usual.
   - `model`: an observation model, an [`IDModel`](@ref) or an [`IDProblem`](@ref).
 
 # Examples
-```@example observation_lead_in
+```jldoctest observation_lead_in; output = false
 using ComposableTuringIDModels, Distributions
 obs = LatentDelay(LatentDelay(PoissonError(), fill(1 / 15, 15)), fill(1 / 30, 30))
 observation_lead_in(obs)
+nothing
+# output
 ```
 
 Streams with different delays report one lead-in each:
 
-```@example observation_lead_in
+```jldoctest observation_lead_in; output = false
 streams = Split((
     cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
     deaths = LatentDelay(PoissonError(), fill(1 / 20, 20))))
 observation_lead_in(streams)
+nothing
+# output
 ```
 "
 function observation_lead_in end
@@ -310,10 +314,12 @@ which stream is wrong and by how much.
   - `n`: the number of observations.
 
 # Examples
-```@example data_fits
+```jldoctest data_fits; output = false
 using ComposableTuringIDModels
 obs = LatentDelay(PoissonError(), fill(1 / 10, 10))
 data_fits(obs, fill(10, 30), 30), data_fits(obs, fill(10, 40), 30)
+nothing
+# output
 ```
 "
 data_fits(r::DataRequirements) = all(_stream_fits, r.streams)
@@ -361,7 +367,7 @@ that builds its own prompts from them.
     `data_requirements(problem)` needs neither.
 
 # Examples
-```@example data_requirements
+```jldoctest data_requirements; output = false
 using ComposableTuringIDModels, Distributions
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
@@ -369,6 +375,8 @@ model = IDModel(
         cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
         deaths = LatentDelay(NegativeBinomialError(), fill(1 / 20, 20)))))
 data_requirements(model, 100)
+nothing
+# output
 ```
 "
 function data_requirements(model, n::ModelShape)

@@ -32,18 +32,22 @@ such a call silently pins nothing.
 Composing `DiffLatentModel` over an `AR` gives an ARIMA-style latent process.
 
 # Examples
-```@example DiffLatentModel
+```jldoctest DiffLatentModel; output = false
 using ComposableTuringIDModels, Distributions
 diff = DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()])
 mdl = as_turing_model(diff, 10)
 rand(mdl)
+nothing
+# output
 ```
 
 The names the composition produces:
 
-```@example DiffLatentModel
+```jldoctest DiffLatentModel; output = false
 using DynamicPPL: VarInfo
 keys(VarInfo(mdl))
+nothing
+# output
 ```
 "
 struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractLatentModel
