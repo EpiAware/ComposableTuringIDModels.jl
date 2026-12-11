@@ -51,11 +51,13 @@ coupling.
   - `window`: the recent incidence, oldest to newest.
 
 # Examples
-```@example renewal_pressure
+```jldoctest renewal_pressure; output = false
 using ComposableTuringIDModels, LinearAlgebra
 window = [10.0 20.0; 5.0 8.0]        # 2 strata, 2 lags
 g = [0.4, 0.6]
 renewal_pressure(I, g, window)       # uncoupled
+nothing
+# output
 ```
 "
 function renewal_pressure end
@@ -124,10 +126,12 @@ cannot drift. It reads the coupling operator off the step and defers to
   - `Rt`: the reproduction number, a scalar or one value per stratum.
 
 # Examples
-```@example renewal_foi
+```jldoctest renewal_foi; output = false
 using ComposableTuringIDModels
 step = ComposableTuringIDModels.ConstantRenewalStep(reverse([0.2, 0.3, 0.5]))
 ComposableTuringIDModels.renewal_foi(step, [10.0, 20.0, 30.0], 1.5)
+nothing
+# output
 ```
 "
 function renewal_foi(step::AbstractConstantRenewalStep, window, Rt)
@@ -218,10 +222,12 @@ A new renewal step implements this if it seeds its window differently, and
   - `len_gen_int`: the number of lags the generation interval covers.
 
 # Examples
-```@example renewal_init_window
+```jldoctest renewal_init_window; output = false
 using ComposableTuringIDModels
 step = ComposableTuringIDModels.ConstantRenewalStep(reverse([0.2, 0.3, 0.5]))
 ComposableTuringIDModels.renewal_init_window(step, 10.0, 0.1, 3)
+nothing
+# output
 ```
 "
 function renewal_init_window(::ConstantRenewalStep, I₀::Real, r, len_gen_int)
@@ -260,10 +266,12 @@ so a step's substates are assembled in one place.
     newest.
 
 # Examples
-```@example renewal_init_state
+```jldoctest renewal_init_state; output = false
 using ComposableTuringIDModels
 step = ComposableTuringIDModels.ConstantRenewalStep(reverse([0.2, 0.3, 0.5]))
 ComposableTuringIDModels.renewal_init_state(step, 10.0, 0.1, 3)
+nothing
+# output
 ```
 "
 function renewal_init_state(step::ConstantRenewalStep, I₀, r, len_gen_int)

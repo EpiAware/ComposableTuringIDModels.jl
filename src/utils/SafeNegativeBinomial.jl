@@ -103,9 +103,11 @@ Construct a [`SafeNegativeBinomial`](@ref) from a mean `μ` and cluster factor
   - `α`: the cluster factor relating mean and variance.
 
 # Examples
-```@example NegativeBinomialMeanClust
+```jldoctest NegativeBinomialMeanClust; output = false
 using ComposableTuringIDModels
 NegativeBinomialMeanClust(10.0, 0.1)
+nothing
+# output
 ```
 "
 function NegativeBinomialMeanClust(μ, α)

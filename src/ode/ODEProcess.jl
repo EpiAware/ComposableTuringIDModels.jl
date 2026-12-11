@@ -45,7 +45,7 @@ its `as_turing_model` samples the parameters, solves the ODE, and returns
     accepted).
 
 # Examples
-```@example ODEProcess
+```jldoctest ODEProcess; output = false
 using ComposableTuringIDModels, OrdinaryDiffEq, Distributions, LogExpFunctions
 sirparams = SIRParams(
     tspan = (0.0, 100.0),
@@ -58,6 +58,8 @@ sir_process = ODEProcess(
     sol2infs = sol -> softplus.(N .* sol[2, :]),
     solver_options = Dict(:saveat => 1.0))
 as_turing_model(sir_process, nothing)()
+nothing
+# output
 ```
 
 ## Fields

@@ -18,11 +18,13 @@ A non-centred hierarchical normal latent process.
     time-varying (stochastic volatility) with no other change.
 
 # Examples
-```@example HierarchicalNormal
+```jldoctest HierarchicalNormal; output = false
 using ComposableTuringIDModels, Distributions
 hn = HierarchicalNormal()
 mdl = as_turing_model(hn, 10)
 rand(mdl)
+nothing
+# output
 ```
 "
 # `mean` is added only when it is non-zero. The test is made where it is used

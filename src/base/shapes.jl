@@ -10,9 +10,11 @@ process. A bare `Distribution` is the one exception to the contract: it ignores
 whichever shape it is asked for and draws a single scalar.
 
 # Examples
-```@example ModelShape
-using ComposableTuringIDModels
+```jldoctest ModelShape; output = false
+using ComposableTuringIDModels: ModelShape
 ModelShape
+nothing
+# output
 ```
 "
 const ModelShape = Union{Int, Dims{2}}
@@ -43,13 +45,15 @@ it is made rather than returning something silently wrong.
 Wrap the model in a `Stratify` (or a `Replicate`) to give it one.
 
 # Examples
-```@example ModelShape_guard
+```jldoctest ModelShape_guard; output = false
 using ComposableTuringIDModels, Distributions
 try
     as_turing_model(RandomWalk(), (3, 10))
 catch e
     e
 end
+nothing
+# output
 ```
 "
 function as_turing_model(m::AbstractPriorModel, n::Dims{2})

@@ -58,10 +58,12 @@ implement `as_turing_model`, which keeps the public surface honest.
 
 # Examples
 
-```@example
+```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
 turing_model = as_turing_model(RandomWalk(), 10)
 rand(turing_model)
+nothing
+# output
 ```
 "
 function as_turing_model(model, args...; kwargs...)
@@ -104,10 +106,12 @@ gives a carrier of the selected entries. A component that subsets its data
 positionally, such as [`Aggregate`](@ref), therefore takes one unchanged.
 
 # Examples
-```@example MissingObservations
+```jldoctest MissingObservations; output = false
 using ComposableTuringIDModels: MissingObservations
 carrier = MissingObservations([1.0, 0.0, 3.0], [true, false, true])
 carrier[2], carrier[[1, 3]].value
+nothing
+# output
 ```
 "
 struct MissingObservations{V <: AbstractVector, M <: AbstractVector{Bool}}

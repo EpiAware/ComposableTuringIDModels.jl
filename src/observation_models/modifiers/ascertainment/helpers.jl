@@ -21,11 +21,13 @@ with the expected observations by default.
     `\"DayofWeek\"`).
 
 # Examples
-```@example ascertainment_dayofweek
+```jldoctest ascertainment_dayofweek; output = false
 using ComposableTuringIDModels
 obs = ascertainment_dayofweek(PoissonError())
 mdl = as_turing_model(obs, missing, fill(10.0, 14))
 rand(mdl)
+nothing
+# output
 ```
 "
 function ascertainment_dayofweek(

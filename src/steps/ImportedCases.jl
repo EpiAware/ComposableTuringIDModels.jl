@@ -80,27 +80,33 @@ Drawing the modifier through its pre-scan seam shows the rate the scan will
 add. A bare `Distribution` gives one constant, here with median
 ``\exp(-1) \approx 0.37`` imports per unit time:
 
-```@example ImportedCases
+```jldoctest ImportedCases; output = false
 using ComposableTuringIDModels, Distributions, Random
 Random.seed!(189)
 as_turing_model(ImportedCases(Normal(-1.0, 0.5)), 5)().rate
+nothing
+# output
 ```
 
 A latent process gives a path, positive at every time despite the walk itself
 being unconstrained:
 
-```@example ImportedCases
+```jldoctest ImportedCases; output = false
 Random.seed!(189)
 as_turing_model(ImportedCases(RandomWalk()), 5)().rate
+nothing
+# output
 ```
 
 Either goes onto a renewal process as a positional modifier, where the rate
 joins the model's parameters under the modifier's position:
 
-```@example ImportedCases
+```jldoctest ImportedCases; output = false
 r = Renewal([0.2, 0.3, 0.5], ImportedCases(Normal(-1.0, 0.5));
     rt = FixedIntercept(0.0), initialisation = Normal())
 keys(rand(as_turing_model(r, 5)))
+nothing
+# output
 ```
 
 ## Fields

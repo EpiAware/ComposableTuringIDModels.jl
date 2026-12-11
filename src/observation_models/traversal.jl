@@ -33,10 +33,12 @@ shorter chain than the model actually has.
   - `model`: an observation model.
 
 # Examples
-```@example wrapped_models
+```jldoctest wrapped_models; output = false
 using ComposableTuringIDModels
 obs = LatentDelay(PoissonError(), [0.5, 0.3, 0.2])
 ComposableTuringIDModels.wrapped_models(obs)
+nothing
+# output
 ```
 "
 function wrapped_models end
@@ -104,11 +106,13 @@ than of the chain as a whole.
     chain is walked).
 
 # Examples
-```@example observation_components
+```jldoctest observation_components; output = false
 using ComposableTuringIDModels, Distributions
 obs = LatentDelay(Ascertainment(PoissonError(), FixedIntercept(log(0.1))),
     [0.5, 0.3, 0.2])
 ComposableTuringIDModels.observation_components(obs)
+nothing
+# output
 ```
 "
 function observation_components(model::AbstractObservationModel)
@@ -164,10 +168,12 @@ its presence mask, and [`Renewal`](@ref) bakes its accumulation step.
     `wrapped_models(model)`, in the same order.
 
 # Examples
-```@example rewrap
+```jldoctest rewrap; output = false
 using ComposableTuringIDModels
 obs = LatentDelay(PoissonError(), [0.5, 0.3, 0.2])
 ComposableTuringIDModels.rewrap(obs, (NegativeBinomialError(),))
+nothing
+# output
 ```
 "
 function rewrap end
@@ -252,13 +258,15 @@ inner = rewrap(obs, (NegativeBinomialError(), Base.tail(wrapped)...))
     observation chain is traversed).
 
 # Examples
-```@example swap
+```jldoctest swap; output = false
 using ComposableTuringIDModels
 obs = LatentDelay(
     Split((cases = PoissonError(), deaths = PoissonError())),
     [0.5, 0.3, 0.2])
 ComposableTuringIDModels.swap(
     x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
+nothing
+# output
 ```
 "
 function swap(f, model::AbstractObservationModel)
