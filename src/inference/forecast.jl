@@ -60,7 +60,7 @@ that generically and errors rather than returning a mis-calibrated forecast.
     draws.
 
 # Examples
-```@example forecast
+```jldoctest forecast; output = false
 using ComposableTuringIDModels, Distributions, Turing, Random
 Random.seed!(1)
 model = IDModel(
@@ -71,6 +71,8 @@ chain = sample(as_turing_model(model, y, length(y)), Prior(), 40;
     progress = false)
 fc = forecast(model, y, chain, 7)
 size(fc)
+nothing
+# output
 ```
 "
 function forecast(

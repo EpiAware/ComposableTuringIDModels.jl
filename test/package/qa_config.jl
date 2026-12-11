@@ -37,6 +37,9 @@ const QA_CONFIG = (
     # (; exported_only_examples = true, require_field_docs = true).
     docstring = (;),
 
+    # README section-structure and wording checks.
+    readme = (; path = joinpath(@__DIR__, "..", "..")),
+
     # Package extensions to ambiguity-check. Each entry:
     #   (; name = :MyPkgSomeTriggerExt,
     #      triggers = ("SomeTrigger",),       # packages to load first

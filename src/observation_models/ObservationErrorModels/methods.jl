@@ -130,11 +130,13 @@ ergonomic (a plain vector just works) while letting a model opt into a richer
   - `Y_t`: the expected-observation series (used to size a `missing` series).
 
 # Examples
-```@example define_y_t
+```jldoctest define_y_t; output = false
 using ComposableTuringIDModels
 # A plain vector passes through; a NamedTuple's `y` field is unpacked.
 define_y_t(PoissonError(), [1, 2, 3], fill(10.0, 3)),
 define_y_t(PoissonError(), (y = [1, 2, 3],), fill(10.0, 3))
+nothing
+# output
 ```
 "
 function define_y_t(::AbstractObservationErrorModel, y_t, Y_t)
@@ -173,10 +175,12 @@ tuple consumed by [`observation_error`](@ref). The default is an empty tuple.
   - `Y_t`: the expected-observation series.
 
 # Examples
-```@example generate_observation_error_priors
+```jldoctest generate_observation_error_priors; output = false
 using ComposableTuringIDModels
 m = generate_observation_error_priors(NegativeBinomialError(), missing, fill(10.0, 5))
 rand(m)
+nothing
+# output
 ```
 "
 @model function generate_observation_error_priors(
@@ -198,9 +202,11 @@ the sampled priors. Each error family implements its own method.
     cluster factor for [`NegativeBinomialError`](@ref)).
 
 # Examples
-```@example observation_error
+```jldoctest observation_error; output = false
 using ComposableTuringIDModels
 observation_error(PoissonError(), 10.0)
+nothing
+# output
 ```
 "
 function observation_error end

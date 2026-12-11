@@ -42,13 +42,15 @@ needs before it is built.
   - `observation_model`: the observation model mapping ``I_t`` to ``y_t``.
 
 # Examples
-```@example IDModel
+```jldoctest IDModel; output = false
 using ComposableTuringIDModels, Distributions
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
 mdl = as_turing_model(model, missing, 20)
 rand(mdl)
+nothing
+# output
 ```
 "
 struct IDModel{I <: AbstractInfectionModel, O <: AbstractObservationModel} <:
@@ -185,7 +187,7 @@ chosen length is `as_turing_model(model, missing, n)`, or the two-argument form
 over a blank series such as `Vector{Missing}(missing, n)`.
 
 # Examples
-```@example IDModel_shape
+```jldoctest IDModel_shape; output = false
 using ComposableTuringIDModels, Distributions
 model = IDModel(
     DirectInfections(;
@@ -197,6 +199,8 @@ model = IDModel(
 Ymiss = Matrix{Union{Missing, Float64}}(missing, 1, 12)
 sim = as_turing_model(model, Ymiss)()
 size(sim.I_t)
+nothing
+# output
 ```
 "
 function as_turing_model(model::IDModel, y_t)
@@ -261,10 +265,12 @@ process from the data alone.
   - `n_obs_strata`: the number of observation streams in the data.
 
 # Examples
-```@example infection_strata
+```jldoctest infection_strata; output = false
 using ComposableTuringIDModels
 ComposableTuringIDModels.infection_strata(
     Split(PoissonError(), [1.0 1.0 1.0]), 1)
+nothing
+# output
 ```
 "
 infection_strata(obs, n_obs_strata::Int) = n_obs_strata

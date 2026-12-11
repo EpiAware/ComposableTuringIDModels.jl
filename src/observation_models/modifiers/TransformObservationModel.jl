@@ -15,11 +15,13 @@ passed to the inner `model`. The default `transform` applies a softplus
   - `Y_t`: the expected-observation series.
 
 # Examples
-```@example TransformObservationModel
+```jldoctest TransformObservationModel; output = false
 using ComposableTuringIDModels
 obs = TransformObservationModel(PoissonError(), x -> x .* 2)
 mdl = as_turing_model(obs, missing, fill(10.0, 5))
 rand(mdl)
+nothing
+# output
 ```
 
 ## Fields

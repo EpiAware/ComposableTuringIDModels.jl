@@ -12,13 +12,36 @@ const LIGHT_TUTORIALS = String["renewal-modifiers.jl"]
 # `.jl` source names, `TUTORIAL_STUBS` is keyed by the rendered `.md` names.
 const HEAVY_TUTORIALS = String[]
 
-const TUTORIALS_SUBDIR = joinpath("getting-started", "tutorials")
+const TUTORIALS_SUBDIR = "tutorials"
+
+const TUTORIALS = [
+    "Renewal model with negative-binomial reporting" => "renewal-negbin.md",
+    "Reporting delays and day-of-week effects" => "delays-dayofweek.md",
+    "Real-time nowcasting: correcting right-truncation" => "realtime-nowcast.md",
+    "An SIR compartmental model" => "sir-ode.md",
+    "Declarative compartmental models with Catalyst" => "catalyst-ode.md",
+    "Multiple observation streams: cases, deaths, and strata" => "split-observations.md",
+    "A Gaussian-process latent process" => "gaussian-process.md",
+    "Time-varying damping in an AR process" => "time-varying-damping.md",
+    "Partial pooling across groups" => "hierarchy-stacked.md",
+    "Coupled patch models" => "patch-models.md",
+    "Renewal modifiers: depletion and importation" => "renewal-modifiers.md",
+]
+
+const HOW_TO_GUIDES = [
+    "Installation" => "installation.md",
+]
+
+const EXPLANATION = [
+    "Overview" => "overview.md",
+    "Composable design" => "design.md",
+]
 
 const TUTORIAL_STUBS = Pair{String, String}[]
 
 ## `ad-comparison.jl` benchmarks every (backend, scenario) pair in-process,
-## serially. This PR's own backend/scenario expansion (4 -> 7 backends,
-## 32 -> 43 scenarios) pushed that past 2h without finishing (#232). Stubbed
+## serially. Expanding the matrix across all seven backends and 43+ scenarios
+## pushed that past 2h without finishing. Stubbed
 ## here as an interim measure pending an artefact-based redesign that reads
 ## pre-computed per-backend CI benchmark output instead of running it live
 ## during the docs build -- tracked upstream in EpiAwarePackageTools.jl.
@@ -46,6 +69,7 @@ const ORG_BRANDING = true
 const LINKCHECK_IGNORE = Regex[
     r"blob/main/CITATION\.cff$",
     r"dev/tutorials$",
+    r"dev/explanation/(overview|design)$",
 ]
 
 const _REPO_URL = "https://github.com/EpiAware/ComposableTuringIDModels.jl"
@@ -66,7 +90,7 @@ const INDEX_REWRITES = Pair{String, String}[
 ]
 
 # Run the README's ```julia fences on the home page so every block shows its
-# printed output (#218). The managed build converts EVERY fence into an
+# printed output. The managed build converts EVERY fence into an
 # executed `@example readme` block and has no per-fence opt-out, so every fence
 # in `README.md` has to be runnable. It is: the README carries no installation
 # snippet, which is the one thing that must not run during a docs build (it

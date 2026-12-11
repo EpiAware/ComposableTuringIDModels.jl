@@ -18,9 +18,11 @@ length-`n` broadcasted series. Each rule implements its own method.
   - `period`: the broadcast period.
 
 # Examples
-```@example broadcast_n
+```jldoctest broadcast_n; output = false
 using ComposableTuringIDModels
 broadcast_n(RepeatEach(), 10, 7), broadcast_n(RepeatBlock(), 10, 7)
+nothing
+# output
 ```
 "
 function broadcast_n end
@@ -37,9 +39,11 @@ Expand an inner latent series to length `n` under an
   - `period`: the broadcast period.
 
 # Examples
-```@example broadcast_rule
+```jldoctest broadcast_rule; output = false
 using ComposableTuringIDModels
 broadcast_rule(RepeatEach(), [1, 2], 5, 2)
+nothing
+# output
 ```
 "
 function broadcast_rule end
@@ -56,10 +60,12 @@ The inner model is generated over the length the rule requires
   - `n`: the length of the broadcasted series to generate.
 
 # Examples
-```@example BroadcastLatentModel
+```jldoctest BroadcastLatentModel; output = false
 using ComposableTuringIDModels
 each = BroadcastLatentModel(RandomWalk(), 7, RepeatEach())
 rand(as_turing_model(each, 10))
+nothing
+# output
 ```
 
 The `model` slot is a length-`n` PATH slot: a bare `Distribution` there is

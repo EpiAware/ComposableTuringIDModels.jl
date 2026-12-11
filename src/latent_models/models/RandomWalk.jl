@@ -21,11 +21,13 @@ a bare `Distribution` is auto-wrapped in an [`Intercept`](@ref), giving a
 [`IID`](@ref) for `n` independent increments.
 
 # Examples
-```@example RandomWalk
+```jldoctest RandomWalk; output = false
 using ComposableTuringIDModels, Distributions
 rw = RandomWalk()
 mdl = as_turing_model(rw, 10)
 rand(mdl)
+nothing
+# output
 ```
 "
 struct RandomWalk{D <: PriorLike, E <: PriorLike} <: AbstractLatentModel

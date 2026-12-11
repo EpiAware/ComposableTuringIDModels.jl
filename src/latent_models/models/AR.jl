@@ -46,11 +46,13 @@ chain (`group(chain, :ρ)`). Higher-order (`p > 1`) coefficients are constant;
 time-varying higher-order AR is not yet supported.
 
 # Examples
-```@example AR
+```jldoctest AR; output = false
 using ComposableTuringIDModels, Distributions
 ar = AR()
 mdl = as_turing_model(ar, 10)
 rand(mdl)
+nothing
+# output
 ```
 "
 struct AR{

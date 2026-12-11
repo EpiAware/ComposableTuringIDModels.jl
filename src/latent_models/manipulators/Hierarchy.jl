@@ -49,12 +49,14 @@ cross-group relationship through the prior interface.
     (independent) group deviations.
 
 # Examples
-```@example Hierarchy
+```jldoctest Hierarchy; output = false
 using ComposableTuringIDModels, Distributions
 # Partially pool a per-group level across 3 groups with classic (exchangeable)
 # pooling; n_groups is supplied at build time.
 h = Hierarchy(; across = IID(Normal(0.0, 1.0)))
 length(as_turing_model(h, 3)())
+nothing
+# output
 ```
 "
 struct Hierarchy{M <: PriorLike, A <: PriorLike} <: AbstractLatentModel

@@ -41,16 +41,20 @@ Printing an `IDProblem` shows the component tree and a summary of the data.
     `NamedTuple` of streams.
 
 # Examples
-```@example IDProblem
+```jldoctest IDProblem; output = false
 using ComposableTuringIDModels, Distributions
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
 problem = IDProblem(model, Vector{Missing}(missing, 20))
+nothing
+# output
 ```
 
-```@example IDProblem
+```jldoctest IDProblem; output = false
 rand(as_turing_model(problem))
+nothing
+# output
 ```
 
 ## Fields
