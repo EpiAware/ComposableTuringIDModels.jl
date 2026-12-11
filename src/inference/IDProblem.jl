@@ -9,10 +9,15 @@ and how many streams it has. Holding the two together means
 [`as_turing_model(problem)`](@ref as_turing_model) and
 [`data_requirements(problem)`](@ref data_requirements) need no length restated.
 
-The shape of the infection process is read from the observation model and the
-data at build time (see [`infection_strata`](@ref)). A plain vector gives a
-single series. A `strata x time` matrix or a `NamedTuple` of streams gives a
-stratified process.
+The shape of the infection process is fixed at build time rather than stored on
+the problem. The observation model states what it can of its own stratum count
+(see [`infection_strata`](@ref)), and the data is read only where the model
+leaves that count open. A plain vector gives a single series, while a
+`strata x time` matrix or a `NamedTuple` of streams gives a stratified process.
+Data whose array dimensions mean something else does not stratify anything. A
+[`ReportTriangle`](@ref)'s rows are reference days, and a
+[`BinomialError`](@ref)'s `N` field is a trials covariate rather than a second
+stream.
 
 Construction refuses streams that disagree with each other. It cannot see a
 length disagreement on a single series, because the observation count is read
@@ -90,6 +95,9 @@ end
 # report reads the same either way.
 observation_lead_in(problem::IDProblem) = observation_lead_in(problem.model)
 _observation_chain(problem::IDProblem) = _observation_chain(problem.model)
+observation_streams(problem::IDProblem, y_t) = observation_streams(
+    problem.model, y_t
+)
 
 # There is deliberately no `data_fits(::IDProblem)`.
 # The count would be read from the same data it was checked against, so for a
