@@ -26,7 +26,8 @@ This is reached with `overdispersion = 0` past a few million infections.
 `dist` is the family those moments are matched onto.
 The default `LogNormal` keeps infections positive by construction, so no truncation is needed and no proposal can drive a downstream log-normal observation model to a negative mean.
 `Normal` gives the linear form, at the cost of an unbounded support the renewal recursion can carry below zero.
-Any family `ReparameterisedDistributions` registers for `(:mean, :sd)` works.
+Any family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
+Non-centred gradient sampling on `Renewal` also requires a parameter-differentiable `quantile` (`LogNormal` and `Normal` work; families such as `Gamma` do not until `EpiAwareADTools` supports `quantile_ad_safe`).
 
 The same specification drives both parameterisations.
 

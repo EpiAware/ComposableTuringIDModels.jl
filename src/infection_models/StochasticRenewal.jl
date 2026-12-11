@@ -142,7 +142,19 @@ function _commit_step(state, drawn, n_lags::Int)
     return CR.State(state, next)
 end
 
-@model function as_turing_model(infection::StochasticRenewal, n::Int)
+# Widen an expectation buffer on type mismatch so fixed initial steps do not fail
+# when later steps promote to AD types; compiles away when `v isa T`.
+function _set_expectation(xs::Vector{T}, i::Int, v) where {T}
+    out = v isa T ? xs : promote_type(T, typeof(v)).(xs)
+    out[i] = v
+    return out
+end
+
+# Shared recurrence loop parameterised on `Val{Record}` so unwrapped models
+# compile out `exp_I_t` allocation while preserving identical varnames.
+@model function _stochastic_renewal(
+        infection::StochasticRenewal, n::Int, ::Val{Record}
+    ) where {Record}
     setup ~ to_submodel(_renewal_setup(infection, n), false)
     ξ ~ to_submodel(_noise_overdispersion(infection.noise, n), false)
 
@@ -151,44 +163,40 @@ end
     )
     state = renewal(; history = setup.I_seed, stop = 0, record = CR.Resume()).state
     n_lags = _n_lags(setup.gen_int)
-    T = typeof(first(setup.I_seed) * first(setup.Rt))
-    I_t = Vector{T}(undef, n)
-    for t in 1:n
+    step1 = CR.advance!(renewal, state, setup.Rt; stop = 1)
+    ι1 = only(step1.y)
+    I_t = Vector{typeof(ι1)}(undef, n)
+    I_t[1] ~ _noise_dist(infection.noise, ι1, at(ξ, 1))
+    if Record
+        exp_I_t = Vector{promote_type(typeof(ι1), eltype(I_t))}(undef, n)
+        exp_I_t[1] = ι1
+    end
+    if n > 1
+        state = _commit_step(step1.state, I_t[1], n_lags)
+    end
+    for t in 2:n
         step_out = CR.advance!(renewal, state, setup.Rt; stop = t)
         ι = only(step_out.y)
+        if Record
+            exp_I_t = _set_expectation(exp_I_t, t, ι)
+        end
         I_t[t] ~ _noise_dist(infection.noise, ι, at(ξ, t))
         if t < n
             state = _commit_step(step_out.state, I_t[t], n_lags)
         end
+    end
+    if Record
+        return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t)
     end
     return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed)
 end
 
-# The loop is written twice rather than always building the expectation and
-# discarding it, so a model nobody has wrapped in a `RecordExpectedInfections`
-# allocates nothing for a quantity it never reports.
-@model function with_expected_infections(infection::StochasticRenewal, n::Int)
-    setup ~ to_submodel(_renewal_setup(infection, n), false)
-    ξ ~ to_submodel(_noise_overdispersion(infection.noise, n), false)
+@model function as_turing_model(infection::StochasticRenewal, n::Int)
+    return out ~ to_submodel(_stochastic_renewal(infection, n, Val(false)), false)
+end
 
-    renewal = renewal_recurrence(
-        setup.gen_int, setup.coupling, setup.modifiers
-    )
-    state = renewal(; history = setup.I_seed, stop = 0, record = CR.Resume()).state
-    n_lags = _n_lags(setup.gen_int)
-    T = typeof(first(setup.I_seed) * first(setup.Rt))
-    I_t = Vector{T}(undef, n)
-    exp_I_t = Vector{T}(undef, n)
-    for t in 1:n
-        step_out = CR.advance!(renewal, state, setup.Rt; stop = t)
-        ι = only(step_out.y)
-        exp_I_t[t] = ι
-        I_t[t] ~ _noise_dist(infection.noise, ι, at(ξ, t))
-        if t < n
-            state = _commit_step(step_out.state, I_t[t], n_lags)
-        end
-    end
-    return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t)
+@model function with_expected_infections(infection::StochasticRenewal, n::Int)
+    return out ~ to_submodel(_stochastic_renewal(infection, n, Val(true)), false)
 end
 
 # The loop draws once per step, so a strata axis it cannot fill is refused

@@ -200,7 +200,7 @@ Where the incidence stops being an expectation is set by the `is_noise` trait on
 The recorded value is the one entering the first modifier that draws, so under `(SusceptibleDepletion, InfectionNoise)` it is after depletion and before the draw.
 A model whose chain draws nothing commits its own expectation, so wrapping a [`DirectInfections`](@ref) or a plain [`Renewal`](@ref) records `I_t` itself.
 
-Only the wrapper builds the series, by scanning a step that keeps the expectation in its state.
+Only the wrapper records the series, via `ComposableRecurrences.Trace()` on `Renewal` or step tracking on `StochasticRenewal`.
 An unwrapped model computes no expectation at all.
 
 ## The seeding window
