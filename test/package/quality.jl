@@ -39,8 +39,8 @@ end
     using EpiAwarePackageTools
     include(joinpath(@__DIR__, "qa_config.jl"))
     # `readme` is a newer `QA_CONFIG` field; an adopter predating it has none.
-    # Default to the repo-root README with standard sections (#163) rather
-    # than erroring; warn so a typoed key doesn't silently revert (#188).
+    # Default to the repo-root README with standard sections rather
+    # than erroring; warn so a typoed key doesn't silently revert.
     cfg = if hasproperty(QA_CONFIG, :readme)
         QA_CONFIG.readme
     else
@@ -49,10 +49,41 @@ end
             "to configure (or confirm) this."
         (; path = joinpath(@__DIR__, "..", ".."))
     end
+    # The per-check wording flags are not `test_readme_sections` keywords.
+    flags = (:path, :placeholders, :prose, :bullets)
     test_readme_sections(
         cfg.path;
-        (k => v for (k, v) in pairs(cfg) if k !== :path)...
+        (k => v for (k, v) in pairs(cfg) if k ∉ flags)...
     )
+end
+
+@testitem "Quality: README wording" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # On by default. A package switches one check off deliberately with
+    # `placeholders = false`, `prose = false` or `bullets = false` in the
+    # `readme` field of `qa_config.jl`.
+    cfg = if hasproperty(QA_CONFIG, :readme)
+        QA_CONFIG.readme
+    else
+        (; path = joinpath(@__DIR__, "..", ".."))
+    end
+    get(cfg, :placeholders, true) && test_readme_placeholders(cfg.path)
+    get(cfg, :prose, true) && test_readme_prose(cfg.path)
+    get(cfg, :bullets, true) && test_readme_bullets(cfg.path)
+end
+
+@testitem "Quality: docs pages in sync" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # On by default; an older `qa_config.jl` without the field gets the
+    # check. A package-owned `docs/pages.jl` (no managed header) is skipped.
+    in_sync = if hasproperty(QA_CONFIG, :docs_pages_in_sync)
+        QA_CONFIG.docs_pages_in_sync
+    else
+        true
+    end
+    in_sync && test_docs_pages_in_sync(joinpath(@__DIR__, "..", ".."))
 end
 
 @testitem "Quality: doctest" tags = [:quality] begin
@@ -64,18 +95,14 @@ end
 @testitem "Quality: formatting" tags = [:quality] begin
     using EpiAwarePackageTools
     include(joinpath(@__DIR__, "qa_config.jl"))
-    # `formatter_env` is a newer `QA_CONFIG` field; an adopter predating it
-    # has none. Fall back to the in-process check, which floats with the
-    # shared test environment's resolved Runic, rather than erroring; warn
-    # so a typoed key doesn't silently revert (#188, #321).
+    # Always run through the isolated `test/formatter` environment, so its
+    # managed Runic pin is the only pin and the shared test environment's
+    # Runic bound does not matter. `QA_CONFIG.formatter_env`
+    # overrides the path when set.
     env = if hasproperty(QA_CONFIG, :formatter_env)
         QA_CONFIG.formatter_env
     else
-        @warn "QA_CONFIG has no `formatter_env` field; checking formatting " *
-            "in-process against the shared test environment, whose " *
-            "Runic version floats with the CI Julia in use. Add one to " *
-            "qa_config.jl to pin it via the isolated formatter env."
-        nothing
+        joinpath(@__DIR__, "..", "formatter")
     end
     test_formatting(QA_CONFIG.mod; env = env)
 end

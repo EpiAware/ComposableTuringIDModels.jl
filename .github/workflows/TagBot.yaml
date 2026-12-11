@@ -13,7 +13,8 @@ on:
 jobs:
   TagBot:
     if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
-    uses: EpiAware/.github/.github/workflows/tagbot.yml@2c7ce73459772f11dad46ac7f456e35f0d296faf
+    uses: EpiAware/.github/.github/workflows/tagbot.yml@24b63398788bbfbdd86147ba52817798f1c60d81
     with:
       lookback: ${{ github.event.inputs.lookback || '3' }}
-    secrets: inherit  # pragma: allowlist secret
+    secrets:
+      DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}

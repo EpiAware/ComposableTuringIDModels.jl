@@ -54,7 +54,7 @@ an [`ODEProcess`](@ref).
   - `initial_prop_infected`: prior for the initial infected proportion.
 
 # Examples
-```@example SIRParams
+```jldoctest SIRParams; output = false
 using ComposableTuringIDModels, OrdinaryDiffEq, Distributions
 sirparams = SIRParams(
     tspan = (0.0, 30.0),
@@ -62,6 +62,8 @@ sirparams = SIRParams(
     recovery_rate = LogNormal(log(0.1), 0.05),
     initial_prop_infected = Beta(1, 99))
 rand(as_turing_model(sirparams, 0))
+nothing
+# output
 ```
 
 ## Fields

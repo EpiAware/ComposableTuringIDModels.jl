@@ -55,9 +55,11 @@ damp ~ as_turing_submodel(model.damp, p; prefix = true)
 It returns a Turing submodel; the underlying prior submodel returns a length-`n`
 value:
 
-```@example as_turing_submodel
+```jldoctest as_turing_submodel; output = false
 using ComposableTuringIDModels, Distributions
 length(as_turing_model(Normal(), 4)())
+nothing
+# output
 ```
 "
 function as_turing_submodel(m, args...; prefix::Bool = false)
@@ -100,9 +102,11 @@ their innovation/across slots. **Per-step PARAMETER slots** (`damp`, `θ`,
 use this; use [`IID`](@ref) for `n` independent draws instead.
 
 # Examples
-```@example path_prior
+```jldoctest path_prior; output = false
 using ComposableTuringIDModels, Distributions
 ComposableTuringIDModels.path_prior(Normal()) isa Intercept
+nothing
+# output
 ```
 "
 path_prior(p::Distribution) = Intercept(p)
@@ -148,9 +152,11 @@ For `n` **independent** draws (a white-noise process) use the explicit
     whatever shape is asked for).
 
 # Examples
-```@example as_turing_model_distribution
+```jldoctest as_turing_model_distribution; output = false
 using ComposableTuringIDModels, Distributions
 as_turing_model(Normal(), 3)()   # a single scalar draw
+nothing
+# output
 ```
 "
 @model function as_turing_model(prior::Distribution, n::ModelShape)
@@ -172,9 +178,11 @@ way a prior slot asks for `n` independent draws with per-element priors (e.g. an
   - `n`: the required length (must equal `length(prior)`).
 
 # Examples
-```@example as_turing_model_vector
+```jldoctest as_turing_model_vector; output = false
 using ComposableTuringIDModels, Distributions
 as_turing_model([Normal(0, 1), Normal(5, 0.1)], 2)()
+nothing
+# output
 ```
 "
 @model function as_turing_model(prior::AbstractVector{<:Distribution}, n::Int)
@@ -209,9 +217,11 @@ per-step parameter optionally time-varying: draw the slot through
 damping in an AR process](@ref tutorial-tvdamp) for the worked example.
 
 # Examples
-```@example at
+```jldoctest at; output = false
 using ComposableTuringIDModels
 (ComposableTuringIDModels.at(0.5, 3), ComposableTuringIDModels.at([0.1, 0.2, 0.3], 2))
+nothing
+# output
 ```
 "
 at(p::Number, t) = p
@@ -233,10 +243,12 @@ separate order argument; a component author defining a similar per-lag slot
 uses it the same way.
 
 # Examples
-```@example prior_order
+```jldoctest prior_order; output = false
 using ComposableTuringIDModels, Distributions
 (ComposableTuringIDModels.prior_order(Normal()),
     ComposableTuringIDModels.prior_order([Normal(), Normal()]))
+nothing
+# output
 ```
 "
 prior_order(p::AbstractVector{<:Distribution}) = length(p)
@@ -267,9 +279,11 @@ broadcasts to `k` and imposes no constraint, so it always passes.
   - `what`: a short description of the slot, used in the assertion message.
 
 # Examples
-```@example assert_prior_length
+```jldoctest assert_prior_length; output = false
 using ComposableTuringIDModels, Distributions
 ComposableTuringIDModels.assert_prior_length([Normal(), Normal()], 2, :damp)
+nothing
+# output
 ```
 "
 function assert_prior_length(p::AbstractVector{<:Distribution}, k, what)

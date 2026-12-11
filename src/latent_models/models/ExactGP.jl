@@ -72,22 +72,26 @@ hyperparameters become `gp.ℓ` and `gp.σ`. [Composable design](@ref) covers
 why names are generic and prefixes local.
 
 # Examples
-```@example ExactGP
+```jldoctest ExactGP; output = false
 using ComposableTuringIDModels, Distributions
 gp = ExactGP()
 mdl = as_turing_model(gp, 30)
 rand(mdl)
+nothing
+# output
 ```
 
 A rougher prior with a Matérn-3/2 kernel:
-```@example ExactGP
+```jldoctest ExactGP; output = false
 gp_matern = ExactGP(kernel = Matern32Kernel())
 length(as_turing_model(gp_matern, 30)())
+nothing
+# output
 ```
 
 Composed with an error model that owns a `σ` of its own, prefixed so the two
 scales stay apart:
-```@example ExactGP
+```jldoctest ExactGP; output = false
 using DynamicPPL: VarInfo
 composed = IDModel(
     Renewal(;
@@ -98,6 +102,8 @@ composed = IDModel(
     NormalError()
 )
 keys(VarInfo(as_turing_model(composed, fill(10.0, 20), 20)))
+nothing
+# output
 ```
 "
 struct ExactGP{

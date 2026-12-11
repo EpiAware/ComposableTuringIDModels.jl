@@ -58,10 +58,12 @@ implement `as_turing_model`, which keeps the public surface honest.
 
 # Examples
 
-```@example
+```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
 turing_model = as_turing_model(RandomWalk(), 10)
 rand(turing_model)
+nothing
+# output
 ```
 "
 function as_turing_model(model, args...; kwargs...)
@@ -89,7 +91,7 @@ a presence mask, so it carries no `Missing` in its type.
 
 `value[i]` is the observed entry at `i` when `present[i]` is `true`, and an
 unused placeholder otherwise. Defined here (rather than in `compose.jl`, where
-[`concrete_observations`](@ref) builds one) so that it loads before the
+`concrete_observations` builds one) so that it loads before the
 observation-error models that score one directly, further down the include
 order.
 
@@ -104,10 +106,12 @@ gives a carrier of the selected entries. A component that subsets its data
 positionally, such as [`Aggregate`](@ref), therefore takes one unchanged.
 
 # Examples
-```@example MissingObservations
+```jldoctest MissingObservations; output = false
 using ComposableTuringIDModels: MissingObservations
 carrier = MissingObservations([1.0, 0.0, 3.0], [true, false, true])
 carrier[2], carrier[[1, 3]].value
+nothing
+# output
 ```
 "
 struct MissingObservations{V <: AbstractVector, M <: AbstractVector{Bool}}

@@ -51,11 +51,13 @@ coupling.
   - `window`: the recent incidence, oldest to newest.
 
 # Examples
-```@example renewal_pressure
+```jldoctest renewal_pressure; output = false
 using ComposableTuringIDModels, LinearAlgebra
 window = [10.0 20.0; 5.0 8.0]        # 2 strata, 2 lags
 g = [0.4, 0.6]
 renewal_pressure(I, g, window)       # uncoupled
+nothing
+# output
 ```
 "
 function renewal_pressure end
@@ -94,11 +96,11 @@ function renewal_pressure(
     last_lag = size(window, 2)
     return sum(
         vec(
-                sum(
-                    view(K, :, :, i) .*
+            sum(
+                view(K, :, :, i) .*
                     reshape(view(window, :, last_lag - i + 1), 1, :); dims = 2
-                )
-            ) for i in axes(K, 3)
+            )
+        ) for i in axes(K, 3)
     )
 end
 
@@ -124,10 +126,12 @@ cannot drift. It reads the coupling operator off the step and defers to
   - `Rt`: the reproduction number, a scalar or one value per stratum.
 
 # Examples
-```@example renewal_foi
+```jldoctest renewal_foi; output = false
 using ComposableTuringIDModels
 step = ComposableTuringIDModels.ConstantRenewalStep(reverse([0.2, 0.3, 0.5]))
 ComposableTuringIDModels.renewal_foi(step, [10.0, 20.0, 30.0], 1.5)
+nothing
+# output
 ```
 "
 function renewal_foi(step::AbstractConstantRenewalStep, window, Rt)
@@ -178,8 +182,10 @@ _series(v::AbstractVector{<:AbstractVector}) = reduce(hcat, v)
 
 # Drop the oldest entry and commit the new incidence.
 _advance(window::AbstractVector, new) = vcat(window[2:end], new)
+# `cat` rather than `hcat`: ReverseDiff's `hcat` method for a tracked vector is
+# ambiguous with SparseArrays' once both are loaded.
 function _advance(window::AbstractMatrix, new)
-    return hcat(collect(view(window, :, 2:size(window, 2))), new)
+    return cat(collect(view(window, :, 2:size(window, 2))), new; dims = 2)
 end
 
 # The number of lags a generation interval covers.
@@ -216,10 +222,12 @@ A new renewal step implements this if it seeds its window differently, and
   - `len_gen_int`: the number of lags the generation interval covers.
 
 # Examples
-```@example renewal_init_window
+```jldoctest renewal_init_window; output = false
 using ComposableTuringIDModels
 step = ComposableTuringIDModels.ConstantRenewalStep(reverse([0.2, 0.3, 0.5]))
 ComposableTuringIDModels.renewal_init_window(step, 10.0, 0.1, 3)
+nothing
+# output
 ```
 "
 function renewal_init_window(::ConstantRenewalStep, I₀::Real, r, len_gen_int)
@@ -258,10 +266,12 @@ so a step's substates are assembled in one place.
     newest.
 
 # Examples
-```@example renewal_init_state
+```jldoctest renewal_init_state; output = false
 using ComposableTuringIDModels
 step = ComposableTuringIDModels.ConstantRenewalStep(reverse([0.2, 0.3, 0.5]))
 ComposableTuringIDModels.renewal_init_state(step, 10.0, 0.1, 3)
+nothing
+# output
 ```
 "
 function renewal_init_state(step::ConstantRenewalStep, I₀, r, len_gen_int)

@@ -42,17 +42,21 @@ on. See [`Renewal`](@ref) for coupled strata.
     `Distribution` or prior model, sampled through [`as_turing_submodel`](@ref)).
 
 # Examples
-```@example ExpGrowthRate
+```jldoctest ExpGrowthRate; output = false
 using ComposableTuringIDModels, Distributions
 egr = ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal())
 rand(as_turing_model(egr, 10))
+nothing
+# output
 ```
 
 Stratified, each stratum an independent growth-rate path:
 
-```@example ExpGrowthRate
+```jldoctest ExpGrowthRate; output = false
 strat = ExpGrowthRate(; rt = Replicate(RandomWalk()), initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
+nothing
+# output
 ```
 "
 struct ExpGrowthRate{L <: PriorLike, F <: Function, S <: PriorLike} <:

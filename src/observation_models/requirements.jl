@@ -52,19 +52,23 @@ usual.
   - `model`: an observation model, an [`IDModel`](@ref) or an [`IDProblem`](@ref).
 
 # Examples
-```@example observation_lead_in
+```jldoctest observation_lead_in; output = false
 using ComposableTuringIDModels, Distributions
 obs = LatentDelay(LatentDelay(PoissonError(), fill(1 / 15, 15)), fill(1 / 30, 30))
 observation_lead_in(obs)
+nothing
+# output
 ```
 
 Streams with different delays report one lead-in each:
 
-```@example observation_lead_in
+```jldoctest observation_lead_in; output = false
 streams = Split((
     cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
     deaths = LatentDelay(PoissonError(), fill(1 / 20, 20))))
 observation_lead_in(streams)
+nothing
+# output
 ```
 "
 function observation_lead_in end
@@ -207,8 +211,10 @@ What a single observation stream requires of the data supplied for it.
   - `fields`: the fields the scoring model reads when it needs more than the
     counts, e.g. `(:y, :N)` for [`BinomialError`](@ref); empty when a plain
     series is enough.
-  - `n_supplied`: how much data was actually supplied, or `nothing` when the
-    requirements were asked for without data.
+  - `n_supplied`: the length of the supplied series, or `nothing` when the
+    requirements were asked for without data. It counts positions in the
+    series, so one that is wholly `missing` reports its length rather than
+    `nothing`.
 "
 struct StreamRequirement
     "The stream's name, or `:y_t` for a single series."
@@ -227,7 +233,7 @@ struct StreamRequirement
     alignment::Symbol
     "The fields the scoring model reads, when it needs more than the counts."
     fields::Tuple{Vararg{Symbol}}
-    "How much data was supplied, or `nothing` if none was."
+    "The length of the supplied series, or `nothing` when asked for without data."
     n_supplied::Union{Int, Nothing}
 end
 
@@ -308,10 +314,12 @@ which stream is wrong and by how much.
   - `n`: the number of observations.
 
 # Examples
-```@example data_fits
+```jldoctest data_fits; output = false
 using ComposableTuringIDModels
 obs = LatentDelay(PoissonError(), fill(1 / 10, 10))
 data_fits(obs, fill(10, 30), 30), data_fits(obs, fill(10, 40), 30)
+nothing
+# output
 ```
 "
 data_fits(r::DataRequirements) = all(_stream_fits, r.streams)
@@ -355,10 +363,11 @@ that builds its own prompts from them.
   - `y_t`: (optional) the data, to report what was supplied alongside what is
     required.
   - `n`: the number of observations (an `Int`, or the `(n_strata, n_time)` shape
-    of a stratified model). An [`IDProblem`](@ref) reads it from `tspan`.
+    of a stratified model). An [`IDProblem`](@ref) already holds its data, so
+    `data_requirements(problem)` needs neither.
 
 # Examples
-```@example data_requirements
+```jldoctest data_requirements; output = false
 using ComposableTuringIDModels, Distributions
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
@@ -366,6 +375,8 @@ model = IDModel(
         cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
         deaths = LatentDelay(NegativeBinomialError(), fill(1 / 20, 20)))))
 data_requirements(model, 100)
+nothing
+# output
 ```
 "
 function data_requirements(model, n::ModelShape)
@@ -386,9 +397,9 @@ function _requirements(model, y_t, n::Int, strata::Int = 1)
     else
         [
             _stream_requirement(
-                    k, streams[k], _stream(lead_in, k), deepest,
-                    _stream(y_t, k), n, strata
-                ) for k in keys(streams)
+                k, streams[k], _stream(lead_in, k), deepest,
+                _stream(y_t, k), n, strata
+            ) for k in keys(streams)
         ]
     end
     return DataRequirements(n, n + deepest, entries)
@@ -588,9 +599,8 @@ end
 # is scored at the end.
 # The one exception is a shortfall of exactly the chain's lead-in.
 #
-# This walks the chain rather than building a `DataRequirements`.
-# An `IDProblem`'s model body reassembles its `IDModel` on every evaluation, so
-# the check runs per evaluation and must not allocate.
+# This walks the chain rather than building a `DataRequirements`, since the
+# report would be built only to be discarded.
 function _check_observation_count(model, y_t, n::ModelShape)
     chain = _observation_chain(model)
     lead_in = observation_lead_in(chain)

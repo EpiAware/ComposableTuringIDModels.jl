@@ -26,9 +26,11 @@ through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
   - `n`: the prior length used for the construction check (default `10`).
 
 # Examples
-```@example
+```jldoctest; output = false
 using ComposableTuringIDModels
 implements_prior_interface(RandomWalk())
+nothing
+# output
 ```
 "
 function implements_prior_interface(model; n::Int = 10)
@@ -55,10 +57,12 @@ passes only a series length `n` (no external latent path).
     Pass the matching value for a component that needs a strata axis.
 
 # Examples
-```@example
+```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
 implements_infection_interface(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()))
+nothing
+# output
 ```
 "
 function implements_infection_interface(model; n = 10)
@@ -82,9 +86,11 @@ is an observation model and `as_turing_model(model, y_t, Y_t)` returns a
   - `Y_t`: the expected-observation series (default `fill(10.0, 10)`).
 
 # Examples
-```@example
+```jldoctest; output = false
 using ComposableTuringIDModels
 implements_observation_interface(PoissonError())
+nothing
+# output
 ```
 "
 function implements_observation_interface(model; y_t = missing, Y_t = fill(10.0, 10))

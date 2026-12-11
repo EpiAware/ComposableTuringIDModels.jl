@@ -31,10 +31,12 @@ a non-monotonic correction — without changing `RightTruncate`.
     `[0, 1]`; need not be monotonic).
 
 # Examples
-```@example ReportingCDF
+```jldoctest ReportingCDF; output = false
 using ComposableTuringIDModels, Distributions
 c = ReportingCDF(truncated(Normal(5.0, 2.0), 0.0, Inf))
 as_turing_model(c, 10)()
+nothing
+# output
 ```
 
 ## Fields
@@ -123,11 +125,13 @@ submodel slot generalising to it.
   - `Y_t`: the expected *eventual*-total series.
 
 # Examples
-```@example RightTruncate
+```jldoctest RightTruncate; output = false
 using ComposableTuringIDModels, Distributions
 obs = RightTruncate(NegativeBinomialError(), truncated(Normal(5.0, 2.0), 0.0, Inf))
 mdl = as_turing_model(obs, missing, fill(100.0, 30))
 rand(mdl)
+nothing
+# output
 ```
 
 ## Fields

@@ -107,10 +107,10 @@ end
         L = reduce(
             hcat,
             begin
-                    e = zeros(n)
-                    e[j] = 1.0
-                    fix(mdl, (ℓ = ℓ, σ = σ, z = e))()
-                end for j in 1:n
+                e = zeros(n)
+                e[j] = 1.0
+                fix(mdl, (ℓ = ℓ, σ = σ, z = e))()
+            end for j in 1:n
         )
         inflation = maximum(diag(L * L')) / σ^2 - 1
         @test 0 <= inflation < 10 * jitter
@@ -221,10 +221,10 @@ end
         A = reduce(
             hcat,
             begin
-                    e = zeros(k)
-                    e[j] = 1.0
-                    fix(mdl, (ℓ = ℓ, σ = σ, weight => e))()
-                end for j in 1:k
+                e = zeros(k)
+                e[j] = 1.0
+                fix(mdl, (ℓ = ℓ, σ = σ, weight => e))()
+            end for j in 1:k
         )
         return A * A'
     end
@@ -436,7 +436,7 @@ end
         posterior, NUTS(0.9), ndraws;
         initial_params = InitFromPrior(), progress = false
     )
-    gen = vec(generated_observables(posterior, y_obs, chain).generated)
+    gen = vec(returned(posterior, chain))
     @test length(gen) == ndraws
     @test all(g -> length(g.Z_t) == n && all(isfinite, g.Z_t), gen)
     # A degenerate fit (σ initialised far out in the prior tail, step size
@@ -494,10 +494,10 @@ end
         L = reduce(
             hcat,
             begin
-                    e = zeros(n)
-                    e[j] = 1.0
-                    fix(mdl, (ℓ = ℓ, σ = σ, z = e))()
-                end for j in 1:n
+                e = zeros(n)
+                e[j] = 1.0
+                fix(mdl, (ℓ = ℓ, σ = σ, z = e))()
+            end for j in 1:n
         )
         # `ExactGP` adds a relative nugget to the diagonal, so it reproduces the
         # Gram matrix only up to that; everything else must be exact.
@@ -611,7 +611,7 @@ end
         posterior, NUTS(0.9), ndraws;
         initial_params = InitFromPrior(), progress = false
     )
-    gen = vec(generated_observables(posterior, y_obs, chain).generated)
+    gen = vec(returned(posterior, chain))
     @test length(gen) == ndraws
     @test all(g -> length(g.Z_t) == n && all(isfinite, g.Z_t), gen)
     Z_mean = vec(mean(reduce(hcat, (g.Z_t for g in gen)); dims = 2))

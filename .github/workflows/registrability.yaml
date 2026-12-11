@@ -28,5 +28,4 @@ concurrency:
 
 jobs:
   registrability:
-    uses: EpiAware/.github/.github/workflows/registrability.yml@0c1b4ec28e30933f3ea50513d0aca40592cf512f
-    secrets: inherit  # pragma: allowlist secret
+    uses: EpiAware/.github/.github/workflows/registrability.yml@24c8d984a679b1d46c1c04afc9ea5cdecaa1730d
