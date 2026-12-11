@@ -80,11 +80,13 @@ then subtracts from the incidence.
 The rate's prior joins the renewal's parameters under the modifier's position,
 here `modifier_1.import_rates`:
 
-```@example ImportedCases
+```jldoctest ImportedCases; output = false
 using ComposableTuringIDModels, Distributions
 r = Renewal([0.2, 0.3, 0.5], ImportedCases(Normal(-1.0, 0.5));
     rt = FixedIntercept(0.0), initialisation = Normal())
 keys(rand(as_turing_model(r, 5)))
+nothing
+# output
 ```
 
 ## Fields

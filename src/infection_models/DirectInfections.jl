@@ -38,19 +38,23 @@ mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
     `Distribution` or prior model, sampled through [`as_turing_submodel`](@ref)).
 
 # Examples
-```@example DirectInfections
+```jldoctest DirectInfections; output = false
 using ComposableTuringIDModels, Distributions
 inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
 mdl = as_turing_model(inf, 10)
 rand(mdl)
+nothing
+# output
 ```
 
 Stratified, sharing a random walk with partially pooled per-stratum deviations:
 
-```@example DirectInfections
+```jldoctest DirectInfections; output = false
 strat = DirectInfections(; Z = Stratify(RandomWalk(), Hierarchy()),
     initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
+nothing
+# output
 ```
 "
 struct DirectInfections{L <: PriorLike, F <: Function, S <: PriorLike} <:

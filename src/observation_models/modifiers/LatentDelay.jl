@@ -51,31 +51,37 @@ delay composes exactly like a prior anywhere else in the model.
 
 A fixed delay:
 
-```@example LatentDelay
+```jldoctest LatentDelay; output = false
 using ComposableTuringIDModels, Distributions
 obs = LatentDelay(NegativeBinomialError(), truncated(Normal(5.0, 2.0), 0.0, Inf))
 mdl = as_turing_model(obs, missing, fill(10, 30))
 mdl()
+nothing
+# output
 ```
 
 A fixed delay with an explicit horizon expressed on the distribution itself
 (truncating above at 15, rather than passing `D = 15.0` separately):
 
-```@example LatentDelay
+```jldoctest LatentDelay; output = false
 bounded = LatentDelay(
     NegativeBinomialError(), truncated(Normal(5.0, 2.0), 0.0, 15.0)
 )
 length(bounded.delay)
+nothing
+# output
 ```
 
 A deterministic time-varying delay — a PMF per time point (here sharpening over
 time), all the same length:
 
-```@example LatentDelay
+```jldoctest LatentDelay; output = false
 n = 30
 pmfs = [(w = [0.6 - 0.01t, 0.3, 0.1 + 0.01t]; w ./ sum(w)) for t in 1:n]
 tv = LatentDelay(PoissonError(), pmfs)
 as_turing_model(tv, missing, fill(100.0, n))().y_t
+nothing
+# output
 ```
 "
 struct LatentDelay{M <: AbstractObservationModel, D} <: AbstractObservationModel
@@ -172,23 +178,27 @@ convolution relies on. `Δd` is the discretisation bin width.
 
 An uncertain (time-invariant) delay whose `LogNormal` parameters carry priors:
 
-```@example UncertainDelay
+```jldoctest UncertainDelay; output = false
 using ComposableTuringIDModels, Distributions
 delay = UncertainDelay(
     LogNormal, [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0)
 obs = LatentDelay(NegativeBinomialError(), delay)
 mdl = as_turing_model(obs, missing, fill(100.0, 40))
 rand(mdl)
+nothing
+# output
 ```
 
 A time-varying delay: the `LogNormal` meanlog is a `RandomWalk` (it drifts with
 time) while the sdlog carries a constant prior:
 
-```@example UncertainDelay
+```jldoctest UncertainDelay; output = false
 tv = UncertainDelay(
     LogNormal, [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0)
 tv_obs = LatentDelay(NegativeBinomialError(), tv)
 as_turing_model(tv_obs, missing, fill(100.0, 40))().y_t
+nothing
+# output
 ```
 "
 struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel

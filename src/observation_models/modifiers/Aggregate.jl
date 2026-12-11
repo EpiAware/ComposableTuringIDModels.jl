@@ -45,11 +45,13 @@ window the delay only partially uncovers still has values to sum and is kept.
   - `Y_t`: the expected-observation series.
 
 # Examples
-```@example Aggregate
+```jldoctest Aggregate; output = false
 using ComposableTuringIDModels
 obs = Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
 mdl = as_turing_model(obs, missing, fill(10.0, 14))
 rand(mdl)
+nothing
+# output
 ```
 
 ## Fields

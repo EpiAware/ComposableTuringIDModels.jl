@@ -12,12 +12,14 @@ This package is **ported and adapted** from the open-source, Apache-2.0 licensed
 `EpiAware` package; see the `NOTICE` file for attribution.
 
 # Examples
-```@example
+```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
 rand(as_turing_model(model, missing, 20))
+nothing
+# output
 ```
 "
 module ComposableTuringIDModels

@@ -14,10 +14,12 @@ When a non-empty prefix is supplied for a component it is wrapped in a
     whatever the component models accept.
 
 # Examples
-```@example CombineLatentModels
+```jldoctest CombineLatentModels; output = false
 using ComposableTuringIDModels, Distributions
 combined = CombineLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))
+nothing
+# output
 ```
 
 ## Fields

@@ -181,9 +181,11 @@ Modifiers that draw nothing resolve without adding a submodel level.
   - `n`: the renewal's [`ModelShape`](@ref).
 
 # Examples
-```@example resolve_modifiers
+```jldoctest resolve_modifiers; output = false
 using ComposableTuringIDModels
 ComposableTuringIDModels.resolve_modifiers((SusceptibleDepletion(1_000.0),), 10)()
+nothing
+# output
 ```
 "
 resolve_modifiers(mods::Tuple, n) = _resolve_modifiers(mods, n, 1, ())

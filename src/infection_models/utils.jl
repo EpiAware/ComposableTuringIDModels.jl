@@ -11,9 +11,11 @@ rate `r`: ``\sum_i w_i e^{-r i}``.
   - `w`: the discrete generation interval weights.
 
 # Examples
-```@example neg_MGF
+```jldoctest neg_MGF; output = false
 using ComposableTuringIDModels
 ComposableTuringIDModels.neg_MGF(0.1, [0.2, 0.3, 0.5])
+nothing
+# output
 ```
 "
 function neg_MGF(r, w::AbstractVector)
@@ -45,9 +47,11 @@ Solves ``R_0 \sum_i w_i e^{-r i} = 1`` by a small-`r` initial guess refined with
   - `Δd`: generation-interval discretisation width (default `1.0`).
 
 # Examples
-```@example R_to_r
+```jldoctest R_to_r; output = false
 using ComposableTuringIDModels
 R_to_r(1.5, [0.2, 0.3, 0.5])
+nothing
+# output
 ```
 "
 function R_to_r(R₀, w::AbstractVector{T}; newton_steps = 2, Δd = 1.0) where {T <: Real}
@@ -99,9 +103,11 @@ R_t = \frac{I_t}{\sum_{i=1}^{n} I_{t-i} g_i}
   - `infections`: the infection series (longer than the generation interval).
 
 # Examples
-```@example expected_Rt
+```jldoctest expected_Rt; output = false
 using ComposableTuringIDModels
 expected_Rt([0.2, 0.3, 0.5], [100.0, 200, 300, 400, 500])
+nothing
+# output
 ```
 "
 function expected_Rt(gen_int::AbstractVector, infections::Vector{<:Real})
@@ -125,9 +131,11 @@ generation interval `w`: ``1 / \sum_i w_i e^{-r i}``.
   - `w`: the discrete generation interval weights.
 
 # Examples
-```@example r_to_R
+```jldoctest r_to_R; output = false
 using ComposableTuringIDModels
 r_to_R(0.1, [0.2, 0.3, 0.5])
+nothing
+# output
 ```
 "
 function r_to_R(r, w::AbstractVector)

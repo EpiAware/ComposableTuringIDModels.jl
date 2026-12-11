@@ -40,11 +40,13 @@ row factor divides out and ``\alpha`` cancels.
     (default `1.0`).
 
 # Examples
-```@example gravity
+```jldoctest gravity; output = false
 using ComposableTuringIDModels
 pop = [1.0e6, 2.0e5]
 dist = [0.0 50.0; 50.0 0.0]
 gravity(pop, dist; α = 0.0, β = 1.0, γ = 2.0)
+nothing
+# output
 ```
 "
 function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
@@ -85,13 +87,15 @@ so they cannot drift.
   - `within`: the own-stratum weight, relative to a typical pairwise term.
 
 # Examples
-```@example Gravity
+```jldoctest Gravity; output = false
 using ComposableTuringIDModels, Distributions
 pop = [1.0e6, 2.0e5]
 dist = [0.0 50.0; 50.0 0.0]
 g = Gravity(pop, dist; α = Normal(0, 0.5), β = Normal(0, 0.5),
     γ = truncated(Normal(2, 0.5), 0, Inf))
 size(as_turing_model(g, (2, 20))())
+nothing
+# output
 ```
 "
 struct Gravity{P, D, A <: PriorLike, B <: PriorLike, C <: PriorLike, W} <:
@@ -146,10 +150,12 @@ Lags are indexed forwards, so `[:, :, 1]` is lag 1.
     used for every pair.
 
 # Examples
-```@example pairwise_gen_int
+```jldoctest pairwise_gen_int; output = false
 using ComposableTuringIDModels
 K = [0.9 0.1; 0.05 0.95]
 size(pairwise_gen_int(K, [0.2, 0.3, 0.5]))
+nothing
+# output
 ```
 "
 function pairwise_gen_int(K::AbstractMatrix, G::AbstractArray{<:Any, 3})

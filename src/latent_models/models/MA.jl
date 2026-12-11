@@ -23,11 +23,13 @@ time-varying**, through the same single-seam mechanism as [`AR`](@ref)'s damping
 coefficients are constant.
 
 # Examples
-```@example MA
+```jldoctest MA; output = false
 using ComposableTuringIDModels, Distributions
 ma = MA()
 mdl = as_turing_model(ma, 10)
 rand(mdl)
+nothing
+# output
 ```
 "
 struct MA{C <: PriorLike, Q <: Int, E <: PriorLike} <: AbstractLatentModel

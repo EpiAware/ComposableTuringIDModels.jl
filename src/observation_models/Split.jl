@@ -27,12 +27,14 @@ The stream count is `size(map, 1)`, read from the data at model-build time.
   - `map`: the `obs_strata × inf_strata` weight matrix.
 
 # Examples
-```@example StrataMap
+```jldoctest StrataMap; output = false
 using ComposableTuringIDModels
 M = [10.0 10.0 10.0 10.0 10.0; 4.0 4.0 4.0 4.0 4.0]
 W = [1.0 0.0; 0.0 1.0; 1.0 1.0]      # stratum 1, stratum 2, and their sum
 sm = StrataMap(M, W)
 size(sm.map, 1)                      # 3 observation streams
+nothing
+# output
 ```
 "
 struct StrataMap{M <: AbstractMatrix, W <: AbstractMatrix}
@@ -154,7 +156,7 @@ shorter-lead-in stream are unobserved run-in, not a length to pad away.
     maps infections onto streams end-to-end.
 
 # Examples
-```@example Split
+```jldoctest Split; output = false
 using ComposableTuringIDModels, Distributions
 # Parallel: cases and deaths, each a delayed fraction of the SAME infections.
 parallel = Split((
@@ -177,6 +179,8 @@ rand(as_turing_model(cascade, (cases = missing, deaths = missing), fill(100.0, 1
 hospitalisations = Split((hosp = NegativeBinomialError(),), [1.0 1.0 1.0])
 I_t = [10.0 10.0 10.0; 20.0 20.0 20.0; 5.0 5.0 5.0]   # 3 strata, 3 time steps
 rand(as_turing_model(hospitalisations, (hosp = missing,), I_t))
+nothing
+# output
 ```
 
 ## Fields

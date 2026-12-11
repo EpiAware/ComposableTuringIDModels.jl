@@ -30,12 +30,14 @@ transformation, is `SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))`.
   - `model`: the latent process generating the (unconstrained) seeding path.
 
 # Examples
-```@example SeedingPath
+```jldoctest SeedingPath; output = false
 using ComposableTuringIDModels, Distributions
 renewal = Renewal(;
     generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
 as_turing_model(renewal, 10)().I_seed
+nothing
+# output
 ```
 "
 struct SeedingPath{M <: AbstractPriorModel} <: AbstractPriorModel

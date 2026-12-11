@@ -37,9 +37,11 @@ An [`AbstractMixingModel`](@ref) is drawn as a submodel prefixed with `mixing`.
   - `n`: the renewal's [`ModelShape`](@ref).
 
 # Examples
-```@example resolve_coupling
+```jldoctest resolve_coupling; output = false
 using ComposableTuringIDModels, LinearAlgebra
 ComposableTuringIDModels.resolve_coupling(I, 10)()
+nothing
+# output
 ```
 "
 @model function resolve_coupling(mixing, n)
@@ -75,10 +77,12 @@ generation interval per ordered pair of strata (see [`pairwise_gen_int`](@ref)).
   - `modifiers`: tuple of resolved ComposableRecurrences modifiers.
 
 # Examples
-```@example renewal_recurrence
+```jldoctest renewal_recurrence; output = false
 using ComposableTuringIDModels, LinearAlgebra
 rec = ComposableTuringIDModels.renewal_recurrence([0.2, 0.3, 0.5], I, ())
 rec([1.5, 1.2, 1.0]; history = [10.0, 12.0, 15.0])
+nothing
+# output
 ```
 "
 function renewal_recurrence(gen_int, coupling, modifiers)
