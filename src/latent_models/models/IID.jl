@@ -9,11 +9,13 @@ draws from `ϵ_t`.
 ```
 
 # Examples
-```@example IID
+```jldoctest IID; output = false
 using ComposableTuringIDModels, Distributions
 model = IID(Normal(0, 1))
 mdl = as_turing_model(model, 10)
 rand(mdl)
+nothing
+# output
 ```
 "
 @kwdef struct IID{D <: Sampleable} <: AbstractLatentModel

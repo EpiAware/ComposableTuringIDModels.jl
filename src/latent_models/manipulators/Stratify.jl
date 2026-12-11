@@ -53,12 +53,14 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
     a multiplicative effect on a log scale).
 
 # Examples
-```@example Stratify
+```jldoctest Stratify; output = false
 using ComposableTuringIDModels, Distributions
 # A shared random walk in R_t-space with partially pooled per-stratum
 # deviations; the strata count (3) arrives through the shape, not a field.
 strat = Stratify(RandomWalk(), Hierarchy())
 size(as_turing_model(strat, (3, 20))())
+nothing
+# output
 ```
 "
 struct Stratify{S <: PriorLike, A <: PriorLike, F <: Function} <:
@@ -109,9 +111,11 @@ method here.
   - `n`: the `(n_strata, n_time)` shape the `Stratify` is being built at.
 
 # Examples
-```@example across_shape
+```jldoctest across_shape; output = false
 using ComposableTuringIDModels
 ComposableTuringIDModels.across_shape(Hierarchy(), (3, 20))
+nothing
+# output
 ```
 "
 across_shape(across, n::Dims{2}) = n[1]

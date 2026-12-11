@@ -14,22 +14,19 @@
 
 ## Why ComposableTuringIDModels?
 
-- **Composable models**: Assemble a model from interchangeable infection and
-  observation parts — each infection model owning its own latent process —
-  instead of writing one monolithic model.
-- **Swap a part to change an assumption**: Change the latent process, infection
-  process, or observation model on its own to test how each assumption shapes
-  your conclusions.
-- **One interface**: Every part becomes a [Turing](https://turinglang.org) /
-  [DynamicPPL](https://github.com/TuringLang/DynamicPPL.jl) model through the
-  single `as_turing_model` constructor, so parts nest freely as submodels. The
-  full Turing inference toolbox (NUTS, prior simulation) applies.
-- **Simulate and infer**: Generate synthetic data from any model, then run
-  Bayesian inference on the same model with real data.
-- **A library of parts**: Random walks, AR/MA/ARIMA latent processes, renewal
-  and exponential-growth infection models, ODE (SIR/SEIR) processes, Poisson and
-  negative-binomial observations, reporting delays, ascertainment, and
-  aggregation — all interchangeable.
+- Assemble an epidemic model from interchangeable latent, infection, and
+  observation parts instead of writing one monolithic model.
+- Swap a single latent process, infection mechanism, or observation modifier on
+  its own to test how each assumption shapes your conclusions.
+- Turn every component into a [Turing](https://turinglang.org) /
+  [DynamicPPL](https://github.com/TuringLang/DynamicPPL.jl) model through
+  `as_turing_model`, so parts nest as submodels and work with NUTS and prior
+  simulation.
+- Generate synthetic data from any composed model, then fit the same model to
+  real observations.
+- Combine built-in random walks, AR/MA/ARIMA processes, renewal,
+  exponential-growth, and ODE infection models with reporting delays,
+  ascertainment, aggregation, and count or continuous error families.
 
 ## Getting started
 
@@ -109,8 +106,10 @@ rewriting models.
 ## Where to learn more
 
 - New here? Start with the
-  [Overview](https://composableturingidmodels.epiaware.org/dev/overview) and the
-  [Composable design](https://composableturingidmodels.epiaware.org/dev/design) page.
+  [Overview](https://composableturingidmodels.epiaware.org/dev/explanation/overview)
+  and the
+  [Composable design](https://composableturingidmodels.epiaware.org/dev/explanation/design)
+  page.
 - Want worked examples? See the
   [tutorials](https://composableturingidmodels.epiaware.org/dev/tutorials), which
   fit complete models to real surveillance data.

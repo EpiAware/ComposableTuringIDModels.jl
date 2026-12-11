@@ -10,10 +10,12 @@ Apply a transformation function to the output of an inner latent model.
     whatever the inner model accepts.
 
 # Examples
-```@example TransformLatentModel
+```jldoctest TransformLatentModel; output = false
 using ComposableTuringIDModels, Distributions
 trans = TransformLatentModel(Intercept(Normal(2, 0.2)), x -> exp.(x))
 rand(as_turing_model(trans, 5))
+nothing
+# output
 ```
 
 The `model` slot is a length-`n` PATH slot: a bare `Distribution` there is
