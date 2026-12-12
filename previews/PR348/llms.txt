@@ -1,0 +1,60 @@
+# ComposableTuringIDModels.jl
+
+> _A toolkit for composable probabilistic infectious disease modelling in Julia._
+
+Base URL: https://composableturingidmodels.epiaware.org/previews/PR348/
+
+Repository: https://github.com/EpiAware/ComposableTuringIDModels.jl. Load only the individual `.md` pages needed for your task, or query live installed docstrings with `@doc ComposableTuringIDModels.<symbol>`.
+
+### Public API
+
+Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc ComposableTuringIDModels.<symbol>`.
+
+Public symbols (122): `AR`, `AbstractBroadcastRule`, `AbstractComposableModel`, `AbstractInfectionModel`, `AbstractLatentModel`, `AbstractMixingModel`, `AbstractObservationErrorModel`, `AbstractObservationModel`, `AbstractPriorModel`, `AbstractRenewalModifier`, `Aggregate`, `Ascertainment`, `BinomialError`, `BroadcastLatentModel`, `CatalystODEParams`, `CombineInfections`, `CombineLatentModels`, `ConcatLatentModels`, `DataRequirements`, `DiffLatentModel`, `DirectInfections`, `ExactGP`, `ExpGrowthRate`, `FixedIntercept`, `Gravity`, `HalfNormal`, `Hierarchy`, `HilbertSpaceGP`, `IDModel`, `IDProblem`, `IID`, `ImportedCases`, `InWindow`, `InfectionNoise`, `Intercept`, `LatentDelay`, `LogNormalError`, `MA`, `Matern32Kernel`, `Matern52Kernel`, `MissingObservations`, `ModelShape`, `NegativeBinomialError`, `NegativeBinomialMeanClust`, `NormalError`, `Null`, `ODEProcess`, `ObservationError`, `PoissonError`, `PrefixLatentModel`, `PrefixObservationModel`, `R_to_r`, `RandomWalk`, `RecordExpectedInfections`, `RecordExpectedLatent`, `RecordExpectedObs`, `Renewal`, `RepeatBlock`, `RepeatEach`, `Replicate`, `ReportTriangle`, `ReportingCDF`, `ReportingPMF`, `ReportingTriangle`, `RightTruncate`, `SEIRParams`, `SIRParams`, `SafeNegativeBinomial`, `SafePoisson`, `SeedingPath`, `Split`, `SqExponentialKernel`, `StochasticRenewal`, `StrataMap`, `Stratify`, `StreamRequirement`, `SusceptibleDepletion`, `TransformLatentModel`, `TransformObservationModel`, `UncertainDelay`, `across_shape`, `arima`, `arma`, `as_turing_model`, `as_turing_submodel`, `ascertainment_dayofweek`, `assert_prior_length`, `at`, `broadcast_dayofweek`, `broadcast_n`, `broadcast_rule`, `broadcast_weekly`, `broadcast_window`, `data_fits`, `data_requirements`, `define_y_t`, `equal_dimensions`, `expected_Rt`, `forecast`, `generate_observation_error_priors`, `gravity`, `implements_infection_interface`, `implements_observation_interface`, `implements_prior_interface`, `infection_strata`, `is_noise`, `observation_components`, `observation_error`, `observation_lead_in`, `pairwise_gen_int`, `path_prior`, `prior_order`, `r_to_R`, `renewal_recurrence`, `resolve_coupling`, `resolve_modifiers`, `rewrap`, `spectral_density`, `standardised_index`, `swap`, `with_expected_infections`, `wrapped_models`.
+
+## Overview
+
+- [Home](index.md): _A toolkit for composable probabilistic infectious disease modelling in Julia._
+- [Release notes](release-notes.md): Every release of this package is published as a GitHub release.
+
+## Tutorials
+
+- [Overview](tutorials/index.md): These worked examples build complete models from the package's components and fit them with [Turing](https://turinglang.org).
+- [Renewal model with negative-binomial reporting](tutorials/renewal-negbin.md): The renewal equation expresses new infections as a function of past infections weighted by the generation interval, scaled by a time-varying reproduction number $R_t$ [[1](/reference/references#cori2013new)].
+- [Reporting delays and day-of-week effects](tutorials/delays-dayofweek.md): Real surveillance data is rarely a clean count of infections on the day they occur.
+- [Real-time nowcasting: correcting right-truncation](tutorials/realtime-nowcast.md): In real time the most recent days of a surveillance series are **incomplete**.
+- [An SIR compartmental model](tutorials/sir-ode.md): The renewal equation is one way to generate infections, but it is not the only one.
+- [Declarative compartmental models with Catalyst](tutorials/catalyst-ode.md): The [SIR tutorial](/tutorials/sir-ode#tutorial-sir) builds its dynamics from a hand-written vector field, and the package hand-writes that model's Jacobian too so the stiff/auto solver stays fast and stable.
+- [Multiple observation streams: cases, deaths, and strata](tutorials/split-observations.md): Real-time surveillance rarely watches an epidemic through a single lens.
+- [A Gaussian-process latent process](tutorials/gaussian-process.md): Any latent process that implements `as_turing_model(model, n)` and returns a length-`n` path can drive an infection model.
+- [Time-varying damping in an AR process](tutorials/time-varying-damping.md): Every parameter slot of a component takes a raw prior.
+- [Partial pooling across groups](tutorials/hierarchy-stacked.md): A multi-group epidemic is a panel, one shared infection process seen by several groups, each reporting it at its own level.
+- [Coupled patch models](tutorials/patch-models.md): A spatial or age-stratified epidemic runs several patches over one time axis.
+- [Renewal modifiers](tutorials/renewal-modifiers.md): A [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) process can be extended by _modifiers_ that change how the next incidence is formed.
+
+## How-to guides
+
+- [Installation](how-to/installation.md): `ComposableTuringIDModels` is available in the Julia registry.
+
+## Explanation
+
+- [Overview](explanation/overview.md): `ComposableTuringIDModels` builds an epidemiological model by assembling small parts rather than writing one bespoke model.
+- [Composable design](explanation/design.md): `ComposableTuringIDModels` treats an epidemiological model as a composition of independent parts.
+
+## Reference
+
+- [Public API](lib/public.md): Full public API reference for ComposableTuringIDModels.jl.
+- [Internal API](lib/internals.md): Internal implementation documentation for ComposableTuringIDModels.jl.
+- [References](reference/references.md): The works cited in these pages.
+
+## Benchmarks
+
+- [Performance over time](benchmarks/over-time.md): How `ComposableTuringIDModels`'s benchmark suites have moved across recent revisions: an overall summary across the package first, then one section per suite.
+- [AD comparison](benchmarks/ad-comparison.md): _This tutorial is not yet available._
+
+## Development
+
+- [Overview](developer/index.md): This page is for anyone working on `ComposableTuringIDModels` itself.
+- [Contributing](developer/contributing.md): This page is for anyone opening an issue or pull request on `ComposableTuringIDModels`.
+- [Release process](developer/release-process.md): This page is for maintainers releasing a new version of `ComposableTuringIDModels`.
+
