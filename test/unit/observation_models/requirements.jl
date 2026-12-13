@@ -241,7 +241,7 @@ end
     @test_throws ArgumentError as_turing_model(model, y[1:23], (3, 8))
 end
 
-@testitem "as_turing_model rejects the legacy series length" begin
+@testitem "as_turing_model rejects an over-long series" begin
     using ComposableTuringIDModels, Distributions
 
     obs = LatentDelay(PoissonError(), fill(1 / 15, 15))
@@ -249,19 +249,6 @@ end
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()), obs
     )
     y = fill(10, 40)
-
-    # The old idiom passed the infection-series length. Under the new meaning
-    # that asks for more observations than were supplied, short by exactly the
-    # lead-in, so it is named rather than quietly fitting a longer series.
-    err = try
-        as_turing_model(model, y, length(y) + observation_lead_in(model))
-        nothing
-    catch e
-        e
-    end
-    @test err isa ArgumentError
-    @test occursin("number of observations", err.msg)
-    @test occursin("old meaning of `n`", err.msg)
 
     # More observations than the model can score is an error too: their head
     # would never enter the likelihood, which is the failure being removed.

@@ -29,18 +29,6 @@ directly. A genuinely scalar parameter is drawn with a native tilde
 abstract type AbstractPriorModel <: AbstractComposableModel end
 
 @doc raw"
-Alias for [`AbstractPriorModel`](@ref).
-
-A latent process and a parameter prior share one role: both map a length `n`
-to a length-`n` vector via `as_turing_model(m, n)`.
-So `AbstractLatentModel` is a `const` alias for [`AbstractPriorModel`](@ref)
-(`AbstractLatentModel === AbstractPriorModel`).
-Either name refers to the same type.
-Use whichever reads better at the call site.
-"
-const AbstractLatentModel = AbstractPriorModel
-
-@doc raw"
 Supertype for **infection process** models.
 
 An infection model maps a series length `n` to a path of unobserved infections

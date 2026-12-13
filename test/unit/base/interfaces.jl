@@ -7,18 +7,18 @@
 
 @testitem "role supertypes form the intended shallow hierarchy" begin
     using ComposableTuringIDModels
-    for R in (AbstractLatentModel, AbstractInfectionModel, AbstractObservationModel)
+    for R in (AbstractPriorModel, AbstractInfectionModel, AbstractObservationModel)
         @test R <: AbstractComposableModel
     end
     # The error sub-role sits under the observation role.
     @test AbstractObservationErrorModel <: AbstractObservationModel
     @test AbstractObservationErrorModel <: AbstractComposableModel
     # Roles are distinct branches (no role is a subtype of another sibling).
-    @test !(AbstractLatentModel <: AbstractObservationModel)
-    @test !(AbstractInfectionModel <: AbstractLatentModel)
+    @test !(AbstractPriorModel <: AbstractObservationModel)
+    @test !(AbstractInfectionModel <: AbstractPriorModel)
 end
 
-@testitem "latent models and latent manipulators are AbstractLatentModel" begin
+@testitem "latent models and latent manipulators are AbstractPriorModel" begin
     using ComposableTuringIDModels, Distributions
     # Concrete latent models.
     for m in (
@@ -26,20 +26,20 @@ end
             Intercept(Normal()), FixedIntercept(0.1), Null(), HilbertSpaceGP(),
             ExactGP(),
         )
-        @test m isa AbstractLatentModel
+        @test m isa AbstractPriorModel
     end
     # A wrapped/combined latent is still a latent (the key compositional contract).
     ar = AR()
     @test DiffLatentModel(; model = ar, init = [Normal(), Normal()]) isa
-        AbstractLatentModel
-    @test TransformLatentModel(ar, x -> exp.(x)) isa AbstractLatentModel
-    @test PrefixLatentModel(; model = ar, prefix = "P") isa AbstractLatentModel
-    @test RecordExpectedLatent(ar) isa AbstractLatentModel
-    @test CombineLatentModels([Intercept(Normal()), AR()]) isa AbstractLatentModel
-    @test ConcatLatentModels([Intercept(Normal()), AR()]) isa AbstractLatentModel
-    @test BroadcastLatentModel(RandomWalk(), 7, RepeatEach()) isa AbstractLatentModel
-    @test arma() isa AbstractLatentModel
-    @test arima() isa AbstractLatentModel
+        AbstractPriorModel
+    @test TransformLatentModel(ar, x -> exp.(x)) isa AbstractPriorModel
+    @test PrefixLatentModel(; model = ar, prefix = "P") isa AbstractPriorModel
+    @test RecordExpectedLatent(ar) isa AbstractPriorModel
+    @test CombineLatentModels([Intercept(Normal()), AR()]) isa AbstractPriorModel
+    @test ConcatLatentModels([Intercept(Normal()), AR()]) isa AbstractPriorModel
+    @test BroadcastLatentModel(RandomWalk(), 7, RepeatEach()) isa AbstractPriorModel
+    @test arma() isa AbstractPriorModel
+    @test arima() isa AbstractPriorModel
 end
 
 @testitem "infection models are AbstractInfectionModel; ODE params are latent" begin
@@ -57,7 +57,7 @@ end
         recovery_rate = LogNormal(log(0.1), 0.05),
         initial_prop_infected = Beta(1, 99)
     )
-    @test sir isa AbstractLatentModel
+    @test sir isa AbstractPriorModel
     proc = ODEProcess(; params = sir, sol2infs = sol -> sol[2, :])
     @test proc isa AbstractInfectionModel
 end
@@ -133,7 +133,7 @@ end
 
     # In-test extension proof: a tiny custom latent model. Subtyping the role and
     # implementing the role's as_turing_model is all that is required to compose.
-    struct ConstantLatent <: AbstractLatentModel
+    struct ConstantLatent <: AbstractPriorModel
         value::Float64
     end
     @model function ComposableTuringIDModels.as_turing_model(m::ConstantLatent, n)
@@ -141,7 +141,7 @@ end
     end
 
     custom = ConstantLatent(0.5)
-    @test custom isa AbstractLatentModel
+    @test custom isa AbstractPriorModel
     @test implements_prior_interface(custom)
 
     # It slots into an infection model's latent position (the latent is now

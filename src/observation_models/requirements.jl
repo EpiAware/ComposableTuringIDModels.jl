@@ -749,8 +749,7 @@ function _check_stream(
                 "is the number of observations."
         )
     )
-    _check_exact_length(Val(_alignment(model)), name, supplied, n_max)
-    return _check_legacy_n_length(name, supplied, lead_in, n)
+    return _check_exact_length(Val(_alignment(model)), name, supplied, n_max)
 end
 
 # An exact-length component cannot right-align at all, so a series of the wrong
@@ -764,25 +763,6 @@ function _check_exact_length(::Val{:exact}, name, supplied, n_max)
                 "$supplied were supplied. An aggregation or a reporting " *
                 "triangle is indexed against the expected series rather than " *
                 "right-aligned to it."
-        )
-    )
-end
-
-# A shortfall of exactly the chain's lead-in is the old meaning of `n`, where `n`
-# was the infection series length and the caller added the lead-in by hand.
-# Every observation would still be scored, but against a model run over a longer
-# series than the caller means, so name it.
-function _check_legacy_n_length(name, supplied, lead_in, n)
-    (lead_in > 0 && n - supplied == lead_in) || return nothing
-    throw(
-        ArgumentError(
-            "as_turing_model: stream `$name` was given $supplied " *
-                "observations for a model asked to cover $n, short by " *
-                "exactly this chain's lead-in, which is the old " *
-                "meaning of `n`. `n` is now the number of observations, not " *
-                "the length of the infection series: pass `length(y)`. If the " *
-                "stream really does have that many fewer observations, pad " *
-                "its head with `missing`."
         )
     )
 end

@@ -112,8 +112,6 @@ nothing
 path_prior(p::Distribution) = Intercept(p)
 path_prior(p) = p
 
-# Deprecated alias for `path_prior`; the same generic function.
-const _path_prior = path_prior
 
 @doc raw"
 The types accepted in a prior / process slot: a raw `Distribution`, a vector of
@@ -229,8 +227,6 @@ at(p::AbstractVector, t) = p[t]
 # A strata × time parameter read at step `t` is that step's column.
 at(p::AbstractMatrix, t) = view(p, :, t)
 
-# Deprecated alias for `at`; the same generic function.
-const _at = at
 
 @doc raw"
 The order (`p`/`q`/`d`) implied by a prior slot.
@@ -255,7 +251,6 @@ prior_order(p::AbstractVector{<:Distribution}) = length(p)
 prior_order(::Distribution) = 1
 prior_order(::AbstractPriorModel) = 1
 
-const _prior_order = prior_order
 
 # The order of a slot that may not hold a prior at all. A non-prior is passed
 # through to the slot's own `PriorLike` bound, which rejects it by role, rather
@@ -291,5 +286,3 @@ function assert_prior_length(p::AbstractVector{<:Distribution}, k, what)
     return nothing
 end
 assert_prior_length(_, k, what) = nothing
-
-const _assert_prior_length = assert_prior_length

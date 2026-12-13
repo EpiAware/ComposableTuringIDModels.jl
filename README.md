@@ -92,6 +92,12 @@ rewriting models.
 
 ## Related packages
 
+- [ComposableRecurrences.jl](https://composablerecurrences.epiaware.org/) runs
+  the renewal, latent and delay recursions that the infection and observation
+  models are built on.
+- [CensoredDistributions.jl](https://censoreddistributions.epiaware.org/)
+  supplies the primary and interval censoring behind the discretised delay
+  distributions.
 - [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/)
   modifies the behaviour of the underlying Distributions.jl distributions.
 - [ReparameterisedDistributions.jl](https://reparameteriseddistributions.epiaware.org/)

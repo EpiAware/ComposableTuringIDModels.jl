@@ -15,7 +15,7 @@ isnothing(mdl())
 true
 ```
 "
-struct Null <: AbstractLatentModel end
+struct Null <: AbstractPriorModel end
 
 @model function as_turing_model(model::Null, n::Int)
     return nothing

@@ -68,7 +68,7 @@ params = CatalystODEParams(sir;
 process = ODEProcess(params = params, sol2infs = sol -> sol[sir.I, :])
 ```
 "
-struct CatalystODEParams{P, U, R} <: AbstractLatentModel
+struct CatalystODEParams{P, U, R} <: AbstractPriorModel
     "The `ODEProblem` built from the reaction network (auto symbolic Jacobian)."
     prob::P
     "Per-species specs (symbolic handle, flat name, prior-or-fixed)."

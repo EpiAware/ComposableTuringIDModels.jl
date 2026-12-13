@@ -1,7 +1,7 @@
-@testitem "AbstractLatentModel is a deprecated alias of AbstractPriorModel" begin
+@testitem "AbstractPriorModel is a deprecated alias of AbstractPriorModel" begin
     using ComposableTuringIDModels
-    @test AbstractLatentModel === AbstractPriorModel
-    @test RandomWalk() isa AbstractLatentModel
+    @test AbstractPriorModel === AbstractPriorModel
+    @test RandomWalk() isa AbstractPriorModel
     @test RandomWalk() isa AbstractPriorModel
     @test implements_prior_interface(RandomWalk())
 end
