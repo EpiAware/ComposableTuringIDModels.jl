@@ -159,6 +159,14 @@ end
         (a = missing, b = missing, total = missing), mm
     )()
     @test o2.expected.total == fill(40.0, 6)   # many-to-one aggregate
+    @test o2.expected.a == fill(10.0, 6)
+    @test o2.expected.b == fill(30.0, 6)
+    # Fractional weights over a series that varies in time.
+    V = [1.0 2.0 3.0; 10.0 20.0 30.0]
+    frac = StrataMap(V, [0.5 0.25; 0.0 2.0])
+    o3 = as_turing_model(template, (a = missing, b = missing), frac)()
+    @test o3.expected.a ≈ [3.0, 6.0, 9.0]
+    @test o3.expected.b ≈ [20.0, 40.0, 60.0]
 
     # A map whose columns disagree with the strata rows is rejected.
     @test_throws Exception StrataMap(M, [1.0 0.0 0.0])
