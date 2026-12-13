@@ -32,7 +32,7 @@ parameterised rather than hard-coded through `across`:
   - a [`RandomWalk`](@ref) relates **neighbouring** groups (adjacent age-bands /
     ordered strata), so the group effects are correlated along the grouping
     dimension;
-  - any other [`AbstractLatentModel`](@ref) works — the hierarchy is a prior
+  - any other [`AbstractPriorModel`](@ref) works — the hierarchy is a prior
     process *over the grouping dimension*.
 
 This is the numeric, contract-compliant partial-pooling construct: it returns
@@ -59,7 +59,7 @@ nothing
 # output
 ```
 "
-struct Hierarchy{M <: PriorLike, A <: PriorLike} <: AbstractLatentModel
+struct Hierarchy{M <: PriorLike, A <: PriorLike} <: AbstractPriorModel
     "Prior for the shared level ``\\mu``."
     mean::M
     "Cross-group relationship generating the group deviations."

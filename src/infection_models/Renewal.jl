@@ -85,7 +85,7 @@ A partially pooled generation interval therefore needs no new component, e.g.
     or, for an inferred generation interval, the pmf-producing prior model.
   - `transformation`: the transformation between the unconstrained and
     constrained domains (default `exp`).
-  - `rt`: the latent process model (an [`AbstractLatentModel`](@ref)) generating
+  - `rt`: the latent process model (an [`AbstractPriorModel`](@ref)) generating
     the (log) reproduction number. A length-`n` PATH slot: a bare `Distribution`
     here is auto-wrapped in an [`Intercept`](@ref), giving a constant path (one
     shared draw broadcast to length `n`); use [`IID`](@ref) for `n` independent

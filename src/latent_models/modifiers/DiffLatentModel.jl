@@ -50,7 +50,7 @@ nothing
 # output
 ```
 "
-struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractLatentModel
+struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractPriorModel
     "Underlying (undifferenced) latent model."
     model::M
     "Prior for the initial latent variables."

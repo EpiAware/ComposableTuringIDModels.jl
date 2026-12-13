@@ -18,7 +18,7 @@ nothing
 # output
 ```
 "
-@kwdef struct IID{D <: Sampleable} <: AbstractLatentModel
+@kwdef struct IID{D <: Sampleable} <: AbstractPriorModel
     ϵ_t::D = Normal(0, 1)
 end
 

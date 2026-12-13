@@ -1,6 +1,5 @@
 @testitem "AbstractPriorModel role: latent-as-prior, not bare distributions" begin
     using ComposableTuringIDModels, Distributions
-    @test AbstractLatentModel <: AbstractPriorModel
     # Latent models satisfy the prior contract, so they are prior models.
     @test RandomWalk() isa AbstractPriorModel
     @test AR() isa AbstractPriorModel
@@ -127,12 +126,12 @@ end
 
 @testitem "order inference: single distribution ⇒ 1, vector ⇒ length" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: _prior_order
+    using ComposableTuringIDModels: prior_order
     # A single distribution (or richer prior) implies order 1, a vector fixes it
     # to the vector length.
-    @test _prior_order(Normal()) == 1
-    @test _prior_order([Normal(), Normal()]) == 2
-    @test _prior_order(RandomWalk()) == 1
+    @test prior_order(Normal()) == 1
+    @test prior_order([Normal(), Normal()]) == 2
+    @test prior_order(RandomWalk()) == 1
     # A single (non-vector) damping distribution ⇒ order-1 AR.
     @test AR(; damp = Normal()).p == 1
     @test AR(; damp = [truncated(Normal(0, 0.05), 0, 1)]).p == 1
@@ -169,7 +168,7 @@ end
             MA(truncated(Normal(0.0, 0.05), -1, 1)),
             DiffLatentModel(RandomWalk(), Normal(); d = 2),
         )
-        @test m isa AbstractLatentModel
+        @test m isa AbstractPriorModel
     end
 end
 
@@ -248,12 +247,6 @@ end
     @test_throws AssertionError ComposableTuringIDModels.assert_prior_length(
         [Normal(), Normal()], 3, :damp
     )
-    # The underscore aliases resolve to the same functions.
-    @test ComposableTuringIDModels._at === ComposableTuringIDModels.at
-    @test ComposableTuringIDModels._path_prior === ComposableTuringIDModels.path_prior
-    @test ComposableTuringIDModels._prior_order === ComposableTuringIDModels.prior_order
-    @test ComposableTuringIDModels._assert_prior_length ===
-        ComposableTuringIDModels.assert_prior_length
 end
 
 @testitem "priors compose as submodels (distribution and latent)" begin

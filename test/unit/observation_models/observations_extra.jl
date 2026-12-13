@@ -115,7 +115,7 @@ end
 
     # Role + interface conformance: the correction is a latent-role component.
     c = ReportingCDF([0.2, 0.6, 1.0])
-    @test c isa AbstractLatentModel
+    @test c isa AbstractPriorModel
     @test implements_prior_interface(c)
 
     # A precomputed curve is padded with ones to the requested length (older
@@ -336,7 +336,7 @@ end
     # ReportingPMF is the delay submodel (a latent-role component), mirroring how
     # ReportingCDF is RightTruncate's correction submodel.
     pm = ReportingPMF([0.5, 0.3, 0.2])
-    @test pm isa AbstractLatentModel
+    @test pm isa AbstractPriorModel
     @test implements_prior_interface(pm)
     @test as_turing_model(pm, 10)() == [0.5, 0.3, 0.2]   # n is ignored (PMF by delay)
     # The distribution constructor builds the PMF via the released-CD path.

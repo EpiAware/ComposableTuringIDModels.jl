@@ -3,11 +3,11 @@
 # with the cross-group relationship supplied through the prior interface
 # (iid-Normal ⇒ classic exchangeable pooling, RandomWalk ⇒ correlated neighbours).
 
-@testitem "Hierarchy constructs and is an AbstractLatentModel" begin
+@testitem "Hierarchy constructs and is an AbstractPriorModel" begin
     using ComposableTuringIDModels, Distributions
     h = Hierarchy(Normal(), IID(Normal(0.0, 1.0)))
     @test h isa Hierarchy
-    @test h isa AbstractLatentModel
+    @test h isa AbstractPriorModel
     # Slots store the raw prior: a bare Distribution stays a Distribution, a
     # latent model stays a latent model.
     @test h.mean isa Distribution

@@ -17,7 +17,7 @@ nothing
 # output
 ```
 "
-struct Intercept{D <: Distribution} <: AbstractLatentModel
+struct Intercept{D <: Distribution} <: AbstractPriorModel
     "Prior for the intercept."
     intercept::D
 end
@@ -32,7 +32,7 @@ end
 @doc raw"
 A fixed (non-sampled) intercept broadcast to a length-`n` latent process.
 "
-@kwdef struct FixedIntercept{F <: Real} <: AbstractLatentModel
+@kwdef struct FixedIntercept{F <: Real} <: AbstractPriorModel
     intercept::F
 end
 

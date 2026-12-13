@@ -18,7 +18,7 @@ nothing
 # output
 ```
 "
-function broadcast_dayofweek(model::AbstractLatentModel; link = x -> 7 * softmax(x))
+function broadcast_dayofweek(model::AbstractPriorModel; link = x -> 7 * softmax(x))
     return BroadcastLatentModel(TransformLatentModel(model, link), 7, RepeatEach())
 end
 
@@ -37,7 +37,7 @@ nothing
 # output
 ```
 "
-function broadcast_weekly(model::AbstractLatentModel)
+function broadcast_weekly(model::AbstractPriorModel)
     return BroadcastLatentModel(model, 7, RepeatBlock())
 end
 
