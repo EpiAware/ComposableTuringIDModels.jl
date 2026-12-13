@@ -86,7 +86,7 @@ nothing
 struct SEIRParams{
         P <: ODEProblem, D <: Sampleable, E <: Sampleable,
         F <: Sampleable, G <: Sampleable,
-    } <: AbstractLatentModel
+    } <: AbstractPriorModel
     "The `ODEProblem` instance for the SEIR model."
     prob::P
     "Prior for the infectiousness parameter."

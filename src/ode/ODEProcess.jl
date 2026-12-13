@@ -24,7 +24,7 @@ backend-agnostic.
   - `u0`: the sampled initial state vector.
   - `p`: the sampled parameter vector.
 "
-remake_ode_problem(params::AbstractLatentModel, prob, u0, p) = remake(prob; u0 = u0, p = p)
+remake_ode_problem(params::AbstractPriorModel, prob, u0, p) = remake(prob; u0 = u0, p = p)
 
 @doc raw"
 An infection process defined by solving an ODE.
@@ -64,7 +64,7 @@ nothing
 
 ## Fields
 
-  - `params`: the ODE parameter model (an [`AbstractLatentModel`](@ref), e.g.
+  - `params`: the ODE parameter model (an [`AbstractPriorModel`](@ref), e.g.
     [`SIRParams`](@ref) / [`SEIRParams`](@ref), whose `as_turing_model` samples
     `(u0, p)`).
   - `solver`: the ODE solver (default `AutoVern7(Rodas5P())`).
@@ -72,7 +72,7 @@ nothing
   - `solver_options`: extra options passed to `solve` (a `Dict` or `NamedTuple`).
 "
 @kwdef struct ODEProcess{
-        P <: AbstractLatentModel, S, F <: Function,
+        P <: AbstractPriorModel, S, F <: Function,
         D <: Union{Dict, NamedTuple},
     } <: AbstractInfectionModel
     "The ODE parameter model."
