@@ -1,7 +1,7 @@
 @testitem "continuous distributions discretise into valid PMFs (CensoredDistributions)" begin
     using ComposableTuringIDModels, Distributions
     # Renewal and LatentDelay discretise a continuous distribution into a PMF via
-    # CensoredDistributions.double_interval_censored (internal `_discretised_pmf`).
+    # ComposableRecurrences.delay_masses (internal `_discretised_pmf`).
     pmf = ComposableTuringIDModels._discretised_pmf(Gamma(2.0, 1.0); D = 10.0)
     @test isapprox(sum(pmf), 1.0)
     @test all(>=(0), pmf)
@@ -32,9 +32,13 @@ end
     @test length(explicit) == 15
     @test length(from_support) == 15
     @test length(explicit_upper) == 15
-    # Truncating the distribution trims the primary-event window near the bound,
-    # so the truncated and untruncated pmfs agree to about 1e-3, not exactly.
+    # Truncating at `D` should leave the pmf unchanged, but `maximum` of a
+    # primary-censored distribution ignores the primary window, so the last bin
+    # counts `[15, 16)` twice and the masses sum to more than one before
+    # normalising (CensoredDistributions.jl#911, fixed in CensoredDistributions
+    # 0.3).
     @test isapprox(explicit, from_support; atol = 1.0e-3)
+    @test_broken isapprox(explicit, from_support; atol = 1.0e-12)
     # A finite support fixes the horizon, so `upper` is not used.
     @test isapprox(from_support, explicit_upper; atol = 1.0e-12)
 end
@@ -44,7 +48,7 @@ end
     # A bounded distribution's `maximum` need not land on a Δd grid point
     # (e.g. truncating at 15.5 with Δd = 1.0). The PMF horizon must still be
     # a multiple of Δd, or the bins `0, Δd, …, D-Δd` misalign with the
-    # right-truncation applied inside `double_interval_censored` and the
+    # right-truncation applied to the delay and the
     # final bin covers a partial, non-Δd-wide interval.
     gen = Gamma(1.5625, 1.92) + 1.0
     truncated_gen = truncated(gen, nothing, 15.5)

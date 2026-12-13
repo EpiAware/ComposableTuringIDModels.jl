@@ -1,4 +1,4 @@
-# Per-step parameters wired through the single seam + `_at`: a bare `Distribution`
+# Per-step parameters wired through the single seam + `at`: a bare `Distribution`
 # draws a SCALAR (constant, no length-n allocation) while a process draws a
 # length-n path (time-varying / hierarchical), with no per-component special-casing.
 
