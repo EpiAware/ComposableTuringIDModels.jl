@@ -30,7 +30,7 @@ nothing
 # `mean` is added only when it is non-zero. The test is made where it is used
 # rather than stored as a flag, because a field that is not stored cannot go
 # stale against the field it came from.
-struct HierarchicalNormal{R <: Real, S <: PriorLike} <: AbstractLatentModel
+struct HierarchicalNormal{R <: Real, S <: PriorLike} <: AbstractPriorModel
     "Mean of the normal distribution."
     mean::R
     "Prior for the standard deviation."

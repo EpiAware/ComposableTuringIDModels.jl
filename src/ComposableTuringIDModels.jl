@@ -69,7 +69,7 @@ using Statistics: Statistics
 
 # --- core architecture ---
 export AbstractComposableModel, as_turing_model
-export AbstractPriorModel, AbstractLatentModel, AbstractInfectionModel,
+export AbstractPriorModel, AbstractInfectionModel,
     AbstractObservationModel, AbstractObservationErrorModel
 export implements_prior_interface,
     implements_infection_interface, implements_observation_interface

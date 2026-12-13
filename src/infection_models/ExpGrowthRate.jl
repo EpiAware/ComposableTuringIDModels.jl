@@ -30,7 +30,7 @@ on. See [`Renewal`](@ref) for coupled strata.
 
 ## Fields
 
-  - `rt`: the latent process model (an [`AbstractLatentModel`](@ref)) generating
+  - `rt`: the latent process model (an [`AbstractPriorModel`](@ref)) generating
     the growth-rate path. A length-`n` PATH slot: a bare `Distribution` here is
     auto-wrapped in an [`Intercept`](@ref), giving a constant path (one shared
     draw broadcast to length `n`); use [`IID`](@ref) for `n` independent draws,

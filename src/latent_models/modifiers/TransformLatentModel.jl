@@ -29,7 +29,7 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
   - `transform`: the transformation function applied to the latent vector.
 "
 struct TransformLatentModel{M <: PriorLike, F <: Function} <:
-    AbstractLatentModel
+    AbstractPriorModel
     "The latent model to transform."
     model::M
     "The transformation function."

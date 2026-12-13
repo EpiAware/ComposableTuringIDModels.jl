@@ -27,7 +27,7 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
 
   - `model`: the latent model whose expected latent vector is recorded.
 "
-struct RecordExpectedLatent{M <: PriorLike} <: AbstractLatentModel
+struct RecordExpectedLatent{M <: PriorLike} <: AbstractPriorModel
     "The latent model whose expected latent vector is recorded."
     model::M
 

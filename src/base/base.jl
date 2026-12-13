@@ -6,7 +6,7 @@ The single light supertype for every model component in `ComposableTuringIDModel
 
 Unlike the deep abstract hierarchy used by the original `EpiAware` package, this
 package keeps a **shallow** tree: one root supertype, and directly beneath it a
-small set of *role* supertypes — [`AbstractLatentModel`](@ref),
+small set of *role* supertypes — [`AbstractPriorModel`](@ref),
 [`AbstractInfectionModel`](@ref), [`AbstractObservationModel`](@ref) (and
 [`AbstractObservationErrorModel`](@ref) under the last) — that encode the role a
 component plays. There is no deeper `AbstractTuring*` tree and there are no
@@ -16,7 +16,7 @@ inside the single generic [`as_turing_model`](@ref).
 Encoding the role in the type lets the composer and manipulators constrain their
 component slots, so passing a wrong-role component (e.g. an observation model
 where a latent model is expected) fails at **construction** rather than at
-sampling. See [`AbstractLatentModel`](@ref) and its siblings for the interface
+sampling. See [`AbstractPriorModel`](@ref) and its siblings for the interface
 each role's `as_turing_model` must satisfy.
 "
 abstract type AbstractComposableModel end

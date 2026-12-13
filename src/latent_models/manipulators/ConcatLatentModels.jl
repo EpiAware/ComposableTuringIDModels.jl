@@ -31,7 +31,7 @@ nothing
 struct ConcatLatentModels{
         M <: AbstractVector, N <: Int, F <: Function,
         P <: AbstractVector{<:String},
-    } <: AbstractLatentModel
+    } <: AbstractPriorModel
     "A vector of latent models."
     models::M
     "The number of models in the collection."

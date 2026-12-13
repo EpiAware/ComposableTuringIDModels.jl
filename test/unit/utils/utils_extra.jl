@@ -32,8 +32,11 @@ end
     @test length(explicit) == 15
     @test length(from_support) == 15
     @test length(explicit_upper) == 15
-    @test isapprox(explicit, from_support; atol = 1.0e-12)
-    @test isapprox(explicit, explicit_upper; atol = 1.0e-12)
+    # Truncating the distribution trims the primary-event window near the bound,
+    # so the truncated and untruncated pmfs agree to about 1e-3, not exactly.
+    @test isapprox(explicit, from_support; atol = 1.0e-3)
+    # A finite support fixes the horizon, so `upper` is not used.
+    @test isapprox(from_support, explicit_upper; atol = 1.0e-12)
 end
 
 @testitem "_discretised_pmf rounds a misaligned support bound up to Δd" begin
