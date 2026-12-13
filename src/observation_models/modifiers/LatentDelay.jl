@@ -24,8 +24,8 @@ delay composes exactly like a prior anywhere else in the model.
 ## Constructors
   - `LatentDelay(model, pmf)` — from a fixed delay PMF (non-negative, sums to 1).
   - `LatentDelay(model, distribution; D, Δd)` — discretise a fixed continuous
-    delay distribution once via double-interval censoring
-    (CensoredDistributions.jl). `D` is the truncation horizon; if omitted and
+    delay distribution once with `ComposableRecurrences.delay_masses`
+    (a primary event uniform over `Δd`, via CensoredDistributions.jl). `D` is the truncation horizon; if omitted and
     `distribution` has finite support (e.g. it was built with `truncated`),
     the support's upper bound is used as `D` directly, so a caller who has
     already truncated the distribution does not need to repeat the horizon
@@ -144,7 +144,7 @@ delay is inferred rather than fixed.
 parameter is **constant** — uncertain but time-invariant) or a process (an
 [`AbstractPriorModel`](@ref), e.g. a `RandomWalk`, so the parameter is
 **time-varying**), through the same constant-vs-process seam every other component
-uses. Each draw builds the right-truncated, double-interval-censored delay PMF
+uses. Each draw builds the right-truncated, discretised delay PMF
 (the same `_discretised_pmf` path the fixed delay uses):
 
   - if every parameter is a `Distribution`, one time-invariant PMF is built and

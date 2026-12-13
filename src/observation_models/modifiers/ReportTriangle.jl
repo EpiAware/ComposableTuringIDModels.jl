@@ -88,8 +88,9 @@ delay PMF, the seam an estimated / time-varying delay grows from.
 ## Constructors
 
   - `ReportingPMF(distribution; D, Δd)` — discretise a continuous reporting-delay
-    distribution via double-interval censoring (CensoredDistributions.jl), exactly
-    the released-CD path [`LatentDelay`](@ref) uses.
+    distribution into masses with `ComposableRecurrences.delay_masses` (a primary
+    event uniform over `Δd` and an interval of width `Δd`), exactly the path
+    [`LatentDelay`](@ref) uses.
   - `ReportingPMF(pmf)` — from a precomputed delay PMF (non-negative, sums to 1).
 
 # Examples
@@ -153,8 +154,8 @@ delay is a submodel, an estimated / time-varying delay — and the multinomial-s
 parameterisation — are the seams this grows from (a later phase of the nowcasting
 design).
 
-The default PMF is built with the same released-CD `double_interval_censored` +
-`pdf` discretisation path that [`LatentDelay`](@ref) uses, so
+The default PMF is built with the same `ComposableRecurrences.delay_masses`
+path that [`LatentDelay`](@ref) uses, with a `Uniform(0, Δd)` primary window, so
 the triangle's per-cell means and the right-truncation nowcast share one delay
 kernel.
 
