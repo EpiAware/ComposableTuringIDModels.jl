@@ -34,3 +34,10 @@ end
     )
     return complete
 end
+
+# The usual entry: start at the first position with nothing drawn yet.
+# `make_fixed` is only called when `is_fixed` holds, so its default is unused
+# when nothing is fixed.
+function _draw_each(items, n, tag, is_fixed = Returns(false), make_fixed = nothing)
+    return _draw_each(items, n, tag, 1, (), is_fixed, make_fixed)
+end

@@ -7,6 +7,7 @@ generation interval `w`.
 
 Solves ``R_0 \sum_i w_i e^{-r i} = 1`` with `ComposableRecurrences.growth`,
 the inverse of [`r_to_R`](@ref).
+A non-positive or non-finite `R₀` has no growth rate and gives `NaN`.
 
 # Arguments
 
