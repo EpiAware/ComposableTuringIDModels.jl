@@ -159,6 +159,7 @@ include("utils/SafeInt.jl")
 include("utils/SafePoisson.jl")
 include("utils/SafeNegativeBinomial.jl")
 include("utils/censored_pmf.jl")
+include("utils/draw_each.jl")
 
 # --- latent models ---
 include("latent_models/models/IID.jl")

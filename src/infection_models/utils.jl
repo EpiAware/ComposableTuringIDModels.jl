@@ -2,49 +2,17 @@
 # infection models.
 
 @doc raw"
-Negative moment generating function of a discrete generation interval `w` at
-rate `r`: ``\sum_i w_i e^{-r i}``.
+Exponential growth rate `r` implied by a reproduction number `R₀` and discrete
+generation interval `w`.
 
-# Arguments
-
-  - `r`: the exponential growth rate.
-  - `w`: the discrete generation interval weights.
-
-# Examples
-```jldoctest neg_MGF; output = false
-using ComposableTuringIDModels
-ComposableTuringIDModels.neg_MGF(0.1, [0.2, 0.3, 0.5])
-nothing
-# output
-```
-"
-function neg_MGF(r, w::AbstractVector)
-    return sum(w[i] * exp(-r * i) for i in 1:length(w))
-end
-
-# Derivative of `neg_MGF` with respect to `r`, used by the Newton step in
-# `R_to_r`.
-function _dneg_MGF_dr(r, w::AbstractVector)
-    return -sum(w[i] * i * exp(-r * i) for i in 1:length(w))
-end
-
-@doc raw"
-Approximate the exponential growth rate `r` implied by a reproduction number
-`R₀` and discrete generation interval `w`.
-
-Solves ``R_0 \sum_i w_i e^{-r i} = 1`` by a small-`r` initial guess refined with
-`newton_steps` Newton iterations.
+Solves ``R_0 \sum_i w_i e^{-r i} = 1`` with `ComposableRecurrences.growth`,
+the inverse of [`r_to_R`](@ref).
 
 # Arguments
 
   - `R₀`: the reproduction number.
   - `w`: the discrete generation interval weights (or a [`Renewal`](@ref) model,
     whose generation interval is used).
-
-# Keyword Arguments
-
-  - `newton_steps`: number of Newton refinement steps (default `2`).
-  - `Δd`: generation-interval discretisation width (default `1.0`).
 
 # Examples
 ```jldoctest R_to_r; output = false
@@ -54,14 +22,8 @@ nothing
 # output
 ```
 "
-function R_to_r(R₀, w::AbstractVector{T}; newton_steps = 2, Δd = 1.0) where {T <: Real}
-    mean_gen_time = dot(w, 1:length(w)) * Δd
-    r_approx = (R₀ - 1) / (R₀ * mean_gen_time)
-    for _ in 1:newton_steps
-        r_approx -= (R₀ * neg_MGF(r_approx, w) - 1) /
-            (R₀ * _dneg_MGF_dr(r_approx, w))
-    end
-    return r_approx
+function R_to_r(R₀, w::AbstractVector{<:Real})
+    return CR.growth(Recurrence(w), R₀).rate
 end
 
 # The fixed generation interval of a `Renewal`, or a clear error when it is
@@ -81,11 +43,8 @@ end
 
 # Only `Renewal` carries a generation interval, so the model-typed method
 # dispatches on it specifically (the other infection models have no `gen_int`).
-function R_to_r(R₀, infection::Renewal; newton_steps = 2, Δd = 1.0)
-    return R_to_r(
-        R₀, _fixed_gen_int(infection); newton_steps = newton_steps,
-        Δd = Δd
-    )
+function R_to_r(R₀, infection::Renewal)
+    return R_to_r(R₀, _fixed_gen_int(infection))
 end
 
 @doc raw"
