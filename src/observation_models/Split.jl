@@ -70,7 +70,9 @@ end
 function _split_expected(Y_t::StrataMap, names)
     W, M = Y_t.map, Y_t.strata
     @assert size(W, 1) == length(names) "The strata map has $(size(W, 1)) observation strata (rows) but there are $(length(names)) streams"
-    return [vec(sum(W[k, j] .* M[j, :] for j in 1:size(M, 1))) for k in 1:length(names)]
+    # One matrix-vector product per stream: its weights over the strata at
+    # each time.
+    return [transpose(M) * W[k, :] for k in 1:length(names)]
 end
 
 @doc raw"
