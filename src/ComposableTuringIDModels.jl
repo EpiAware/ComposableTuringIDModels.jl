@@ -144,7 +144,7 @@ export IDProblem, forecast
 # Names a component author implements against but rarely calls.
 # Public but not exported, so they are documented and supported without crowding
 # the namespace of a `using` call.
-public ModelShape, across_shape, infection_strata,
+public ModelShape, across_shape, infection_strata, observation_streams,
     AbstractRenewalModifier, is_noise,
     resolve_coupling, resolve_modifiers, renewal_recurrence,
     with_expected_infections,
