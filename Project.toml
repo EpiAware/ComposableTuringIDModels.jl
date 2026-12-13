@@ -32,7 +32,7 @@ ComposableTuringIDModelsEnzymeExt = "Enzyme"
 
 [sources]
 # Drop when ComposableRecurrences 0.2.1 (with its CensoredDistributions mass fix) is registered.
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "1ce58423840a3637e95ccfd6f96285c4f313f60b"}
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "1ce58423840a3637e95ccfd6f96285c4f313f60b"}  # pragma: allowlist secret
 
 [compat]
 Catalyst = "16, 17.0"
