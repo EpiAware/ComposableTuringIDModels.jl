@@ -40,12 +40,12 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
 # Drop when ComposableRecurrences 0.2.1 (with its CensoredDistributions mass fix) is registered.
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "5a06955d83242f53967c6a3c8e0712bd9902979e"}
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "b1ce55ada91570f99ba4579a56ef91d07d43088d"}
 ADFixtures = {path = "../test/ADFixtures"}
 ComposableTuringIDModels = {path = ".."}
 
 [compat]
-ComposableRecurrences = "0.2"
+ComposableRecurrences = "0.2.1"
 Dates = "1.11"
 Enzyme = "0.13.199"
 EpiAwarePackageTools = "0.5.3"
