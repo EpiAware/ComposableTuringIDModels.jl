@@ -31,7 +31,9 @@ module ComposableTuringIDModels
 using DynamicPPL: DynamicPPL, @model, to_submodel, prefix
 using Turing: Turing, filldist, predict
 using FlexiChains: FlexiChains
-using CensoredDistributions: double_interval_censored
+# Loading CensoredDistributions activates the ComposableRecurrences extension
+# that builds the masses of a continuous delay.
+using CensoredDistributions: CensoredDistributions
 # The renewal, AR, MA and delay recursions run on ComposableRecurrences.
 # Its modifiers and helpers are public but not exported, so they are qualified
 # through `CR`.
@@ -76,8 +78,7 @@ export implements_prior_interface,
 export as_turing_submodel
 
 # --- utilities and distributions ---
-# Double-interval censoring comes from CensoredDistributions.jl and is not
-# re-exported here.
+# Censoring comes from CensoredDistributions.jl and is not re-exported here.
 export HalfNormal, SafePoisson, SafeNegativeBinomial,
     NegativeBinomialMeanClust
 
