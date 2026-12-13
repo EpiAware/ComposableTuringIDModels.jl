@@ -45,7 +45,7 @@ nothing
     (need not be monotonic). Padded with ones up to the requested length when
     shorter.
 "
-struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractLatentModel
+struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     "The reporting-completeness CDF by age."
     cdf::T
 
@@ -141,7 +141,7 @@ nothing
   - `cdf_model`: the correction submodel producing the length-`n` reporting
     completeness curve (by age).
 "
-struct RightTruncate{M <: AbstractObservationModel, C <: AbstractLatentModel} <:
+struct RightTruncate{M <: AbstractObservationModel, C <: AbstractPriorModel} <:
     AbstractObservationModel
     "The inner observation-error model."
     model::M

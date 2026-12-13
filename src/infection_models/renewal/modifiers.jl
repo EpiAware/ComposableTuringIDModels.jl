@@ -126,17 +126,6 @@ function _fixed_modifier(mod::SusceptibleDepletion, n)
     return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
 end
 
-# Resolved on its own, a ComposableRecurrences modifier is returned as it is.
-# Any other type falls through to the generic error.
-function as_turing_model(mod, n)
-    CR.ismodifier(mod) && return _as_given(mod)
-    return invoke(as_turing_model, Tuple{Any, Vararg{Any}}, mod, n)
-end
-
-@model function _as_given(mod)
-    return mod
-end
-
 # A modifier with no resolution would otherwise fail with a bare `MethodError`
 # inside the pre-scan seam.
 function as_turing_model(mod::AbstractRenewalModifier, n)

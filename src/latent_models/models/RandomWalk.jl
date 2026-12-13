@@ -29,7 +29,7 @@ nothing
 # output
 ```
 "
-struct RandomWalk{D <: PriorLike, E <: PriorLike} <: AbstractLatentModel
+struct RandomWalk{D <: PriorLike, E <: PriorLike} <: AbstractPriorModel
     "Prior for the initial value ``Z_0``."
     init::D
     "Error model for the increments."

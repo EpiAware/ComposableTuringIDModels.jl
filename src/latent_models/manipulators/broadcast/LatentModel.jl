@@ -82,7 +82,7 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
 struct BroadcastLatentModel{
         M <: PriorLike, P <: Integer,
         B <: AbstractBroadcastRule,
-    } <: AbstractLatentModel
+    } <: AbstractPriorModel
     "The underlying latent model."
     model::M
     "The period of the broadcast."

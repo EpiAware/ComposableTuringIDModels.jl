@@ -13,8 +13,6 @@ function _discretised_pmf(dist::Distribution; Δd = 1.0, D = nothing, upper = 0.
             round(Int64, invlogcdf(dist, log(upper)) / Δd) * Δd
     end
     @assert D >= Δd "D can't be shorter than Δd."
-    censored = double_interval_censored(dist; upper = D, interval = Δd)
-    ts = 0.0:Δd:(D - Δd)
-    probs = [pdf(censored, t) for t in ts]
-    return probs ./ sum(probs)
+    masses = CR.delay_masses(dist, round(Int, D / Δd); width = Δd)
+    return masses ./ sum(masses)
 end

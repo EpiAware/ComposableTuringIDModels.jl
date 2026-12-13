@@ -59,7 +59,7 @@ nothing
 struct AR{
         D <: PriorLike, I <: PriorLike, P <: Int, E <: PriorLike,
         F <: Function,
-    } <: AbstractLatentModel
+    } <: AbstractPriorModel
     "Prior for the damping coefficients."
     damp::D
     "Prior for the initial conditions."

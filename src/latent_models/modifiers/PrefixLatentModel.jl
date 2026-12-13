@@ -30,7 +30,7 @@ vector of them).
   - `prefix`: the string prefix applied to the inner model's variables.
 "
 @kwdef struct PrefixLatentModel{M <: PriorLike, P <: String} <:
-    AbstractLatentModel
+    AbstractPriorModel
     "The latent model."
     model::M
     "The prefix for the latent model."
