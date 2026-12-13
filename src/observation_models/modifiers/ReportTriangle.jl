@@ -106,7 +106,7 @@ nothing
   - `pmf`: the reporting-delay PMF `p` (delays `0 … Dmax`, non-negative, sums to
     1); `Dmax = length(pmf) - 1`.
 "
-struct ReportingPMF{T <: AbstractVector{<:Real}} <: AbstractLatentModel
+struct ReportingPMF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     "The reporting-delay PMF (delays `0 … Dmax`)."
     pmf::T
 
@@ -203,7 +203,7 @@ nothing
 "
 @kwdef struct ReportTriangle{
         E <: AbstractObservationErrorModel,
-        D <: AbstractLatentModel,
+        D <: AbstractPriorModel,
     } <: AbstractObservationModel
     "The per-cell count-error model."
     error_model::E

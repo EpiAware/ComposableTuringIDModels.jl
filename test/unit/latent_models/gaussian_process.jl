@@ -7,7 +7,7 @@
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(5)
     gp = HilbertSpaceGP(; m = 8)
-    @test gp isa AbstractLatentModel
+    @test gp isa AbstractPriorModel
     @test implements_prior_interface(gp; n = 25)
     n = 25
     path = as_turing_model(gp, n)()
@@ -459,7 +459,7 @@ end
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(9)
     gp = ExactGP()
-    @test gp isa AbstractLatentModel
+    @test gp isa AbstractPriorModel
     @test implements_prior_interface(gp; n = 25)
     n = 25
     path = as_turing_model(gp, n)()

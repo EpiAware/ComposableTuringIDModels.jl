@@ -28,7 +28,7 @@ nothing
   - `prefixes`: the vector of prefixes, one per model.
 "
 struct CombineLatentModels{M <: AbstractVector, P <: AbstractVector{<:String}} <:
-    AbstractLatentModel
+    AbstractPriorModel
     "A vector of latent models."
     models::M
     "A vector of prefixes for the latent models."

@@ -32,7 +32,7 @@ nothing
 # output
 ```
 "
-struct MA{C <: PriorLike, Q <: Int, E <: PriorLike} <: AbstractLatentModel
+struct MA{C <: PriorLike, Q <: Int, E <: PriorLike} <: AbstractPriorModel
     "Prior for the MA coefficients."
     θ::C
     "Order of the MA model."

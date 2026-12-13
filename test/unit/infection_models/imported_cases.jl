@@ -173,7 +173,7 @@ end
 @testitem "the pre-scan seam takes any modifier, not just ImportedCases" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
     using ComposableTuringIDModels: AbstractRenewalModifier,
-        SusceptibleDepletion, _at
+        SusceptibleDepletion, at
     import ComposableRecurrences as CR
     using DynamicPPL: fix
     Random.seed!(1895)
@@ -189,7 +189,7 @@ end
             mod::ScaledIncidence, n
         )
         log_scale ~ as_turing_submodel(mod.log_scale, n; prefix = true)
-        return CR.Transform((v, c) -> c * v, exp(_at(log_scale, 1)))
+        return CR.Transform((v, c) -> c * v, exp(at(log_scale, 1)))
     end
 
     gen_int = [0.2, 0.3, 0.5]
@@ -386,7 +386,7 @@ end
 
 @testitem "a renewal takes ComposableRecurrences modifiers as they are" begin
     using ComposableTuringIDModels, Distributions, ComposableRecurrences
-    using ComposableTuringIDModels: SusceptibleDepletion
+    using ComposableTuringIDModels: SusceptibleDepletion, resolve_modifiers
     using DynamicPPL: fix
     const CR = ComposableRecurrences
     gen_int = [0.2, 0.3, 0.5]
@@ -412,15 +412,17 @@ end
     @test_throws "ComposableRecurrences modifiers" Renewal(;
         generation_time = gen_int, modifiers = (1.0,)
     )
-    # Resolved on its own, a ComposableRecurrences modifier is returned as it
-    # is, and a `SusceptibleDepletion` becomes the floored `Depletion`.
+    # Through the seam, a ComposableRecurrences modifier is returned as it is,
+    # and a `SusceptibleDepletion` becomes the floored `Depletion`.
     imports = CR.Transform(+, 1.0)
-    @test as_turing_model(imports, 40)() === imports
-    @test as_turing_model(SusceptibleDepletion(50.0), 40)() isa CR.Depletion
+    @test resolve_modifiers((imports,), 40)() === (imports,)
+    @test only(resolve_modifiers((SusceptibleDepletion(50.0),), 40)()) isa
+        CR.Depletion
 end
 
 @testitem "a renewal takes a pure-step modifier defined outside the package" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: resolve_modifiers
     using DynamicPPL: fix
     import ComposableRecurrences as CR
     # A stateless step with no supertype: it halves each step's infections.
@@ -444,8 +446,8 @@ end
         run(Renewal(gen_int, CR.Transform(v -> v / 2); args...))
     @test all(run(halved) .< run(Renewal(gen_int; args...)))
     # It draws nothing and resolves to itself.
-    @test isempty(keys(rand(as_turing_model(Halve(), 20))))
-    @test as_turing_model(Halve(), 20)() === Halve()
+    @test isempty(keys(rand(resolve_modifiers((Halve(),), 20))))
+    @test resolve_modifiers((Halve(),), 20)() === (Halve(),)
     # Beside a modifier that draws, the draw keeps its positional prefix.
     mixed = Renewal(gen_int, Halve(), ImportedCases(Normal(-1.0, 0.1)); args...)
     names = string.(collect(keys(rand(as_turing_model(mixed, 20)))))
