@@ -31,7 +31,7 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
 # Drop when ComposableRecurrences 0.2.1 (with its CensoredDistributions mass fix) is registered.
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "5a06955d83242f53967c6a3c8e0712bd9902979e"}
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "b1ce55ada91570f99ba4579a56ef91d07d43088d"}
 ComposableTuringIDModels = {path = ".."}
 
 [compat]
@@ -40,7 +40,7 @@ Accessors = "0.1.46"
 Aqua = "0.8.16"
 BenchmarkTools = "1.8.0"
 Catalyst = "16.2.3, 17.0"
-ComposableRecurrences = "0.2"
+ComposableRecurrences = "0.2.1"
 DifferentiationInterface = "0.7.20"
 DifferentiationInterfaceTest = "0.11.0"
 Distributions = "0.25.130"
