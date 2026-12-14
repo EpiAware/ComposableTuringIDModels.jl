@@ -85,6 +85,7 @@ end
 
 @testitem "a chain derived with @set samples the same variables" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Intercept
     using Accessors: @set
     using DynamicPPL: VarInfo
 
@@ -115,6 +116,7 @@ end
 
 @testitem "a prior slot widens whatever the prefix leaves behind" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Intercept
 
     # A `PrefixLatentModel` holds a `PriorLike`, so re-prefixing one to an empty
     # prefix unwraps it and can uncover a bare `Distribution`. The slot still has

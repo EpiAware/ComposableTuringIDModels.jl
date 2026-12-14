@@ -274,8 +274,8 @@ end
 # and an inferred interval passes straight through, so it is idempotent.
 # `generation_time` as a discrete PMF: use it directly (must be a valid pmf).
 function _renewal_gen_int(gen_int::AbstractVector; D_gen = nothing, Δd = 1.0)
-    @assert all(gen_int .>= 0) "Generation interval must be non-negative"
-    @assert sum(gen_int) ≈ 1 "Generation interval must sum to 1"
+    all(gen_int .>= 0) || throw(ArgumentError("Generation interval must be non-negative"))
+    sum(gen_int) ≈ 1 || throw(ArgumentError("Generation interval must sum to 1"))
     return collect(gen_int)
 end
 
@@ -368,9 +368,13 @@ _first_step(Rt::AbstractMatrix) = Rt[:, 1]
     if infection.initialisation isa SeedingPath
         I_seed = infection.transformation.(init_incidence)
         n_seed = _n_lags(I_seed)
-        @assert n_seed == _n_lags(gen_int) "a `SeedingPath` must draw one " *
-            "value per generation-interval lag, but it drew $(n_seed) for " *
-            "$(_n_lags(gen_int)) lags"
+        n_seed == _n_lags(gen_int) || throw(
+            ArgumentError(
+                "a `SeedingPath` must draw one " *
+                    "value per generation-interval lag, but it drew $(n_seed) for " *
+                    "$(_n_lags(gen_int)) lags"
+            )
+        )
     else
         I₀ = infection.transformation.(_seed(init_incidence, n))
         I_seed = CR.exponential_history(

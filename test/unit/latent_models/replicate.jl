@@ -4,6 +4,7 @@
 
 @testitem "Replicate constructs and wraps a bare Distribution" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, Intercept
     rep = Replicate(RandomWalk())
     @test rep isa Replicate
     @test rep isa AbstractPriorModel

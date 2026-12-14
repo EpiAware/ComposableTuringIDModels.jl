@@ -57,8 +57,10 @@ nothing
 ```
 "
 function as_turing_model(m::AbstractPriorModel, n::Dims{2})
-    error(
-        "$(nameof(typeof(m))) produces one path. Wrap it in a `Stratify` " *
-            "to give it a strata axis."
+    throw(
+        ArgumentError(
+            "$(nameof(typeof(m))) produces one path. Wrap it in a `Stratify` " *
+                "to give it a strata axis."
+        )
     )
 end

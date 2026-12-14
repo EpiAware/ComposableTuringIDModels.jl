@@ -112,6 +112,7 @@ end
 
 @testitem "SeedingPath is rejected outside a renewal initialisation slot" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Intercept
     sp = SeedingPath(RandomWalk())
     @test_throws "only" as_turing_model(sp, 5)
     @test_throws "only" as_turing_model(sp, (2, 5))

@@ -54,10 +54,12 @@ SeedingPath(model::Distribution) = SeedingPath(path_prior(model))
 # One method per `ModelShape` member, so neither is ambiguous with the `Dims{2}`
 # path-model guard.
 function _seeding_path_misuse(m::SeedingPath)
-    return error(
-        "`SeedingPath` marks the seeding window of a `Renewal` and is only " *
-            "meaningful in its `initialisation` slot. Pass " *
-            "$(nameof(typeof(m.model))) itself in other prior slots."
+    throw(
+        ArgumentError(
+            "`SeedingPath` marks the seeding window of a `Renewal` and is only " *
+                "meaningful in its `initialisation` slot. Pass " *
+                "$(nameof(typeof(m.model))) itself in other prior slots."
+        )
     )
 end
 

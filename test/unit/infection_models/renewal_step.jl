@@ -210,6 +210,7 @@ end
 
 @testitem "Renewal widens its rt slot on both construction paths" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept
     using ComposableTuringIDModels: path_prior
     Random.seed!(344)
 

@@ -19,6 +19,7 @@ end
 
 @testitem "NormalError is a continuous observation-error model" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationErrorModel, AbstractObservationModel, implements_observation_interface
     Random.seed!(111)
 
     ne = NormalError()
@@ -62,6 +63,7 @@ end
 
 @testitem "BinomialError reads trials from NamedTuple data" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationErrorModel, AbstractObservationModel, implements_observation_interface
     Random.seed!(222)
 
     be = BinomialError()
@@ -233,6 +235,7 @@ end
 
 @testitem "define_y_t unpacks counts for vector or NamedTuple data" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: define_y_t
     Y_t = fill(10.0, 5)
     # Plain vector passes through.
     @test define_y_t(PoissonError(), [1, 2, 3, 4, 5], Y_t) == [1, 2, 3, 4, 5]

@@ -38,6 +38,7 @@ Each stream is a full observation model, so its ascertainment can be a fixed fra
 
 ```@example split
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: Intercept
 using ADTypes: AutoMooncake
 using Accessors
 Random.seed!(1234)

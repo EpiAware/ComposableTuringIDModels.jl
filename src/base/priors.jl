@@ -79,7 +79,7 @@ as_turing_submodel(d::Distribution, ::ModelShape; prefix::Bool = false) = d
 function as_turing_submodel(
         v::AbstractVector{<:Distribution}, n::Int; prefix::Bool = false
     )
-    @assert length(v) == n "a length-$(length(v)) prior vector cannot produce a length-$n prior"
+    length(v) == n || throw(DimensionMismatch("a length-$(length(v)) prior vector cannot produce a length-$n prior"))
     # `product_distribution` unconditionally, because `arraydist`'s deprecated
     # `Distributions.Product` path breaks Enzyme reverse and choosing `filldist`
     # at runtime returns a `Union` its type analysis rejects.
@@ -104,6 +104,7 @@ use this; use [`IID`](@ref) for `n` independent draws instead.
 # Examples
 ```jldoctest path_prior; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 ComposableTuringIDModels.path_prior(Normal()) isa Intercept
 nothing
 # output
@@ -184,7 +185,7 @@ nothing
 ```
 "
 @model function as_turing_model(prior::AbstractVector{<:Distribution}, n::Int)
-    @assert length(prior) == n "a length-$(length(prior)) prior vector cannot produce a length-$n prior"
+    length(prior) == n || throw(DimensionMismatch("a length-$(length(prior)) prior vector cannot produce a length-$n prior"))
     # One i.i.d. draw per element. See `as_turing_submodel`'s vector method
     # for why this is `product_distribution` and not `arraydist`.
     product_dist = product_distribution(prior)
@@ -282,7 +283,7 @@ nothing
 ```
 "
 function assert_prior_length(p::AbstractVector{<:Distribution}, k, what)
-    @assert length(p) == k "$what prior length $(length(p)) must equal $k"
+    length(p) == k || throw(DimensionMismatch("$what prior length $(length(p)) must equal $k"))
     return nothing
 end
 assert_prior_length(_, k, what) = nothing

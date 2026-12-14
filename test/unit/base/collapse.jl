@@ -1,5 +1,6 @@
 @testitem "widened slots accept Distribution / IID / vector / process" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractInfectionModel, AbstractPriorModel
     # innovation slots take a process (or IID for white noise)
     @test AR(; ϵ_t = IID(Normal())) isa AbstractPriorModel
     @test RandomWalk(; ϵ_t = HierarchicalNormal()) isa AbstractPriorModel

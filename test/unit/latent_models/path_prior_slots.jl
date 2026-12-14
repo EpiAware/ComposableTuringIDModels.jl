@@ -7,6 +7,7 @@
 
 @testitem "PATH slots widen identically on every construction path" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Intercept
     using ComposableTuringIDModels: path_prior
 
     d = Normal(0, 0.05)

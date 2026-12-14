@@ -97,8 +97,8 @@ end
 # one, so storing it reversed would make a PMF set into the slot convolve
 # backwards with nothing to say so.
 function LatentDelay(model::AbstractObservationModel, pmf::AbstractVector{<:Real})
-    @assert all(>=(0), pmf) "Delay PMF must be non-negative"
-    @assert isapprox(sum(pmf), 1) "Delay PMF must sum to 1"
+    all(>=(0), pmf) || throw(ArgumentError("Delay PMF must be non-negative"))
+    isapprox(sum(pmf), 1) || throw(ArgumentError("Delay PMF must sum to 1"))
     return LatentDelay{typeof(model), typeof(pmf)}(model, pmf)
 end
 
@@ -119,12 +119,12 @@ function LatentDelay(
         model::AbstractObservationModel,
         pmfs::AbstractVector{<:AbstractVector{<:Real}}
     )
-    @assert !isempty(pmfs) "Delay PMF sequence must be non-empty"
+    !isempty(pmfs) || throw(ArgumentError("Delay PMF sequence must be non-empty"))
     d = length(first(pmfs))
     for pmf in pmfs
-        @assert all(>=(0), pmf) "Each delay PMF must be non-negative"
-        @assert isapprox(sum(pmf), 1) "Each delay PMF must sum to 1"
-        @assert length(pmf) == d "All delay PMFs must have the same length"
+        all(>=(0), pmf) || throw(ArgumentError("Each delay PMF must be non-negative"))
+        isapprox(sum(pmf), 1) || throw(ArgumentError("Each delay PMF must sum to 1"))
+        length(pmf) == d || throw(DimensionMismatch("All delay PMFs must have the same length"))
     end
     return LatentDelay{typeof(model), typeof(pmfs)}(model, pmfs)
 end
@@ -214,11 +214,11 @@ struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
     function UncertainDelay(
             params::Union{AbstractVector, Tuple}, family, D, Δd
         )
-        @assert !isnothing(D) "UncertainDelay needs a fixed horizon `D` so the delay PMF length is constant across draws"
-        @assert Δd > 0.0 "Δd must be positive"
-        @assert all(p -> p isa Distribution || p isa AbstractPriorModel, params) "Each UncertainDelay parameter must be a `Distribution` (constant → uncertain) or a process (an `AbstractPriorModel` → time-varying)"
+        !isnothing(D) || throw(ArgumentError("UncertainDelay needs a fixed horizon `D` so the delay PMF length is constant across draws"))
+        Δd > 0.0 || throw(ArgumentError("Δd must be positive"))
+        all(p -> p isa Distribution || p isa AbstractPriorModel, params) || throw(ArgumentError("Each UncertainDelay parameter must be a `Distribution` (constant → uncertain) or a process (an `AbstractPriorModel` → time-varying)"))
         Dp, Δdp = promote(float(D), float(Δd))
-        @assert Dp >= Δdp "D can't be shorter than Δd"
+        Dp >= Δdp || throw(ArgumentError("D can't be shorter than Δd"))
         # A process-valued parameter makes the delay time-varying; recorded as a
         # type parameter so the `LatentDelay` convolution branch stays
         # type-stable.
@@ -355,9 +355,9 @@ end
         else
             pmfs = spec
         end
-        @assert length(pmfs) == n "A per-time delay needs one PMF per time point (length must equal the observation vector)"
+        length(pmfs) == n || throw(DimensionMismatch("A per-time delay needs one PMF per time point (length must equal the observation vector)"))
         d = length(first(pmfs))
-        @assert d <= n "The delay PMF must be no longer than the observation vector"
+        d <= n || throw(ArgumentError("The delay PMF must be no longer than the observation vector"))
         # Only the times with a full delay window, `d:n`, are reported.
         expected_obs = Convolution(TimeVarying(reduce(hcat, pmfs)))(
             Y_t; start = d
@@ -372,7 +372,7 @@ end
             pmf = spec
         end
         d = length(pmf)
-        @assert d <= n "The delay PMF must be no longer than the observation vector"
+        d <= n || throw(ArgumentError("The delay PMF must be no longer than the observation vector"))
         # Only the times with a full delay window, `d:n`, are reported.
         expected_obs = Convolution(pmf)(Y_t; start = d)
     end

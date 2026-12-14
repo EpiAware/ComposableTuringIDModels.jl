@@ -1,5 +1,6 @@
 @testitem "AbstractPriorModel role: latent-as-prior, not bare distributions" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, implements_prior_interface
     # Latent models satisfy the prior contract, so they are prior models.
     @test RandomWalk() isa AbstractPriorModel
     @test AR() isa AbstractPriorModel
@@ -147,6 +148,7 @@ end
 
 @testitem "raw priors are stored unwrapped in component fields" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, Intercept
     # Scalar prior slots hold the bare distribution (drawn with a native tilde).
     @test NormalError(truncated(Normal(0, 1), 0, Inf)).std isa Distribution
     @test NegativeBinomialError(HalfNormal(0.1)).cluster_factor isa Distribution
@@ -174,6 +176,7 @@ end
 
 @testitem "bare Distribution in a PATH slot auto-wraps as a constant Intercept" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept, broadcast_rule
     Random.seed!(210)
     # A length-`n` PATH slot (an innovation `ϵ_t`, or a latent `Z` / `rt`) given a
     # bare `Distribution` is wrapped in an `Intercept` at construction, so the
@@ -244,7 +247,7 @@ end
     @test ComposableTuringIDModels.assert_prior_length(
         [Normal(), Normal()], 2, :damp
     ) === nothing
-    @test_throws AssertionError ComposableTuringIDModels.assert_prior_length(
+    @test_throws DimensionMismatch ComposableTuringIDModels.assert_prior_length(
         [Normal(), Normal()], 3, :damp
     )
 end

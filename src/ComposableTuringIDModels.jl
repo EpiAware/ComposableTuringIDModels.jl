@@ -70,12 +70,7 @@ using Distributions: Distributions, Distribution, Sampleable,
 using Statistics: Statistics
 
 # --- core architecture ---
-export AbstractComposableModel, as_turing_model
-export AbstractPriorModel, AbstractInfectionModel,
-    AbstractObservationModel, AbstractObservationErrorModel
-export implements_prior_interface,
-    implements_infection_interface, implements_observation_interface
-export as_turing_submodel
+export as_turing_model, as_turing_submodel
 
 # --- utilities and distributions ---
 # Censoring comes from CensoredDistributions.jl and is not re-exported here.
@@ -83,19 +78,14 @@ export HalfNormal, SafePoisson, SafeNegativeBinomial,
     NegativeBinomialMeanClust
 
 # --- latent models ---
-export IID, HierarchicalNormal, RandomWalk, AR, MA, Intercept,
-    FixedIntercept,
-    Null, DiffLatentModel, HilbertSpaceGP, ExactGP
-# Covariance kernels are re-exported from KernelFunctions.jl.
-# `spectral_density` adds the Hilbert-space weights those kernels need.
-export SqExponentialKernel, Matern32Kernel, Matern52Kernel, spectral_density,
-    standardised_index
+export IID, HierarchicalNormal, RandomWalk, AR, MA, FixedIntercept,
+    DiffLatentModel, HilbertSpaceGP, ExactGP
 
 # --- latent modifiers / manipulators / combinations / broadcasting ---
 export TransformLatentModel, PrefixLatentModel, RecordExpectedLatent,
     CombineLatentModels, ConcatLatentModels, BroadcastLatentModel,
-    RepeatEach, RepeatBlock, InWindow, broadcast_rule, broadcast_n,
-    broadcast_dayofweek, broadcast_weekly, broadcast_window, equal_dimensions,
+    RepeatEach, RepeatBlock, InWindow,
+    broadcast_dayofweek, broadcast_weekly, broadcast_window,
     arma, arima, Hierarchy,
     Stratify, Replicate
 
@@ -106,15 +96,14 @@ export DirectInfections, ExpGrowthRate, Renewal, SeedingPath,
 export CombineInfections
 
 # --- coupling between strata ---
-export pairwise_gen_int, AbstractMixingModel, Gravity, gravity
+export Gravity, gravity
 
 # --- ODE compartmental models ---
 export SIRParams, SEIRParams, ODEProcess, CatalystODEParams
 
 # --- observation models ---
 export PoissonError, NegativeBinomialError, NormalError, BinomialError, LatentDelay,
-    UncertainDelay, observation_error, generate_observation_error_priors,
-    define_y_t
+    UncertainDelay
 
 # --- observation modifiers / manipulators ---
 export Ascertainment, ascertainment_dayofweek, Aggregate, RightTruncate,
@@ -127,19 +116,33 @@ export Split, StrataMap
 # --- observation diagnostics ---
 # What data a model needs, and how much of the series its delays consume.
 export data_requirements, data_fits, observation_lead_in
-export DataRequirements, StreamRequirement
 
 # --- composition ---
 export IDModel
 
 # --- inference orchestration ---
-export IDProblem, forecast
+export IDProblem
 
 # --- extension points ---
 # Names a component author implements against but rarely calls.
 # Public but not exported, so they are documented and supported without crowding
 # the namespace of a `using` call.
-public ModelShape, across_shape, infection_strata,
+# Abstract supertypes and interface checks a component author implements
+# against, helpers that sit under the exported constructors, and names that
+# collide with common packages (`Null`, `Intercept`, `forecast`, and the
+# `KernelFunctions` kernels the Gaussian processes accept).
+public AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
+    AbstractObservationModel, AbstractObservationErrorModel,
+    AbstractMixingModel,
+    implements_prior_interface, implements_infection_interface,
+    implements_observation_interface,
+    generate_observation_error_priors, define_y_t, observation_error,
+    broadcast_rule, broadcast_n, equal_dimensions,
+    spectral_density, standardised_index, pairwise_gen_int,
+    DataRequirements, StreamRequirement,
+    Null, Intercept, forecast,
+    SqExponentialKernel, Matern32Kernel, Matern52Kernel,
+    ModelShape, across_shape, infection_strata,
     AbstractRenewalModifier,
     resolve_coupling, resolve_modifiers, renewal_recurrence,
     MissingObservations, AbstractBroadcastRule,

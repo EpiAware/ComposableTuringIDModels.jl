@@ -44,7 +44,7 @@ struct StrataMap{M <: AbstractMatrix, W <: AbstractMatrix}
     map::W
 
     function StrataMap(strata::M, map::W) where {M <: AbstractMatrix, W <: AbstractMatrix}
-        @assert size(map, 2) == size(strata, 1) "The strata map has $(size(map, 2)) columns but the expected series has $(size(strata, 1)) infection strata (rows)"
+        size(map, 2) == size(strata, 1) || throw(DimensionMismatch("The strata map has $(size(map, 2)) columns but the expected series has $(size(strata, 1)) infection strata (rows)"))
         return new{M, W}(strata, map)
     end
 end
@@ -56,20 +56,20 @@ _split_expected(Y_t::AbstractVector, names) = [Y_t for _ in names]
 
 # A per-stream NamedTuple supplies each stream's series by name.
 function _split_expected(Y_t::NamedTuple, names)
-    @assert Set(Symbol.(names)) == Set(keys(Y_t)) "The expected series keys $(keys(Y_t)) must match the stream names $(Tuple(Symbol.(names)))"
+    Set(Symbol.(names)) == Set(keys(Y_t)) || throw(ArgumentError("The expected series keys $(keys(Y_t)) must match the stream names $(Tuple(Symbol.(names)))"))
     return [Y_t[Symbol(nm)] for nm in names]
 end
 
 # A multi-stratum matrix: stream `k` is row `k` (one-to-one).
 function _split_expected(Y_t::AbstractMatrix, names)
-    @assert size(Y_t, 1) == length(names) "The expected series has $(size(Y_t, 1)) strata (rows) but there are $(length(names)) streams; supply a `StrataMap` for a non-identity mapping"
+    size(Y_t, 1) == length(names) || throw(DimensionMismatch("The expected series has $(size(Y_t, 1)) strata (rows) but there are $(length(names)) streams; supply a `StrataMap` for a non-identity mapping"))
     return [Y_t[k, :] for k in 1:length(names)]
 end
 
 # A StrataMap: project infection strata onto streams via the weight matrix.
 function _split_expected(Y_t::StrataMap, names)
     W, M = Y_t.map, Y_t.strata
-    @assert size(W, 1) == length(names) "The strata map has $(size(W, 1)) observation strata (rows) but there are $(length(names)) streams"
+    size(W, 1) == length(names) || throw(DimensionMismatch("The strata map has $(size(W, 1)) observation strata (rows) but there are $(length(names)) streams"))
     # One matrix-vector product per stream: its weights over the strata at
     # each time.
     return [transpose(M) * W[k, :] for k in 1:length(names)]
@@ -200,15 +200,15 @@ struct Split{S, N, W} <: AbstractObservationModel
 end
 
 function Split(streams::NamedTuple)
-    @assert !isempty(streams) "A Split needs at least one stream"
+    !isempty(streams) || throw(ArgumentError("A Split needs at least one stream"))
     return Split(streams, collect(string.(keys(streams))), nothing)
 end
 
 # Named streams fed by a weight map: the map's row count must match the
 # number of named streams, one row per stream.
 function Split(streams::NamedTuple, map::AbstractMatrix)
-    @assert !isempty(streams) "A Split needs at least one stream"
-    @assert size(map, 1) == length(streams) "The strata map has $(size(map, 1)) rows but there are $(length(streams)) streams"
+    !isempty(streams) || throw(ArgumentError("A Split needs at least one stream"))
+    size(map, 1) == length(streams) || throw(DimensionMismatch("The strata map has $(size(map, 1)) rows but there are $(length(streams)) streams"))
     return Split(streams, collect(string.(keys(streams))), map)
 end
 
@@ -242,9 +242,11 @@ function _split_names(m::Split, y_t)
     m.names === nothing || return m.names
     y_t isa NamedTuple && return collect(string.(keys(y_t)))
     y_t isa AbstractMatrix && return "group" .* string.(1:size(y_t, 1))
-    error(
-        "A strata Split needs a NamedTuple or AbstractMatrix `y_t` to name " *
-            "its streams"
+    throw(
+        ArgumentError(
+            "A strata Split needs a NamedTuple or AbstractMatrix `y_t` to name " *
+                "its streams"
+        )
     )
 end
 
@@ -268,11 +270,11 @@ end
 # `_split_names`'s matrix branch.
 # Anything else is shared to every stream.
 function _split_y_t(names, y_t::NamedTuple)
-    @assert Set(Symbol.(names)) == Set(keys(y_t)) "The stream names $(Tuple(names)) must match the observed-series keys $(keys(y_t))"
+    Set(Symbol.(names)) == Set(keys(y_t)) || throw(ArgumentError("The stream names $(Tuple(names)) must match the observed-series keys $(keys(y_t))"))
     return [y_t[Symbol(nm)] for nm in names]
 end
 function _split_y_t(names, y_t::AbstractMatrix)
-    @assert size(y_t, 1) == length(names) "The data matrix has $(size(y_t, 1)) rows but there are $(length(names)) streams"
+    size(y_t, 1) == length(names) || throw(DimensionMismatch("The data matrix has $(size(y_t, 1)) rows but there are $(length(names)) streams"))
     return [y_t[i, :] for i in eachindex(names)]
 end
 _split_y_t(names, y_t) = [y_t for _ in names]

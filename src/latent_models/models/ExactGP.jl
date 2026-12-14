@@ -83,6 +83,7 @@ nothing
 
 A rougher prior with a Matérn-3/2 kernel:
 ```jldoctest ExactGP; output = false
+using ComposableTuringIDModels: Matern32Kernel
 gp_matern = ExactGP(kernel = Matern32Kernel())
 length(as_turing_model(gp_matern, 30)())
 nothing
@@ -123,7 +124,7 @@ struct ExactGP{
             length_scale::UnivariateDistribution,
             marginal_std::UnivariateDistribution, kernel::Kernel, jitter::Real
         )
-        @assert jitter > 0 "jitter must be greater than 0"
+        jitter > 0 || throw(ArgumentError("jitter must be greater than 0"))
         _check_hyperprior_support(length_scale, marginal_std)
         return new{typeof(length_scale), typeof(marginal_std), typeof(kernel)}(
             length_scale, marginal_std, kernel, Float64(jitter)
@@ -176,7 +177,7 @@ end
 # A plain function, as in HilbertSpaceGP.jl, so the parameter-independent work
 # is hoisted out of the inner `@model`.
 function as_turing_model(model::ExactGP, n::Int)
-    @assert n > 1 "n must be greater than 1"
+    n > 1 || throw(ArgumentError("n must be greater than 1"))
     x = standardised_index(n)
     return _exact_gp_model(
         model.kernel, x, model.jitter,

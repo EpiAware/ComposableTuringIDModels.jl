@@ -312,6 +312,7 @@ end
 
 @testitem "data_requirements reads each data shape's contract" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: define_y_t
 
     pmf = fill(1 / 5, 5)                       # lead-in 4
     n = 30
@@ -479,6 +480,7 @@ end
 
 @testitem "forecast needs nothing said about the lead-in" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(1068)
 
     # A delay chain runs its infection series over `length(y) + lead_in` steps,
