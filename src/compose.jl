@@ -254,7 +254,12 @@ end
 _series_time_length(y_t::AbstractVector) = length(y_t)
 _series_time_length(y_t::AbstractMatrix) = size(y_t, 2)
 _series_time_length(y_t::ReportingTriangle) = size(y_t.counts, 1)
-_series_time_length(y_t::NamedTuple) = _series_time_length(first(y_t))
+# Streams share one time length, and a stream that reads more than counts keeps
+# them under `y`, so that field is read when it is there rather than whichever
+# comes first.
+function _series_time_length(y_t::NamedTuple)
+    return _series_time_length(hasproperty(y_t, :y) ? y_t.y : first(y_t))
+end
 
 @doc raw"
 The number of infection strata an observation model consumes.
