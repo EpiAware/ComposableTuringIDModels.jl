@@ -65,6 +65,9 @@ end
 # requirements report is read off.
 observation_lead_in(model::IDModel) = observation_lead_in(model.observation_model)
 _observation_chain(model::IDModel) = model.observation_model
+observation_streams(model::IDModel, y_t) = observation_streams(
+    model.observation_model, y_t
+)
 
 @doc raw"
 Narrow a data argument to a concrete element type before conditioning a model
@@ -170,12 +173,14 @@ end
 Convenience 2-argument form: read the infection process's shape from the data.
 
 `as_turing_model(model, y_t)` is `as_turing_model(model, y_t, shape)` with
-`shape` read from `y_t`. A plain vector, a `strata x time` matrix, or a
-`NamedTuple` of per-stream series gives the time length, and for stratified
-data the number of infection strata the observation model consumes (see
-[`infection_strata`](@ref)). Three age strata observed as one hospitalisation
-stream is `Split(NegativeBinomialError(), [1.0 1.0 1.0])`, and a `1 x T` data
-matrix then builds a 3-stratum infection process.
+`shape` read from `y_t` the same way [`IDProblem`](@ref) resolves it. The
+observation model states what it can of its own stratum count (see
+[`infection_strata`](@ref)), and the data is read only where the model leaves
+that count open. A plain vector, a `strata x time` matrix, or a `NamedTuple` of
+per-stream series gives the time length, and for stratified data the number of
+infection strata the observation model consumes. Three age strata observed as
+one hospitalisation stream is `Split(NegativeBinomialError(), [1.0 1.0 1.0])`,
+and a `1 x T` data matrix then builds a 3-stratum infection process.
 
 A scalar `missing` has no length to read, so simulating from the prior at a
 chosen length is `as_turing_model(model, missing, n)`, or the two-argument form
@@ -203,8 +208,19 @@ function as_turing_model(model::IDModel, y_t)
 end
 
 _data_shape(model::IDModel, y_t) = _obs_data_shape(
-    model.observation_model, y_t, _series_time_length(y_t)
+    model.observation_model, y_t,
+    _series_time_length(model.observation_model, y_t)
 )
+
+# A reporting triangle's rows are reference days and its columns reporting
+# delays, so its time axis is the first dimension rather than the second.
+function _series_time_length(obs::AbstractObservationModel, y_t)
+    return _series_time_length(y_t)
+end
+function _series_time_length(obs::AbstractObservationModel, y_t::AbstractMatrix)
+    return _data_contract(_consumer(obs)).shape === :triangle ?
+        size(y_t, 1) : size(y_t, 2)
+end
 
 # The two-argument `as_turing_model` is public, so a value with no time axis is
 # refused by name rather than by a `MethodError` from a private helper.
@@ -230,33 +246,8 @@ function _series_time_length(::Missing)
 end
 _series_time_length(y_t::AbstractVector) = length(y_t)
 _series_time_length(y_t::AbstractMatrix) = size(y_t, 2)
+_series_time_length(y_t::ReportingTriangle) = size(y_t.counts, 1)
 _series_time_length(y_t::NamedTuple) = _series_time_length(first(y_t))
-
-# The infection process's `ModelShape` implied by an observation model and a
-# data value, shared by the two-argument `as_turing_model`, `IDProblem` and
-# `forecast` so all three read a data-driven model's shape the same way.
-# A scalar `missing` and a blank series have no stream axis to read, so the
-# shape falls back to the observation model alone.
-_obs_data_shape(obs, y_t, time_steps) = time_steps
-_obs_data_shape(obs, y_t::Missing, time_steps) = _obs_data_shape_missing(
-    obs, time_steps
-)
-function _obs_data_shape(obs, y_t::AbstractVector{Missing}, time_steps)
-    return _obs_data_shape_missing(obs, time_steps)
-end
-function _obs_data_shape(obs, y_t::AbstractMatrix, time_steps)
-    return (infection_strata(obs, size(y_t, 1)), time_steps)
-end
-function _obs_data_shape(obs, y_t::NamedTuple, time_steps)
-    return (infection_strata(obs, length(y_t)), time_steps)
-end
-
-_obs_data_shape_missing(obs, time_steps) = time_steps
-function _obs_data_shape_missing(s::Split, time_steps)
-    s.map === nothing || return (size(s.map, 2), time_steps)
-    s.names === nothing || return (length(s.names), time_steps)
-    return time_steps
-end
 
 @doc raw"
 The number of infection strata an observation model consumes.
