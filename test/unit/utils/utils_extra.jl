@@ -32,13 +32,8 @@ end
     @test length(explicit) == 15
     @test length(from_support) == 15
     @test length(explicit_upper) == 15
-    # Truncating at `D` should leave the pmf unchanged, but `maximum` of a
-    # primary-censored distribution ignores the primary window, so the last bin
-    # counts `[15, 16)` twice and the masses sum to more than one before
-    # normalising (CensoredDistributions.jl#911, fixed in CensoredDistributions
-    # 0.3).
-    @test isapprox(explicit, from_support; atol = 1.0e-3)
-    @test_broken isapprox(explicit, from_support; atol = 1.0e-12)
+    # Truncating at `D` leaves the pmf unchanged.
+    @test isapprox(explicit, from_support; atol = 1.0e-12)
     # A finite support fixes the horizon, so `upper` is not used.
     @test isapprox(from_support, explicit_upper; atol = 1.0e-12)
 end
