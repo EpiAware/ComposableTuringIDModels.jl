@@ -298,7 +298,9 @@ keeps every pmf the same length.
     # Each parameter's submodel is drawn under its own explicit prefix,
     # `param1`, `param2`, ..., through a recursion over the prior tuple, so
     # every draw keeps its own concrete type.
-    params_t ~ to_submodel(_draw_delay_params(u.params, n, 1, ()), false)
+    # No parameter is fixed, so even a constant one is a prefixed `param<i>`
+    # submodel.
+    params_t ~ to_submodel(_draw_each(u.params, n, :param), false)
     return map(1:n) do t
         # `_at_all` reads each element at a static position, because indexing a
         # heterogeneous tuple with a runtime `i` would return a `Union` that
@@ -309,26 +311,6 @@ keeps every pmf the same length.
 end
 
 # Read every drawn parameter at time `t`, one static tuple position at a time.
-# The draws of a time-varying delay's priors, `drawn` accumulating them.
-# `as_turing_model(prior, n)` is used directly rather than through the seam's
-# scalar short-circuit, so a constant parameter is a prefixable submodel too.
-@model function _draw_delay_params(params::Tuple{}, n, index, drawn)
-    return drawn
-end
-@model function _draw_delay_params(params::Tuple, n, index, drawn)
-    param ~ to_submodel(
-        prefix(as_turing_model(first(params), n), Symbol(:param, index)),
-        false
-    )
-    complete ~ to_submodel(
-        _draw_delay_params(
-            Base.tail(params), n, index + 1, (drawn..., param)
-        ),
-        false
-    )
-    return complete
-end
-
 _at_all(::Tuple{}, t) = ()
 function _at_all(params::Tuple, t)
     return (at(first(params), t), _at_all(Base.tail(params), t)...)
