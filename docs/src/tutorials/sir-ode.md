@@ -98,8 +98,8 @@ model = IDModel(sir_process, observation)
 
 Fitting recovers the SIR parameters from the observed "in bed" counts.
 This page differentiates with **ForwardDiff**, not the package's recommended [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) default.
-Reverse-mode NUTS through the ODE solver is not available yet for the ODE infection models.
-Forward-mode autodiff suits a system this small anyway.
+The hand-coded ODE models also sample under the reverse-mode backends once [SciMLSensitivity.jl](https://docs.sciml.ai/SciMLSensitivity/stable/) is loaded.
+Forward-mode autodiff suits a system this small, so this page uses it.
 We draw two chains in parallel with `MCMCThreads()` so a cross-chain ``\hat R`` is available.
 
 ```@example sir

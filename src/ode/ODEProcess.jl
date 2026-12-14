@@ -56,7 +56,7 @@ N = 1000.0
 sir_process = ODEProcess(
     params = sirparams,
     sol2infs = sol -> softplus.(N .* sol[2, :]),
-    solver_options = Dict(:saveat => 1.0))
+    solver_options = (; saveat = 1.0))
 as_turing_model(sir_process, nothing)()
 nothing
 # output
@@ -69,21 +69,40 @@ nothing
     `(u0, p)`).
   - `solver`: the ODE solver (default `AutoVern7(Rodas5P())`).
   - `sol2infs`: link mapping the ODE solution to an infection series.
-  - `solver_options`: extra options passed to `solve` (a `Dict` or `NamedTuple`).
+  - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
+    `Dict` is converted to one when the process is built).
 "
-@kwdef struct ODEProcess{
-        P <: AbstractPriorModel, S, F <: Function,
-        D <: Union{Dict, NamedTuple},
+struct ODEProcess{
+        P <: AbstractPriorModel, S, F <: Function, D <: NamedTuple,
     } <: AbstractInfectionModel
     "The ODE parameter model."
     params::P
     "The ODE solver."
-    solver::S = AutoVern7(Rodas5P())
+    solver::S
     "Link mapping the ODE solution to an infection series."
     sol2infs::F
     "Extra options passed to `solve`."
-    solver_options::D = Dict(:saveat => 1.0)
+    solver_options::D
 end
+
+function ODEProcess(;
+        params, solver = AutoVern7(Rodas5P()), sol2infs,
+        solver_options = (; saveat = 1.0)
+    )
+    return ODEProcess(params, solver, sol2infs, _solver_options(solver_options))
+end
+
+# A positional build with a `Dict`, as a field rebuild makes, converts it too.
+function ODEProcess(params, solver, sol2infs, solver_options::AbstractDict)
+    return ODEProcess(params, solver, sol2infs, _solver_options(solver_options))
+end
+
+# The options are splatted into `solve` as keywords.
+# A `NamedTuple` makes that splat static, where a `Dict` builds the keywords at
+# run time and runs an `IdDict` lookup that forward-mode Enzyme cannot
+# differentiate.
+_solver_options(options::NamedTuple) = options
+_solver_options(options::AbstractDict) = NamedTuple(options)
 
 # Sample the ODE parameters and solve, returning the solution object.
 @model function _generate_ode_solution(infection::ODEProcess, n)

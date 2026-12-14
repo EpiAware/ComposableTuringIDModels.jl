@@ -36,7 +36,7 @@ ComposableTuringIDModelsEnzymeExt = "Enzyme"
 # The packages they need (ConvolvedDistributions 0.5, EpiAwareADTools 0.2.5) are
 # pinned in test/ and docs/, since Pkg only reads sources of direct dependencies.
 ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "314c18b99b1207449cc05f165880f823b881954b"}  # pragma: allowlist secret
-CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "4471297083463a0c9accf2b7e28682862510c4fe"}  # pragma: allowlist secret
+CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "6fb26c1b414890994cce1e2b86893ad60096387f"}  # pragma: allowlist secret
 
 [compat]
 Catalyst = "16, 17.0"
@@ -57,7 +57,7 @@ Random = "1.11, 1.12"
 Statistics = "1.11, 1.12"
 Tables = "1.13.0"
 Turing = "0.46, 0.47, 0.49"
-julia = "1.12"
+julia = "1.13"
 
 [workspace]
 projects = ["test", "docs"]
