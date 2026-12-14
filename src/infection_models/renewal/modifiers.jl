@@ -177,36 +177,6 @@ nothing
 # output
 ```
 "
-resolve_modifiers(mods::Tuple, n) = _resolve_modifiers(mods, n, 1, ())
-
-# The recursion is structural, over the tuple rather than an index into it, so
-# each level has a concrete tuple type.
-# Each modifier is prefixed by its position, so two modifiers of the same kind
-# cannot collide on a variable name.
-# The resolved modifiers are passed down and returned from the last level, not
-# splatted back up: Enzyme rejects the splat when the levels mix a modifier
-# that draws parameters with one that draws none.
-# Modifiers that draw nothing are resolved by a plain function, with no
-# submodel level.
-@model function _resolve_modifiers(mods::Tuple, n, index, resolved)
-    if all(_draws_nothing, mods)
-        return (resolved..., map(m -> _fixed_modifier(m, n), mods)...)
-    end
-    if _draws_nothing(first(mods))
-        modifier = _fixed_modifier(first(mods), n)
-    else
-        modifier ~ to_submodel(
-            prefix(
-                as_turing_model(first(mods), n), Symbol(:modifier_, index)
-            ),
-            false
-        )
-    end
-    complete ~ to_submodel(
-        _resolve_modifiers(
-            Base.tail(mods), n, index + 1, (resolved..., modifier)
-        ),
-        false
-    )
-    return complete
+function resolve_modifiers(mods::Tuple, n)
+    return _draw_each(mods, n, :modifier_, _draws_nothing, _fixed_modifier)
 end
