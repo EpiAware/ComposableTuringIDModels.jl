@@ -16,9 +16,9 @@
 end
 
 @testitem "the empty modifier tuple returns what was resolved" begin
-    using ComposableTuringIDModels: resolve_modifiers, _resolve_modifiers
+    using ComposableTuringIDModels: resolve_modifiers, _draw_each
     @test resolve_modifiers((), 10)() == ()
-    @test _resolve_modifiers((), 10, 3, (1, 2))() == (1, 2)
+    @test _draw_each((), 10, :modifier_, 3, (1, 2), identity, identity)() == (1, 2)
 end
 
 @testitem "a mixed modifier tuple keeps positional prefixes on draws" begin
