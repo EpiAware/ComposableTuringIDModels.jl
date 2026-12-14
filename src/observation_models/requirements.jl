@@ -387,6 +387,9 @@ function data_requirements(model, y_t, n::ModelShape)
     return _requirements(model, y_t, _n_time(n), _n_strata(n))
 end
 
+# A `Split`'s streams are each one series over time: `_stream` has already taken
+# the stream axis off the data, so a stream's length is never a strata-major
+# count and is compared against `n_max` as it stands.
 function _requirements(model, y_t, n::Int, strata::Int = 1)
     chain = _observation_chain(model)
     lead_in = observation_lead_in(chain)
@@ -398,7 +401,7 @@ function _requirements(model, y_t, n::Int, strata::Int = 1)
         [
             _stream_requirement(
                 k, streams[k], _stream(lead_in, k), deepest,
-                _stream(y_t, k), n, strata
+                _stream(y_t, k), n, 1
             ) for k in keys(streams)
         ]
     end
@@ -726,7 +729,7 @@ function _check_observation_count(model, y_t, n::ModelShape)
     for k in keys(streams)
         _check_stream(
             k, streams[k], _stream(lead_in, k), deepest, _stream(y_t, k),
-            n_time, strata
+            n_time, 1
         )
     end
     return nothing
