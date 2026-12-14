@@ -35,9 +35,4 @@ The renewal, latent and delay recursions now run on ComposableRecurrences.jl, an
 - A missing value in a bare `y_t` is marginalised instead of sampled as a latent.
   A series with every value missing now takes the predictive route.
 - Delay distributions are discretised with `ComposableRecurrences.delay_masses`, so the primary window is one step wide.
-- `CensoredDistributions` compatibility is widened to `0.2.22, 0.3`.
-
-### Known issues
-
-- A truncated and an untruncated delay differ in the last bin by about 1e-3 after discretisation.
-  `maximum` of a primary-censored distribution ignores the primary window, so the last bin counts one lag twice (CensoredDistributions.jl#911, fixed in CensoredDistributions 0.3).
+- `CensoredDistributions` compatibility is now `0.3`, which discretises a truncated delay consistently (CensoredDistributions.jl#911).

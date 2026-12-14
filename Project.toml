@@ -32,12 +32,16 @@ ComposableTuringIDModelsCatalystExt = ["Catalyst", "ModelingToolkit"]
 ComposableTuringIDModelsEnzymeExt = "Enzyme"
 
 [sources]
-# Drop when ComposableRecurrences 0.2.1 (with its CensoredDistributions mass fix) is registered.
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "1ce58423840a3637e95ccfd6f96285c4f313f60b"}  # pragma: allowlist secret
+# Temporary pins to the release candidates; drop each when its registered release lands:
+# ComposableRecurrences 0.2.1 and CensoredDistributions 0.3.
+# The packages they need (ConvolvedDistributions 0.5, EpiAwareADTools 0.2.5) are
+# pinned in test/ and docs/, since Pkg only reads sources of direct dependencies.
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "314c18b99b1207449cc05f165880f823b881954b"}  # pragma: allowlist secret
+CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "4471297083463a0c9accf2b7e28682862510c4fe"}  # pragma: allowlist secret
 
 [compat]
 Catalyst = "16, 17.0"
-CensoredDistributions = "0.2.22, 0.3"
+CensoredDistributions = "0.3"
 ComposableRecurrences = "0.2.1"
 ConstructionBase = "1.6.0"
 Distributions = "0.25.128"
