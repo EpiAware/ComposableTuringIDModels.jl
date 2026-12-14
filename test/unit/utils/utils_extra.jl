@@ -32,8 +32,11 @@ end
     @test length(explicit) == 15
     @test length(from_support) == 15
     @test length(explicit_upper) == 15
-    # Truncating at `D` leaves the pmf unchanged.
-    @test isapprox(explicit, from_support; atol = 1.0e-12)
+    # Truncating at `D` leaves the pmf unchanged, to the accuracy the interval
+    # cdf is integrated to.
+    # CensoredDistributions.jl#964 changed that integration, which moved the two
+    # pmfs apart by about 5e-11, so the tolerance is 1e-9 rather than 1e-12.
+    @test isapprox(explicit, from_support; atol = 1.0e-9)
     # A finite support fixes the horizon, so `upper` is not used.
     @test isapprox(from_support, explicit_upper; atol = 1.0e-12)
 end
