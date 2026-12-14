@@ -1,7 +1,9 @@
-# Enzyme AD-safety machinery: `deepcopy` of missing-bearing conditioning data
-# and the rebuild of a partially missing series are marked inactive.
-# The `deepcopy` rule is a generic DynamicPPL/Enzyme fix, so it belongs in
-# `EpiAwareADTools.jl`.
+# Enzyme AD-safety machinery: the rebuild of a partially missing series is marked
+# inactive.
+# The matching `deepcopy` rule for missing-bearing conditioning data lives in
+# `EpiAwareADTools.jl`, which `CensoredDistributions.jl` loads, so it is not
+# repeated here: defining it twice is a method overwrite that breaks
+# precompilation of any environment that loads Enzyme.
 module ComposableTuringIDModelsEnzymeExt
 
 using ComposableTuringIDModels: ComposableTuringIDModels, MissingObservations
@@ -14,16 +16,6 @@ function EnzymeRules.inactive(
         ::typeof(ComposableTuringIDModels._restore_missing),
         ::MissingObservations
     )
-    return nothing
-end
-
-# Keep the `T <: Real` bound. `Union{Missing, Any}` collapses to `Any`, so a
-# wider signature would also match `deepcopy(::Vector{Any})` and silently zero a
-# real tangent.
-function EnzymeRules.inactive(
-        ::typeof(deepcopy),
-        ::AbstractArray{Union{Missing, T}}
-    ) where {T <: Real}
     return nothing
 end
 
