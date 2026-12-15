@@ -2,7 +2,9 @@
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(51)
     Y = fill(100.0, 14)
-    asc = Ascertainment(model = NegativeBinomialError(), latent_model = FixedIntercept(0.1))
+    asc = Ascertainment(
+        model = NegativeBinomialError(), latent_model = FixedIntercept(0.1)
+    )
     sim = as_turing_model(asc, missing, Y)().y_t
     @test length(sim) == length(Y)
     @test all(>=(0), sim)
@@ -17,17 +19,21 @@ end
     Random.seed!(53)
     # A bare Distribution is wrapped in an `Intercept`, giving a single constant
     # factor (one shared draw) — not `n` iid values. `as_prior`/`BroadcastPrior`
-    # are gone; the constant semantics are preserved by the `Intercept` wrapping.
+    # are gone; the constant semantics are preserved by the `Intercept`
+    # wrapping.
     asc_const = Ascertainment(PoissonError(), Normal(0.0, 0.1))
     @test asc_const.latent_model isa AbstractPriorModel
     sim = as_turing_model(asc_const, missing, fill(50.0, 8))().y_t
     @test length(sim) == 8
     @test all(>=(0), sim)
-    # Pin the "single shared value" semantics: with a multiplicative transform the
+    # Pin the "single shared value" semantics: with a multiplicative transform
+    # the
     # ascertained expected series is a constant scaling of Y_t (same factor at
     # every t), i.e. one shared draw broadcast — not a per-t iid effect.
-    # Use the exp-scale (default-style) transform so a negative shared draw still
-    # yields a positive expected series (a plain `Y_t .* x` can go negative for a
+    # Use the exp-scale (default-style) transform so a negative shared draw
+    # still
+    # yields a positive expected series (a plain `Y_t .* x` can go negative for
+    # a
     # `Normal` draw and make the inner `PoissonError` throw a DomainError — the
     # constant-scaling invariant we are pinning holds either way).
     exp_series = as_turing_model(
@@ -39,7 +45,8 @@ end
     )().expected
     ratio = exp_series ./ 20.0
     @test all(≈(first(ratio)), ratio)
-    # The constant factor is one shared draw: the underlying expected series is a
+    # The constant factor is one shared draw: the underlying expected series is
+    # a
     # single global exp(θ) scaling. Recover the scaling with FixedIntercept.
     Y = fill(20.0, 6)
     asc_fixed = Ascertainment(
@@ -62,18 +69,63 @@ end
     @test length(out) == 28
     # Only the present (weekly) positions are non-zero.
     @test count(!=(0), out) == 4
-    # `Aggregate` also threads through the uniform contract: its `expected` is the
+    # `Aggregate` also threads through the uniform contract: its `expected` is
+    # the
     # scattered per-window expected means (so it can feed a `Split` stream).
     @test length(res.expected) == 28
     @test count(!=(0), res.expected) == 4
 end
 
+@testitem "Aggregate clips a window reaching back before the first value" begin
+    using ComposableTuringIDModels
+    Y = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+    # The window ending on day 2 is four days wide, so it reaches back before
+    # day 1 and sums only the two values it covers.
+    agg = Aggregate(PoissonError(), [0, 4, 0, 0, 3, 0])
+    res = as_turing_model(agg, missing, Y)()
+    @test res.expected[2] ≈ 1.0 + 2.0
+    @test res.expected[5] ≈ 4.0 + 8.0 + 16.0
+    @test count(!=(0), res.expected) == 2
+
+    # A shorter expected series is right-aligned against the windows, so the
+    # window ending on day 5 covers its first three values and the window ending
+    # on day 2 covers none, and is dropped rather than scored as a zero.
+    short = as_turing_model(agg, Vector{Missing}(missing, 6), Y[1:4])()
+    @test short.expected[5] ≈ 1.0 + 2.0 + 4.0
+    @test short.expected[2] == 0
+
+    # A window wider than the whole series sums every value before it.
+    wide = Aggregate(PoissonError(), [0, 0, 9, 0, 0, 0])
+    @test as_turing_model(wide, missing, Y)().expected[3] ≈ 1.0 + 2.0 + 4.0
+end
+
+@testitem "Aggregate sums gapped and overlapping windows" begin
+    using ComposableTuringIDModels
+    Y = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+    # Two-day windows ending on days 2 and 6 leave days 3 and 4 unreported.
+    gaps = as_turing_model(
+        Aggregate(PoissonError(), [0, 2, 0, 0, 0, 2]),
+        missing, Y
+    )()
+    @test gaps.expected[2] ≈ 1.0 + 2.0
+    @test gaps.expected[6] ≈ 16.0 + 32.0
+    # Windows ending on days 4 and 6 share days 3 and 4.
+    overlap = as_turing_model(
+        Aggregate(PoissonError(), [0, 0, 0, 4, 0, 4]),
+        missing, Y
+    )()
+    @test overlap.expected[4] ≈ 1.0 + 2.0 + 4.0 + 8.0
+    @test overlap.expected[6] ≈ 4.0 + 8.0 + 16.0 + 32.0
+end
+
 @testitem "ReportingCDF produces a length-n completeness curve" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel,
+        implements_prior_interface
 
     # Role + interface conformance: the correction is a latent-role component.
     c = ReportingCDF([0.2, 0.6, 1.0])
-    @test c isa AbstractLatentModel
+    @test c isa AbstractPriorModel
     @test implements_prior_interface(c)
 
     # A precomputed curve is padded with ones to the requested length (older
@@ -89,7 +141,8 @@ end
     @test_throws Exception ReportingCDF([0.2, 0.6, 1.5])
     @test_throws Exception ReportingCDF([-0.1, 0.6, 1.0])
     # A NON-monotonic curve is allowed: the correction is a free completeness
-    # curve, not necessarily a CDF, so over-/under-reporting that recovers works.
+    # curve, not necessarily a CDF, so over-/under-reporting that recovers
+    # works.
     nonmono = ReportingCDF([0.6, 0.2, 0.9])
     @test as_turing_model(nonmono, 3)() == [0.6, 0.2, 0.9]
 
@@ -105,12 +158,16 @@ end
 
 @testitem "RightTruncate construction and interface" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractObservationModel,
+        implements_observation_interface
 
-    # Role + interface conformance (the nowcasting modifier is an observation model).
+    # Role + interface conformance (the nowcasting modifier is an observation
+    # model).
     o = RightTruncate(PoissonError(), [0.2, 0.6, 1.0])
     @test o isa AbstractObservationModel
     @test implements_observation_interface(o)
-    # The convenience constructors wrap the correction in a ReportingCDF submodel.
+    # The convenience constructors wrap the correction in a ReportingCDF
+    # submodel.
     @test o.cdf_model isa ReportingCDF
     @test RightTruncate(
         PoissonError(),
@@ -128,7 +185,8 @@ end
     Random.seed!(60)
 
     # Huge expected means make the Poisson draw ≈ its mean, so the realised
-    # observed-so-far reveals the applied scaling. With a 3-bin CDF and a length-6
+    # observed-so-far reveals the applied scaling. With a 3-bin CDF and a
+    # length-6
     # series, reference days older than the delay support are fully reported.
     n = 6
     Y = fill(1.0e6, n)
@@ -140,7 +198,8 @@ end
     expected_scale = reverse(vcat(F, ones(n - length(F))))
     @test all(abs.(sim ./ Y .- expected_scale) .< 0.01)
 
-    # The oldest day (t = 1) is fully reported; the most recent (t = n) least so.
+    # The oldest day (t = 1) is fully reported; the most recent (t = n) least
+    # so.
     @test isapprox(sim[1] / Y[1], 1.0; atol = 0.01)
     @test isapprox(sim[n] / Y[n], F[1]; atol = 0.01)
 end
@@ -156,7 +215,9 @@ end
     # it reduces exactly to the wrapped error model.
     for F in (ones(n), [1.0])
         Random.seed!(123)
-        scaled = as_turing_model(RightTruncate(PoissonError(), F), missing, Y)().y_t
+        scaled = as_turing_model(
+            RightTruncate(PoissonError(), F), missing, Y
+        )().y_t
         Random.seed!(123)
         inner = as_turing_model(PoissonError(), missing, Y)().y_t
         @test scaled == inner
@@ -165,11 +226,14 @@ end
 
 @testitem "RightTruncate accepts a custom (non-default) correction submodel" begin
     using ComposableTuringIDModels, Random
+    using ComposableTuringIDModels: implements_observation_interface
     Random.seed!(64)
     # The correction is a submodel, so a user can supply any latent component
     # producing the length-n completeness curve — here a flat 0.5 correction
     # (not a CDF shape at all), exercising the composable-submodel slot.
-    custom = TransformLatentModel(FixedIntercept(0.0), x -> fill(0.5, length(x)))
+    custom = TransformLatentModel(
+        FixedIntercept(0.0), x -> fill(0.5, length(x))
+    )
     obs = RightTruncate(PoissonError(), custom)
     @test implements_observation_interface(obs)
 
@@ -207,7 +271,10 @@ end
     gen_int = [0.2, 0.3, 0.5]
     n = 25
     model = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         RightTruncate(
             NegativeBinomialError(),
             truncated(Normal(4.0, 1.5), 0.0, Inf)
@@ -238,8 +305,12 @@ end
 @testitem "PrefixObservationModel prefixes observation parameters" begin
     using ComposableTuringIDModels, Random
     Random.seed!(53)
-    pom = PrefixObservationModel(model = NegativeBinomialError(), prefix = "Test")
-    names = string.(collect(keys(rand(as_turing_model(pom, missing, fill(10.0, 5))))))
+    pom = PrefixObservationModel(
+        model = NegativeBinomialError(), prefix = "Test"
+    )
+    names = string.(
+        collect(keys(rand(as_turing_model(pom, missing, fill(10.0, 5)))))
+    )
     @test any(startswith("Test."), names)
 end
 
@@ -256,6 +327,8 @@ end
 
 @testitem "ReportTriangle constructs the reporting triangle and masks t+d≤now" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationModel, define_y_t,
+        implements_observation_interface
     Random.seed!(70)
     obs = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])     # Dmax = 2
 
@@ -289,14 +362,19 @@ end
 
 @testitem "ReportTriangle takes the delay as a composable PMF submodel" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractPriorModel, define_y_t,
+        implements_prior_interface
     Random.seed!(76)
 
-    # ReportingPMF is the delay submodel (a latent-role component), mirroring how
+    # ReportingPMF is the delay submodel (a latent-role component), mirroring
+    # how
     # ReportingCDF is RightTruncate's correction submodel.
     pm = ReportingPMF([0.5, 0.3, 0.2])
-    @test pm isa AbstractLatentModel
+    @test pm isa AbstractPriorModel
     @test implements_prior_interface(pm)
-    @test as_turing_model(pm, 10)() == [0.5, 0.3, 0.2]   # n is ignored (PMF by delay)
+    @test as_turing_model(pm, 10)() == [
+        0.5, 0.3, 0.2,
+    ]   # n is ignored (PMF by delay)
     # The distribution constructor builds the PMF via the released-CD path.
     pmd = ReportingPMF(truncated(Normal(2.0, 1.0), 0.0, Inf))
     @test isapprox(sum(as_turing_model(pmd, 5)()), 1.0)
@@ -305,7 +383,9 @@ end
     @test_throws Exception ReportingPMF([-0.1, 0.6, 0.5])
 
     # The three ReportTriangle constructors all wrap a delay submodel.
-    @test ReportTriangle(PoissonError(), [0.5, 0.3, 0.2]).delay_model isa ReportingPMF
+    @test ReportTriangle(
+        PoissonError(), [0.5, 0.3, 0.2]
+    ).delay_model isa ReportingPMF
     @test ReportTriangle(
         PoissonError(),
         truncated(Normal(2.0, 1.0), 0.0, Inf)
@@ -313,15 +393,19 @@ end
     obs = ReportTriangle(PoissonError(), ReportingPMF([0.6, 0.25, 0.15]))
     @test obs.delay_model isa ReportingPMF
 
-    # Dmax is read statically from the delay submodel (before the PMF is sampled),
+    # Dmax is read statically from the delay submodel (before the PMF is
+    # sampled),
     # so the triangle sizes correctly and the model simulates.
     tri = define_y_t(obs, fill(0, 5, 3), fill(20.0, 5); now = 5)
     @test tri.Dmax == 2
-    @test as_turing_model(obs, missing, fill(20.0, 6))().y_t isa ReportingTriangle
+    @test as_turing_model(
+        obs, missing, fill(20.0, 6)
+    )().y_t isa ReportingTriangle
 end
 
 @testitem "define_y_t builds a triangle from a matrix and a long-form table" begin
     using ComposableTuringIDModels, Random
+    using ComposableTuringIDModels: define_y_t
     Random.seed!(71)
     obs = ReportTriangle(PoissonError(), [0.6, 0.25, 0.15])   # Dmax = 2
     N = [10 5 2; 12 6 3; 14 7 4]                            # 3 reference days
@@ -401,18 +485,22 @@ end
     triangle_rowsums = zeros(n)
     for t in 1:n, d in 0:Dmax
 
-        (t + d <= n) || continue                    # the `t + d ≤ now` mask, now = n
+        (
+            t + d <= n
+        ) || continue                    # the `t + d ≤ now` mask, now = n
         triangle_rowsums[t] += μ[t] * pmf[d + 1]
     end
 
     # The `RightTruncate` scaling: build the completeness curve from the SAME
-    # delay (via `ReportingCDF`, the released-CD cumsum path) and reverse it onto
+    # delay (via `ReportingCDF`, the released-CD cumsum path) and reverse it
+    # onto
     # the reference-day axis, exactly as `RightTruncate` does internally.
     completeness = as_turing_model(ReportingCDF(cumsum(pmf)), n)()
     right_truncate_scaled = μ .* reverse(completeness)
 
     @test triangle_rowsums ≈ right_truncate_scaled rtol = 1.0e-10
-    # The oldest day is fully reported; the most recent only its delay-0 fraction.
+    # The oldest day is fully reported; the most recent only its delay-0
+    # fraction.
     @test triangle_rowsums[1] ≈ μ[1] rtol = 1.0e-10
     @test triangle_rowsums[n] ≈ μ[n] * pmf[1] rtol = 1.0e-10
 end
@@ -421,7 +509,10 @@ end
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(75)
     gen_int = [0.2, 0.3, 0.5]
-    renewal = Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal())
+    renewal = Renewal(
+        ; generation_time = gen_int, rt = RandomWalk(),
+        initialisation = Normal()
+    )
 
     # Released-CD discretised-delay constructor (the LatentDelay path).
     obs = ReportTriangle(
@@ -445,7 +536,9 @@ end
             cases = PoissonError(),
         )
     )
-    out = as_turing_model(stk, (tri = missing, cases = missing), fill(20.0, 8))().y_t
+    out = as_turing_model(
+        stk, (tri = missing, cases = missing), fill(20.0, 8)
+    )().y_t
     @test keys(out) == (:tri, :cases)
     @test out.tri isa ReportingTriangle
     @test length(out.cases) == 8
@@ -453,6 +546,7 @@ end
 
 @testitem "UncertainDelay builds an inferred-delay LatentDelay" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractObservationModel
     u = UncertainDelay(
         LogNormal,
         [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0
@@ -460,13 +554,16 @@ end
     @test u isa ComposableTuringIDModels.AbstractPriorModel
     obs = LatentDelay(NegativeBinomialError(), u)
     @test obs isa AbstractObservationModel
-    # A fixed horizon `D` is required so the PMF length is constant across draws.
-    @test_throws AssertionError UncertainDelay(
+    # A fixed horizon `D` is required so the PMF length is constant across
+    # draws.
+    @test_throws ArgumentError UncertainDelay(
         LogNormal,
         [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = nothing
     )
     # The fixed-PMF constructors are unaffected (no regression).
-    @test LatentDelay(PoissonError(), [0.3, 0.4, 0.3]) isa AbstractObservationModel
+    @test LatentDelay(
+        PoissonError(), [0.3, 0.4, 0.3]
+    ) isa AbstractObservationModel
     @test LatentDelay(PoissonError(), truncated(Normal(5, 2), 0, Inf)) isa
         AbstractObservationModel
 end
@@ -515,7 +612,8 @@ end
 @testitem "LatentDelay recovers an uncertain delay's parameters" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
     Random.seed!(20240716)
-    # Simulate reports from a KNOWN LogNormal reporting delay convolving a smooth
+    # Simulate reports from a KNOWN LogNormal reporting delay convolving a
+    # smooth
     # epidemic bump, then infer the delay parameters through the priors seam.
     n = 60
     t = 1:n
@@ -546,6 +644,7 @@ end
 
 @testitem "LatentDelay accepts a per-time sequence of delay PMFs" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationModel
     using ComposableTuringIDModels: _delay_timevarying
     Random.seed!(80)
     n = 20
@@ -561,7 +660,8 @@ end
     # A varying expected-observation series so the delay shape actually matters
     # (a constant series convolves to itself under any PMF summing to 1).
     Y = 20.0 .* (1:n)
-    # The noise-free expected series is the time-varying convolution, shortened by
+    # The noise-free expected series is the time-varying convolution, shortened
+    # by
     # the delay length (as for a fixed PMF): length n - d + 1.
     exp_tv = as_turing_model(obs, missing, Y)().expected
     @test length(exp_tv) == n - d + 1
@@ -574,7 +674,7 @@ end
     @test !isapprox(exp_tv, exp_fixed)
 
     # Reduction invariant: a per-time sequence of IDENTICAL PMFs reproduces the
-    # single-fixed-PMF expected series exactly (TimeVaryingLDStep ≡ LDStep).
+    # single-fixed-PMF expected series exactly.
     same = [copy(first(pmfs)) for _ in 1:n]
     exp_same = as_turing_model(
         LatentDelay(PoissonError(), same), missing, Y
@@ -600,7 +700,8 @@ end
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: _delay_timevarying, AbstractPriorModel
     Random.seed!(81)
-    # A LogNormal delay whose meanlog is a RandomWalk (time-varying location) and
+    # A LogNormal delay whose meanlog is a RandomWalk (time-varying location)
+    # and
     # whose sdlog carries a constant prior.
     utv = UncertainDelay(
         LogNormal,
@@ -609,7 +710,8 @@ end
     @test utv isa AbstractPriorModel
     @test _delay_timevarying(utv) == true
 
-    # The `n`-method yields one valid PMF per time point, all the same length, and
+    # The `n`-method yields one valid PMF per time point, all the same length,
+    # and
     # the sequence is genuinely time-varying (not all identical).
     n = 15
     kernels = as_turing_model(utv, n)()
@@ -619,7 +721,8 @@ end
     @test all(k -> length(k) == length(first(kernels)), kernels)
     @test !all(k -> k ≈ first(kernels), kernels)
 
-    # A time-varying delay needs a length: standing in for a single time-invariant
+    # A time-varying delay needs a length: standing in for a single
+    # time-invariant
     # PMF (the no-`n` method) raises a clear error.
     @test_throws ArgumentError as_turing_model(utv)
 
@@ -653,7 +756,7 @@ end
     Random.seed!(82)
     # A process-parameter (time-varying) reporting delay composed with a renewal
     # model. The gradient must flow through the per-time discretisation
-    # (`_discretised_pmf`) and the time-indexed convolution (`TimeVaryingLDStep`).
+    # (`_discretised_pmf`) and the time-indexed convolution.
     model = IDModel(
         Renewal(;
             generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
@@ -672,7 +775,8 @@ end
     m = as_turing_model(model, y, n)
     vi = link(VarInfo(m), m)
     ldf = LogDensityFunction(m, getlogjoint, vi)
-    # A representative point (not the all-zeros origin), as the package AD harness
+    # A representative point (not the all-zeros origin), as the package AD
+    # harness
     # uses (see test/unit/base/timevarying_params.jl).
     θ = 0.3 .* randn(MersenneTwister(1), LDP.dimension(ldf))
     grad = DI.gradient(x -> LDP.logdensity(ldf, x), DI.AutoForwardDiff(), θ)
@@ -682,9 +786,12 @@ end
 
 @testitem "forecast extends a time-varying (process-param) delay" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(83)
-    # A time-varying delay adds a latent (RandomWalk) stream for its meanlog. That
-    # stream is non-centred, so `forecast` extends it with independent prior draws
+    # A time-varying delay adds a latent (RandomWalk) stream for its meanlog.
+    # That
+    # stream is non-centred, so `forecast` extends it with independent prior
+    # draws
     # exactly as for any other latent — the process-param delay forecasts.
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
@@ -787,7 +894,9 @@ end
     # A window only PARTIALLY covered keeps being scored, against the expected
     # values that do cover it. A point mass at the third PMF entry is a lag of
     # two, so the first window sums five of its seven days.
-    partial = LatentDelay(Aggregate(PoissonError(), aggregation), [0.0, 0.0, 1.0])
+    partial = LatentDelay(
+        Aggregate(PoissonError(), aggregation), [0.0, 0.0, 1.0]
+    )
     @test as_turing_model(partial, y, Y)().expected[7] == 5.0
     part_moved = copy(y)
     part_moved[7] = 99
@@ -888,4 +997,35 @@ end
     # Measuring the fourth window adds its term, so the gap is a real omission.
     full = as_turing_model(agg, fill(13, 28), Y)
     @test logjoint(full, VarInfo(full)) != logjoint(mdl, vi)
+end
+
+@testitem "LatentDelay delays each stratum of a stratified series separately" begin
+    using ComposableTuringIDModels, Distributions
+    # A `strata x time` matrix keeps its strata: the delay acts along time, so
+    # the tail of one stratum never convolves into the head of the next.
+    ld = LatentDelay(PoissonError(), [0.5, 0.3, 0.2])
+    Y = [1.0 * ones(1, 12); 2.0 * ones(1, 12); 3.0 * ones(1, 12)]
+    out = as_turing_model(ld, missing, Y)()
+    @test size(out.expected) == (3, 10)
+    @test out.expected == [
+        1.0 * ones(1, 10); 2.0 * ones(1, 10); 3.0 * ones(1, 10)
+    ]
+    @test length(out.y_t) == 30
+    # A vector is unchanged.
+    vec_out = as_turing_model(ld, missing, fill(10.0, 12))()
+    @test size(vec_out.expected) == (10,)
+    # A delay composed over a Split of streams builds end to end on a
+    # stratified model.
+    infection = DirectInfections(;
+        Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        initialisation = IID(Normal(log(20), 0.2))
+    )
+    obs = LatentDelay(
+        Split((a = PoissonError(), b = PoissonError())), [0.5, 0.3, 0.2]
+    )
+    model = IDModel(infection, obs)
+    y = (a = fill(5, 30), b = fill(1, 30))
+    sim = as_turing_model(model, y)()
+    @test size(sim.I_t, 1) == 2
+    @test length.(values(sim.generated_y_t)) == (30, 30)
 end

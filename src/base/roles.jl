@@ -1,11 +1,11 @@
 # Role supertypes: the shallow layer beneath `AbstractComposableModel` encoding
 # what role a component plays.
-# Each role fixes the `as_turing_model` signature its members must implement, and
-# the composer and the manipulators constrain on these so a wrong-role component
-# fails at construction.
+# Each role fixes the `as_turing_model` signature its members must implement,
+# and the composer and the manipulators constrain on these so a wrong-role
+# component fails at construction.
 # This is the only type structure beyond the single root supertype.
 
-@doc raw"
+@doc raw"""
 Supertype for **prior** models — a parameter prior expressed as a length-`n`
 submodel rather than a bare `Distribution`.
 
@@ -25,22 +25,10 @@ parameter, an [`AR`](@ref) process, …) satisfies the same
 `as_turing_model(m, n) ⇒ length-n` contract, so it drops into any prior slot
 directly. A genuinely scalar parameter is drawn with a native tilde
 (`σ ~ model.std`), keeping the chain as small as a bare `~ dist`.
-"
+"""
 abstract type AbstractPriorModel <: AbstractComposableModel end
 
-@doc raw"
-Alias for [`AbstractPriorModel`](@ref).
-
-A latent process and a parameter prior share one role: both map a length `n`
-to a length-`n` vector via `as_turing_model(m, n)`.
-So `AbstractLatentModel` is a `const` alias for [`AbstractPriorModel`](@ref)
-(`AbstractLatentModel === AbstractPriorModel`).
-Either name refers to the same type.
-Use whichever reads better at the call site.
-"
-const AbstractLatentModel = AbstractPriorModel
-
-@doc raw"
+@doc raw"""
 Supertype for **infection process** models.
 
 An infection model maps a series length `n` to a path of unobserved infections
@@ -72,10 +60,10 @@ stratum count is fixed by how many models it holds) and returns an
 `n_strata x n_time` matrix. Any of these compose with [`Split`](@ref) /
 [`StrataMap`](@ref) on the observation side for the full range of
 infection↔observation mapping cardinalities.
-"
+"""
 abstract type AbstractInfectionModel <: AbstractComposableModel end
 
-@doc raw"
+@doc raw"""
 Supertype for **observation** models.
 
 An observation model maps a path of expected observations `Y_t` to observed
@@ -94,5 +82,5 @@ so only observation components can be wrapped.
 
 [`AbstractObservationErrorModel`](@ref) is the sub-role for the simple
 error families (Poisson, negative binomial).
-"
+"""
 abstract type AbstractObservationModel <: AbstractComposableModel end

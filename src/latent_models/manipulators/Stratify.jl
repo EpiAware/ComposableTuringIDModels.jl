@@ -1,7 +1,7 @@
 # Give a shared latent path a strata axis: a per-stratum offset (or
 # time-varying deviation) broadcast against a path drawn once over time.
 
-@doc raw"
+@doc raw"""
 Add a strata axis to a shared latent path.
 
 `Stratify(shared, across)` draws `shared` once over the time axis and `across`
@@ -62,7 +62,7 @@ size(as_turing_model(strat, (3, 20))())
 nothing
 # output
 ```
-"
+"""
 struct Stratify{S <: PriorLike, A <: PriorLike, F <: Function} <:
     AbstractPriorModel
     "The path drawn once over the time axis."
@@ -94,7 +94,7 @@ end
     return m.combine.(across, permutedims(shared))
 end
 
-@doc raw"
+@doc raw"""
 The shape `Stratify` draws its `across` slot at.
 
 The default method returns `n[1]`, the stratum count alone, so `across` draws
@@ -117,5 +117,5 @@ ComposableTuringIDModels.across_shape(Hierarchy(), (3, 20))
 nothing
 # output
 ```
-"
+"""
 across_shape(across, n::Dims{2}) = n[1]

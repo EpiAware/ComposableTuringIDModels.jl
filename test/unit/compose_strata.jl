@@ -16,7 +16,7 @@ end
     ok = Split((a = PoissonError(), b = PoissonError()), [1.0 0.0; 0.0 1.0])
     @test ok isa Split
     @test ok.map == [1.0 0.0; 0.0 1.0]
-    @test_throws AssertionError Split(
+    @test_throws DimensionMismatch Split(
         (a = PoissonError(), b = PoissonError()), [1.0 0.0 0.0]
     )
 end
@@ -118,7 +118,9 @@ end
     y = fill(5, 14)
     @test keys(VarInfo(as_turing_model(model, y))) ==
         keys(VarInfo(as_turing_model(model, y, length(y))))
-    @test length(as_turing_model(model, Vector{Missing}(missing, 14))().Z_t) == 14
+    @test length(
+        as_turing_model(model, Vector{Missing}(missing, 14))().Z_t
+    ) == 14
 
     # A `NamedTuple` of streams gives the stream count and the shared time
     # length.

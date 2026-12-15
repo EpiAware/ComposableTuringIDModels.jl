@@ -1,6 +1,6 @@
 # Binomial observation-error model.
 
-@doc raw"
+@doc raw"""
 A binomial observation-error model: the observed successes are binomially
 distributed about a per-time-point number of trials `N` and a success
 probability supplied by the expected series.
@@ -57,7 +57,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct BinomialError <: AbstractObservationErrorModel end
 
 # `BinomialError` scores the `y` field of the data NamedTuple (shared with the
@@ -75,26 +75,41 @@ _binomial_trials(N::AbstractVector{<:Integer}, n) = N
 # the last expected step.
 # One entry per observation and one per expected value then put the same trials
 # on the same time points.
-# Trials that do not reach back to the first scored step are rejected rather than
-# quietly shifted.
+# Trials that do not reach back to the first scored step are rejected rather
+# than quietly shifted.
 function _trial_dist(obs_model, p_t, N, diff_t)
     n = length(p_t)
     N_t = _binomial_trials(N, n)
     first_step = first(_scored_steps(diff_t, p_t))
     n_diff = length(N_t) - n
-    @assert first_step + n_diff >= 1 "The number of trials `N` (length $(length(N_t))) must cover every scored time point: $(n - first_step + 1) are needed to score $(n + diff_t) observations against $n expected values"
+    first_step + n_diff >= 1 || throw(
+        ArgumentError(
+            "The number of trials `N` (length $(length(N_t))) " *
+                "must cover every scored time point: " *
+                "$(n - first_step + 1) are needed to score " *
+                "$(n + diff_t) observations against $n expected " *
+                "values"
+        )
+    )
     return _TrialDist(obs_model, p_t, N_t, n_diff)
 end
 
 @model function as_turing_model(obs_model::BinomialError, y_t, Y_t)
-    @assert y_t isa NamedTuple&&haskey(y_t, :N) "BinomialError needs `y_t` to be a NamedTuple carrying the number of trials, e.g. `(y = successes, N = trials)` (use `y = missing` to simulate)"
+    (y_t isa NamedTuple&&haskey(y_t, :N)) || throw(
+        ArgumentError(
+            "BinomialError needs `y_t` to be a NamedTuple " *
+                "carrying the number of trials, e.g. `(y = " *
+                "successes, N = trials)` (use `y = missing` to " *
+                "simulate)"
+        )
+    )
 
     # Read the number of trials from the data before `y_t` is rebound to the
     # observed successes below.
     N = y_t.N
 
-    # `Y_t` is the success probability; clamp away from 0/1 to avoid a degenerate
-    # likelihood, mirroring the count families' `Y_t .+ 1e-6` nudge.
+    # `Y_t` is the success probability; clamp away from 0/1 to avoid a
+    # degenerate likelihood, mirroring the count families' `Y_t .+ 1e-6` nudge.
     p_t = clamp.(Y_t, 1.0e-6, 1 - 1.0e-6)
 
     # The successes always arrive in a `NamedTuple` field, so they are never a

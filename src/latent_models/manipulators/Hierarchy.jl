@@ -1,7 +1,7 @@
 # Partial-pooling / hierarchical structure across groups, returning a numeric
 # per-group latent path.
 
-@doc raw"
+@doc raw"""
 Partially pool a per-group level across groups, where the cross-group
 relationship is itself a prior model.
 
@@ -32,7 +32,7 @@ parameterised rather than hard-coded through `across`:
   - a [`RandomWalk`](@ref) relates **neighbouring** groups (adjacent age-bands /
     ordered strata), so the group effects are correlated along the grouping
     dimension;
-  - any other [`AbstractLatentModel`](@ref) works — the hierarchy is a prior
+  - any other [`AbstractPriorModel`](@ref) works — the hierarchy is a prior
     process *over the grouping dimension*.
 
 This is the numeric, contract-compliant partial-pooling construct: it returns
@@ -58,8 +58,8 @@ length(as_turing_model(h, 3)())
 nothing
 # output
 ```
-"
-struct Hierarchy{M <: PriorLike, A <: PriorLike} <: AbstractLatentModel
+"""
+struct Hierarchy{M <: PriorLike, A <: PriorLike} <: AbstractPriorModel
     "Prior for the shared level ``\\mu``."
     mean::M
     "Cross-group relationship generating the group deviations."
@@ -79,10 +79,10 @@ function Hierarchy(; mean = Normal(), across = IID(Normal()))
 end
 
 @model function as_turing_model(h::Hierarchy, n_groups::Int)
-    @assert n_groups > 0 "n_groups must be greater than 0"
+    n_groups > 0 || throw(ArgumentError("n_groups must be greater than 0"))
     # One shared level μ plus `n_groups` deviations from the cross-group prior.
-    # The latent parameterises the pooling, so `IID` gives exchangeable groups and
-    # a `RandomWalk` gives correlated neighbours.
+    # The latent parameterises the pooling, so `IID` gives exchangeable groups
+    # and a `RandomWalk` gives correlated neighbours.
     mean ~ as_turing_submodel(h.mean, 1; prefix = true)
     group_effects ~ as_turing_submodel(h.across, n_groups; prefix = true)
     return only(mean) .+ group_effects

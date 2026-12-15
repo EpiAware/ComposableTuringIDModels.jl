@@ -1,4 +1,5 @@
-# `ARStep` and `TVARStep`, the steps this model scans over, live in `src/steps/`.
+# The AR recursion is a ComposableRecurrences `Recurrence` whose kernel is the
+# damping coefficients, lag 1 first, driven by the innovations.
 
 # A process `damp` prior is unbounded, so `tanh` maps its draws into the
 # stationary band ``(-1, 1)``.
@@ -7,12 +8,13 @@ _default_transform(::Distribution) = identity
 _default_transform(::AbstractVector{<:Distribution}) = identity
 _default_transform(::AbstractPriorModel) = tanh
 
-# Order-1 prior: unwrap a length-1 vector slot to its single element so an order-1
-# `damp` is drawn as a scalar coefficient regardless of how it was written.
+# Order-1 prior: unwrap a length-1 vector slot to its single element so an
+# order-1 `damp` is drawn as a scalar coefficient regardless of how it was
+# written.
 _order1_prior(prior) = prior
 _order1_prior(prior::AbstractVector) = only(prior)
 
-@doc raw"
+@doc raw"""
 An autoregressive AR(`p`) latent process.
 
 ```math
@@ -54,11 +56,11 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct AR{
         D <: PriorLike, I <: PriorLike, P <: Int, E <: PriorLike,
         F <: Function,
-    } <: AbstractLatentModel
+    } <: AbstractPriorModel
     "Prior for the damping coefficients."
     damp::D
     "Prior for the initial conditions."
@@ -77,7 +79,7 @@ struct AR{
         # constructor is what makes every construction path agree. See
         # `rewrap`'s docstring.
         p = _slot_order(damp)
-        @assert p > 0 "p must be greater than 0"
+        p > 0 || throw(ArgumentError("p must be greater than 0"))
         init = (p > 1 && init isa Distribution) ? fill(init, p) : init
         assert_prior_length(init, p, "init")
         # `ϵ_t` is a length-`n` path slot, so a bare `Distribution` is wrapped
@@ -107,37 +109,36 @@ end
 
 @model function as_turing_model(model::AR, n::Int)
     p = model.p
-    @assert n > p "n must be longer than the order of the autoregressive process"
+    n > p || throw(
+        ArgumentError(
+            "n must be longer than the order of the " *
+                "autoregressive process"
+        )
+    )
     init ~ as_turing_submodel(model.init, p; prefix = true)
     if p == 1
         # Order 1 draws the coefficient through the single seam.
-        # `TVARStep` reads it per step with `at`, so one recursion serves both a
-        # scalar and a length-`(n-1)` path.
+        # It is the gain on a unit lag-1 kernel, read per step, so one
+        # recursion serves both a scalar and a length-`(n-1)` path.
         damp ~ as_turing_submodel(
             _order1_prior(model.damp), n - 1;
             prefix = true
         )
-        # Track the coefficient as a generated quantity so it is recoverable from
-        # the chain.
+        # Track the coefficient as a generated quantity so it is recoverable
+        # from the chain.
         # `transform` broadcasts over a scalar or a path.
         ρ := model.transform.(damp)
         ϵ_t ~ as_turing_submodel(model.ϵ_t, n - 1)
-        z = accumulate_scan(
-            TVARStep(ρ), only(init),
-            collect(zip(1:(n - 1), ϵ_t))
+        return Recurrence()(
+            ρ; history = init, add = ϵ_t, include_history = true
         )
-        return z
     end
     damp ~ as_turing_submodel(model.damp, p; prefix = true)
     ϵ_t ~ as_turing_submodel(model.ϵ_t, n - p)
-    # `ARStep`'s state runs oldest to newest, `[Z_{t-p}, …, Z_{t-1}]`, so the
-    # damping coefficients are reversed to make `damp[i]` multiply the lag-`i`
-    # term `Z_{t-i}` as the documented recursion `Z_t = Σ ρ_i Z_{t-i}` says.
-    # Without the reversal `damp[1]` applies to the longest lag, which is
-    # identical for the default i.i.d. priors but wrong for heterogeneous
-    # per-lag priors.
-    ar = accumulate_scan(
-        ARStep(reverse(damp)), (; val = last(init), window = init), ϵ_t
+    # The kernel runs lag 1 first, so `damp[i]` multiplies the lag-`i` term
+    # `Z_{t-i}` as the documented recursion `Z_t = Σ ρ_i Z_{t-i}` says.
+    # `init` runs oldest to newest, `[Z_1, …, Z_p]`, and is returned first.
+    return Recurrence(damp)(;
+        history = init, add = ϵ_t, include_history = true
     )
-    return ar
 end

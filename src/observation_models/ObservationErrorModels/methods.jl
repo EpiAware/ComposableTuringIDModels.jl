@@ -1,4 +1,4 @@
-@doc raw"
+@doc raw"""
 Internal supertype shared by simple observation-error models (Poisson, negative
 binomial).
 
@@ -8,14 +8,14 @@ family-specific pieces ([`observation_error`](@ref) and
 [`generate_observation_error_priors`](@ref)) on the concrete type. It is the
 error sub-role of [`AbstractObservationModel`](@ref); the package keeps no
 deeper hierarchy than this.
-"
+"""
 abstract type AbstractObservationErrorModel <: AbstractObservationModel end
 
 # The two series end at the same time point, so the head of whichever is longer
 # goes unscored.
 _scored_steps(diff_t, Y_t) = max(1, 1 - diff_t):length(Y_t)
 
-@doc raw"
+@doc raw"""
 Generate observations from an observation-error model.
 
 Supports missing observations (`y_t === missing`, simulating predictively) and
@@ -36,8 +36,10 @@ as a submodel) and [`observation_error`](@ref) (the per-time-point distribution)
 Returns the uniform `(; y_t, expected)` tuple: `y_t` is the observed (or
 simulated) counts and `expected` is the pre-error series. Exposing `expected`
 lets a [`Split`](@ref) thread one stream's expectation into another.
-"
-@model function as_turing_model(obs_model::AbstractObservationErrorModel, y_t, Y_t)
+"""
+@model function as_turing_model(
+        obs_model::AbstractObservationErrorModel, y_t, Y_t
+    )
     priors ~ to_submodel(
         generate_observation_error_priors(obs_model, y_t, Y_t), false
     )
@@ -107,7 +109,7 @@ function _score_missing_observations!!(
     return _restore_missing(y), varinfo
 end
 
-@doc raw"
+@doc raw"""
 Unpack the observed count series an observation-error model scores from the data
 `y_t`, dispatching on the model type.
 
@@ -132,13 +134,14 @@ ergonomic (a plain vector just works) while letting a model opt into a richer
 # Examples
 ```jldoctest define_y_t; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: define_y_t
 # A plain vector passes through; a NamedTuple's `y` field is unpacked.
 define_y_t(PoissonError(), [1, 2, 3], fill(10.0, 3)),
 define_y_t(PoissonError(), (y = [1, 2, 3],), fill(10.0, 3))
 nothing
 # output
 ```
-"
+"""
 function define_y_t(::AbstractObservationErrorModel, y_t, Y_t)
     y = y_t isa NamedTuple ? y_t.y : y_t
     y = _restore_missing(y)
@@ -148,23 +151,29 @@ end
 # Rebuild the ragged `Vector{Union{Missing,T}}` a `MissingObservations` carrier
 # stands in for.
 _restore_missing(y) = y
-_restore_missing(y::MissingObservations) = map((v, p) -> p ? v : missing, y.value, y.present)
+_restore_missing(y::MissingObservations) =
+    map((v, p) -> p ? v : missing, y.value, y.present)
 
+# A blank in a series is marginalised, not drawn, whichever route the series
+# arrives by.
+# Narrowing it with `concrete_observations` turns a gap into a
+# [`MissingObservations`](@ref) carrier that is scored by reading only, and a
+# series with nothing observed in it into the predictive form — ensuring a
+# bare `y_t` argument takes the same marginalisation and predictive rules
+# rather than sampling gaps as latents.
+function _scored_series(obs_model, y_t, Y_t)
+    return concrete_observations(define_y_t(obs_model, y_t, Y_t))
+end
+_scored_series(obs_model, y_t::MissingObservations, Y_t) = y_t
 # A series reached through a `NamedTuple` field is not a model argument, so
 # DynamicPPL neither copies nor promotes it and the `y_t[i] ~ …` sugar would
-# write a blank's draw straight back into the caller's array.
-# Narrowing it with `concrete_observations` turns any blank into a
-# [`MissingObservations`](@ref) carrier that is scored by reading only.
-# A series passed as the model's own `y_t` argument already has DynamicPPL's
-# copy, so it passes through untouched.
-_scored_series(obs_model, y_t, Y_t) = define_y_t(obs_model, y_t, Y_t)
-_scored_series(obs_model, y_t::MissingObservations, Y_t) = y_t
+# otherwise write a blank's draw straight back into the caller's array.
 function _scored_series(obs_model, y_t::NamedTuple, Y_t)
     y_t.y isa MissingObservations && return y_t.y
     return concrete_observations(define_y_t(obs_model, y_t, Y_t))
 end
 
-@doc raw"
+@doc raw"""
 Generate the priors required by an observation-error model. Returns a named
 tuple consumed by [`observation_error`](@ref). The default is an empty tuple.
 
@@ -177,19 +186,20 @@ tuple consumed by [`observation_error`](@ref). The default is an empty tuple.
 # Examples
 ```jldoctest generate_observation_error_priors; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: generate_observation_error_priors
 m = generate_observation_error_priors(NegativeBinomialError(), missing, fill(10.0, 5))
 rand(m)
 nothing
 # output
 ```
-"
+"""
 @model function generate_observation_error_priors(
         obs_model::AbstractObservationErrorModel, y_t, Y_t
     )
     return NamedTuple()
 end
 
-@doc raw"
+@doc raw"""
 The per-time-point observation-error distribution given an expected value and
 the sampled priors. Each error family implements its own method.
 
@@ -204,9 +214,10 @@ the sampled priors. Each error family implements its own method.
 # Examples
 ```jldoctest observation_error; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: observation_error
 observation_error(PoissonError(), 10.0)
 nothing
 # output
 ```
-"
+"""
 function observation_error end

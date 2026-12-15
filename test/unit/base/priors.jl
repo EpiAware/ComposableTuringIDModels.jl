@@ -1,6 +1,7 @@
 @testitem "AbstractPriorModel role: latent-as-prior, not bare distributions" begin
     using ComposableTuringIDModels, Distributions
-    @test AbstractLatentModel <: AbstractPriorModel
+    using ComposableTuringIDModels: AbstractPriorModel,
+        implements_prior_interface
     # Latent models satisfy the prior contract, so they are prior models.
     @test RandomWalk() isa AbstractPriorModel
     @test AR() isa AbstractPriorModel
@@ -72,7 +73,8 @@ end
     # Heterogeneous vector: product_distribution, element i from distribution i.
     vt = as_turing_model([Normal(0, 1), Normal(5, 0.1)], 2)()
     @test length(vt) == 2
-    @test vt[2] > vt[1]                  # second is tight around 5, first around 0
+    # The second is tight around 5, the first around 0.
+    @test vt[2] > vt[1]
     # Length must match the vector length.
     @test_throws Exception as_turing_model([Normal(), Normal()], 3)()
 end
@@ -84,7 +86,9 @@ end
     # prior is not a single shared coefficient repeated across lags.
     d = rand(
         as_turing_model(
-            AR(; damp = [Normal(0.0, 1.0), Normal(0.0, 1.0)], init = Normal()), 8
+            AR(
+                ; damp = [Normal(0.0, 1.0), Normal(0.0, 1.0)], init = Normal()
+            ), 8
         )
     )
     damp = reduce(vcat, [d[k] for k in keys(d) if occursin("damp", string(k))])
@@ -127,32 +131,39 @@ end
 
 @testitem "order inference: single distribution ⇒ 1, vector ⇒ length" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: _prior_order
+    using ComposableTuringIDModels: prior_order
     # A single distribution (or richer prior) implies order 1, a vector fixes it
     # to the vector length.
-    @test _prior_order(Normal()) == 1
-    @test _prior_order([Normal(), Normal()]) == 2
-    @test _prior_order(RandomWalk()) == 1
+    @test prior_order(Normal()) == 1
+    @test prior_order([Normal(), Normal()]) == 2
+    @test prior_order(RandomWalk()) == 1
     # A single (non-vector) damping distribution ⇒ order-1 AR.
     @test AR(; damp = Normal()).p == 1
     @test AR(; damp = [truncated(Normal(0, 0.05), 0, 1)]).p == 1
-    # A length-k vector damp prior ⇒ order p = k, with `init` sized to match even
-    # when left at its default (regression: previously threw on the init length).
+    # A length-k vector damp prior ⇒ order p = k, with `init` sized to match
+    # even
+    # when left at its default (regression: previously threw on the init
+    # length).
     @test AR(; damp = [Normal(), Normal()]).p == 2
     @test length(as_turing_model(AR(; damp = [Normal(), Normal()]), 8)()) == 8
     @test MA(; θ = [Normal(), Normal()]).q == 2
     @test MA(; θ = Normal()).q == 1
     # A vector-of-distributions init sets the differencing order.
-    @test DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()]).d == 2
+    @test DiffLatentModel(
+        ; model = RandomWalk(), init = [Normal(), Normal()]
+    ).d == 2
 end
 
 @testitem "raw priors are stored unwrapped in component fields" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, Intercept
     # Scalar prior slots hold the bare distribution (drawn with a native tilde).
     @test NormalError(truncated(Normal(0, 1), 0, Inf)).std isa Distribution
     @test NegativeBinomialError(HalfNormal(0.1)).cluster_factor isa Distribution
     @test Intercept(; intercept = Normal()).intercept isa Distribution
-    @test HierarchicalNormal(truncated(Normal(0, 1), 0, Inf)).std isa Distribution
+    @test HierarchicalNormal(
+        truncated(Normal(0, 1), 0, Inf)
+    ).std isa Distribution
     # Vector prior slots hold the raw vector.
     @test AR(;
         damp = [Normal(), Normal()],
@@ -169,16 +180,19 @@ end
             MA(truncated(Normal(0.0, 0.05), -1, 1)),
             DiffLatentModel(RandomWalk(), Normal(); d = 2),
         )
-        @test m isa AbstractLatentModel
+        @test m isa AbstractPriorModel
     end
 end
 
 @testitem "bare Distribution in a PATH slot auto-wraps as a constant Intercept" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept, broadcast_rule
     Random.seed!(210)
-    # A length-`n` PATH slot (an innovation `ϵ_t`, or a latent `Z` / `rt`) given a
+    # A length-`n` PATH slot (an innovation `ϵ_t`, or a latent `Z` / `rt`) given
+    # a
     # bare `Distribution` is wrapped in an `Intercept` at construction, so the
-    # stored field is a constant path — never a scalar that would silently produce
+    # stored field is a constant path — never a scalar that would silently
+    # produce
     # a length-1 result.
     @test RandomWalk(; ϵ_t = Normal()).ϵ_t isa Intercept
     @test AR(; ϵ_t = Normal()).ϵ_t isa Intercept
@@ -191,7 +205,9 @@ end
     @test length(as_turing_model(RandomWalk(; ϵ_t = Normal()), 6)()) == 6
     @test length(as_turing_model(AR(; ϵ_t = Normal()), 6)()) == 6
     @test length(as_turing_model(MA(; ϵ_t = Normal()), 6)()) == 6
-    @test length(as_turing_model(DirectInfections(; Z = Normal()), 6)().I_t) == 6
+    @test length(
+        as_turing_model(DirectInfections(; Z = Normal()), 6)().I_t
+    ) == 6
     @test length(
         as_turing_model(
             Renewal(; generation_time = [0.2, 0.3, 0.5], rt = Normal()), 8
@@ -203,24 +219,34 @@ end
     @test RandomWalk(; ϵ_t = RandomWalk()).ϵ_t isa RandomWalk
     @test RandomWalk(; ϵ_t = IID(Normal())).ϵ_t isa IID
     @test RandomWalk(; ϵ_t = Intercept(Normal())).ϵ_t isa Intercept
-    # A per-step PARAMETER slot is UNAFFECTED: a bare `Distribution` stays a scalar
+    # A per-step PARAMETER slot is UNAFFECTED: a bare `Distribution` stays a
+    # scalar
     # constant (drawn with a native tilde), not an `Intercept`.
     @test AR(; damp = Normal()).damp isa Distribution
     @test !(AR(; damp = Normal()).damp isa Intercept)
     @test NormalError(truncated(Normal(0, 1), 0, Inf)).std isa Distribution
-    # Manipulators that thread an inner LATENT path wrap a bare `Distribution` too.
-    @test DiffLatentModel(; model = Normal(), init = [Normal()]).model isa Intercept
+    # Manipulators that thread an inner LATENT path wrap a bare `Distribution`
+    # too.
+    @test DiffLatentModel(
+        ; model = Normal(), init = [Normal()]
+    ).model isa Intercept
     @test TransformLatentModel(Normal(), x -> x).model isa Intercept
     @test BroadcastLatentModel(
         Normal(); period = 7, broadcast_rule = RepeatEach()
     ).model isa Intercept
     @test RecordExpectedLatent(Normal()).model isa Intercept
     @test Hierarchy(; across = Normal()).across isa Intercept
-    @test Hierarchy(; across = IID(Normal())).across isa IID   # process passes through
+    @test Hierarchy(
+        ; across = IID(Normal())
+    ).across isa IID   # process passes through
     # Combine/Concat members are namespaced (prefix-wrapped) around the wrapped
     # constant, and still generate a length-`n` series with a bare member.
-    @test length(as_turing_model(ConcatLatentModels([Normal(), AR()]), 10)()) == 10
-    @test length(as_turing_model(CombineLatentModels([Normal(), AR()]), 10)()) == 10
+    @test length(
+        as_turing_model(ConcatLatentModels([Normal(), AR()]), 10)()
+    ) == 10
+    @test length(
+        as_turing_model(CombineLatentModels([Normal(), AR()]), 10)()
+    ) == 10
 end
 
 @testitem "component-author widening helpers are public, not exported" begin
@@ -245,23 +271,19 @@ end
     @test ComposableTuringIDModels.assert_prior_length(
         [Normal(), Normal()], 2, :damp
     ) === nothing
-    @test_throws AssertionError ComposableTuringIDModels.assert_prior_length(
+    @test_throws DimensionMismatch ComposableTuringIDModels.assert_prior_length(
         [Normal(), Normal()], 3, :damp
     )
-    # The underscore aliases resolve to the same functions.
-    @test ComposableTuringIDModels._at === ComposableTuringIDModels.at
-    @test ComposableTuringIDModels._path_prior === ComposableTuringIDModels.path_prior
-    @test ComposableTuringIDModels._prior_order === ComposableTuringIDModels.prior_order
-    @test ComposableTuringIDModels._assert_prior_length ===
-        ComposableTuringIDModels.assert_prior_length
 end
 
 @testitem "priors compose as submodels (distribution and latent)" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
     Random.seed!(103)
-    # A RandomWalk used directly as a (time-varying) prior returns a length-n path.
+    # A RandomWalk used directly as a (time-varying) prior returns a length-n
+    # path.
     @test length(as_turing_model(RandomWalk(), 8)()) == 8
-    # A scalar parameter is a plain native-tilde draw (no submodel): NormalError's
+    # A scalar parameter is a plain native-tilde draw (no submodel):
+    # NormalError's
     # σ has no `.θ` namespace path.
     draw = rand(as_turing_model(NormalError(), missing, fill(10.0, 5)))
     @test any(k -> occursin("σ", string(k)), keys(draw))

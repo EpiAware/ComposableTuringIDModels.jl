@@ -1,7 +1,7 @@
 # Shape helpers: the two shapes a component's `n` argument can take, and the
 # guard that stops a path model being asked for a strata axis it has none of.
 
-@doc raw"
+@doc raw"""
 The shape a shape-aware component's `n` argument can take.
 
 `n::Int` asks for a length-`n` path; `n::Dims{2}` asks for an
@@ -16,24 +16,24 @@ ModelShape
 nothing
 # output
 ```
-"
+"""
 const ModelShape = Union{Int, Dims{2}}
 
-@doc raw"
+@doc raw"""
 The time-axis length implied by a [`ModelShape`](@ref): `n` itself for a
 length-`n` path, the second dimension for an `(n_strata, n_time)` matrix.
-"
+"""
 _n_time(n::Int) = n
 _n_time(n::Dims{2}) = n[2]
 
-@doc raw"
+@doc raw"""
 The number of strata implied by a [`ModelShape`](@ref): `1` for a length-`n`
 path, the first dimension for an `(n_strata, n_time)` matrix.
-"
+"""
 _n_strata(::Int) = 1
 _n_strata(n::Dims{2}) = n[1]
 
-@doc raw"
+@doc raw"""
 A path model has no strata axis of its own; ask for one explicitly rather than
 guessing whether a shared path was meant to be pooled across strata.
 
@@ -55,10 +55,12 @@ end
 nothing
 # output
 ```
-"
+"""
 function as_turing_model(m::AbstractPriorModel, n::Dims{2})
-    error(
-        "$(nameof(typeof(m))) produces one path. Wrap it in a `Stratify` " *
-            "to give it a strata axis."
+    throw(
+        ArgumentError(
+            "$(nameof(typeof(m))) produces one path. Wrap it in a `Stratify` " *
+                "to give it a strata axis."
+        )
     )
 end

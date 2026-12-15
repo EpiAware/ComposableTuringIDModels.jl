@@ -15,10 +15,15 @@ using DifferentiationInterface: DifferentiationInterface
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Intercept, pairwise_gen_int
+using KernelFunctions: Matern52Kernel
 using Distributions
 using Random: Random, MersenneTwister
 using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, link, getlogjoint
 import LogDensityProblems as LDP
+# Reverse-mode differentiation through an ODE solve needs SciMLSensitivity
+# loaded; it is never called by name.
+import SciMLSensitivity
 
 export scenarios, sampling_scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios
@@ -66,7 +71,8 @@ function _models()
         as_turing_model(m, missing, nn)(MersenneTwister(seed)).generated_y_t
     )
 
-    # --- latent-process log-joints (prior only) ---------------------------------
+    # --- latent-process log-joints (prior only)
+    # ---------------------------------
     rw = as_turing_model(RandomWalk(), n)
     ar = as_turing_model(AR(), n)
     arima = as_turing_model(
@@ -81,18 +87,20 @@ function _models()
     # from the sampled `ℓ`/`σ` — the most AD-sensitive path of the two GPs, and
     # the one the Gaussian-process case study drives under Mooncake.
     exactgp = as_turing_model(ExactGP(), n)
-    # Moving-average: exercises `accumulate_scan(MAStep(θ), ...)` and its
-    # `dot(θ, state)` innovation buffer (the MA counterpart of `AR`).
+    # Moving-average: exercises the causal `Convolution` of the innovations
+    # with `[1; θ]` (the MA counterpart of `AR`).
     ma = as_turing_model(MA(), 8)
     # Non-centred hierarchical normal: `σ ~ prior`, `η = σ ⋅ ϵ` — the simplest
     # scale-mixture latent (and the default innovation model everything reuses).
     hier = as_turing_model(HierarchicalNormal(), 8)
     # A random walk wrapped in a `d = 2` `DiffLatentModel` (the differencing
-    # modifier over a non-`AR` inner process, distinct from the `AR`-based ARIMA).
+    # modifier over a non-`AR` inner process, distinct from the `AR`-based
+    # ARIMA).
     diffrw = as_turing_model(
         DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()]), 8
     )
-    # ARMA(p, q): an `AR` whose innovations are an `MA` (double accumulate-scan).
+    # ARMA(p, q): an `AR` whose innovations are an `MA` (a recurrence over a
+    # convolution).
     armamdl = as_turing_model(arma(), 8)
     # Day-of-week broadcast: a `TransformLatentModel` (7·softmax) inner process
     # repeated across a 7-day period (`RepeatEach`).
@@ -115,7 +123,8 @@ function _models()
         Hierarchy(; mean = Normal(2, 0.5), across = IID(Normal(0, 0.5))), 6
     )
 
-    # --- prior slots -----------------------------------------------------------
+    # --- prior slots
+    # -----------------------------------------------------------
     # A vector of damping distributions: one i.i.d. draw per lag.
     ar_vec = as_turing_model(
         AR(;
@@ -130,13 +139,17 @@ function _models()
     # `RandomWalk` submodel and mapped through `tanh`.
     ar_lat = as_turing_model(AR(; damp = RandomWalk()), 8)
 
-    # --- infection posteriors ---------------------------------------------------
+    # --- infection posteriors
+    # ---------------------------------------------------
     direct = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
         PoissonError()
     )
     renewal = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         NegativeBinomialError()
     )
     # Both renewal modifier kinds at once: `SusceptibleDepletion` samples
@@ -149,6 +162,25 @@ function _models()
         ),
         NegativeBinomialError()
     )
+    # Stochastic infections, both parameterisations. The centred one runs the
+    # renewal recursion as a `@model` loop rather than a scan, so the
+    # differentiated path is a chain of per-step tildes; the non-centred one
+    # transforms standard normals against the expectation inside the scan.
+    centred_noise = IDModel(
+        StochasticRenewal(
+            gen_int; rt = RandomWalk(), initialisation = Normal(),
+            noise = InfectionNoise(; overdispersion = HalfNormal(0.1))
+        ),
+        NegativeBinomialError()
+    )
+    noncentred_noise = IDModel(
+        Renewal(
+            gen_int, InfectionNoise(; overdispersion = HalfNormal(0.1));
+            rt = RandomWalk(), initialisation = Normal()
+        ),
+        NegativeBinomialError()
+    )
+
     # Exponential-growth-rate infections: a cumulative growth-rate path
     # exponentiated.
     egr = IDModel(
@@ -159,7 +191,10 @@ function _models()
     # Nowcasting, marginal: right-truncation correction from a reporting-delay
     # distribution, scaling the inner error.
     nowcast = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         RightTruncate(
             NegativeBinomialError(),
             truncated(Normal(4.0, 1.5), 0.0, Inf)
@@ -169,21 +204,31 @@ function _models()
     # Nowcasting, joint: a per-cell Poisson likelihood over the masked
     # reporting triangle (`t + d ≤ now`).
     triangle = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         ReportTriangle(PoissonError(), [0.6, 0.25, 0.15])
     )
 
-    # --- observation modifiers / error families over a composed model ----------
+    # --- observation modifiers / error families over a composed model
+    # ----------
     # Reporting delay: convolves the expected observations with a delay PMF
-    # (`accumulate_scan(LDStep(rev_pmf), ...)`) before the inner error.
+    # (a causal `Convolution`) before the inner error.
     latdelay = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         LatentDelay(NegativeBinomialError(), [0.3, 0.4, 0.3])
     )
     # Uncertain reporting delay: the delay parameters are prior slots, so the
     # pmf is rediscretised per draw. Differentiates through `_discretised_pmf`.
     udelay = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         LatentDelay(
             NegativeBinomialError(),
             UncertainDelay(
@@ -194,9 +239,12 @@ function _models()
         )
     )
     # Time-varying reporting delay: the meanlog is a `RandomWalk`, so the pmf is
-    # rebuilt per time step and convolved through `TimeVaryingLDStep`.
+    # rebuilt per time step and convolved through a `TimeVarying` kernel.
     tvdelay = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         LatentDelay(
             NegativeBinomialError(),
             UncertainDelay(
@@ -265,8 +313,10 @@ function _models()
         PrefixObservationModel(; model = PoissonError(), prefix = "obspre")
     )
 
-    # Binomial error: a standalone observation model whose success PROBABILITY is
-    # a latent process (a `HierarchicalNormal` pushed through a logistic link via
+    # Binomial error: a standalone observation model whose success PROBABILITY
+    # is
+    # a latent process (a `HierarchicalNormal` pushed through a logistic link
+    # via
     # `Ascertainment`), with the number of trials supplied as data. This is the
     # meaningful way to reach a `BinomialError` gradient (its `Y_t` is a
     # probability, not a count, so it is not fed by an infection model here).
@@ -288,13 +338,18 @@ function _models()
     # delay and splitting after it. Exercises the per-stream prefixing and the
     # expected-series threading gradient path.
     split = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         LatentDelay(
             Split(
                 (
                     cases = NegativeBinomialError(),
                     deaths = LatentDelay(
-                        Ascertainment(NegativeBinomialError(), FixedIntercept(log(0.1))),
+                        Ascertainment(
+                            NegativeBinomialError(), FixedIntercept(log(0.1))
+                        ),
                         [0.2, 0.3, 0.5]
                     ),
                 )
@@ -303,7 +358,8 @@ function _models()
         )
     )
 
-    # --- ODE infection family ---------------------------------------------------
+    # --- ODE infection family
+    # ---------------------------------------------------
     # Differentiating through an ODE solve: the parameter model draws `(u0, p)`,
     # the template problem is remade and solved. `CatalystODEParams` needs the
     # Catalyst extension, which this environment does not load.
@@ -316,11 +372,15 @@ function _models()
     sir_process = ODEProcess(;
         params = sir_params,
         sol2infs = sol -> 1_000.0 .* sol[2, :],
-        solver_options = Dict(:saveat => 1.0)
+        # Tight tolerances, so the gradient is the solve's own and not its
+        # truncation error: the backends take different routes through the
+        # solve and agree with the reference only to the solver's accuracy.
+        solver_options = (; saveat = 1.0, reltol = 1.0e-10, abstol = 1.0e-10)
     )
     sir = IDModel(sir_process, TransformObservationModel(PoissonError()))
 
-    # --- CombineInfections into a weighted Split --------------------------------
+    # --- CombineInfections into a weighted Split
+    # --------------------------------
     # Two separate infection processes stacked into one `strata x time` series,
     # then aggregated many-to-one through a weight map (the `StrataMap`
     # projection `Split` builds from it).
@@ -335,7 +395,8 @@ function _models()
         Split((total = NegativeBinomialError(),), [1.0 1.0])
     )
 
-    # --- SusceptibleDepletion on its own ----------------------------------------
+    # --- SusceptibleDepletion on its own
+    # ----------------------------------------
     # The depletion modifier alone: it samples nothing, and scales incidence by
     # the remaining susceptible fraction inside the recursion.
     deplete_only = IDModel(
@@ -346,21 +407,25 @@ function _models()
         NegativeBinomialError()
     )
 
-    # --- per-pair generation interval -------------------------------------------
+    # --- per-pair generation interval
+    # -------------------------------------------
     # A coupled two-stratum renewal whose mixing is a `strata x strata x lags`
     # array, so each pair carries its own interval.
     K_mix = [0.9 0.1; 0.2 0.8]
     pairwise = IDModel(
         Renewal(;
             generation_time = gen_int,
-            rt = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))),
+            rt = Stratify(
+                RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))
+            ),
             initialisation = Normal(log(20.0), 0.3),
             mixing = pairwise_gen_int(K_mix, gen_int)
         ),
         NegativeBinomialError()
     )
 
-    # --- the `arima()` helper -----------------------------------------------------
+    # --- the `arima()` helper
+    # -----------------------------------------------------
     # Differencing over an `arma()` inner process, so two nested scans. The
     # function is qualified because a local `arima` names the plain-AR variant.
     arima_helper = as_turing_model(ComposableTuringIDModels.arima(), 8)
@@ -369,6 +434,8 @@ function _models()
     y_renewal = sim(renewal, n, 102)
     y_modifiers = sim(modifiers, n, 103)
     y_egr = sim(egr, n, 104)
+    y_centred = sim(centred_noise, n, 130)
+    y_noncentred = sim(noncentred_noise, n, 131)
     y_nowcast = sim(nowcast, n, 105)
     y_triangle = sim(triangle, n, 106)
     y_latdelay = sim(latdelay, n, 107)
@@ -392,7 +459,8 @@ function _models()
 
     # --- coupled / stratified 'patch' models (the patch-models tutorial) -----
     # Stratified latent seams (2-D `Dims{2}` shapes): a shared `RandomWalk` with
-    # partially pooled per-stratum deviations (`Stratify`), and fully independent
+    # partially pooled per-stratum deviations (`Stratify`), and fully
+    # independent
     # per-stratum paths (`Replicate`).
     strat_lat = as_turing_model(
         Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))),
@@ -504,6 +572,14 @@ function _models()
         (
             "ExpGrowthRate+Poisson posterior",
             as_turing_model(egr, y_egr, n),
+        ),
+        (
+            "StochasticRenewal+NegativeBinomial posterior",
+            as_turing_model(centred_noise, y_centred, n),
+        ),
+        (
+            "Renewal+InfectionNoise posterior",
+            as_turing_model(noncentred_noise, y_noncentred, n),
         ),
         # nowcasting
         (
@@ -643,7 +719,9 @@ end
 # entry costs a NUTS run in each of the seven per-backend CI jobs, and the
 # failures this guards against need a sustained sampler loop rather than model
 # variety.
-const _SAMPLING_MODEL_NAMES = ["Renewal+NegativeBinomial posterior"]
+const _SAMPLING_MODEL_NAMES = [
+    "Renewal+NegativeBinomial posterior", "SIR ODEProcess+Poisson posterior",
+]
 
 # A backend can survive one ensemble strategy and not the other, so each is its
 # own scenario.
@@ -656,7 +734,8 @@ const _SAMPLING_ENSEMBLES = (
 # `max_depth` is capped because the question is whether the sampler loop
 # survives the backend, not whether it recovers anything.
 const _SAMPLING_BUDGET = (;
-    nchains = 2, ndraws = 10, nadapts = 25, max_depth = 4, target_acceptance = 0.8,
+    nchains = 2, ndraws = 10, nadapts = 25, max_depth = 4,
+    target_acceptance = 0.8,
 )
 
 @doc """
@@ -680,7 +759,8 @@ function sampling_scenarios()
     for name in _SAMPLING_MODEL_NAMES
         haskey(models, name) || error(
             "sampling scenario \"" * name * "\" names no model in the " *
-                "registry; keep `_SAMPLING_MODEL_NAMES` in step with `_models()`."
+                "registry; keep `_SAMPLING_MODEL_NAMES` in step with " *
+                "`_models()`."
         )
         for (label, ensemble) in _SAMPLING_ENSEMBLES
             push!(
@@ -809,23 +889,7 @@ correctness sweep runs over, so that backend stops being tested.
 Add an entry only with a measured failure.
 """
 function backend_broken_scenarios()
-    # Reverse-mode differentiation through an ODE solve needs
-    # SciMLSensitivity, which the package does not depend on; the two
-    # non-ForwardDiff forward modes fail inside their own compilers. Only
-    # ForwardDiff carries the ODE infection family.
-    ode = "SIR ODEProcess+Poisson posterior"
-    reverse_only = Set([ode])
-    return Dict{String, Set{String}}(
-        "ReverseDiff (tape)" => reverse_only,
-        "ReverseDiff (compiled)" => reverse_only,
-        "Mooncake reverse" => reverse_only,
-        "Mooncake forward" => reverse_only,
-        "Enzyme reverse" => reverse_only,
-        # Enzyme forward returns a finite but wrong gradient here, every entry
-        # offset by the same constant. Every other backend agrees with the
-        # reference, so the fault is in the backend rather than the model.
-        "Enzyme forward" => Set([ode, "CombineInfections+Split many-to-one posterior"]),
-    )
+    return Dict{String, Set{String}}()
 end
 
 @doc """

@@ -1,6 +1,6 @@
 # Broadcast helpers: day-of-week and weekly latent processes.
 
-@doc raw"
+@doc raw"""
 Build a [`BroadcastLatentModel`](@ref) for a day-of-week effect: a transformed
 inner model repeated across a 7-day period.
 
@@ -17,12 +17,15 @@ broadcast_dayofweek(RandomWalk())
 nothing
 # output
 ```
-"
-function broadcast_dayofweek(model::AbstractLatentModel; link = x -> 7 * softmax(x))
-    return BroadcastLatentModel(TransformLatentModel(model, link), 7, RepeatEach())
+"""
+function broadcast_dayofweek(
+        model::AbstractPriorModel; link = x -> 7 * softmax(x)
+    )
+    transformed = TransformLatentModel(model, link)
+    return BroadcastLatentModel(transformed, 7, RepeatEach())
 end
 
-@doc raw"
+@doc raw"""
 Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
 
 # Arguments
@@ -36,12 +39,12 @@ broadcast_weekly(RandomWalk())
 nothing
 # output
 ```
-"
-function broadcast_weekly(model::AbstractLatentModel)
+"""
+function broadcast_weekly(model::AbstractPriorModel)
     return BroadcastLatentModel(model, 7, RepeatBlock())
 end
 
-@doc raw"
+@doc raw"""
 Build a [`BroadcastLatentModel`](@ref) for an effect confined to an index window.
 
 The result is a latent model that equals `model` on `window` and zero everywhere else, so summing it onto a base path with [`CombineLatentModels`](@ref) gives an effect that is active only over the window.
@@ -67,10 +70,10 @@ rand(as_turing_model(windowed, 40))
 nothing
 # output
 ```
-"
+"""
 function broadcast_window(model, window::AbstractUnitRange{<:Integer})
     # `period` is meaningless for `InWindow`, which reads its length from the
-    # window, so it is fixed at the smallest value `BroadcastLatentModel` accepts
-    # rather than exposed as an argument.
+    # window, so it is fixed at the smallest value `BroadcastLatentModel`
+    # accepts rather than exposed as an argument.
     return BroadcastLatentModel(model, 1, InWindow(window))
 end

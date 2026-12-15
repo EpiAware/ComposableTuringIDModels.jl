@@ -1,13 +1,13 @@
 # Broadcasting of a shorter latent process to length `n`.
 
-@doc raw"
+@doc raw"""
 Abstract supertype for broadcast rules used by [`BroadcastLatentModel`](@ref).
 A rule defines [`broadcast_n`](@ref) (how long an inner series to generate) and
 [`broadcast_rule`](@ref) (how to expand it to length `n`).
-"
+"""
 abstract type AbstractBroadcastRule end
 
-@doc raw"
+@doc raw"""
 Length of the inner series an [`AbstractBroadcastRule`](@ref) needs to produce a
 length-`n` broadcasted series. Each rule implements its own method.
 
@@ -20,14 +20,15 @@ length-`n` broadcasted series. Each rule implements its own method.
 # Examples
 ```jldoctest broadcast_n; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_n
 broadcast_n(RepeatEach(), 10, 7), broadcast_n(RepeatBlock(), 10, 7)
 nothing
 # output
 ```
-"
+"""
 function broadcast_n end
 
-@doc raw"
+@doc raw"""
 Expand an inner latent series to length `n` under an
 [`AbstractBroadcastRule`](@ref). Each rule implements its own method.
 
@@ -41,14 +42,15 @@ Expand an inner latent series to length `n` under an
 # Examples
 ```jldoctest broadcast_rule; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatEach(), [1, 2], 5, 2)
 nothing
 # output
 ```
-"
+"""
 function broadcast_rule end
 
-@doc raw"
+@doc raw"""
 Broadcast a shorter latent process to length `n` under a broadcast rule.
 
 The inner model is generated over the length the rule requires
@@ -78,11 +80,11 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
   - `model`: the underlying latent model.
   - `period`: the broadcast period.
   - `broadcast_rule`: the [`AbstractBroadcastRule`](@ref) applied.
-"
+"""
 struct BroadcastLatentModel{
         M <: PriorLike, P <: Integer,
         B <: AbstractBroadcastRule,
-    } <: AbstractLatentModel
+    } <: AbstractPriorModel
     "The underlying latent model."
     model::M
     "The period of the broadcast."
@@ -94,7 +96,7 @@ struct BroadcastLatentModel{
             model, period::Integer,
             broadcast_rule::B
         ) where {B <: AbstractBroadcastRule}
-        @assert period > 0 "period must be greater than 0"
+        period > 0 || throw(ArgumentError("period must be greater than 0"))
         # `model` is a length-`n` PATH slot: a bare `Distribution` is wrapped in
         # an `Intercept` (a constant inner path), never left as a scalar.
         wrapped = path_prior(model)
@@ -112,8 +114,8 @@ function BroadcastLatentModel(
 end
 
 # How a rule appears in a model tree.
-# Built here rather than from `show`, which module-qualifies the name outside the
-# package's own scope.
+# Built here rather than from `show`, which module-qualifies the name outside
+# the package's own scope.
 _rule_label(rule::AbstractBroadcastRule) = string(nameof(typeof(rule)))
 
 # What a `BroadcastLatentModel` does is set by its rule rather than by its own

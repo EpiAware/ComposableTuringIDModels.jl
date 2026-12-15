@@ -5,9 +5,10 @@
 
 @testitem "Stratify constructs and wraps a bare Distribution slot" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, Intercept
     s = Stratify(RandomWalk(), Hierarchy())
     @test s isa Stratify
-    @test s isa AbstractLatentModel
+    @test s isa AbstractPriorModel
     @test s.combine === (+)
     # A bare `Distribution` in either slot is auto-wrapped in an `Intercept`,
     # the same PATH convention used elsewhere.

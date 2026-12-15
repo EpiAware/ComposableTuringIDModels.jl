@@ -1,6 +1,6 @@
 # Concatenate latent models along time.
 
-@doc raw"
+@doc raw"""
 Concatenate several latent models along time into one length-`n` series.
 
 The length `n` is partitioned across the component models by `dimension_adaptor`
@@ -15,6 +15,7 @@ and the segments are concatenated.
 # Examples
 ```jldoctest ConcatLatentModels; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))
 nothing
@@ -27,11 +28,11 @@ nothing
   - `no_models`: the number of models in the collection.
   - `dimension_adaptor`: maps `(n, no_models)` to a vector of segment lengths.
   - `prefixes`: the vector of prefixes, one per model.
-"
+"""
 struct ConcatLatentModels{
         M <: AbstractVector, N <: Int, F <: Function,
         P <: AbstractVector{<:String},
-    } <: AbstractLatentModel
+    } <: AbstractPriorModel
     "A vector of latent models."
     models::M
     "The number of models in the collection."
@@ -47,14 +48,28 @@ struct ConcatLatentModels{
         ) where {
             F <: Function, P <: AbstractVector{<:String},
         }
-        @assert length(models) > 1 "At least two models are required"
+        length(models) > 1 || throw(
+            ArgumentError("At least two models are required")
+        )
         # The count is read off `models` rather than taken, which keeps every
         # construction path agreeing on it. See `rewrap`'s docstring.
         no_models = length(models)
         check_dim = dimension_adaptor(no_models, no_models)
-        @assert typeof(check_dim) <: AbstractVector{Int} "Output of dimension_adaptor must be a vector of integers"
-        @assert length(check_dim) == no_models "The vector of dimensions must have the same length as the number of models"
-        @assert length(prefixes) == no_models "The number of models and prefixes must be equal"
+        typeof(check_dim) <: AbstractVector{Int} || throw(
+            ArgumentError(
+                "Output of dimension_adaptor must be a vector of " *
+                    "integers"
+            )
+        )
+        length(check_dim) == no_models || throw(
+            DimensionMismatch(
+                "The vector of dimensions must have the same length " *
+                    "as the number of models"
+            )
+        )
+        length(prefixes) == no_models || throw(
+            DimensionMismatch("The number of models and prefixes must be equal")
+        )
         # Each member is a length-`n` segment path slot, so a bare
         # `Distribution` is wrapped in an `Intercept` before it is namespaced.
         prefix_models = [
@@ -94,13 +109,13 @@ function ConcatLatentModels(;
     return ConcatLatentModels(models, dimension_adaptor; prefixes = prefixes)
 end
 
-@doc raw"
+@doc raw"""
 Partition `n` elements into `m` segments of as-equal-as-possible length.
 
 Each segment gets `floor(n / m)`, and the `n mod m` leftover elements are handed
 out one apiece to the leading segments. The segment lengths therefore always sum
 to exactly `n` (differing by at most one), which is required by
-[`ConcatLatentModels`](@ref)'s `@assert sum(dims) == n` check. This is the
+[`ConcatLatentModels`](@ref)'s `sum(dims) == n` check. This is the
 default `dimension_adaptor` for [`ConcatLatentModels`](@ref).
 
 # Arguments
@@ -115,17 +130,26 @@ ComposableTuringIDModels.equal_dimensions(10, 3)
 nothing
 # output
 ```
-"
+"""
 function equal_dimensions(n::Int, m::Int)::Vector{Int}
     base, r = divrem(n, m)
     return [base + (i <= r ? 1 : 0) for i in 1:m]
 end
 
 @model function as_turing_model(latent_models::ConcatLatentModels, n::Int)
-    @assert latent_models.no_models < n "The number of latent variables must be greater than the number of models"
+    latent_models.no_models < n || throw(
+        ArgumentError(
+            "The number of latent variables must be greater than " *
+                "the number of models"
+        )
+    )
     dims = latent_models.dimension_adaptor(n, latent_models.no_models)
-    @assert all(x -> x > 0, dims) "Non-positive dimensions are not allowed"
-    @assert sum(dims) == n "Sum of dimensions must equal the latent dimension"
+    all(x -> x > 0, dims) || throw(
+        ArgumentError("Non-positive dimensions are not allowed")
+    )
+    sum(dims) == n || throw(
+        ArgumentError("Sum of dimensions must equal the latent dimension")
+    )
     final_latent ~ to_submodel(
         _concat_latents(
             latent_models.models, 1, nothing, dims,
@@ -136,7 +160,8 @@ end
 end
 
 @model function _concat_latents(
-        models, index::Int, acc_latent, dims::AbstractVector{<:Int}, n_models::Int
+        models, index::Int, acc_latent, dims::AbstractVector{<:Int},
+        n_models::Int,
     )
     if index > n_models
         return acc_latent
@@ -144,7 +169,8 @@ end
         latent ~ as_turing_submodel(models[index], dims[index])
         acc_latent = isnothing(acc_latent) ? latent : vcat(acc_latent, latent)
         updated_latent ~ to_submodel(
-            _concat_latents(models, index + 1, acc_latent, dims, n_models), false
+            _concat_latents(models, index + 1, acc_latent, dims, n_models),
+            false,
         )
         return updated_latent
     end

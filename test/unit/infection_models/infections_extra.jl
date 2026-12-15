@@ -17,7 +17,9 @@ end
     # `Replicate` in the `rt` slot is likewise only tested standalone or
     # inside `Stratify`'s `across`, never as an infection model's own
     # `rt`/`Z`, despite being a documented, independent-per-stratum use case.
-    egr = ExpGrowthRate(; rt = Replicate(RandomWalk()), initialisation = Normal())
+    egr = ExpGrowthRate(
+        ; rt = Replicate(RandomWalk()), initialisation = Normal()
+    )
     out = as_turing_model(egr, (3, 12))()
     @test size(out.I_t) == (3, 12)
     @test size(out.Z_t) == (3, 12)
@@ -29,7 +31,10 @@ end
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(42)
     gen_int = [0.2, 0.3, 0.5]
-    renewal = Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal())
+    renewal = Renewal(
+        ; generation_time = gen_int, rt = RandomWalk(),
+        initialisation = Normal()
+    )
     out = as_turing_model(renewal, 20)()
     @test length(out.I_t) == 20
     @test length(out.Z_t) == 20
@@ -37,24 +42,22 @@ end
     @test all(>=(0), out.I_t)
 end
 
-@testitem "fixed generation_time (vector / distribution) bakes an interval" begin
+@testitem "fixed generation_time (vector / distribution) stores a pmf" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(420)
-    # A pmf vector and a continuous distribution both bake a fixed interval and
-    # renewal step (the inferred path stores a prior model and no step instead).
+    # A pmf vector and a continuous distribution both store a fixed interval
+    # (the inferred path stores a prior model instead).
     r_vec = Renewal(;
         generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
         initialisation = Normal()
     )
     @test r_vec.gen_int isa AbstractVector
-    @test !isnothing(r_vec.recurrent_step)
     r_dist = Renewal(;
         generation_time = Gamma(2.0, 1.0), D_gen = 10.0,
         rt = RandomWalk(), initialisation = Normal()
     )
     @test r_dist.gen_int isa AbstractVector
     @test isapprox(sum(r_dist.gen_int), 1.0)
-    @test !isnothing(r_dist.recurrent_step)
     for r in (r_vec, r_dist)
         out = as_turing_model(r, 20)()
         @test length(out.I_t) == 20
@@ -73,9 +76,8 @@ end
         generation_time = gen, rt = RandomWalk(),
         initialisation = Normal()
     )
-    # The inferred path holds the prior model and bakes no fixed interval/step.
+    # The inferred path holds the prior model rather than a fixed interval.
     @test renewal.gen_int isa UncertainDelay
-    @test isnothing(renewal.recurrent_step)
     out = as_turing_model(renewal, 20)()
     @test length(out.I_t) == 20
     @test length(out.Z_t) == 20
@@ -175,7 +177,10 @@ end
     Random.seed!(43)
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         PoissonError()
     )
     y = as_turing_model(model, missing, 20)().generated_y_t

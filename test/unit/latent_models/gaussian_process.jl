@@ -5,9 +5,11 @@
 
 @testitem "HilbertSpaceGP draws a length-n path with named GP parameters" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractPriorModel,
+        implements_prior_interface
     Random.seed!(5)
     gp = HilbertSpaceGP(; m = 8)
-    @test gp isa AbstractLatentModel
+    @test gp isa AbstractPriorModel
     @test implements_prior_interface(gp; n = 25)
     n = 25
     path = as_turing_model(gp, n)()
@@ -23,6 +25,8 @@ end
 
 @testitem "the Hilbert-space basis converges to the exact kernel Gram matrix" begin
     using ComposableTuringIDModels, LinearAlgebra
+    using ComposableTuringIDModels: standardised_index
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using ComposableTuringIDModels: hsgp_basis, spectral_density
     using KernelFunctions: with_lengthscale, kernelmatrix
     # The approximation is Φ diag(S(√λ)) Φ'. Comparing it against the Gram
@@ -57,12 +61,15 @@ end
 
 @testitem "the Hilbert-space basis reproduces the marginal variance σ²" begin
     using ComposableTuringIDModels, LinearAlgebra
+    using KernelFunctions: SqExponentialKernel
     using ComposableTuringIDModels: hsgp_basis, spectral_density
     # k(x, x) = σ², so the diagonal of Φ diag(S) Φ' must be σ². This is the
     # sharpest single check on the eigenfunction normalisation: a factor α in
     # φ_j rescales the whole diagonal by α².
     Φ, sqrt_λ = hsgp_basis(50, 100, 3.0)
-    K(σ) = Φ * Diagonal(spectral_density(SqExponentialKernel(), sqrt_λ, σ, 0.5)) *
+    K(σ) = Φ * Diagonal(
+        spectral_density(SqExponentialKernel(), sqrt_λ, σ, 0.5)
+    ) *
         Φ'
     for σ in (0.5, 1.0, 3.0)
         @test all(d -> isapprox(d, σ^2; rtol = 1.0e-6), diag(K(σ)))
@@ -74,12 +81,12 @@ end
 
 @testitem "HilbertSpaceGP rejects invalid m and c" begin
     using ComposableTuringIDModels, Distributions
-    @test_throws AssertionError HilbertSpaceGP(; m = 0)
-    @test_throws AssertionError as_turing_model(HilbertSpaceGP(), 1)()
+    @test_throws ArgumentError HilbertSpaceGP(; m = 0)
+    @test_throws ArgumentError as_turing_model(HilbertSpaceGP(), 1)()
     # c below 1.2 leaves a boundary error floor no m can clear, so it is
     # rejected rather than accepted as an unusable configuration.
-    @test_throws AssertionError HilbertSpaceGP(; c = 1.0)
-    @test_throws AssertionError HilbertSpaceGP(; c = 1.1)
+    @test_throws ArgumentError HilbertSpaceGP(; c = 1.0)
+    @test_throws ArgumentError HilbertSpaceGP(; c = 1.1)
     @test HilbertSpaceGP(; c = 1.2) isa HilbertSpaceGP
 end
 
@@ -126,11 +133,11 @@ end
     # first negative proposal would abort the chain from inside the spectral
     # density (HSGP) or the Cholesky factorisation (exact), far from the cause.
     for GP in (HilbertSpaceGP, ExactGP)
-        @test_throws AssertionError GP(; length_scale = Normal())
-        @test_throws AssertionError GP(;
+        @test_throws ArgumentError GP(; length_scale = Normal())
+        @test_throws ArgumentError GP(;
             length_scale = truncated(Normal(), -1, Inf)
         )
-        @test_throws AssertionError GP(; marginal_std = Normal())
+        @test_throws ArgumentError GP(; marginal_std = Normal())
         # the shipped defaults, and a hand-rolled prior whose support is open
         # at zero, both pass
         @test GP() isa GP
@@ -143,6 +150,8 @@ end
 
 @testitem "HilbertSpaceGP supports squared-exponential and Matern kernels" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: implements_prior_interface
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using KernelFunctions: Kernel
     Random.seed!(6)
     n = 25
@@ -160,6 +169,7 @@ end
 
 @testitem "HilbertSpaceGP spectral densities are positive, finite, and kernel-specific" begin
     using ComposableTuringIDModels
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using ComposableTuringIDModels: spectral_density
     ω = collect(range(0, 5; length = 12))
     σ, ℓ = 1.0, 1.0
@@ -176,18 +186,20 @@ end
 
 @testitem "spectral_density rejects a zero length scale rather than returning NaN" begin
     using ComposableTuringIDModels
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using ComposableTuringIDModels: spectral_density
     # ν = √(2p+1)/ℓ is Inf at ℓ = 0 and the Matern densities become Inf/Inf,
     # so an unguarded call would hand a NaN basis weight to the sampler.
     for K in (SqExponentialKernel(), Matern32Kernel(), Matern52Kernel())
-        @test_throws AssertionError spectral_density(K, [1.0], 1.0, 0.0)
-        @test_throws AssertionError spectral_density(K, [1.0], 1.0, -0.5)
-        @test_throws AssertionError spectral_density(K, [1.0], -1.0, 1.0)
+        @test_throws ArgumentError spectral_density(K, [1.0], 1.0, 0.0)
+        @test_throws ArgumentError spectral_density(K, [1.0], 1.0, -0.5)
+        @test_throws ArgumentError spectral_density(K, [1.0], -1.0, 1.0)
     end
 end
 
 @testitem "spectral densities match the Fourier transform of their kernel" begin
     using ComposableTuringIDModels
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using ComposableTuringIDModels: spectral_density
     using KernelFunctions: with_lengthscale
     # The closed forms are only right if they are the Fourier transform of the
@@ -211,6 +223,7 @@ end
 
 @testitem "HilbertSpaceGP converges to ExactGP as m grows and L widens" begin
     using ComposableTuringIDModels, LinearAlgebra
+    using KernelFunctions: Matern52Kernel, SqExponentialKernel
     using DynamicPPL: fix
     # Both models are linear in their standard-normal weights, so feeding unit
     # vectors recovers the loading matrix A (the Cholesky factor for `ExactGP`,
@@ -231,11 +244,17 @@ end
     ladder = ((10, 1.5), (20, 1.5), (40, 2.0), (120, 4.0))
     # `ExactGP` adds a relative nugget τ(σ² + 1) to its diagonal, so the two
     # cannot agree below about 2τ/σ² ≈ 2e-6 however large m gets.
-    for (kernel, tol) in ((SqExponentialKernel(), 1.0e-5), (Matern52Kernel(), 1.0e-4))
-        exact = implied_cov(as_turing_model(ExactGP(; kernel = kernel), n), :z, n)
+    for (kernel, tol) in (
+            (SqExponentialKernel(), 1.0e-5), (Matern52Kernel(), 1.0e-4),
+        )
+        exact = implied_cov(
+            as_turing_model(ExactGP(; kernel = kernel), n), :z, n
+        )
         errs = map(ladder) do (m, c)
             hs = implied_cov(
-                as_turing_model(HilbertSpaceGP(; m = m, c = c, kernel = kernel), n),
+                as_turing_model(
+                    HilbertSpaceGP(; m = m, c = c, kernel = kernel), n
+                ),
                 :β, m
             )
             return norm(hs - exact) / norm(exact)
@@ -247,6 +266,8 @@ end
 
 @testitem "HilbertSpaceGP degrades as documented when m or c is too small" begin
     using ComposableTuringIDModels, LinearAlgebra
+    using ComposableTuringIDModels: standardised_index
+    using KernelFunctions: SqExponentialKernel
     using ComposableTuringIDModels: hsgp_basis, spectral_density
     using KernelFunctions: with_lengthscale, kernelmatrix
     # `m` and `c` set the floor on accuracy at opposite ends of the length-scale
@@ -282,6 +303,7 @@ end
 
 @testitem "HilbertSpaceGP is under-dispersed at the default m for a short ℓ" begin
     using ComposableTuringIDModels, LinearAlgebra
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using ComposableTuringIDModels: hsgp_basis, spectral_density
     # A truncated basis can only lose variance, never add it, so where m is too
     # small for ℓ the implied marginal standard deviation falls below σ. This is
@@ -457,9 +479,11 @@ end
 
 @testitem "ExactGP draws a length-n path with named GP parameters" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractPriorModel,
+        implements_prior_interface
     Random.seed!(9)
     gp = ExactGP()
-    @test gp isa AbstractLatentModel
+    @test gp isa AbstractPriorModel
     @test implements_prior_interface(gp; n = 25)
     n = 25
     path = as_turing_model(gp, n)()
@@ -475,6 +499,8 @@ end
 
 @testitem "ExactGP prior covariance is the exact kernel Gram matrix" begin
     using ComposableTuringIDModels, LinearAlgebra
+    using ComposableTuringIDModels: standardised_index
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using DynamicPPL: fix
     using KernelFunctions: with_lengthscale, kernelmatrix
     # The path is L z with L the Cholesky factor, so it is linear in z: feeding
@@ -507,12 +533,14 @@ end
 
 @testitem "ExactGP rejects invalid jitter and n" begin
     using ComposableTuringIDModels, Distributions
-    @test_throws AssertionError ExactGP(; jitter = 0.0)
-    @test_throws AssertionError as_turing_model(ExactGP(), 1)()
+    @test_throws ArgumentError ExactGP(; jitter = 0.0)
+    @test_throws ArgumentError as_turing_model(ExactGP(), 1)()
 end
 
 @testitem "ExactGP supports squared-exponential and Matern kernels" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: implements_prior_interface
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using KernelFunctions: Kernel
     Random.seed!(11)
     n = 25
@@ -561,6 +589,7 @@ end
 
 @testitem "ExactGP captures its input grid as a model argument" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: standardised_index
     using DynamicPPL: DynamicPPL
     Random.seed!(14)
     n = 30
@@ -574,6 +603,7 @@ end
 
 @testitem "standardised_index is zero mean, unit sd, and guards n = 1" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: standardised_index
     using Statistics: mean, std
     x = standardised_index(40)
     @test length(x) == 40
@@ -584,7 +614,7 @@ end
     @test maximum(abs, x) < sqrt(3)
     @test maximum(abs, standardised_index(400)) > maximum(abs, x)
     # n = 1 has zero standard deviation and would give a NaN grid.
-    @test_throws AssertionError standardised_index(1)
+    @test_throws ArgumentError standardised_index(1)
 end
 
 @testitem "ExactGP composes into a renewal and recovers the latent" tags = [:sample] begin

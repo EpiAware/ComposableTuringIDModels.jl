@@ -4,9 +4,10 @@
 
 @testitem "Replicate constructs and wraps a bare Distribution" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, Intercept
     rep = Replicate(RandomWalk())
     @test rep isa Replicate
-    @test rep isa AbstractLatentModel
+    @test rep isa AbstractPriorModel
     @test rep.model isa RandomWalk
     wrapped = Replicate(Normal(0, 1))
     @test wrapped.model isa Intercept

@@ -1,6 +1,6 @@
 # Direct-infections process model.
 
-@doc raw"
+@doc raw"""
 Model unobserved infections as a direct transformation of an internally
 generated latent path.
 
@@ -27,7 +27,7 @@ mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
 
 ## Fields
 
-  - `Z`: the latent process model (an [`AbstractLatentModel`](@ref)) generating
+  - `Z`: the latent process model (an [`AbstractPriorModel`](@ref)) generating
     ``Z_t``. A length-`n` PATH slot: a bare `Distribution` here is auto-wrapped
     in an [`Intercept`](@ref), giving a constant path (one shared draw broadcast
     to length `n`); use [`IID`](@ref) for `n` independent draws, or
@@ -56,7 +56,7 @@ size(as_turing_model(strat, (3, 10))().I_t)
 nothing
 # output
 ```
-"
+"""
 struct DirectInfections{L <: PriorLike, F <: Function, S <: PriorLike} <:
     AbstractInfectionModel
     "Latent process model generating ``Z_t``."
@@ -70,9 +70,9 @@ struct DirectInfections{L <: PriorLike, F <: Function, S <: PriorLike} <:
         # `Z` is a length-`n` PATH slot: a bare `Distribution` is wrapped in an
         # `Intercept` (a constant path), never left as a scalar.
         wrapped = path_prior(Z)
-        return new{typeof(wrapped), typeof(transformation), typeof(initialisation)}(
-            wrapped, transformation, initialisation
-        )
+        return new{
+            typeof(wrapped), typeof(transformation), typeof(initialisation),
+        }(wrapped, transformation, initialisation)
     end
 end
 

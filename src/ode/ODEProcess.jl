@@ -1,7 +1,7 @@
 # `ODEProcess` infection model: solve a compartmental ODE and map the solution
 # to a latent-infection series.
 
-@doc raw"
+@doc raw"""
 Rebuild an `ODEProcess`'s `ODEProblem` with freshly sampled state `u0` and
 parameters `p`.
 
@@ -23,10 +23,11 @@ backend-agnostic.
   - `prob`: the template `ODEProblem` to rebuild.
   - `u0`: the sampled initial state vector.
   - `p`: the sampled parameter vector.
-"
-remake_ode_problem(params::AbstractLatentModel, prob, u0, p) = remake(prob; u0 = u0, p = p)
+"""
+remake_ode_problem(params::AbstractPriorModel, prob, u0, p) =
+    remake(prob; u0 = u0, p = p)
 
-@doc raw"
+@doc raw"""
 An infection process defined by solving an ODE.
 
 `ODEProcess` combines a parameter struct (`params`, e.g. [`SIRParams`](@ref) or
@@ -56,7 +57,7 @@ N = 1000.0
 sir_process = ODEProcess(
     params = sirparams,
     sol2infs = sol -> softplus.(N .* sol[2, :]),
-    solver_options = Dict(:saveat => 1.0))
+    solver_options = (; saveat = 1.0))
 as_turing_model(sir_process, nothing)()
 nothing
 # output
@@ -64,42 +65,61 @@ nothing
 
 ## Fields
 
-  - `params`: the ODE parameter model (an [`AbstractLatentModel`](@ref), e.g.
+  - `params`: the ODE parameter model (an [`AbstractPriorModel`](@ref), e.g.
     [`SIRParams`](@ref) / [`SEIRParams`](@ref), whose `as_turing_model` samples
     `(u0, p)`).
   - `solver`: the ODE solver (default `AutoVern7(Rodas5P())`).
   - `sol2infs`: link mapping the ODE solution to an infection series.
-  - `solver_options`: extra options passed to `solve` (a `Dict` or `NamedTuple`).
-"
-@kwdef struct ODEProcess{
-        P <: AbstractLatentModel, S, F <: Function,
-        D <: Union{Dict, NamedTuple},
+  - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
+    `Dict` is converted to one when the process is built).
+"""
+struct ODEProcess{
+        P <: AbstractPriorModel, S, F <: Function, D <: NamedTuple,
     } <: AbstractInfectionModel
     "The ODE parameter model."
     params::P
     "The ODE solver."
-    solver::S = AutoVern7(Rodas5P())
+    solver::S
     "Link mapping the ODE solution to an infection series."
     sol2infs::F
     "Extra options passed to `solve`."
-    solver_options::D = Dict(:saveat => 1.0)
+    solver_options::D
 end
 
-# Sample the ODE parameters and solve, returning the solution object.
-@model function _generate_ode_solution(infection::ODEProcess, n)
-    prob = infection.params.prob
-    solver = infection.solver
-    solver_options = infection.solver_options
-    params ~ as_turing_submodel(infection.params, n)
-    u0, p = params
-    _prob = remake_ode_problem(infection.params, prob, u0, p)
-    sol = solve(_prob, solver; solver_options...)
-    return sol
+function ODEProcess(;
+        params, solver = AutoVern7(Rodas5P()), sol2infs,
+        solver_options = (; saveat = 1.0)
+    )
+    return ODEProcess(params, solver, sol2infs, _solver_options(solver_options))
+end
+
+# A positional build with a `Dict`, as a field rebuild makes, converts it too.
+function ODEProcess(params, solver, sol2infs, solver_options::AbstractDict)
+    return ODEProcess(params, solver, sol2infs, _solver_options(solver_options))
+end
+
+# The options are splatted into `solve` as keywords.
+# A `NamedTuple` makes that splat static, where a `Dict` builds the keywords at
+# run time and runs an `IdDict` lookup that forward-mode Enzyme cannot
+# differentiate.
+_solver_options(options::NamedTuple) = options
+_solver_options(options::AbstractDict) = NamedTuple(options)
+
+# Solve the ODE at `(u0, p)` and read the infections off the solution.
+# Enzyme's forward mode cannot differentiate through the solver's linear
+# algebra, so the Enzyme extension that loads with ForwardDiff gives this call
+# its own forward rule.
+@noinline function _ode_incidence(infection::ODEProcess, u0, p)
+    params = infection.params
+    prob = remake_ode_problem(params, params.prob, u0, p)
+    sol = solve(prob, infection.solver; infection.solver_options...)
+    return infection.sol2infs(sol)
 end
 
 @model function as_turing_model(infection::ODEProcess, n)
     n_steps = isnothing(n) ? 0 : n
-    sol ~ to_submodel(_generate_ode_solution(infection, n_steps), false)
-    I_t = infection.sol2infs(sol)
+    params ~ as_turing_submodel(infection.params, n_steps)
+    u0, p = params
+    I_t = _ode_incidence(infection, u0, p)
     return (; I_t, Z_t = nothing)
 end

@@ -1,6 +1,6 @@
 # Differenced latent process modifier.
 
-@doc raw"
+@doc raw"""
 Model a latent process as a `d`-fold differenced version of an inner process.
 
 If ``\tilde Z_t`` is the inner (undifferenced) latent path supplied via `model`,
@@ -49,8 +49,8 @@ keys(VarInfo(mdl))
 nothing
 # output
 ```
-"
-struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractLatentModel
+"""
+struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractPriorModel
     "Underlying (undifferenced) latent model."
     model::M
     "Prior for the initial latent variables."
@@ -63,7 +63,7 @@ struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractLatentModel
         # keeps every construction path agreeing on it. See `rewrap`'s
         # docstring.
         d = _slot_order(init)
-        @assert d > 0 "d must be greater than 0"
+        d > 0 || throw(ArgumentError("d must be greater than 0"))
         # `model` is a length-`n` PATH slot: a bare `Distribution` is wrapped in
         # an `Intercept` (a constant inner path), never left as a scalar.
         wrapped = path_prior(model)
@@ -81,7 +81,7 @@ end
 
 @model function as_turing_model(model::DiffLatentModel, n::Int)
     d = model.d
-    @assert n > d "n must be longer than d"
+    n > d || throw(ArgumentError("n must be longer than d"))
     init ~ as_turing_submodel(model.init, d; prefix = true)
     # The inner process draws its own `init`, so it is namespaced.
     # The bare `init` above is this model's integration constants and `diff.*`
@@ -90,9 +90,14 @@ end
     return _combine_diff(init, diff, d)
 end
 
+# `cumsum` applied `d` times to `[init; diff]`.
+# The first is a running total from the summed `init`, which returns the two
+# parts joined without `vcat`.
 function _combine_diff(init, diff, d)
-    combined = vcat(collect(init), collect(diff))
-    for _ in 1:d
+    combined = Recurrence()(;
+        history = cumsum(init), add = diff, include_history = true
+    )
+    for _ in 2:d
         combined = cumsum(combined)
     end
     return combined

@@ -4,7 +4,7 @@
 # This is the default `transformation`.
 _oneexpy(y::T) where {T} = xexpy(one(T), y)
 
-@doc raw"
+@doc raw"""
 Model unobserved infections via an internally generated time-varying exponential
 growth rate.
 
@@ -30,7 +30,7 @@ on. See [`Renewal`](@ref) for coupled strata.
 
 ## Fields
 
-  - `rt`: the latent process model (an [`AbstractLatentModel`](@ref)) generating
+  - `rt`: the latent process model (an [`AbstractPriorModel`](@ref)) generating
     the growth-rate path. A length-`n` PATH slot: a bare `Distribution` here is
     auto-wrapped in an [`Intercept`](@ref), giving a constant path (one shared
     draw broadcast to length `n`); use [`IID`](@ref) for `n` independent draws,
@@ -58,7 +58,7 @@ size(as_turing_model(strat, (3, 10))().I_t)
 nothing
 # output
 ```
-"
+"""
 struct ExpGrowthRate{L <: PriorLike, F <: Function, S <: PriorLike} <:
     AbstractInfectionModel
     "Latent process model generating the growth-rate path."
@@ -72,9 +72,9 @@ struct ExpGrowthRate{L <: PriorLike, F <: Function, S <: PriorLike} <:
         # `rt` is a length-`n` PATH slot: a bare `Distribution` is wrapped in an
         # `Intercept` (a constant path), never left as a scalar.
         wrapped = path_prior(rt)
-        return new{typeof(wrapped), typeof(transformation), typeof(initialisation)}(
-            wrapped, transformation, initialisation
-        )
+        return new{
+            typeof(wrapped), typeof(transformation), typeof(initialisation),
+        }(wrapped, transformation, initialisation)
     end
 end
 
@@ -85,16 +85,16 @@ function ExpGrowthRate(;
     return ExpGrowthRate(rt, transformation, initialisation)
 end
 
-# Cumulative sum along the time axis: the whole path for a single series, each
-# stratum's row independently for a strata × time matrix.
-_cumsum(Z_t::AbstractVector) = cumsum(Z_t)
-_cumsum(Z_t::AbstractMatrix) = cumsum(Z_t; dims = 2)
-
 @model function as_turing_model(model::ExpGrowthRate, n::ModelShape)
     Z_t ~ as_turing_submodel(model.rt, n)
     init_incidence ~ as_turing_submodel(
         model.initialisation, _n_strata(n); prefix = true
     )
-    I_t = model.transformation.(_seed(init_incidence, n) .+ _cumsum(Z_t))
+    # The running total from the seed along time, each stratum's row
+    # independently for a strata × time matrix.
+    seed = _strata_history(_seed(init_incidence, n))
+    I_t = model.transformation.(
+        Recurrence()(; history = seed, add = Z_t)
+    )
     return (; I_t, Z_t)
 end

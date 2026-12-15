@@ -1,7 +1,8 @@
 @testitem "continuous distributions discretise into valid PMFs (CensoredDistributions)" begin
     using ComposableTuringIDModels, Distributions
-    # Renewal and LatentDelay discretise a continuous distribution into a PMF via
-    # CensoredDistributions.double_interval_censored (internal `_discretised_pmf`).
+    # Renewal and LatentDelay discretise a continuous distribution into a PMF
+    # via
+    # ComposableRecurrences.delay_masses (internal `_discretised_pmf`).
     pmf = ComposableTuringIDModels._discretised_pmf(Gamma(2.0, 1.0); D = 10.0)
     @test isapprox(sum(pmf), 1.0)
     @test all(>=(0), pmf)
@@ -23,8 +24,12 @@ end
     gen = Gamma(1.5625, 1.92) + 1.0 # mean 3, sd 2.4, shifted
     truncated_gen = truncated(gen, nothing, 15.0)
 
-    explicit = ComposableTuringIDModels._discretised_pmf(gen; Δd = 1.0, D = 15.0)
-    from_support = ComposableTuringIDModels._discretised_pmf(truncated_gen; Δd = 1.0)
+    explicit = ComposableTuringIDModels._discretised_pmf(
+        gen; Δd = 1.0, D = 15.0
+    )
+    from_support = ComposableTuringIDModels._discretised_pmf(
+        truncated_gen; Δd = 1.0
+    )
     explicit_upper = ComposableTuringIDModels._discretised_pmf(
         truncated_gen; Δd = 1.0, upper = 1.0
     )
@@ -32,8 +37,13 @@ end
     @test length(explicit) == 15
     @test length(from_support) == 15
     @test length(explicit_upper) == 15
-    @test isapprox(explicit, from_support; atol = 1.0e-12)
-    @test isapprox(explicit, explicit_upper; atol = 1.0e-12)
+    # Truncating at `D` leaves the pmf unchanged, to the accuracy the interval
+    # cdf is integrated to.
+    # CensoredDistributions.jl#964 changed that integration, which moved the two
+    # pmfs apart by about 5e-11, so the tolerance is 1e-9 rather than 1e-12.
+    @test isapprox(explicit, from_support; atol = 1.0e-9)
+    # A finite support fixes the horizon, so `upper` is not used.
+    @test isapprox(from_support, explicit_upper; atol = 1.0e-12)
 end
 
 @testitem "_discretised_pmf rounds a misaligned support bound up to Δd" begin
@@ -41,7 +51,7 @@ end
     # A bounded distribution's `maximum` need not land on a Δd grid point
     # (e.g. truncating at 15.5 with Δd = 1.0). The PMF horizon must still be
     # a multiple of Δd, or the bins `0, Δd, …, D-Δd` misalign with the
-    # right-truncation applied inside `double_interval_censored` and the
+    # right-truncation applied to the delay and the
     # final bin covers a partial, non-Δd-wide interval.
     gen = Gamma(1.5625, 1.92) + 1.0
     truncated_gen = truncated(gen, nothing, 15.5)
@@ -72,6 +82,15 @@ end
     rt = expected_Rt(gen_int, [100.0, 200, 300, 400, 500])
     @test length(rt) == 2
     @test all(>(0), rt)
+end
+
+@testitem "r_to_R is the reciprocal of the discounted interval" begin
+    using ComposableTuringIDModels
+    gen_int = [0.2, 0.3, 0.5]
+    for r in (-0.2, 0.0, 0.1, 0.5)
+        @test r_to_R(r, gen_int) ≈ 1 / sum(gen_int .* exp.(-r .* (1:3)))
+    end
+    @test r_to_R(0.0, gen_int) ≈ 1.0
 end
 
 @testitem "_safe_int_floor rejects non-finite input with a clear DomainError" begin

@@ -1,6 +1,6 @@
 # Half-normal prior distribution parameterised by its mean.
 
-@doc raw"
+@doc raw"""
 A half-normal prior distribution parameterised by its mean `μ`.
 
 ```math
@@ -17,7 +17,7 @@ hn = HalfNormal(1.0)
 nothing
 # output
 ```
-"
+"""
 struct HalfNormal{T <: Real} <: ContinuousUnivariateDistribution
     μ::T
 end

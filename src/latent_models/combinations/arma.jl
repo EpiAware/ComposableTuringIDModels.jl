@@ -1,6 +1,6 @@
 # ARMA(p, q) latent process combination.
 
-@doc raw"
+@doc raw"""
 Build an ARMA(p, q) latent process: an [`AR`](@ref) whose innovation model is an
 [`MA`](@ref).
 
@@ -20,7 +20,7 @@ rand(as_turing_model(model, 10))
 nothing
 # output
 ```
-"
+"""
 function arma(;
         init = [Normal()], damp = [truncated(Normal(0.0, 0.05), 0, 1)],
         θ = [truncated(Normal(0.0, 0.05), -1, 1)], ϵ_t = HierarchicalNormal()

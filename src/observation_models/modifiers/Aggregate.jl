@@ -3,19 +3,24 @@
 
 # Scatter the predictions for the present time points back into a length-`n`
 # vector, zero where not present.
-# A `LatentDelay` shortens the window series whichever side of the aggregation it
-# sits on, so there can be fewer predictions than present windows.
-# They are the last windows, matching the right-alignment every other observation
-# chain uses, so the leading windows are left at zero.
+# A `LatentDelay` shortens the window series whichever side of the aggregation
+# it sits on, so there can be fewer predictions than present windows.
+# They are the last windows, matching the right-alignment every other
+# observation chain uses, so the leading windows are left at zero.
 function _return_aggregate(pred_obs, idx, n)
     k = length(pred_obs)
-    @assert k <= length(idx) "The aggregated model returned more predictions ($k) than reporting windows ($(length(idx)))"
+    k <= length(idx) || throw(
+        ArgumentError(
+            "The aggregated model returned more predictions ($k) " *
+                "than reporting windows ($(length(idx)))"
+        )
+    )
     agg_obs = zeros(eltype(pred_obs), n)
     agg_obs[idx[(end - k + 1):end]] = pred_obs
     return agg_obs
 end
 
-@doc raw"
+@doc raw"""
 Aggregate the expected observations of an underlying model over reporting windows.
 
 Each entry of `aggregation` gives the window length to sum over at the
@@ -59,7 +64,7 @@ nothing
   - `model`: the underlying observation model applied to the aggregated windows.
   - `aggregation`: the per-period window lengths (`0` marks an unreported point).
   - `present`: the boolean presence mask (`aggregation .!= 0`).
-"
+"""
 struct Aggregate{
         M <: AbstractObservationModel, A <: AbstractVector{<:Int},
         P <: AbstractVector{<:Bool},
@@ -109,19 +114,26 @@ end
     offset = n - length(Y_t)
     idx = findall(present)
     # A window ending at or before `offset` covers no expected value, so its sum
-    # would be an exact zero meaning "nothing here" rather than "we expect zero",
-    # which is a silent and arbitrarily strong likelihood contribution.
+    # would be an exact zero meaning "nothing here" rather than "we expect
+    # zero", which is a silent and arbitrarily strong likelihood contribution.
     # Those leading windows are dropped from the window series instead, so the
     # error model's right-alignment leaves their counts unscored.
     # A window only partially covered still has expected values to sum and is
     # kept.
     scored = filter(>(offset), idx)
-    @assert !isempty(scored) "Every reporting window ends before the start of the expected observations, so there is nothing to score. Shorten the delay applied outside the aggregation, or lengthen the series."
-    agg_Y_t = map(scored) do i
-        sum(Y_t[max(1, i - aggregation[i] + 1 - offset):(i - offset)])
-    end
+    !isempty(scored) || throw(
+        ArgumentError(
+            "Every reporting window ends before the start of the " *
+                "expected observations, so there is nothing to " *
+                "score. Shorten the delay applied outside the " *
+                "aggregation, or lengthen the series."
+        )
+    )
+    starts = [max(1, i - aggregation[i] + 1 - offset) for i in scored]
+    agg_Y_t = CR.window_sums(Y_t, starts, scored .- offset)
     inner ~ as_turing_submodel(ag.model, y_t[present], agg_Y_t)
-    # Scatter counts and means back into length-`n` vectors (zeros where absent).
+    # Scatter counts and means back into length-`n` vectors (zeros where
+    # absent).
     y_t = _return_aggregate(inner.y_t, idx, n)
     expected = _return_aggregate(inner.expected, idx, n)
     return (; y_t, expected)

@@ -54,7 +54,9 @@ end
     # Both simulation routes stay constructible.
     @test IDProblem(plain, Vector{Missing}(missing, 20)) isa IDProblem
     blank = (
-        cases = Vector{Missing}(missing, 20), deaths = Vector{Missing}(missing, 20),
+        cases = Vector{Missing}(
+            missing, 20
+        ), deaths = Vector{Missing}(missing, 20),
     )
     @test IDProblem(model, blank) isa IDProblem
     # And a model reading named fields rather than streams is not mistaken for
@@ -68,7 +70,9 @@ end
     using DynamicPPL: VarInfo
     Random.seed!(73)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20), 0.2)),
+        DirectInfections(
+            ; Z = RandomWalk(), initialisation = Normal(log(20), 0.2)
+        ),
         LatentDelay(PoissonError(), fill(1 / 5, 5))
     )
     # A blank series is how a shape is fixed before the observations arrive.
@@ -129,7 +133,9 @@ end
     # A wholly blank series says it is simulating rather than reporting zero
     # observations.
     blank = render(IDProblem(model, Vector{Missing}(missing, 30)))
-    @test occursin("└─ data: none, 30 time points (simulating from the prior)", blank)
+    @test occursin(
+        "└─ data: none, 30 time points (simulating from the prior)", blank
+    )
 
     gappy = render(
         IDProblem(model, Vector{Union{Missing, Int}}([missing; fill(5, 29)]))
@@ -142,12 +148,16 @@ end
     split = IDModel(
         infection, Split((cases = PoissonError(), deaths = PoissonError()))
     )
-    streams = render(IDProblem(split, (cases = fill(5, 30), deaths = fill(1, 30))))
+    streams = render(
+        IDProblem(split, (cases = fill(5, 30), deaths = fill(1, 30)))
+    )
     @test occursin("└─ data: 30 observations in each of cases, deaths", streams)
 
     binom = render(
         IDProblem(
-            IDModel(infection, BinomialError()), (y = fill(5, 30), N = fill(20, 30))
+            IDModel(infection, BinomialError()), (
+                y = fill(5, 30), N = fill(20, 30),
+            )
         )
     )
     @test occursin("└─ data: 30 observations in each of y, N", binom)
@@ -161,7 +171,8 @@ end
         )
     )
     @test occursin(
-        "└─ data: none, 30 time points (simulating from the prior)", blank_streams
+        "└─ data: none, 30 time points (simulating from the prior)",
+        blank_streams,
     )
 
     stratified = IDModel(
@@ -174,9 +185,12 @@ end
     strata = render(IDProblem(stratified, fill(5, 2, 30)))
     @test occursin("└─ data: 2 strata x 30 observations", strata)
 
-    blank_strata = render(IDProblem(stratified, Matrix{Missing}(missing, 2, 30)))
+    blank_strata = render(
+        IDProblem(stratified, Matrix{Missing}(missing, 2, 30))
+    )
     @test occursin(
-        "└─ data: none, 30 time points (simulating from the prior)", blank_strata
+        "└─ data: none, 30 time points (simulating from the prior)",
+        blank_strata,
     )
 
     # Compact rendering stays one line, as it does for a component.
@@ -209,7 +223,7 @@ end
 
 @testitem "_obs_data_shape resolves stratified shapes from data or Split" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: _obs_data_shape, _obs_data_shape_missing
+    using ComposableTuringIDModels: _obs_data_shape
     # The two-argument `as_turing_model`, `IDProblem` and `forecast` share this
     # helper, so every branch it can take is exercised directly here rather
     # than only through the callers.
@@ -223,19 +237,141 @@ end
     y_nt = (a = fill(5.0, 10), b = fill(3.0, 10))
     @test _obs_data_shape(named, y_nt, 10) == (2, 10)   # NamedTuple y_t
 
-    # `y_t === missing` falls back to `_obs_data_shape_missing`; its three
-    # `Split` branches (map / names / neither) are each checked in turn.
+    # A `Split` that fixes its own stratum count resolves the same shape with
+    # or without data.
     @test _obs_data_shape(plain, missing, 10) == 10
     # A blank series carries a length but no stream axis, so it reaches the
     # same fallback a scalar `missing` does.
+    @test _obs_data_shape(mapped, missing, 10) == (3, 10)
     @test _obs_data_shape(mapped, Vector{Missing}(missing, 10), 10) == (3, 10)
-    @test _obs_data_shape_missing(mapped, 10) == (3, 10)   # map branch
-    @test _obs_data_shape_missing(named, 10) == (2, 10)    # names branch
-    # Data-driven strata mode: no map, no names (both set at data time), so
-    # with `y_t = missing` there is nothing to read a stratum count from and
-    # the shape falls back to a single series.
+    @test _obs_data_shape(named, missing, 10) == (2, 10)
+    @test _obs_data_shape(named, Vector{Missing}(missing, 10), 10) == (2, 10)
+
+    # A strata template takes its stream names from the data, so with
+    # `y_t = missing` there is nothing to read a stratum count from and the
+    # shape falls back to a single series.
     strata_template = Split(PoissonError())
-    @test _obs_data_shape_missing(strata_template, 10) == 10   # neither branch
+    @test _obs_data_shape(strata_template, missing, 10) == 10
+    @test _obs_data_shape(strata_template, y_nt, 10) == (2, 10)
+end
+
+@testitem "a data axis stratifies only where the component says it is streams" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: define_y_t
+    using ComposableTuringIDModels: _obs_data_shape
+    # A reporting triangle's rows are reference days and its columns reporting
+    # delays, so neither axis is a stream axis.
+    # The dense matrix and the built carrier are two spellings of one dataset
+    # and must give the same shape.
+    tri = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])
+    N = [10 5 2; 12 6 3; 14 7 4]
+    carrier = define_y_t(tri, N, fill(20.0, 3))
+    @test _obs_data_shape(tri, N, 3) == 3
+    @test _obs_data_shape(tri, carrier, 3) == 3
+    @test _obs_data_shape(tri, missing, 3) == 3
+    # A modifier in front of the triangle does not change what its data means.
+    @test _obs_data_shape(LatentDelay(tri, [0.5, 0.5]), N, 3) == 3
+
+    # `BinomialError` takes its trials beside its counts, so the two fields are
+    # one stream rather than two, and a panel keeps its stream axis.
+    binom = BinomialError()
+    @test _obs_data_shape(binom, (y = fill(5, 10), N = fill(20, 10)), 10) == 10
+    @test _obs_data_shape(
+        binom, (y = fill(5, 2, 10), N = fill(20, 2, 10)), 10
+    ) == (2, 10)
+
+    # Every error family takes its observations in `y`, so wrapping a series in
+    # a `NamedTuple` must not change the model it builds.
+    plain = PoissonError()
+    @test _obs_data_shape(plain, (y = fill(5, 10),), 10) ==
+        _obs_data_shape(plain, fill(5, 10), 10)
+    @test _obs_data_shape(plain, (y = fill(5, 2, 10),), 10) ==
+        _obs_data_shape(plain, fill(5, 2, 10), 10)
+end
+
+@testitem "a nested Split's weight map fixes the stratum count" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: _obs_data_shape
+    # The map states the model's stratum count, so a modifier wrapped round the
+    # `Split` does not hide it and the count holds with no data to read.
+    nested = LatentDelay(Split(PoissonError(), [1.0 1.0 1.0]), [0.5, 0.3, 0.2])
+    @test _obs_data_shape(nested, fill(5.0, 1, 10), 10) == (3, 10)
+    @test _obs_data_shape(nested, missing, 10) == (3, 10)
+end
+
+@testitem "the resolved shape is inferred rather than a union" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: _obs_data_shape
+    # The shape is built in a `@model` body, so a union return type would make
+    # every downstream variable in the model unpredictable to the compiler.
+    tri = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])
+    cases = [
+        (PoissonError(), fill(5.0, 12)),
+        (PoissonError(), fill(5.0, 2, 12)),
+        (BinomialError(), (y = fill(5, 12), N = fill(20, 12))),
+        (tri, [10 5 2; 12 6 3; 14 7 4]),
+        (tri, missing),
+        (
+            LatentDelay(Split(PoissonError(), [1.0 1.0 1.0]), [0.5, 0.5]),
+            fill(5.0, 1, 12),
+        ),
+        (
+            Split((a = PoissonError(), b = PoissonError())),
+            (a = fill(5.0, 12), b = fill(5.0, 12)),
+        ),
+    ]
+    for (obs, y_t) in cases
+        types = Base.return_types(
+            _obs_data_shape, Tuple{typeof(obs), typeof(y_t), Int}
+        )
+        @test length(types) == 1
+        @test isconcretetype(only(types))
+    end
+end
+
+@testitem "IDProblem builds a single-series model for a BinomialError" begin
+    using ComposableTuringIDModels, Distributions, Random
+    using DynamicPPL: VarInfo
+    Random.seed!(246)
+    # `(y, N)` is one stream's counts and its trials, so the infection process
+    # is a single unstratified series.
+    model = IDModel(
+        DirectInfections(;
+            Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+        ),
+        BinomialError()
+    )
+    problem = IDProblem(model, (y = fill(5, 10), N = fill(20, 10)))
+    m = as_turing_model(problem)
+    @test Set(string.(keys(VarInfo(m)))) ==
+        Set(["init", "std", "ϵ_t", "init_incidence"])
+    @test length(m().Z_t) == 10
+end
+
+@testitem "IDProblem builds one series for a reporting triangle either way" begin
+    using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: define_y_t
+    using DynamicPPL: VarInfo
+    Random.seed!(2460)
+    # A dense count matrix and the carrier built from it are the same dataset,
+    # so they must build the same model.
+    obs = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])
+    N = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
+    model = IDModel(
+        DirectInfections(;
+            Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+        ),
+        obs
+    )
+    from_matrix = as_turing_model(IDProblem(model, N))
+    from_carrier = as_turing_model(
+        IDProblem(model, define_y_t(obs, N, fill(20.0, 4)))
+    )
+    @test keys(VarInfo(from_matrix)) == keys(VarInfo(from_carrier))
+    @test Set(string.(keys(VarInfo(from_matrix)))) ==
+        Set(["init", "std", "ϵ_t", "init_incidence"])
+    @test length(from_matrix().Z_t) == 4
+    @test length(from_carrier().Z_t) == 4
 end
 
 @testitem "IDProblem resolves a stratified infection process via Split" begin
@@ -262,6 +398,7 @@ end
 
 @testitem "forecast rejects a non-positive horizon" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: forecast
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
         PoissonError()
@@ -271,6 +408,7 @@ end
 
 @testitem "forecast extends a RandomWalk model over the horizon" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(101)
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
@@ -306,6 +444,7 @@ end
 
 @testitem "forecast refuses a correlated (non-iid) latent stream" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random, LinearAlgebra
+    using ComposableTuringIDModels: AbstractPriorModel, forecast
     Random.seed!(104)
     # A deliberately correlated latent: its stored stream is a smooth MvNormal,
     # so it does NOT factorise across time. Independent-tail extension would be
@@ -323,17 +462,20 @@ end
     T, h = 15, 5
     y = as_turing_model(model, fill(missing, T), T)().generated_y_t
     chain = sample(as_turing_model(model, y, T), Prior(), 30; progress = false)
-    @test_throws ErrorException forecast(model, y, chain, h)
+    @test_throws ArgumentError forecast(model, y, chain, h)
 end
 
 @testitem "forecast works through an IDProblem and an AR latent" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(102)
     T, h = 18, 5
     model = IDModel(
         DirectInfections(; Z = AR(), initialisation = Normal()), PoissonError()
     )
-    y = as_turing_model(IDProblem(model, Vector{Missing}(missing, T)))().generated_y_t
+    y = as_turing_model(
+        IDProblem(model, Vector{Missing}(missing, T))
+    )().generated_y_t
     # The fitted problem holds the series, so the forecast needs only the chain
     # and the horizon.
     problem = IDProblem(model, y)
@@ -345,6 +487,7 @@ end
 
 @testitem "forecast extends a stratified model given a matrix y" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(105)
     model = IDModel(
         DirectInfections(;
@@ -379,6 +522,7 @@ end
 
 @testitem "forecast extends a stratified model given a NamedTuple y" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(106)
     model = IDModel(
         DirectInfections(;
@@ -403,6 +547,7 @@ end
 
 @testitem "forecast extends a renewal with an inferred generation interval" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(103)
     # An INFERRED generation interval (its distribution parameters carry priors)
     # must not break forecasting: the interval's only RV is the fixed-length
@@ -428,17 +573,43 @@ end
     @test all(x -> x isa Integer && x ≥ 0, vec(fc[@varname(y_t[T + 1])]))
 end
 
-@testitem "forecast's factorisation probe fails clearly on an explosive prior" tags = [
+@testitem "forecast recomputes a generated quantity, never splices it" tags = [
     :sample,
 ] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
+    Random.seed!(104)
+    # A `:=` quantity such as a recorded `exp_I_t` is stored as a parameter but
+    # is not a model input, so it has no prior tail to splice. `predict`
+    # recomputes it, and the horizon model's length is what comes back.
+    model = IDModel(
+        RecordExpectedInfections(
+            Renewal(;
+                generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
+                initialisation = Normal()
+            )
+        ),
+        PoissonError()
+    )
+    T, h = 18, 5
+    y = as_turing_model(model, fill(missing, T), T)().generated_y_t
+    chain = sample(as_turing_model(model, y, T), Prior(), 30; progress = false)
+    @test all(d -> length(d) == T, vec(chain[:exp_I_t]))
+    fc = forecast(model, y, chain, h)
+    @test all(d -> length(d) == T + h, vec(fc[:exp_I_t]))
+end
+
+@testitem "forecast draws an explosive prior's latent tail without observing it" tags = [
+    :sample,
+] begin
+    using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(2024)
     # An un-damped `DiffLatentModel(RandomWalk())` on `log R_t` is
-    # prior-explosive: incidence can reach `Inf` on some prior draws, and
-    # `forecast`'s `_assert_factorised` probe samples the whole model,
-    # observation included. A non-finite rate reaching `SafePoisson` must
-    # raise a `DomainError` naming the value, not an `InexactError` from
-    # deep inside the sampler.
+    # prior-explosive: incidence can reach `Inf` on some prior draws.
+    # `forecast` reads only the latent variables from its prior draws, so an
+    # overflowing draw must not reach the observation family, where a
+    # non-finite rate is a `DomainError`.
     diffrt = DiffLatentModel(model = RandomWalk(), init = [Normal(0.0, 0.2)])
     ren = Renewal(
         generation_time = Gamma(6.5, 0.62); rt = diffrt,
@@ -449,11 +620,14 @@ end
     chain = sample(
         as_turing_model(model, y, length(y)), Prior(), 12; progress = false
     )
-    @test_throws DomainError forecast(model, y, chain, 6)
+    @test size(forecast(model, y, chain, 6), 1) == 12
+    # The family itself still names a non-finite rate.
+    @test_throws DomainError rand(SafePoisson(Inf))
 end
 
 @testitem "forecast generates its horizon from the posterior" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(104)
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
@@ -477,4 +651,97 @@ end
     # same chain carries the in-sample posterior predictive at the gaps.
     @test length(vec(fc[@varname(y_t[4])])) == 30
     @test all(x -> x isa Integer && x >= 0, vec(fc[@varname(y_t[9])]))
+end
+
+@testitem "the two-argument form reads a reporting triangle and a binomial's shape" begin
+    using ComposableTuringIDModels, Distributions, Random
+    using DynamicPPL: VarInfo
+    Random.seed!(374)
+    # The three-argument form has the caller state the shape, so only the routes
+    # that read it from the data say whether the data is read correctly.
+    infection = DirectInfections(;
+        Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+    )
+    triangle = IDModel(
+        infection, ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])
+    )
+    N = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
+    @test length(as_turing_model(triangle, N)().Z_t) == 4
+    @test length(as_turing_model(IDProblem(triangle, N))().Z_t) == 4
+
+    binomial = IDModel(infection, BinomialError())
+    y = (y = fill(5, 10), N = fill(20, 10))
+    @test length(as_turing_model(binomial, y)().Z_t) == 10
+    @test length(as_turing_model(IDProblem(binomial, y))().Z_t) == 10
+    # A scalar number of trials is one value for every time point, so the
+    # series length comes from the counts whichever field is listed first.
+    @test length(
+        as_turing_model(binomial, (N = 20, y = fill(5, 10)))().Z_t
+    ) == 10
+end
+
+@testitem "forecast of a BinomialError takes the horizon's trials from `future`" begin
+    using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: forecast
+    Random.seed!(273)
+    T = 10
+    y = (y = fill(20, T), N = fill(1000, T))
+    model = IDModel(
+        DirectInfections(
+            ; Z = RandomWalk(), initialisation = Normal(-3.0, 0.2)
+        ),
+        BinomialError()
+    )
+    chain = sample(as_turing_model(model, y, T), Prior(), 10; progress = false)
+    fc = forecast(model, y, chain, 3; future = (N = fill(1000, 3),))
+    @test size(fc, 1) == 10
+    # Future trials are data the model cannot invent, so leaving them out is an
+    # error that names the field, rather than a shape failure further in.
+    err = try
+        forecast(model, y, chain, 3)
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("N", err.msg)
+    @test_throws DimensionMismatch forecast(
+        model, y, chain, 3; future = (N = fill(1000, 2),)
+    )
+    # A problem takes the same keyword.
+    problem = IDProblem(model, y)
+    @test size(
+        forecast(problem, chain, 3; future = (N = fill(1000, 3),)), 1
+    ) == 10
+end
+
+@testitem "forecast draws the prior tail without sampling the observations" begin
+    using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: forecast
+    Random.seed!(403)
+    T = 12
+    y = fill(100, T)
+    obs = NegativeBinomialError()
+    # Fitted under a moderate prior, then forecast under a prior whose draws
+    # overflow to infinite expected cases.
+    # Only the latent tail is drawn from the prior, so those draws never reach
+    # the observation sampler that rejects an infinite mean.
+    fitted = IDModel(
+        DirectInfections(
+            ; Z = RandomWalk(), initialisation = Normal(log(50), 0.1)
+        ),
+        obs
+    )
+    chain = sample(as_turing_model(fitted, y, T), Prior(), 20; progress = false)
+    wild = IDModel(
+        DirectInfections(
+            ; Z = RandomWalk(), initialisation = Normal(800.0, 1.0)
+        ),
+        obs
+    )
+    prior_draw = as_turing_model(wild, missing, T)
+    @test_throws DomainError prior_draw()
+    fc = forecast(fitted, y, chain, 4)
+    @test size(fc, 1) == 20
+    # The same extension holds when the model's own prior is the wild one.
+    @test size(forecast(wild, y, chain, 4), 1) == 20
 end

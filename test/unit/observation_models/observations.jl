@@ -3,7 +3,8 @@
     Random.seed!(11)
     Y_t = fill(10.0, 15)
     for obs in (PoissonError(), NegativeBinomialError())
-        # Simulate from the prior (missing observations). Every observation model
+        # Simulate from the prior (missing observations). Every observation
+        # model
         # returns the uniform `(; y_t, expected)` contract.
         res = as_turing_model(obs, missing, Y_t)()
         @test keys(res) == (:y_t, :expected)
@@ -19,6 +20,8 @@ end
 
 @testitem "NormalError is a continuous observation-error model" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationErrorModel,
+        AbstractObservationModel, implements_observation_interface
     Random.seed!(111)
 
     ne = NormalError()
@@ -62,12 +65,15 @@ end
 
 @testitem "BinomialError reads trials from NamedTuple data" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationErrorModel,
+        AbstractObservationModel, implements_observation_interface
     Random.seed!(222)
 
     be = BinomialError()
     # The struct carries no data.
     @test isempty(fieldnames(BinomialError))
-    # Role + interface conformance. The expected series is a probability, and the
+    # Role + interface conformance. The expected series is a probability, and
+    # the
     # number of trials is supplied via the NamedTuple data `y_t`.
     @test be isa AbstractObservationErrorModel
     @test be isa AbstractObservationModel
@@ -76,7 +82,8 @@ end
         Y_t = fill(0.3, 10)
     )
 
-    # Scalar N (in the data) is broadcast across the series; successes lie in 0..N.
+    # Scalar N (in the data) is broadcast across the series; successes lie in
+    # 0..N.
     p = fill(0.3, 12)
     sim = as_turing_model(be, (y = missing, N = 20), p)().y_t
     @test length(sim) == length(p)
@@ -101,7 +108,8 @@ end
         fill(0.2, 10)
     )()
 
-    # The success probability is clamped away from 0/1 (no degenerate likelihood).
+    # The success probability is clamped away from 0/1 (no degenerate
+    # likelihood).
     edge = as_turing_model(be, (y = missing, N = 8), [0.0, 1.0, 0.5, 0.5])().y_t
     @test all(x -> 0 <= x <= 8, edge)
 end
@@ -194,13 +202,13 @@ end
     @test isequal(yp, yp_before)
     @test !has_y_t(mp)
 
-    # A fully blank series in a NamedTuple field is marginalised whole. The
-    # predictive route is `y = missing`, which sizes the draw off `Y_t`.
+    # A fully blank series in a NamedTuple field is the predictive route, the
+    # same as `y = missing`, and the caller's array is still not written into.
     ym = Vector{Union{Missing, Int}}(missing, 3)
     mm = as_turing_model(BinomialError(), (y = ym, N = trials), fill(0.02, 3))
-    @test all(ismissing, mm().y_t)
+    @test all(x -> 0 <= x <= 1000, mm().y_t)
     @test all(ismissing, ym)
-    @test !has_y_t(mm)
+    @test has_y_t(mm)
     sim = as_turing_model(
         BinomialError(), (y = missing, N = trials), fill(0.02, 3)
     )
@@ -231,19 +239,52 @@ end
     @test !has_y_t(mc)
 end
 
+@testitem "a gap in a plain vector is marginalised on every route" begin
+    using ComposableTuringIDModels, Distributions
+    using DynamicPPL: VarInfo, logjoint
+    # The bare error model takes the same contract as a `NamedTuple` field and
+    # an `IDModel`: a blank leaves the likelihood rather than becoming a latent,
+    # and the caller's array is not written into.
+    y = Vector{Union{Missing, Int}}([5, missing, 7])
+    y_before = copy(y)
+    Y_t = fill(6.0, 3)
+    bare = as_turing_model(PoissonError(), y, Y_t)
+    named = as_turing_model(PoissonError(), (y = y,), Y_t)
+    @test isempty(keys(VarInfo(bare)))
+    @test isempty(keys(VarInfo(named)))
+    ref = logpdf(Poisson(6.0), 5) + logpdf(Poisson(6.0), 7)
+    @test logjoint(bare, VarInfo(bare)) ≈ ref
+    @test logjoint(named, VarInfo(named)) ≈ ref
+    @test isequal(bare().y_t, y_before)
+    @test isequal(y, y_before)
+
+    # A series with nothing observed in it is the predictive route on the bare
+    # path as well, at its own length.
+    blank = as_turing_model(
+        PoissonError(), Vector{Union{Missing, Int}}(missing, 3), Y_t
+    )
+    @test length(keys(VarInfo(blank))) == 3
+    @test all(x -> x isa Integer, blank().y_t)
+end
+
 @testitem "define_y_t unpacks counts for vector or NamedTuple data" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: define_y_t
     Y_t = fill(10.0, 5)
     # Plain vector passes through.
     @test define_y_t(PoissonError(), [1, 2, 3, 4, 5], Y_t) == [1, 2, 3, 4, 5]
     # NamedTuple: the `y` field is unpacked.
-    @test define_y_t(PoissonError(), (y = [1, 2, 3, 4, 5],), Y_t) == [1, 2, 3, 4, 5]
+    @test define_y_t(
+        PoissonError(), (y = [1, 2, 3, 4, 5],), Y_t
+    ) == [1, 2, 3, 4, 5]
     # `missing` (plain or in the `y` field) becomes a length-Y_t missing vector.
     @test all(ismissing, define_y_t(PoissonError(), missing, Y_t))
     @test length(define_y_t(PoissonError(), missing, Y_t)) == 5
     @test all(ismissing, define_y_t(PoissonError(), (y = missing,), Y_t))
     # BinomialError shares the default unpacking for its `y` field.
-    @test define_y_t(BinomialError(), (y = [3, 4], N = 10), fill(0.5, 2)) == [3, 4]
+    @test define_y_t(
+        BinomialError(), (y = [3, 4], N = 10), fill(0.5, 2)
+    ) == [3, 4]
 
     # A `MissingObservations` carrier (what `concrete_observations` returns for
     # a partially-missing vector) is rebuilt into the ragged vector, at the top
@@ -369,7 +410,8 @@ end
 @testitem "NegativeBinomialMeanClust propagates an invalid cluster factor" begin
     using ComposableTuringIDModels, Distributions, Random
 
-    # `α <= 0` drives a non-positive `r = 1/α` through to `SafeNegativeBinomial`,
+    # `α <= 0` drives a non-positive `r = 1/α` through to
+    # `SafeNegativeBinomial`,
     # which must still raise a named `DomainError` when sampled, rather than
     # failing later with an opaque error.
     err = try
@@ -447,7 +489,9 @@ end
     vi = VarInfo(m_full)
     @test logjoint(as_turing_model(model, carrier, n), vi) ==
         logjoint(as_turing_model(model, shifted, n), vi)
-    @test logjoint(m_full, vi) != logjoint(as_turing_model(model, carrier, n), vi)
+    @test logjoint(m_full, vi) != logjoint(
+        as_turing_model(model, carrier, n), vi
+    )
 end
 
 @testitem "NUTS samples a discrete stream with gaps" tags = [:sample] begin
@@ -547,7 +591,9 @@ end
     # head is being silently dropped.
     moved = copy(carrier.value)
     moved[first(measured)] += 7
-    shifted = ComposableTuringIDModels.MissingObservations(moved, carrier.present)
+    shifted = ComposableTuringIDModels.MissingObservations(
+        moved, carrier.present
+    )
     m2 = as_turing_model(PoissonError(), shifted, Y_t)
     @test !isapprox(logjoint(m2, VarInfo(m2)), lp)
 end

@@ -1,13 +1,6 @@
-@testitem "AbstractLatentModel is a deprecated alias of AbstractPriorModel" begin
-    using ComposableTuringIDModels
-    @test AbstractLatentModel === AbstractPriorModel
-    @test RandomWalk() isa AbstractLatentModel
-    @test RandomWalk() isa AbstractPriorModel
-    @test implements_prior_interface(RandomWalk())
-end
-
 @testitem "widened slots accept Distribution / IID / vector / process" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractInfectionModel, AbstractPriorModel
     # innovation slots take a process (or IID for white noise)
     @test AR(; ϵ_t = IID(Normal())) isa AbstractPriorModel
     @test RandomWalk(; ϵ_t = HierarchicalNormal()) isa AbstractPriorModel

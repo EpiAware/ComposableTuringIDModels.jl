@@ -1,7 +1,8 @@
 # Right-truncation correction observation modifier (nowcasting): scale the
-# expected eventual totals by a composable reporting-completeness (CDF) submodel.
+# expected eventual totals by a composable reporting-completeness (CDF)
+# submodel.
 
-@doc raw"
+@doc raw"""
 A composable reporting-completeness component: a `Distribution` (or a precomputed
 vector) turned into the cumulative reporting proportion by age, for use as the
 correction submodel of [`RightTruncate`](@ref).
@@ -44,14 +45,18 @@ nothing
   - `cdf`: the reporting-completeness curve by age (`cdf[a + 1]`), in `[0, 1]`
     (need not be monotonic). Padded with ones up to the requested length when
     shorter.
-"
-struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractLatentModel
+"""
+struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     "The reporting-completeness CDF by age."
     cdf::T
 
     function ReportingCDF(cdf::T) where {T <: AbstractVector{<:Real}}
-        @assert all(>=(0), cdf) "The reporting completeness must be non-negative"
-        @assert all(<=(1 + 1.0e-8), cdf) "The reporting completeness must not exceed 1"
+        all(>=(0), cdf) || throw(
+            ArgumentError("The reporting completeness must be non-negative")
+        )
+        all(<=(1 + 1.0e-8), cdf) || throw(
+            ArgumentError("The reporting completeness must not exceed 1")
+        )
         # No monotonicity check, because the correction is deliberately a free
         # completeness curve so a user can supply a non-monotonic one.
         return new{T}(cdf)
@@ -61,8 +66,9 @@ end
 function ReportingCDF(distribution::C; D = nothing, Δd = 1.0) where {
         C <: ContinuousDistribution,
     }
-    # Build the reporting-delay CDF from the released-CD double-interval-censored
-    # PMF (the same path `LatentDelay` uses), then accumulate it.
+    # Build the reporting-delay CDF from the released-CD
+    # double-interval-censored PMF (the same path `LatentDelay` uses), then
+    # accumulate it.
     pmf = _discretised_pmf(distribution; Δd = Δd, D = D)
     return ReportingCDF(cumsum(pmf))
 end
@@ -75,7 +81,7 @@ end
     return nF >= n ? F[1:n] : vcat(F, ones(eltype(F), n - nF))
 end
 
-@doc raw"
+@doc raw"""
 Correct an underlying observation model for **right-truncation** (not-yet-reported
 counts), the EpiNow2-style CDF-scaling nowcast.
 
@@ -140,8 +146,8 @@ nothing
     are passed to.
   - `cdf_model`: the correction submodel producing the length-`n` reporting
     completeness curve (by age).
-"
-struct RightTruncate{M <: AbstractObservationModel, C <: AbstractLatentModel} <:
+"""
+struct RightTruncate{M <: AbstractObservationModel, C <: AbstractPriorModel} <:
     AbstractObservationModel
     "The inner observation-error model."
     model::M
@@ -169,7 +175,13 @@ end
 
     # Draw the reporting completeness `F` (by age) from the correction submodel.
     completeness ~ as_turing_submodel(obs_model.cdf_model, n)
-    @assert length(completeness) == n "The reporting-completeness curve must have length $n (the expected-observation series length); got $(length(completeness))"
+    length(completeness) == n || throw(
+        DimensionMismatch(
+            "The reporting-completeness curve must have length " *
+                "$n (the expected-observation series length); got " *
+                "$(length(completeness))"
+        )
+    )
 
     # `completeness[a + 1]` is the completeness of a reference day of age `a`.
     # The most recent reference day is least complete and the oldest most

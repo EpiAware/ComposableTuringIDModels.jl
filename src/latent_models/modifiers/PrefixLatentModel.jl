@@ -1,6 +1,6 @@
 # Prefix-the-variables latent modifier, via `DynamicPPL.prefix`.
 
-@doc raw"
+@doc raw"""
 Wrap an inner latent model so its sampled variables are prefixed with `prefix`.
 
 The inner model is prefixed with `DynamicPPL.prefix` before being sampled as a
@@ -15,7 +15,7 @@ submodel, so its variables appear as `prefix.varname`.
 # Examples
 ```jldoctest PrefixLatentModel; output = false
 using ComposableTuringIDModels
-pm = PrefixLatentModel(; model = HierarchicalNormal(), prefix = \"Test\")
+pm = PrefixLatentModel(; model = HierarchicalNormal(), prefix = "Test")
 rand(as_turing_model(pm, 10))
 nothing
 # output
@@ -28,17 +28,17 @@ vector of them).
 
   - `model`: the latent model to prefix.
   - `prefix`: the string prefix applied to the inner model's variables.
-"
+"""
 @kwdef struct PrefixLatentModel{M <: PriorLike, P <: String} <:
-    AbstractLatentModel
+    AbstractPriorModel
     "The latent model."
     model::M
     "The prefix for the latent model."
     prefix::P
 end
 
-# `PrefixLatentModel` wraps whatever its inner model returns, so it serves both a
-# length-`n` path and an `(n_strata, n_time)` shape.
+# `PrefixLatentModel` wraps whatever its inner model returns, so it serves both
+# a length-`n` path and an `(n_strata, n_time)` shape.
 # The two methods below delegate to one shared `@model`, which avoids a dispatch
 # ambiguity against the `AbstractPriorModel`/`Dims{2}` guard.
 @model function _prefix_latent(model::PrefixLatentModel, n)
@@ -56,8 +56,10 @@ as_turing_model(model::PrefixLatentModel, n::Dims{2}) = _prefix_latent(model, n)
 # The slot's prefix is the single place its name is set, so a
 # `PrefixLatentModel` put in the slot is re-prefixed to it rather than nested
 # under it.
-_prefixed_path(model, prefix::AbstractString) =
-    prefix == "" ? path_prior(model) : PrefixLatentModel(path_prior(model), prefix)
+function _prefixed_path(model, prefix::AbstractString)
+    prefix == "" && return path_prior(model)
+    return PrefixLatentModel(path_prior(model), prefix)
+end
 
 function _prefixed_path(model::PrefixLatentModel, prefix::AbstractString)
     # A `PrefixLatentModel` holds a `PriorLike`, so unwrapping one can uncover a

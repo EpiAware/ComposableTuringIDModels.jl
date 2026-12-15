@@ -18,6 +18,8 @@ Both are latent models in their own right, so giving one a series length returns
 
 ```@example gp
 using ComposableTuringIDModels, Distributions, Random
+using ComposableTuringIDModels: standardised_index
+using KernelFunctions: SqExponentialKernel
 Random.seed!(202)
 
 hsgp = HilbertSpaceGP(m = 20, c = 1.5)

@@ -1,6 +1,6 @@
 # Poisson observation-error model.
 
-@doc raw"
+@doc raw"""
 A Poisson observation-error model.
 
 # Examples
@@ -12,7 +12,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct PoissonError <: AbstractObservationErrorModel end
 
 observation_error(::PoissonError, Y_t) = SafePoisson(Y_t)

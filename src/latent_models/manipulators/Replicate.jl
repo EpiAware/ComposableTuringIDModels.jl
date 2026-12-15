@@ -1,7 +1,7 @@
 # Independent per-stratum paths: the same path model drawn once per stratum,
 # with no cross-stratum relationship at all.
 
-@doc raw"
+@doc raw"""
 Draw `n_strata` independent copies of a path model, one per stratum.
 
 Built with `as_turing_model(m, (n_strata, n_time))`, `Replicate` draws `model`
@@ -43,7 +43,7 @@ size(as_turing_model(rep, (3, 20))())
 nothing
 # output
 ```
-"
+"""
 struct Replicate{M <: PriorLike} <: AbstractPriorModel
     "The path model drawn independently for each stratum."
     model::M

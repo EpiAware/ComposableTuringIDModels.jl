@@ -12,28 +12,22 @@
 
 *A toolkit for composable probabilistic infectious disease modelling in Julia.*
 
+> **Early-stage software.**
+> ComposableTuringIDModels is under active development and breaking changes should be expected.
+> Pin the version you use and check the release notes when updating.
+
 ## Why ComposableTuringIDModels?
 
-- Assemble an epidemic model from interchangeable latent, infection, and
-  observation parts instead of writing one monolithic model.
-- Swap a single latent process, infection mechanism, or observation modifier on
-  its own to test how each assumption shapes your conclusions.
-- Turn every component into a [Turing](https://turinglang.org) /
-  [DynamicPPL](https://github.com/TuringLang/DynamicPPL.jl) model through
-  `as_turing_model`, so parts nest as submodels and work with NUTS and prior
-  simulation.
-- Generate synthetic data from any composed model, then fit the same model to
-  real observations.
-- Combine built-in random walks, AR/MA/ARIMA processes, renewal,
-  exponential-growth, and ODE infection models with reporting delays,
-  ascertainment, aggregation, and count or continuous error families.
+- Assemble an epidemic model from interchangeable latent, infection, and observation parts instead of writing one monolithic model.
+- Swap a single latent process, infection mechanism, or observation modifier on its own to test how each assumption shapes your conclusions.
+- Turn every component into a [Turing](https://turinglang.org) / [DynamicPPL](https://github.com/TuringLang/DynamicPPL.jl) model through `as_turing_model`, so parts nest as submodels and work with NUTS and prior simulation.
+- Generate synthetic data from any composed model, then fit the same model to real observations.
+- Combine built-in random walks, AR/MA/ARIMA processes, renewal, exponential-growth, and ODE infection models with reporting delays, ascertainment, aggregation, and count or continuous error families.
 
 ## Getting started
 
-You assemble a model from parts, and `ComposableTuringIDModels` turns the assembly into
-a single Turing model you can simulate from and fit.
-Each part is itself a model, joined through the generic `as_turing_model`
-constructor.
+You assemble a model from parts, and `ComposableTuringIDModels` turns the assembly into a single Turing model you can simulate from and fit.
+Each part is itself a model, joined through the generic `as_turing_model` constructor.
 
 Compose a model: an ARIMA-style latent process (a differenced AR) folded into a direct-infections process, observed with Poisson error.
 
@@ -71,11 +65,8 @@ summarystats(chain)
 
 ## Swap a part
 
-Because every part is interchangeable, the same swap-in/swap-out pattern applies
-throughout.
-Replace `PoissonError()` with `NegativeBinomialError()`, wrap the observation in
-a `LatentDelay`, or change the latent process — without touching the rest of
-the model.
+Because every part is interchangeable, the same swap-in/swap-out pattern applies throughout.
+Replace `PoissonError()` with `NegativeBinomialError()`, wrap the observation in a `LatentDelay`, or change the latent process — without touching the rest of the model.
 
 Same infection process, two observation assumptions.
 
@@ -87,48 +78,34 @@ poisson_model = IDModel(infections, PoissonError())
 negbin_model = IDModel(infections, NegativeBinomialError())
 ```
 
-That is the point: you compare modelling assumptions by swapping parts, not by
-rewriting models.
+That is the point: you compare modelling assumptions by swapping parts, not by rewriting models.
 
 ## Related packages
 
-- [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/)
-  modifies the behaviour of the underlying Distributions.jl distributions.
-- [ReparameterisedDistributions.jl](https://reparameteriseddistributions.epiaware.org/)
-  switches distributions between parameterisations, so a prior can be stated in
-  whichever one is natural.
-- [LoweredDistributions.jl](https://lowereddistributions.epiaware.org/) lowers a
-  distribution onto a backend-agnostic dynamical-systems representation, so a
-  delay distribution and a compartmental model become two views of one thing.
-- [Turing.jl](https://turinglang.org/) is the probabilistic programming backend
-  every model here compiles down to.
+- [ComposableRecurrences.jl](https://composablerecurrences.epiaware.org/) runs the renewal, latent and delay recursions that the infection and observation models are built on.
+- [CensoredDistributions.jl](https://censoreddistributions.epiaware.org/) supplies the primary and interval censoring behind the discretised delay distributions.
+- [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/) modifies the behaviour of the underlying Distributions.jl distributions.
+- [ReparameterisedDistributions.jl](https://reparameteriseddistributions.epiaware.org/) switches distributions between parameterisations, so a prior can be stated in whichever one is natural.
+- [LoweredDistributions.jl](https://lowereddistributions.epiaware.org/) lowers a distribution onto a backend-agnostic dynamical-systems representation, so a delay distribution and a compartmental model become two views of one thing.
+- [Turing.jl](https://turinglang.org/) is the probabilistic programming backend every model here compiles down to.
 
 ## Where to learn more
 
-- New here? Start with the
-  [Overview](https://composableturingidmodels.epiaware.org/dev/explanation/overview)
-  and the
-  [Composable design](https://composableturingidmodels.epiaware.org/dev/explanation/design)
-  page.
-- Want worked examples? See the
-  [tutorials](https://composableturingidmodels.epiaware.org/dev/tutorials), which
-  fit complete models to real surveillance data.
-- Want the full interface? Browse the
-  [Public API](https://composableturingidmodels.epiaware.org/dev/lib/public).
-- Want to see the code or report a problem? Check the
-  [GitHub repository](https://github.com/EpiAware/ComposableTuringIDModels.jl).
+- New here?
+  Start with the [Overview](https://composableturingidmodels.epiaware.org/dev/explanation/overview) and the [Composable design](https://composableturingidmodels.epiaware.org/dev/explanation/design) page.
+- Want worked examples?
+  See the [tutorials](https://composableturingidmodels.epiaware.org/dev/tutorials), which fit complete models to real surveillance data.
+- Want the full interface?
+  Browse the [Public API](https://composableturingidmodels.epiaware.org/dev/lib/public).
+- Want to see the code or report a problem?
+  Check the [GitHub repository](https://github.com/EpiAware/ComposableTuringIDModels.jl).
 
 ## Adapted from
 
-The modelling code in this package is **ported and adapted** from the
-open-source, Apache-2.0 licensed `EpiAware` package
-([CDCgov/Rt-without-renewal](https://github.com/CDCgov/Rt-without-renewal),
-ported from the fork [seabbs/Rt-without-renewal](https://github.com/seabbs/Rt-without-renewal)).
-ComposableTuringIDModels is a modified, derived work: it has been renamed, re-architected
-around the generic `as_turing_model` constructor, and upgraded to build against
-the latest Turing.jl. See [`NOTICE`](NOTICE) for attribution and
-[`LICENSE`](LICENSE) for the Apache-2.0 terms. The commit history is the record
-of what changed.
+The modelling code in this package is **ported and adapted** from the open-source, Apache-2.0 licensed `EpiAware` package ([CDCgov/Rt-without-renewal](https://github.com/CDCgov/Rt-without-renewal), ported from the fork [seabbs/Rt-without-renewal](https://github.com/seabbs/Rt-without-renewal)).
+ComposableTuringIDModels is a modified, derived work: it has been renamed, re-architected around the generic `as_turing_model` constructor, and upgraded to build against the latest Turing.jl.
+See [`NOTICE`](NOTICE) for attribution and [`LICENSE`](LICENSE) for the Apache-2.0 terms.
+The commit history is the record of what changed.
 
 <!-- standard-sections:start -->
 <!-- MANAGED by EpiAwarePackageTools.scaffold — do not edit between the
@@ -154,4 +131,5 @@ Please note that the ComposableTuringIDModels project is released with a [Contri
 
 ## License
 
-Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+Apache License 2.0.
+See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

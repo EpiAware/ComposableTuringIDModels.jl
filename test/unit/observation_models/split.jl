@@ -1,5 +1,7 @@
 @testitem "Split composes several streams in parallel with name prefixes" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationModel,
+        implements_observation_interface
     Random.seed!(80)
     split = Split((cases = PoissonError(), deaths = NegativeBinomialError()))
     @test split isa AbstractObservationModel
@@ -66,7 +68,8 @@ end
 @testitem "Placing Split high vs low chooses parallel vs cascade" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(83)
-    # High (on infections): deaths fork off the raw input alongside a delayed cases
+    # High (on infections): deaths fork off the raw input alongside a delayed
+    # cases
     # stream — parallel. Low (under the case delay): deaths see the shortened
     # expectation — cascade. Only the placement differs.
     high = Split(
@@ -93,12 +96,18 @@ end
 @testitem "Nesting Splits builds an arbitrary branch DAG" begin
     using ComposableTuringIDModels, Random
     Random.seed!(84)
-    # b and c both branch off a's delayed expectation by nesting a Split under a's
+    # b and c both branch off a's delayed expectation by nesting a Split under
+    # a's
     # delay: a general DAG built purely by placement, no source wiring.
     split = Split(
         (
             a = LatentDelay(
-                Split((leaf = PoissonError(), b = PoissonError(), c = PoissonError())),
+                Split(
+                    (
+                        leaf = PoissonError(), b = PoissonError(),
+                        c = PoissonError(),
+                    )
+                ),
                 [0.5, 0.3, 0.2]
             ),
         )
@@ -150,7 +159,8 @@ end
     @test o1.expected.a == fill(10.0, 6)
     @test o1.expected.b == fill(30.0, 6)
 
-    # many-to-one and many-to-many in one 3 × 2 map: stratum 1, stratum 2, and the
+    # many-to-one and many-to-many in one 3 × 2 map: stratum 1, stratum 2, and
+    # the
     # aggregate of both.
     W = [1.0 0.0; 0.0 1.0; 1.0 1.0]
     mm = StrataMap(M, W)
@@ -159,6 +169,14 @@ end
         (a = missing, b = missing, total = missing), mm
     )()
     @test o2.expected.total == fill(40.0, 6)   # many-to-one aggregate
+    @test o2.expected.a == fill(10.0, 6)
+    @test o2.expected.b == fill(30.0, 6)
+    # Fractional weights over a series that varies in time.
+    V = [1.0 2.0 3.0; 10.0 20.0 30.0]
+    frac = StrataMap(V, [0.5 0.25; 0.0 2.0])
+    o3 = as_turing_model(template, (a = missing, b = missing), frac)()
+    @test o3.expected.a ≈ [3.0, 6.0, 9.0]
+    @test o3.expected.b ≈ [20.0, 40.0, 60.0]
 
     # A map whose columns disagree with the strata rows is rejected.
     @test_throws Exception StrataMap(M, [1.0 0.0 0.0])
@@ -186,14 +204,50 @@ end
     @test_throws Exception as_turing_model(template, y_wrong, M)()
 end
 
+@testitem "a strata Split with a weight map simulates with no data" begin
+    using ComposableTuringIDModels, Distributions, Random
+    Random.seed!(453)
+    # The map's rows are the streams, so a simulation names them the way a
+    # data matrix with that many rows would, without needing the matrix.
+    mapped = Split(PoissonError(), [1.0 1.0 1.0])
+    out = as_turing_model(mapped, missing, fill(10.0, 3, 5))()
+    @test keys(out.y_t) == (:group1,)
+    @test length(out.y_t.group1) == 5
+    @test all(x -> x isa Integer, out.y_t.group1)
+
+    # And through a composed model over the three infection strata the map
+    # projects onto one stream.
+    model = IDModel(
+        DirectInfections(;
+            Z = Stratify(
+                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+            ),
+            initialisation = Normal(log(20), 0.2)
+        ),
+        mapped
+    )
+    sim = as_turing_model(model, missing, (3, 12))()
+    @test size(sim.I_t) == (3, 12)
+    @test length(sim.generated_y_t.group1) == 12
+
+    # A strata template with no map still has nothing to name its streams by.
+    @test_throws Exception as_turing_model(
+        Split(PoissonError()), missing, fill(10.0, 3, 5)
+    )()
+end
+
 @testitem "CombineInfections composes with Split for a many-to-many mapping" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(452)
     # Two distinct infection processes ("different many"), mapped onto three
     # observation streams (their own two plus a combined total) by a weight
     # matrix — many-to-many with a non-square map.
-    north = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
-    south = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(30.0), 0.2))
+    north = DirectInfections(
+        ; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2)
+    )
+    south = DirectInfections(
+        ; Z = RandomWalk(), initialisation = Normal(log(30.0), 0.2)
+    )
     inf = CombineInfections([north, south], ["north", "south"])
     W = [1.0 0.0; 0.0 1.0; 1.0 1.0]   # north, south, and their sum
     model = IDModel(inf, Split(PoissonError(), W))
@@ -258,27 +312,35 @@ end
                 truncated(Normal(3.0, 1.0), 0.0, Inf)
             ),
             deaths = LatentDelay(
-                Ascertainment(NegativeBinomialError(), FixedIntercept(log(0.05))),
+                Ascertainment(
+                    NegativeBinomialError(), FixedIntercept(log(0.05))
+                ),
                 truncated(Normal(7.0, 2.0), 0.0, Inf)
             ),
         )
     )
     model = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()), obs
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ), obs
     )
 
     sim = as_turing_model(model, missing, n)()
     @test keys(sim.generated_y_t) == (:cases, :deaths)
     ydata = (cases = sim.generated_y_t.cases, deaths = sim.generated_y_t.deaths)
 
-    # The composed posterior conditions on the two-stream data and reproduces it.
+    # The composed posterior conditions on the two-stream data and reproduces
+    # it.
     # `isequal` because the delayed streams carry a leading `missing` head.
     cond = as_turing_model(model, ydata, n)()
     @test isequal(cond.generated_y_t.cases, ydata.cases)
 
     # It samples under NUTS (default ForwardDiff): a few steps is enough to
     # exercise the gradient path on the composed renewal → split posterior.
-    chain = sample(as_turing_model(model, ydata, n), NUTS(), 5; progress = false)
+    chain = sample(
+        as_turing_model(model, ydata, n), NUTS(), 5; progress = false
+    )
     @test size(chain, 1) == 5
 end
 
@@ -288,13 +350,16 @@ end
     gen_int = [0.2, 0.3, 0.5]
     n = 25
 
-    # Cascade: deaths downstream of the delayed expected cases (placement, no flag).
+    # Cascade: deaths downstream of the delayed expected cases (placement, no
+    # flag).
     cascade = LatentDelay(
         Split(
             (
                 cases = NegativeBinomialError(),
                 deaths = LatentDelay(
-                    Ascertainment(NegativeBinomialError(), FixedIntercept(log(0.02))),
+                    Ascertainment(
+                        NegativeBinomialError(), FixedIntercept(log(0.02))
+                    ),
                     truncated(Normal(5.0, 1.5), 0.0, Inf)
                 ),
             )
@@ -302,14 +367,19 @@ end
         truncated(Normal(3.0, 1.0), 0.0, Inf)
     )
     model = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()), cascade
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ), cascade
     )
 
     sim = as_turing_model(model, (cases = missing, deaths = missing), n)()
     @test keys(sim.generated_y_t) == (:cases, :deaths)
     ydata = (cases = sim.generated_y_t.cases, deaths = sim.generated_y_t.deaths)
 
-    chain = sample(as_turing_model(model, ydata, n), NUTS(), 5; progress = false)
+    chain = sample(
+        as_turing_model(model, ydata, n), NUTS(), 5; progress = false
+    )
     @test size(chain, 1) == 5
 end
 
@@ -323,23 +393,32 @@ end
     strata = Split(
         (
             young = LatentDelay(
-                Ascertainment(NegativeBinomialError(), FixedIntercept(log(0.7))),
+                Ascertainment(
+                    NegativeBinomialError(), FixedIntercept(log(0.7))
+                ),
                 truncated(Normal(2.0, 1.0), 0.0, Inf)
             ),
             old = LatentDelay(
-                Ascertainment(NegativeBinomialError(), FixedIntercept(log(0.4))),
+                Ascertainment(
+                    NegativeBinomialError(), FixedIntercept(log(0.4))
+                ),
                 truncated(Normal(3.0, 1.0), 0.0, Inf)
             ),
         )
     )
     model = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()), strata
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ), strata
     )
 
     sim = as_turing_model(model, (young = missing, old = missing), n)()
     @test keys(sim.generated_y_t) == (:young, :old)
     ydata = (young = sim.generated_y_t.young, old = sim.generated_y_t.old)
 
-    chain = sample(as_turing_model(model, ydata, n), NUTS(), 5; progress = false)
+    chain = sample(
+        as_turing_model(model, ydata, n), NUTS(), 5; progress = false
+    )
     @test size(chain, 1) == 5
 end

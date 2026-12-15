@@ -1,14 +1,18 @@
-# Tests for the optional Catalyst extension (`ComposableTuringIDModelsCatalystExt`).
+# Tests for the optional Catalyst extension
+# (`ComposableTuringIDModelsCatalystExt`).
 # `Catalyst` + `ModelingToolkit` are test-only deps (see test/Project.toml);
 # loading them triggers the extension, which supplies the `ReactionSystem`
 # constructor / sampling for the public, exported `CatalystODEParams` type.
-# `CatalystODEParams` is model-agnostic, so the tests exercise it on more than one
+# `CatalystODEParams` is model-agnostic, so the tests exercise it on more than
+# one
 # reaction network (SIR and SEIR), and sampling / solution indexing are symbolic
 # (no positional-index bookkeeping).
 
 @testitem "Catalyst extension loads and CatalystODEParams is public" begin
     using ComposableTuringIDModels, Catalyst, ModelingToolkit
-    ext = Base.get_extension(ComposableTuringIDModels, :ComposableTuringIDModelsCatalystExt)
+    ext = Base.get_extension(
+        ComposableTuringIDModels, :ComposableTuringIDModelsCatalystExt
+    )
     @test ext !== nothing
     # The type is a first-class exported public component (defined in `src/`),
     # not something dug out of the extension module.
@@ -104,7 +108,8 @@ end
 end
 
 @testitem "CatalystODEParams enforces a prior for every species and parameter" begin
-    using ComposableTuringIDModels, Catalyst, ModelingToolkit, OrdinaryDiffEq, Distributions
+    using ComposableTuringIDModels, Catalyst, ModelingToolkit, OrdinaryDiffEq,
+        Distributions
     sir = @reaction_network begin
         β, S + I --> 2I
         γ, I --> R
@@ -122,7 +127,8 @@ end
 end
 
 @testitem "Catalyst SEIR trajectory matches the hand-coded SEIR" begin
-    using ComposableTuringIDModels, Catalyst, ModelingToolkit, OrdinaryDiffEq, Distributions
+    using ComposableTuringIDModels, Catalyst, ModelingToolkit, OrdinaryDiffEq,
+        Distributions
 
     tspan = (0.0, 60.0)
     seir = @reaction_network begin
@@ -150,7 +156,9 @@ end
     handcoded = SEIRParams(;
         tspan,
         infectiousness = Dirac(fixed.β), incubation_rate = Dirac(fixed.α),
-        recovery_rate = Dirac(fixed.γ), initial_prop_infected = Dirac(fixed.initial_infs)
+        recovery_rate = Dirac(fixed.γ), initial_prop_infected = Dirac(
+            fixed.initial_infs
+        )
     )
 
     # Symbolic solution indexing: pull the infectious compartment by its handle,
@@ -279,8 +287,12 @@ end
         u0_priors = [sir.S => Beta(99, 1), sir.I => Beta(1, 99), sir.R => 0.0],
         p_priors = p_priors
     )
-    slow = [sir.β => LogNormal(log(0.3), 0.05), sir.γ => LogNormal(log(0.1), 0.05)]
-    fast = [sir.β => LogNormal(log(0.5), 0.05), sir.γ => LogNormal(log(0.2), 0.05)]
+    slow = [
+        sir.β => LogNormal(log(0.3), 0.05), sir.γ => LogNormal(log(0.1), 0.05),
+    ]
+    fast = [
+        sir.β => LogNormal(log(0.5), 0.05), sir.γ => LogNormal(log(0.2), 0.05),
+    ]
 
     a = build(slow)
     rebuilt = Accessors.modify(identity, a, Accessors.Properties())
@@ -291,7 +303,9 @@ end
 
     # `prob` comes from the reaction network's structure rather than from the
     # priors, so setting the priors leaves it describing the same system.
-    set = Accessors.set(a, Accessors.PropertyLens{:p_specs}(), build(fast).p_specs)
+    set = Accessors.set(
+        a, Accessors.PropertyLens{:p_specs}(), build(fast).p_specs
+    )
     @test set.p_specs == build(fast).p_specs
     @test set.u0_specs == a.u0_specs
     @test set.prob === a.prob

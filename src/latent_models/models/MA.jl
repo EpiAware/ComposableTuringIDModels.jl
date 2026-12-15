@@ -1,7 +1,7 @@
-# Moving-average (MA) latent process model. Its accumulation step (`MAStep`)
-# lives in `src/steps/`.
+# Moving-average (MA) latent process model, a causal ComposableRecurrences
+# `Convolution` of the innovations.
 
-@doc raw"
+@doc raw"""
 A moving-average MA(`q`) latent process.
 
 ```math
@@ -31,8 +31,8 @@ rand(mdl)
 nothing
 # output
 ```
-"
-struct MA{C <: PriorLike, Q <: Int, E <: PriorLike} <: AbstractLatentModel
+"""
+struct MA{C <: PriorLike, Q <: Int, E <: PriorLike} <: AbstractPriorModel
     "Prior for the MA coefficients."
     θ::C
     "Order of the MA model."
@@ -44,7 +44,7 @@ struct MA{C <: PriorLike, Q <: Int, E <: PriorLike} <: AbstractLatentModel
         # The order is read off `θ` rather than taken, which keeps every
         # construction path agreeing on it. See `rewrap`'s docstring.
         q = _slot_order(θ)
-        @assert q > 0 "q must be greater than 0"
+        q > 0 || throw(ArgumentError("q must be greater than 0"))
         # `ϵ_t` is a length-`n` PATH slot: a bare `Distribution` is wrapped in
         # an `Intercept` (a constant innovation path), never left as a scalar.
         wrapped = path_prior(ϵ_t)
@@ -65,7 +65,12 @@ end
 
 @model function as_turing_model(model::MA, n::Int)
     q = model.q
-    @assert n > q "n must be longer than the order of the moving average process"
+    n > q || throw(
+        ArgumentError(
+            "n must be longer than the order of the moving " *
+                "average process"
+        )
+    )
     if q == 1
         # Order 1 draws the coefficient through the single seam.
         # MA is not recursive, so one broadcast over the lagged innovations
@@ -76,11 +81,9 @@ end
     end
     θ ~ as_turing_submodel(model.θ, q; prefix = true)
     ϵ_t ~ as_turing_submodel(model.ϵ_t, n)
-    # `MAStep`'s buffer is newest-first, so `reverse(ϵ_t[1:q])` puts `ϵ_q` first
-    # and pairs `θ[1]` with the most recent innovation.
-    # `get_state` reverses the output back to natural order.
-    ma = accumulate_scan(
-        MAStep(θ), (; val = 0.0, state = reverse(ϵ_t[1:q])), ϵ_t[(q + 1):end]
-    )
-    return ma
+    # A causal convolution with kernel `[1; θ]` from lag 0, from time `q + 1`
+    # on, reading the earlier innovations from the input itself.
+    # The first `q` innovations pass through unchanged.
+    ma = Convolution(vcat(one(eltype(θ)), θ))(ϵ_t; start = q + 1)
+    return vcat(ϵ_t[1:q], ma)
 end

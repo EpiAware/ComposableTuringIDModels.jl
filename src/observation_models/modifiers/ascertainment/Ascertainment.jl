@@ -1,7 +1,7 @@
 # Ascertainment observation modifier (scale expected observations by a latent
 # process).
 
-@doc raw"
+@doc raw"""
 Scale the expected observations of an underlying observation model by an
 ascertainment prior process.
 
@@ -53,7 +53,7 @@ nothing
   - `transform`: the function `(Y_t, x)` combining expected observations with the
     ascertainment effect.
   - `latent_prefix`: the prefix applied to the ascertainment prior's variables.
-"
+"""
 struct Ascertainment{
         M <: AbstractObservationModel, L <: AbstractPriorModel, F <: Function,
         P <: String,
@@ -62,7 +62,7 @@ struct Ascertainment{
     model::M
     "The prior model generating the ascertainment effect."
     latent_model::L
-    "The function combining expected observations with the ascertainment effect."
+    "The function combining expected observations with the effect."
     transform::F
     "The prefix applied to the ascertainment prior's variables."
     latent_prefix::P
@@ -74,7 +74,6 @@ struct Ascertainment{
             M <: AbstractObservationModel,
             F <: Function, P <: String,
         }
-        @assert hasmethod(transform, Tuple{Vector, Vector}) "transform must have a method for (Vector, Vector)"
         # A bare `Distribution` is wrapped in an `Intercept`, a single constant
         # factor drawn once and broadcast.
         # `PrefixLatentModel` namespaces it under `latent_prefix` so the

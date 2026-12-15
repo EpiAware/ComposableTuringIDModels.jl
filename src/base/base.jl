@@ -1,12 +1,12 @@
 # Core architecture: the single light supertype for every model component and
 # the generic `as_turing_model` constructor.
 
-@doc raw"
+@doc raw"""
 The single light supertype for every model component in `ComposableTuringIDModels`.
 
 Unlike the deep abstract hierarchy used by the original `EpiAware` package, this
 package keeps a **shallow** tree: one root supertype, and directly beneath it a
-small set of *role* supertypes — [`AbstractLatentModel`](@ref),
+small set of *role* supertypes — [`AbstractPriorModel`](@ref),
 [`AbstractInfectionModel`](@ref), [`AbstractObservationModel`](@ref) (and
 [`AbstractObservationErrorModel`](@ref) under the last) — that encode the role a
 component plays. There is no deeper `AbstractTuring*` tree and there are no
@@ -16,12 +16,12 @@ inside the single generic [`as_turing_model`](@ref).
 Encoding the role in the type lets the composer and manipulators constrain their
 component slots, so passing a wrong-role component (e.g. an observation model
 where a latent model is expected) fails at **construction** rather than at
-sampling. See [`AbstractLatentModel`](@ref) and its siblings for the interface
+sampling. See [`AbstractPriorModel`](@ref) and its siblings for the interface
 each role's `as_turing_model` must satisfy.
-"
+"""
 abstract type AbstractComposableModel end
 
-@doc raw"
+@doc raw"""
 Construct a `DynamicPPL.Model` from an `ComposableTuringIDModels` model component.
 
 `as_turing_model` is the single generic entry point of the package. Every
@@ -65,7 +65,7 @@ rand(turing_model)
 nothing
 # output
 ```
-"
+"""
 function as_turing_model(model, args...; kwargs...)
     hint = if model isa AbstractPriorModel
         " expected the prior/latent interface `as_turing_model(m, n)`"
@@ -78,14 +78,15 @@ function as_turing_model(model, args...; kwargs...)
     end
     throw(
         ArgumentError(
-            "no `as_turing_model` method is defined for $(typeof(model)) with " *
-                "$(length(args)) positional argument(s);$hint. Each model struct must " *
-                "implement `@model function as_turing_model(m::T, ...)`"
+            "no `as_turing_model` method is defined for $(typeof(model)) " *
+                "with $(length(args)) positional argument(s);$hint. Each " *
+                "model struct must implement `@model function " *
+                "as_turing_model(m::T, ...)`"
         )
     )
 end
 
-@doc raw"
+@doc raw"""
 A partially-missing observation vector split into a concrete value vector and
 a presence mask, so it carries no `Missing` in its type.
 
@@ -113,7 +114,7 @@ carrier[2], carrier[[1, 3]].value
 nothing
 # output
 ```
-"
+"""
 struct MissingObservations{V <: AbstractVector, M <: AbstractVector{Bool}}
     value::V
     present::M

@@ -1,11 +1,12 @@
 name = "ComposableTuringIDModels"
 uuid = "cbebd14a-101c-4997-a79f-d008ad7c07b2"
-version = "0.1.4"
+version = "0.2.0"
 authors = ["Sam Abbott"]
 license = "Apache-2.0"
 
 [deps]
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
+ComposableRecurrences = "4e7e49c6-d082-4112-9a58-49588f39a74b"
 ConstructionBase = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
@@ -16,6 +17,7 @@ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 LogExpFunctions = "2ab3a3ac-af41-5b50-aa03-7779005ae688"
 OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+ReparameterisedDistributions = "7cd6e41d-e337-45a7-b8fc-acb99a44bf42"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
@@ -23,31 +25,43 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 [weakdeps]
 Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
+Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 
 [extensions]
 ComposableTuringIDModelsCatalystExt = ["Catalyst", "ModelingToolkit"]
 ComposableTuringIDModelsEnzymeExt = "Enzyme"
+ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
+ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
+
+[sources]
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "5eb951e969cf0d11de0378e41e3fb92619093e07"}
+CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "da7e1ae53ed7f2deb86748251431240c3aecdf32"}
 
 [compat]
 Catalyst = "16, 17.0"
-CensoredDistributions = "0.2.22"
+CensoredDistributions = "0.3"
+ComposableRecurrences = "0.2.1"
 ConstructionBase = "1.6.0"
 Distributions = "0.25.128"
 DocStringExtensions = "0.9.5, 0.10"
 DynamicPPL = "0.42.1"
 Enzyme = "0.13"
 FlexiChains = "0.6.13, 0.7"
+ForwardDiff = "1"
 KernelFunctions = "0.10.65, 0.11"
-LinearAlgebra = "1.11, 1.12"
+LinearAlgebra = "1.11, 1.12, 1.13"
 LogExpFunctions = "0.3.29, 1.0"
 ModelingToolkit = "11"
+Mooncake = "0.5.45"
 OrdinaryDiffEq = "7.1.0"
-Random = "1.11, 1.12"
-Statistics = "1.11, 1.12"
+Random = "1.11, 1.12, 1.13"
+ReparameterisedDistributions = "0.3.0"
+Statistics = "1.11, 1.12, 1.13"
 Tables = "1.13.0"
-Turing = "0.46, 0.47, 0.49"
-julia = "1.11, 1.12"
+Turing = "0.46, 0.47, 0.48, 0.49"
+julia = "1.12"
 
 [workspace]
-projects = ["test", "docs"]
+projects = ["test"]

@@ -1,6 +1,6 @@
 # Record-the-expected-latent modifier.
 
-@doc raw"
+@doc raw"""
 Record the inner latent vector as a tracked generated quantity (`exp_latent`).
 
 # Arguments
@@ -26,8 +26,8 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
 ## Fields
 
   - `model`: the latent model whose expected latent vector is recorded.
-"
-struct RecordExpectedLatent{M <: PriorLike} <: AbstractLatentModel
+"""
+struct RecordExpectedLatent{M <: PriorLike} <: AbstractPriorModel
     "The latent model whose expected latent vector is recorded."
     model::M
 
@@ -39,8 +39,8 @@ struct RecordExpectedLatent{M <: PriorLike} <: AbstractLatentModel
     end
 end
 
-# `RecordExpectedLatent` wraps whatever its inner model returns, so it serves both a
-# length-`n` path and an `(n_strata, n_time)` shape.
+# `RecordExpectedLatent` wraps whatever its inner model returns, so it serves
+# both a length-`n` path and an `(n_strata, n_time)` shape.
 # The two methods below delegate to one shared `@model`, which avoids a dispatch
 # ambiguity against the `AbstractPriorModel`/`Dims{2}` guard.
 @model function _record_expected_latent(model::RecordExpectedLatent, n)

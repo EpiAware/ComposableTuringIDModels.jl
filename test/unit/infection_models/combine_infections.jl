@@ -4,6 +4,7 @@
 
 @testitem "CombineInfections constructs and is an AbstractInfectionModel" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractInfectionModel
     a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     b = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     model = CombineInfections([a, b])
@@ -18,15 +19,19 @@ end
 @testitem "CombineInfections requires at least one model and matching names" begin
     using ComposableTuringIDModels, Distributions
     a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
-    @test_throws AssertionError CombineInfections(typeof(a)[])
-    @test_throws AssertionError CombineInfections([a], ["x", "y"])
+    @test_throws ArgumentError CombineInfections(typeof(a)[])
+    @test_throws DimensionMismatch CombineInfections([a], ["x", "y"])
 end
 
 @testitem "CombineInfections stacks independent infection curves" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(901)
-    a = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
-    b = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2))
+    a = DirectInfections(
+        ; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2)
+    )
+    b = DirectInfections(
+        ; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2)
+    )
     model = CombineInfections([a, b], ["north", "south"])
     n = 12
     sim = as_turing_model(model, n)()
@@ -55,6 +60,7 @@ end
 
 @testitem "CombineInfections conforms to as_turing_model and prints as a tree" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: implements_infection_interface
     a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     b = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     model = CombineInfections([a, b], ["north", "south"])

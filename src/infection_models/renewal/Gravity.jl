@@ -1,6 +1,6 @@
 # A gravity coupling operator, fixed or inferred.
 
-@doc raw"
+@doc raw"""
 Build a gravity coupling operator from populations and distances.
 
 ```math
@@ -15,8 +15,8 @@ sets the self-weight relative to a typical pairwise term, so the default of
 `1.0` makes a stratum's own history count about as much as a neighbour's.
 
 Populations are taken in units of their mean and each row is normalised to sum
-to one. Both are required rather than optional: [`renewal_pressure`](@ref)
-computes ``R_g \sum_h K_{gh} \Lambda_h``, so any overall scale on `K` is
+to one. Both are required rather than optional: the renewal computes
+``R_g \sum_h K_{gh} \Lambda_h``, so any overall scale on `K` is
 indistinguishable from scaling ``R_t``. Normalising leaves `K` carrying only
 where a stratum's force comes from and ``R_t`` carrying its size. `pop` can
 therefore be raw counts.
@@ -48,10 +48,12 @@ gravity(pop, dist; α = 0.0, β = 1.0, γ = 2.0)
 nothing
 # output
 ```
-"
+"""
 function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
     n = length(pop)
-    @assert size(dist) == (n, n) "`dist` must be $n x $n for $n strata"
+    size(dist) == (n, n) || throw(
+        DimensionMismatch("`dist` must be $n x $n for $n strata")
+    )
     p = pop ./ (sum(pop) / n)
     K = [
         g == h ? within : p[g]^α * p[h]^β / dist[g, h]^γ
@@ -60,7 +62,7 @@ function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
     return K ./ sum(K; dims = 2)
 end
 
-@doc raw"
+@doc raw"""
 A gravity coupling operator with inferred exponents.
 
 The exponents of [`gravity`](@ref) are prior slots, so the operator is
@@ -68,7 +70,7 @@ rebuilt from sampled values on every draw.
 The coupling between strata is therefore estimated rather than assumed.
 Handing one to [`Renewal`](@ref)'s `mixing` keyword is the only difference
 from a fixed matrix.
-The renewal draws it through the step seam before the scan.
+The renewal draws it before the scan.
 
 Each exponent slot takes a bare `Distribution` (one scalar draw), a
 [`FixedIntercept`](@ref) to hold it fixed, or any other prior model, so a
@@ -97,7 +99,7 @@ size(as_turing_model(g, (2, 20))())
 nothing
 # output
 ```
-"
+"""
 struct Gravity{P, D, A <: PriorLike, B <: PriorLike, C <: PriorLike, W} <:
     AbstractMixingModel
     "The population of each stratum."
@@ -131,10 +133,10 @@ end
     )
 end
 
-@doc raw"
+@doc raw"""
 Fold per-pair generation intervals into a coupling operator.
 
-Returns the `strata × strata × lags` array [`renewal_pressure`](@ref) takes,
+Returns the `strata × strata × lags` array a [`Renewal`](@ref)'s `mixing` takes,
 with entry `[g, h, i]` equal to `K[g, h] * G[g, h, i]`: the weight stratum `h`
 puts on stratum `g` at lag `i`. A between-stratum transmission can therefore
 carry a longer effective interval than a within-stratum one, which a single
@@ -152,14 +154,17 @@ Lags are indexed forwards, so `[:, :, 1]` is lag 1.
 # Examples
 ```jldoctest pairwise_gen_int; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: pairwise_gen_int
 K = [0.9 0.1; 0.05 0.95]
 size(pairwise_gen_int(K, [0.2, 0.3, 0.5]))
 nothing
 # output
 ```
-"
+"""
 function pairwise_gen_int(K::AbstractMatrix, G::AbstractArray{<:Any, 3})
-    @assert size(G)[1:2] == size(K) "`G` must be $(size(K)) x lags to match `K`"
+    size(G)[1:2] == size(K) || throw(
+        DimensionMismatch("`G` must be $(size(K)) x lags to match `K`")
+    )
     for idx in CartesianIndices(K)
         _assert_pmf(view(G, idx[1], idx[2], :))
     end
@@ -174,7 +179,9 @@ function pairwise_gen_int(K::AbstractMatrix, g::AbstractVector)
 end
 
 function _assert_pmf(g)
-    @assert all(>=(0), g) "A generation interval must be non-negative"
-    @assert sum(g) ≈ 1 "A generation interval must sum to 1"
+    all(>=(0), g) || throw(
+        ArgumentError("A generation interval must be non-negative")
+    )
+    sum(g) ≈ 1 || throw(ArgumentError("A generation interval must sum to 1"))
     return nothing
 end
