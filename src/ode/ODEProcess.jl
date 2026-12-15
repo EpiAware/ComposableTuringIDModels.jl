@@ -105,21 +105,21 @@ end
 _solver_options(options::NamedTuple) = options
 _solver_options(options::AbstractDict) = NamedTuple(options)
 
-# Sample the ODE parameters and solve, returning the solution object.
-@model function _generate_ode_solution(infection::ODEProcess, n)
-    prob = infection.params.prob
-    solver = infection.solver
-    solver_options = infection.solver_options
-    params ~ as_turing_submodel(infection.params, n)
-    u0, p = params
-    _prob = remake_ode_problem(infection.params, prob, u0, p)
-    sol = solve(_prob, solver; solver_options...)
-    return sol
+# Solve the ODE at `(u0, p)` and read the infections off the solution.
+# Enzyme's forward mode cannot differentiate through the solver's linear
+# algebra, so the Enzyme extension that loads with ForwardDiff gives this call
+# its own forward rule.
+@noinline function _ode_incidence(infection::ODEProcess, u0, p)
+    params = infection.params
+    prob = remake_ode_problem(params, params.prob, u0, p)
+    sol = solve(prob, infection.solver; infection.solver_options...)
+    return infection.sol2infs(sol)
 end
 
 @model function as_turing_model(infection::ODEProcess, n)
     n_steps = isnothing(n) ? 0 : n
-    sol ~ to_submodel(_generate_ode_solution(infection, n_steps), false)
-    I_t = infection.sol2infs(sol)
+    params ~ as_turing_submodel(infection.params, n_steps)
+    u0, p = params
+    I_t = _ode_incidence(infection, u0, p)
     return (; I_t, Z_t = nothing)
 end
