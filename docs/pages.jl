@@ -57,6 +57,7 @@ pages = [
             "Catalyst + ModelingToolkit" => "extensions/catalyst.md",
             "Enzyme" => "extensions/enzyme.md",
             "Enzyme + ForwardDiff" => "extensions/enzyme-ode.md",
+            "ForwardDiff + Mooncake" => "extensions/mooncake-ode.md",
         ],
         "References" => "reference/references.md",
     ],
