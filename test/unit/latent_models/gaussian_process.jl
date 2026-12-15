@@ -1,7 +1,30 @@
 # Gaussian-process latent models: the Hilbert-space approximation
 # (`HilbertSpaceGP`), the exact GP it approximates (`ExactGP`), and the
-# shared pieces they are built from (`standardised_index`, `hsgp_basis`,
-# `spectral_density`).
+# shared piece they are built from (`standardised_index`).
+# The basis and the spectral weights come from ApproximateGPs.jl.
+
+@testsetup module HSGPParts
+using ApproximateGPs: HilbertSpaceApproximation, HilbertSpaceBasis,
+    spectral_weights
+using ComposableTuringIDModels: standardised_index
+using KernelFunctions: with_lengthscale
+using LinearAlgebra: Diagonal
+
+export hsgp_covariance, hsgp_parts
+
+# The basis `HilbertSpaceGP` builds for `n` inputs, and its matrix at them.
+function hsgp_parts(n, m, c)
+    x = standardised_index(n)
+    basis = HilbertSpaceBasis(HilbertSpaceApproximation(; m = m, c = c), x)
+    return basis, basis(x)
+end
+
+# The covariance Φ diag(w²) Φ' the approximation implies.
+function hsgp_covariance(kernel, basis, Φ, σ, ℓ)
+    w = spectral_weights(basis, σ^2 * with_lengthscale(kernel, ℓ))
+    return Φ * Diagonal(w .^ 2) * Φ'
+end
+end
 
 @testitem "HilbertSpaceGP draws a length-n path with named GP parameters" begin
     using ComposableTuringIDModels, Distributions, Random
@@ -22,11 +45,10 @@
     @test length(pairs_dict["β"]) == 8
 end
 
-@testitem "the Hilbert-space basis converges to the exact kernel Gram matrix" begin
+@testitem "the Hilbert-space basis converges to the exact kernel Gram matrix" setup = [HSGPParts] begin
     using ComposableTuringIDModels, LinearAlgebra
     using ComposableTuringIDModels: standardised_index
     using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
-    using ComposableTuringIDModels: hsgp_basis, spectral_density
     using KernelFunctions: with_lengthscale, kernelmatrix
     # The approximation is Φ diag(S(√λ)) Φ'. Comparing it against the Gram
     # matrix KernelFunctions builds from the same kernel pins the eigenvalues,
@@ -40,9 +62,9 @@ end
     ladder = ((20, 1.5), (40, 2.0), (80, 3.0))
     function relerr(m, c, kernel)
         K_exact = kernelmatrix(σ^2 * with_lengthscale(kernel, ℓ), x)
-        Φ, sqrt_λ = hsgp_basis(n, m, c)
+        basis, Φ = hsgp_parts(n, m, c)
         @test size(Φ) == (n, m)
-        K_approx = Φ * Diagonal(spectral_density(kernel, sqrt_λ, σ, ℓ)) * Φ'
+        K_approx = hsgp_covariance(kernel, basis, Φ, σ, ℓ)
         return norm(K_approx - K_exact) / norm(K_exact)
     end
     # Tolerances are the measured error at the top of each ladder, rounded up an
@@ -58,16 +80,14 @@ end
     end
 end
 
-@testitem "the Hilbert-space basis reproduces the marginal variance σ²" begin
+@testitem "the Hilbert-space basis reproduces the marginal variance σ²" setup = [HSGPParts] begin
     using ComposableTuringIDModels, LinearAlgebra
     using KernelFunctions: SqExponentialKernel
-    using ComposableTuringIDModels: hsgp_basis, spectral_density
     # k(x, x) = σ², so the diagonal of Φ diag(S) Φ' must be σ². This is the
     # sharpest single check on the eigenfunction normalisation: a factor α in
     # φ_j rescales the whole diagonal by α².
-    Φ, sqrt_λ = hsgp_basis(50, 100, 3.0)
-    K(σ) = Φ * Diagonal(spectral_density(SqExponentialKernel(), sqrt_λ, σ, 0.5)) *
-        Φ'
+    basis, Φ = hsgp_parts(50, 100, 3.0)
+    K(σ) = hsgp_covariance(SqExponentialKernel(), basis, Φ, σ, 0.5)
     for σ in (0.5, 1.0, 3.0)
         @test all(d -> isapprox(d, σ^2; rtol = 1.0e-6), diag(K(σ)))
     end
@@ -164,40 +184,10 @@ end
     end
 end
 
-@testitem "HilbertSpaceGP spectral densities are positive, finite, and kernel-specific" begin
-    using ComposableTuringIDModels
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
-    using ComposableTuringIDModels: spectral_density
-    ω = collect(range(0, 5; length = 12))
-    σ, ℓ = 1.0, 1.0
-    for K in (SqExponentialKernel(), Matern32Kernel(), Matern52Kernel())
-        S = spectral_density(K, ω, σ, ℓ)
-        @test length(S) == length(ω)
-        @test all(>(0), S)
-        @test all(isfinite, S)
-        @test S[1] > S[end]
-    end
-    @test spectral_density(Matern32Kernel(), ω, σ, ℓ) !=
-        spectral_density(SqExponentialKernel(), ω, σ, ℓ)
-end
-
-@testitem "spectral_density rejects a zero length scale rather than returning NaN" begin
-    using ComposableTuringIDModels
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
-    using ComposableTuringIDModels: spectral_density
-    # ν = √(2p+1)/ℓ is Inf at ℓ = 0 and the Matern densities become Inf/Inf,
-    # so an unguarded call would hand a NaN basis weight to the sampler.
-    for K in (SqExponentialKernel(), Matern32Kernel(), Matern52Kernel())
-        @test_throws ArgumentError spectral_density(K, [1.0], 1.0, 0.0)
-        @test_throws ArgumentError spectral_density(K, [1.0], 1.0, -0.5)
-        @test_throws ArgumentError spectral_density(K, [1.0], -1.0, 1.0)
-    end
-end
-
 @testitem "spectral densities match the Fourier transform of their kernel" begin
     using ComposableTuringIDModels
+    using ApproximateGPs: spectral_density
     using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
-    using ComposableTuringIDModels: spectral_density
     using KernelFunctions: with_lengthscale
     # The closed forms are only right if they are the Fourier transform of the
     # kernel KernelFunctions actually builds, under the convention the
@@ -212,7 +202,8 @@ end
     end
     for kernel in (SqExponentialKernel(), Matern32Kernel(), Matern52Kernel()),
             ℓ in (0.4, 1.3), σ in (1.0, 2.5), ω in (0.0, 0.7, 3.1)
-        @test spectral_density(kernel, ω, σ, ℓ) ≈ fourier_transform(
+        k = σ^2 * with_lengthscale(kernel, ℓ)
+        @test spectral_density(k, [ω]) ≈ fourier_transform(
             kernel, ω, σ, ℓ
         ) rtol = 1.0e-6
     end
@@ -255,11 +246,10 @@ end
     end
 end
 
-@testitem "HilbertSpaceGP degrades as documented when m or c is too small" begin
+@testitem "HilbertSpaceGP degrades as documented when m or c is too small" setup = [HSGPParts] begin
     using ComposableTuringIDModels, LinearAlgebra
     using ComposableTuringIDModels: standardised_index
     using KernelFunctions: SqExponentialKernel
-    using ComposableTuringIDModels: hsgp_basis, spectral_density
     using KernelFunctions: with_lengthscale, kernelmatrix
     # `m` and `c` set the floor on accuracy at opposite ends of the length-scale
     # range, and neither fixes the other's failure. The model stays finite and
@@ -268,14 +258,8 @@ end
     function relerr(m, c, ℓ)
         x = standardised_index(n)
         K_exact = kernelmatrix(with_lengthscale(SqExponentialKernel(), ℓ), x)
-        Φ, sqrt_λ = hsgp_basis(n, m, c)
-        K_approx = Φ *
-            Diagonal(
-            spectral_density(
-                SqExponentialKernel(), sqrt_λ, 1.0,
-                ℓ
-            )
-        ) * Φ'
+        basis, Φ = hsgp_parts(n, m, c)
+        K_approx = hsgp_covariance(SqExponentialKernel(), basis, Φ, 1.0, ℓ)
         return norm(K_approx - K_exact) / norm(K_exact)
     end
     # A single basis function cannot represent the covariance at any ℓ.
@@ -292,10 +276,9 @@ end
     @test length(as_turing_model(HilbertSpaceGP(; m = 1), 2)()) == 2
 end
 
-@testitem "HilbertSpaceGP is under-dispersed at the default m for a short ℓ" begin
+@testitem "HilbertSpaceGP is under-dispersed at the default m for a short ℓ" setup = [HSGPParts] begin
     using ComposableTuringIDModels, LinearAlgebra
     using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
-    using ComposableTuringIDModels: hsgp_basis, spectral_density
     # A truncated basis can only lose variance, never add it, so where m is too
     # small for ℓ the implied marginal standard deviation falls below σ. This is
     # invisible in a plot of the fit but biases the inferred σ upward, so the
@@ -303,8 +286,8 @@ end
     gp = HilbertSpaceGP()
     @test (gp.m, gp.c) == (20, 1.5)
     function implied_sd(m, ℓ, kernel)
-        Φ, sqrt_λ = hsgp_basis(60, m, gp.c)
-        K = Φ * Diagonal(spectral_density(kernel, sqrt_λ, 1.0, ℓ)) * Φ'
+        basis, Φ = hsgp_parts(60, m, gp.c)
+        K = hsgp_covariance(kernel, basis, Φ, 1.0, ℓ)
         return sqrt(sum(diag(K)) / size(K, 1))
     end
     for (kernel, at_02, at_01) in (
@@ -389,9 +372,8 @@ end
     end
 end
 
-@testitem "HilbertSpaceGP captures its basis as a model argument" begin
+@testitem "HilbertSpaceGP captures its basis as a model argument" setup = [HSGPParts] begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: hsgp_basis
     using DynamicPPL: DynamicPPL
     Random.seed!(7)
     n, m, c = 30, 12, 1.5
@@ -401,9 +383,9 @@ end
     # The basis is an ARGUMENT of the returned model, not something the model
     # body builds: `as_turing_model` computes it once and captures it, so no
     # log-density evaluation differentiates through the sinusoids.
-    Φ, sqrt_λ = hsgp_basis(n, m, c)
+    basis, Φ = hsgp_parts(n, m, c)
     @test mdl.args.Φ == Φ
-    @test mdl.args.sqrt_λ == sqrt_λ
+    @test mdl.args.basis.Ω == basis.Ω
     @test length(mdl()) == n
 end
 

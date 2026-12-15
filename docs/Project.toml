@@ -1,4 +1,5 @@
 [deps]
+ApproximateGPs = "298c2ebc-0411-48ad-af38-99e88101b606"
 ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 ADFixtures = "a039981f-f823-4177-b744-be8de6cdc156"
@@ -50,6 +51,7 @@ ADFixtures = {path = "../test/ADFixtures"}
 ComposableTuringIDModels = {path = ".."}
 
 [compat]
+ApproximateGPs = "0.4.6"
 ComposableRecurrences = "0.2.1"
 Dates = "1.11"
 Enzyme = "0.13.199"

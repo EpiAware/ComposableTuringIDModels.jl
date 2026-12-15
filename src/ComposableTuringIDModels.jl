@@ -50,11 +50,12 @@ using OrdinaryDiffEq: SciMLBase, ODEProblem, ODEFunction, solve, remake,
     AutoVern7, Rodas5P
 using Random: AbstractRNG, randexp, default_rng
 
-# KernelFunctions.jl supplies the covariance kernel types.
-# The package adds only the 1-D spectral densities the Hilbert-space
-# approximation needs.
-using KernelFunctions: Kernel, SqExponentialKernel, Matern32Kernel,
-    Matern52Kernel, with_lengthscale, kernelmatrix
+# KernelFunctions.jl supplies the covariance kernel types and ApproximateGPs.jl
+# the Hilbert-space basis and the spectral weights of a kernel.
+using KernelFunctions: Kernel, SqExponentialKernel, with_lengthscale,
+    kernelmatrix
+using ApproximateGPs: HilbertSpaceApproximation, HilbertSpaceBasis,
+    spectral_weights
 
 # `ReportTriangle` accepts reports as a long-form table of rows.
 using Tables: rowtable
@@ -144,7 +145,7 @@ public AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
     implements_observation_interface,
     generate_observation_error_priors, define_y_t, observation_error,
     broadcast_rule, broadcast_n, equal_dimensions,
-    spectral_density, standardised_index, pairwise_gen_int,
+    standardised_index, pairwise_gen_int,
     DataRequirements, StreamRequirement,
     Null, Intercept, forecast,
     ModelShape, across_shape, infection_strata, observation_streams,

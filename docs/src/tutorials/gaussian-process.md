@@ -10,6 +10,7 @@ The package ships two GP latent models built on the same [KernelFunctions.jl](ht
   - [`ExactGP`](@ref) forms the full ``n \times n`` covariance and factorises it.
     It is accurate but ``O(n^3)`` per log-density evaluation, so use it on short series and as the accuracy reference.
   - [`HilbertSpaceGP`](@ref) is the basis-function approximation of [riutortmayol2023practical](@citet), building on [solin2020hilbert](@citep).
+    The basis and the spectral weights of a kernel come from [ApproximateGPs.jl](https://juliagaussianprocesses.github.io/ApproximateGPs.jl/), and the model draws the weights in Turing.
     A fixed basis makes each evaluation an ``n \times m`` matrix-vector product, so use it for anything longer.
 
 ## Two GP latent models

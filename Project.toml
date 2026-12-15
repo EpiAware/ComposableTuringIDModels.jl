@@ -5,6 +5,7 @@ authors = ["Sam Abbott"]
 license = "Apache-2.0"
 
 [deps]
+ApproximateGPs = "298c2ebc-0411-48ad-af38-99e88101b606"
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
 ComposableRecurrences = "4e7e49c6-d082-4112-9a58-49588f39a74b"
 ConstructionBase = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
@@ -38,6 +39,7 @@ ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrence
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "da7e1ae53ed7f2deb86748251431240c3aecdf32"}  # pragma: allowlist secret
 
 [compat]
+ApproximateGPs = "0.4.6"
 Catalyst = "16, 17.0"
 CensoredDistributions = "0.3"
 ComposableRecurrences = "0.2.1"

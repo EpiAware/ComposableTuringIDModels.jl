@@ -1,90 +1,9 @@
-# KernelFunctions.jl defines the kernels but not the spectral densities the
-# Hilbert-space approximation needs, so this file adds a `spectral_density`
-# method for each.
-# A new kernel plugs in by adding `spectral_density(::MyKernel, ω, σ, ℓ)` and
-# needs no other change.
-
-@doc raw"
-Spectral density ``S(\omega)`` of a [`HilbertSpaceGP`](@ref) covariance `kernel` at
-frequency `ω`, for marginal standard deviation `σ` and length scale `ℓ`.
-
-The kernels are [KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/)
-types. A kernel enters the Hilbert-space approximation only through this spectral
-density — the Fourier transform of the stationary covariance — so switching kernel
-just reweights the shared basis by ``\sqrt{S(\sqrt{\lambda_j})}``. Adding a new
-kernel means adding a `spectral_density` method; nothing else changes.
-
-`ω` may be a scalar or a vector (the call broadcasts). The one-dimensional
-squared-exponential, Matérn-3/2 and Matérn-5/2 spectral densities are
-[riutortmayol2023practical](@citep)
-
-```math
-S_{\mathrm{SE}}(\omega) = \sigma^2 \sqrt{2\pi}\, \ell \,
-    \exp\!\Big(-\tfrac{1}{2}\ell^2\omega^2\Big), \qquad
-S_{3/2}(\omega) = \sigma^2 \frac{4\nu_\ell^3}{(\nu_\ell^2 + \omega^2)^2}, \qquad
-S_{5/2}(\omega) = \sigma^2 \frac{16}{3}\frac{\nu_\ell^5}{(\nu_\ell^2 + \omega^2)^3},
-```
-
-with ``\nu_\ell = \sqrt{2p+1}/\ell`` for Matérn order ``p``. The
-squared-exponential (`SqExponentialKernel`) gives infinitely differentiable, very
-smooth paths; `Matern32Kernel` (once-differentiable) and `Matern52Kernel`
-(twice-differentiable) give progressively rougher ones — the three choices most
-often used for a smooth epidemiological latent process.
-[`HilbertSpaceGP`](@ref) weights each basis function by ``\sqrt{S(\sqrt{\lambda_j})}``.
-
-Requires ``\ell > 0`` and ``\sigma \ge 0``. Both are asserted rather than
-allowed through: at ``\ell = 0`` the Matérn densities are ``\infty/\infty`` and
-return `NaN`, which would silently propagate into the basis weights. A new
-method should assert the same.
-
-# Examples
-```jldoctest spectral_density; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: spectral_density, SqExponentialKernel
-spectral_density(SqExponentialKernel(), [0.0, 1.0, 2.0], 1.0, 0.8)
-nothing
-# output
-```
-"
-function spectral_density(::SqExponentialKernel, ω, σ, ℓ)
-    _check_spectral_args(σ, ℓ)
-    return σ^2 * sqrt(2π) * ℓ .* exp.(-(ℓ^2 / 2) .* ω .^ 2)
-end
-
-function spectral_density(::Matern32Kernel, ω, σ, ℓ)
-    _check_spectral_args(σ, ℓ)
-    ν = sqrt(3) / ℓ
-    return σ^2 * 4 * ν^3 ./ (ν^2 .+ ω .^ 2) .^ 2
-end
-
-function spectral_density(::Matern52Kernel, ω, σ, ℓ)
-    _check_spectral_args(σ, ℓ)
-    ν = sqrt(5) / ℓ
-    return σ^2 * (16 / 3) * ν^5 ./ (ν^2 .+ ω .^ 2) .^ 3
-end
-
-# A zero length scale makes the Matérn densities NaN, through ν = √(2p+1)/ℓ =
-# Inf and then Inf^p/Inf^p, so it is rejected rather than left to reach the
-# sampler as a NaN basis.
-# `_check_hyperprior_support` already rejects a hyperprior that could get here,
-# so this is a backstop for a direct call.
-function _check_spectral_args(σ, ℓ)
-    ℓ > 0 || throw(ArgumentError("the length scale ℓ must be greater than 0"))
-    σ >= 0 || throw(
-        ArgumentError(
-            "the marginal standard deviation σ must not be " *
-                "negative"
-        )
-    )
-    return nothing
-end
-
 # Both GP models need ℓ > 0 and σ ≥ 0.
 # Checking the hyperprior's support at construction rejects an unusable
 # hyperprior up front rather than letting the first negative proposal abort a
 # chain far from its cause.
 # The bound is ≥ 0 rather than > 0 so a prior with an open lower limit at zero
-# is accepted, and `_check_spectral_args` backstops the measure-zero ℓ = 0 case.
+# is accepted.
 function _check_hyperprior_support(length_scale, marginal_std)
     ℓ_msg = "the length scale prior must not put mass on ℓ < 0"
     σ_msg = "the marginal standard deviation prior must not put mass on σ < 0"
@@ -120,8 +39,11 @@ and ``S`` is the spectral density of the chosen covariance `kernel`. Kernels are
 [KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/)
 types, so the model reuses the ecosystem-standard kernels rather than defining its
 own: `SqExponentialKernel` (the default) gives very smooth paths, while
-`Matern32Kernel` / `Matern52Kernel` give progressively rougher ones. Only the
-[`spectral_density`](@ref) changes between kernels; the basis is shared. The
+`Matern32Kernel` / `Matern52Kernel` give progressively rougher ones. The basis
+and the spectral weights come from
+[ApproximateGPs.jl](https://juliagaussianprocesses.github.io/ApproximateGPs.jl/),
+and this model only draws the weights ``\beta`` in Turing. Only the
+spectral density changes between kernels; the basis is shared. The
 Gaussian-process case study checks the basis against the Gram matrix
 [AbstractGPs.jl](https://juliagaussianprocesses.github.io/AbstractGPs.jl/) builds
 from the same kernel, and compares this model against [`ExactGP`](@ref).
@@ -220,7 +142,7 @@ nothing
 
 A rougher prior with a Matérn-3/2 kernel:
 ```jldoctest HilbertSpaceGP; output = false
-using ComposableTuringIDModels: Matern32Kernel
+using KernelFunctions: Matern32Kernel
 gp_matern = HilbertSpaceGP(kernel = Matern32Kernel())
 length(as_turing_model(gp_matern, 30)())
 nothing
@@ -338,63 +260,29 @@ function standardised_index(n::Int)
     return (collect(1:n) .- Statistics.mean(1:n)) ./ Statistics.std(1:n)
 end
 
-@doc raw"
-Build the Hilbert-space GP basis for `n` evenly spaced inputs.
-
-Returns `(Φ, sqrt_λ)` where `Φ` is the ``n \times m`` matrix of eigenfunctions
-``\phi_j`` evaluated at the standardised inputs and `sqrt_λ` is the length-`m`
-vector of ``\sqrt{\lambda_j}``. The integer indices ``t = 1, \ldots, n`` are
-**standardised** to zero mean and unit standard deviation, so the length scale
-``\ell`` is scale-free: the half-range ``S = \max_i |x_i|`` approaches
-``\sqrt 3`` as ``n`` grows rather than scaling like ``(n-1)/2``, and the GP is
-approximated on ``[-L, L]`` with ``L = c S``. Standardising keeps a fixed
-``\ell`` prior (and a fixed `m`) meaningful across series lengths: ``\ell`` is
-measured in standard deviations of the inputs, not raw time steps. Both outputs
-depend only on `n`, `m` and `c` — none of the sampled parameters — so
-[`HilbertSpaceGP`](@ref) calls this once per model construction rather than from
-inside the `@model` body; see [`HilbertSpaceGP`](@ref) for what that leaves when
-the GP is composed inside another model. Requires `n > 1` so the standard
-deviation (and hence ``S``) is positive; `n = 1` would give ``S = L = 0`` and a
-basis of `NaN`.
-"
-function hsgp_basis(n::Int, m::Int, c::Real)
-    n > 1 || throw(
-        ArgumentError(
-            "n must be greater than 1 for a well-defined basis " *
-                "(S > 0)"
-        )
-    )
-    x = standardised_index(n)
-    S = maximum(abs, x)          # half-range of the standardised inputs
-    L = c * S
-    j = collect(1:m)'
-    sqrt_λ = (π .* j) ./ (2L)                  # √eigenvalues, 1×m
-    Φ = sqrt(1 / L) .* sin.(sqrt_λ .* (x .+ L))  # n×m eigenfunctions
-    return Φ, vec(sqrt_λ)
-end
-
 # Inner Turing model over a prebuilt basis.
 # Keeping the basis out of the `@model` body computes it once rather than on
 # every log-density and gradient evaluation.
 @model function _hsgp_model(
-        kernel::Kernel, Φ, sqrt_λ, m,
-        length_scale, marginal_std
+        kernel::Kernel, basis, Φ, m, length_scale, marginal_std
     )
     ℓ ~ length_scale
     σ ~ marginal_std
     β ~ filldist(Normal(), m)
-    spectral_weights = sqrt.(spectral_density(kernel, sqrt_λ, σ, ℓ))
-    gp = Φ * (spectral_weights .* β)
-    return gp
+    scaled = σ^2 * with_lengthscale(kernel, ℓ)
+    weights = spectral_weights(basis, scaled)
+    return Φ * (weights .* β)
 end
 
 # `as_turing_model` is deliberately a plain function so the fixed basis is built
 # out of the differentiated per-evaluation path.
 function as_turing_model(model::HilbertSpaceGP, n::Int)
     n > 1 || throw(ArgumentError("n must be greater than 1"))
-    Φ, sqrt_λ = hsgp_basis(n, model.m, model.c)
+    x = standardised_index(n)
+    approximation = HilbertSpaceApproximation(; m = model.m, c = model.c)
+    basis = HilbertSpaceBasis(approximation, x)
     return _hsgp_model(
-        model.kernel, Φ, sqrt_λ, model.m,
+        model.kernel, basis, basis(x), model.m,
         model.length_scale, model.marginal_std
     )
 end

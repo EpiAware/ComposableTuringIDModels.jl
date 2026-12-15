@@ -83,7 +83,7 @@ nothing
 
 A rougher prior with a Matérn-3/2 kernel:
 ```jldoctest ExactGP; output = false
-using ComposableTuringIDModels: Matern32Kernel
+using KernelFunctions: Matern32Kernel
 gp_matern = ExactGP(kernel = Matern32Kernel())
 length(as_turing_model(gp_matern, 30)())
 nothing

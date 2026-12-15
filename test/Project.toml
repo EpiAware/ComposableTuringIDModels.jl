@@ -1,4 +1,5 @@
 [deps]
+ApproximateGPs = "298c2ebc-0411-48ad-af38-99e88101b606"
 ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
@@ -42,6 +43,7 @@ ComposableTuringIDModels = {path = ".."}
 [compat]
 ADTypes = "1.23.0"
 Accessors = "0.1.46"
+ApproximateGPs = "0.4.6"
 Aqua = "0.8.16"
 BenchmarkTools = "1.8.0"
 Catalyst = "16.2.3, 17.0"
