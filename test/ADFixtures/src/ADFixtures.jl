@@ -15,6 +15,7 @@ using DifferentiationInterface: DifferentiationInterface
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Intercept, Matern52Kernel, pairwise_gen_int
 using Distributions
 using Random: Random, MersenneTwister
 using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, link, getlogjoint

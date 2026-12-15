@@ -67,6 +67,7 @@ that generically and errors rather than returning a mis-calibrated forecast.
 # Examples
 ```jldoctest forecast; output = false
 using ComposableTuringIDModels, Distributions, Turing, Random
+using ComposableTuringIDModels: forecast
 Random.seed!(1)
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
@@ -294,12 +295,14 @@ function _assert_factorised(rng::AbstractRNG, fc_model, resized, first_draw)
         corr = maximum(
             c -> isfinite(c) ? abs(c) : 0.0, (adjacent, block)
         )
-        corr < _FORECAST_INDEP_TOL || error(
-            "forecast: latent stream `$(key.name)` is correlated across the " *
-                "forecast boundary (|corr| ≈ $(round(corr; digits = 2))), so " *
-                "extending it with independent prior draws would be incorrect. " *
-                "Forecasting a jointly-correlated latent (e.g. an exact-GP) needs " *
-                "conditional extension, which is not yet supported."
+        corr < _FORECAST_INDEP_TOL || throw(
+            ArgumentError(
+                "forecast: latent stream `$(key.name)` is correlated across the " *
+                    "forecast boundary (|corr| ≈ $(round(corr; digits = 2))), so " *
+                    "extending it with independent prior draws would be incorrect. " *
+                    "Forecasting a jointly-correlated latent (e.g. an exact-GP) needs " *
+                    "conditional extension, which is not yet supported."
+            )
         )
     end
     return nothing

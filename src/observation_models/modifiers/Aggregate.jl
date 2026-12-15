@@ -9,7 +9,7 @@
 # chain uses, so the leading windows are left at zero.
 function _return_aggregate(pred_obs, idx, n)
     k = length(pred_obs)
-    @assert k <= length(idx) "The aggregated model returned more predictions ($k) than reporting windows ($(length(idx)))"
+    k <= length(idx) || throw(ArgumentError("The aggregated model returned more predictions ($k) than reporting windows ($(length(idx)))"))
     agg_obs = zeros(eltype(pred_obs), n)
     agg_obs[idx[(end - k + 1):end]] = pred_obs
     return agg_obs
@@ -116,7 +116,7 @@ end
     # A window only partially covered still has expected values to sum and is
     # kept.
     scored = filter(>(offset), idx)
-    @assert !isempty(scored) "Every reporting window ends before the start of the expected observations, so there is nothing to score. Shorten the delay applied outside the aggregation, or lengthen the series."
+    !isempty(scored) || throw(ArgumentError("Every reporting window ends before the start of the expected observations, so there is nothing to score. Shorten the delay applied outside the aggregation, or lengthen the series."))
     starts = [max(1, i - aggregation[i] + 1 - offset) for i in scored]
     agg_Y_t = CR.window_sums(Y_t, starts, scored .- offset)
     inner ~ as_turing_submodel(ag.model, y_t[present], agg_Y_t)

@@ -30,6 +30,7 @@ end
 
 @testitem "show recurses through a vector of component children" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Intercept
 
     # A manipulator holding a vector of latent models exercises the vector branch
     # of the child collector: each element is indexed and recursed into.

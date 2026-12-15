@@ -40,6 +40,7 @@ method should assert the same.
 # Examples
 ```jldoctest spectral_density; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: spectral_density, SqExponentialKernel
 spectral_density(SqExponentialKernel(), [0.0, 1.0, 2.0], 1.0, 0.8)
 nothing
 # output
@@ -68,8 +69,8 @@ end
 # `_check_hyperprior_support` already rejects a hyperprior that could get here,
 # so this is a backstop for a direct call.
 function _check_spectral_args(σ, ℓ)
-    @assert ℓ > 0 "the length scale ℓ must be greater than 0"
-    @assert σ >= 0 "the marginal standard deviation σ must not be negative"
+    ℓ > 0 || throw(ArgumentError("the length scale ℓ must be greater than 0"))
+    σ >= 0 || throw(ArgumentError("the marginal standard deviation σ must not be negative"))
     return nothing
 end
 
@@ -82,8 +83,8 @@ end
 function _check_hyperprior_support(length_scale, marginal_std)
     ℓ_msg = "the length scale prior must not put mass on ℓ < 0"
     σ_msg = "the marginal standard deviation prior must not put mass on σ < 0"
-    @assert minimum(length_scale) >= 0 ℓ_msg
-    @assert minimum(marginal_std) >= 0 σ_msg
+    minimum(length_scale) >= 0 || throw(ArgumentError(ℓ_msg))
+    minimum(marginal_std) >= 0 || throw(ArgumentError(σ_msg))
     return nothing
 end
 
@@ -213,6 +214,7 @@ nothing
 
 A rougher prior with a Matérn-3/2 kernel:
 ```jldoctest HilbertSpaceGP; output = false
+using ComposableTuringIDModels: Matern32Kernel
 gp_matern = HilbertSpaceGP(kernel = Matern32Kernel())
 length(as_turing_model(gp_matern, 30)())
 nothing
@@ -256,11 +258,11 @@ struct HilbertSpaceGP{
             marginal_std::UnivariateDistribution, m::Int, c::Real,
             kernel::Kernel
         )
-        @assert m > 0 "m (the number of basis functions) must be greater than 0"
+        m > 0 || throw(ArgumentError("m (the number of basis functions) must be greater than 0"))
         # Below c = 1.2 the boundary effect leaves an error floor no number of
         # basis functions can clear, at 24% for c = 1.05 and 6% for c = 1.2 as
         # relative Frobenius error against the Gram matrix.
-        @assert c >= 1.2 "c (the boundary factor) must be at least 1.2"
+        c >= 1.2 || throw(ArgumentError("c (the boundary factor) must be at least 1.2"))
         _check_hyperprior_support(length_scale, marginal_std)
         return new{typeof(length_scale), typeof(marginal_std), typeof(kernel)}(
             length_scale, marginal_std, m, Float64(c), kernel
@@ -308,13 +310,14 @@ of a single point is zero.
 # Examples
 ```jldoctest standardised_index; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: standardised_index
 standardised_index(5)
 nothing
 # output
 ```
 "
 function standardised_index(n::Int)
-    @assert n > 1 "n must be greater than 1 to standardise the index"
+    n > 1 || throw(ArgumentError("n must be greater than 1 to standardise the index"))
     return (collect(1:n) .- Statistics.mean(1:n)) ./ Statistics.std(1:n)
 end
 
@@ -338,7 +341,7 @@ deviation (and hence ``S``) is positive; `n = 1` would give ``S = L = 0`` and a
 basis of `NaN`.
 "
 function hsgp_basis(n::Int, m::Int, c::Real)
-    @assert n > 1 "n must be greater than 1 for a well-defined basis (S > 0)"
+    n > 1 || throw(ArgumentError("n must be greater than 1 for a well-defined basis (S > 0)"))
     x = standardised_index(n)
     S = maximum(abs, x)          # half-range of the standardised inputs
     L = c * S
@@ -366,7 +369,7 @@ end
 # `as_turing_model` is deliberately a plain function so the fixed basis is built
 # out of the differentiated per-evaluation path.
 function as_turing_model(model::HilbertSpaceGP, n::Int)
-    @assert n > 1 "n must be greater than 1"
+    n > 1 || throw(ArgumentError("n must be greater than 1"))
     Φ, sqrt_λ = hsgp_basis(n, model.m, model.c)
     return _hsgp_model(
         model.kernel, Φ, sqrt_λ, model.m,

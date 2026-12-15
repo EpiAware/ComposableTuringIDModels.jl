@@ -4,6 +4,7 @@
 
 @testitem "ObservationError parameterises a family by its moments" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: observation_error
 
     # Absolute spread: the sampled `σ` is the standard deviation.
     abs_err = ObservationError(Normal; sd = HalfNormal(0.1))
@@ -60,6 +61,7 @@ end
 
 @testitem "LogNormalError is relative noise about the expected value" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: observation_error
 
     lne = LogNormalError()
     @test lne.cv isa HalfNormal
@@ -90,6 +92,7 @@ end
 
 @testitem "NormalError keeps its interface and gains the guard" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: observation_error
 
     # Unchanged to a caller: same field, same prior name, same distribution.
     ne = NormalError()
@@ -107,6 +110,7 @@ end
 
 @testitem "a moment error model rejects rather than raises on a bad proposal" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: observation_error
 
     # Every reachable failure of the log-scale conversion, from a sampler that
     # has wandered: the ratio overflow, a non-finite expectation, a
@@ -144,6 +148,7 @@ end
 
 @testitem "the moment error models infer concretely" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: observation_error
 
     # `observation_error` runs once per scored time point inside the
     # differentiated log density, so the family has to be resolvable at

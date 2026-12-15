@@ -50,8 +50,8 @@ struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     cdf::T
 
     function ReportingCDF(cdf::T) where {T <: AbstractVector{<:Real}}
-        @assert all(>=(0), cdf) "The reporting completeness must be non-negative"
-        @assert all(<=(1 + 1.0e-8), cdf) "The reporting completeness must not exceed 1"
+        all(>=(0), cdf) || throw(ArgumentError("The reporting completeness must be non-negative"))
+        all(<=(1 + 1.0e-8), cdf) || throw(ArgumentError("The reporting completeness must not exceed 1"))
         # No monotonicity check, because the correction is deliberately a free
         # completeness curve so a user can supply a non-monotonic one.
         return new{T}(cdf)
@@ -169,7 +169,7 @@ end
 
     # Draw the reporting completeness `F` (by age) from the correction submodel.
     completeness ~ as_turing_submodel(obs_model.cdf_model, n)
-    @assert length(completeness) == n "The reporting-completeness curve must have length $n (the expected-observation series length); got $(length(completeness))"
+    length(completeness) == n || throw(DimensionMismatch("The reporting-completeness curve must have length $n (the expected-observation series length); got $(length(completeness))"))
 
     # `completeness[a + 1]` is the completeness of a reference day of age `a`.
     # The most recent reference day is least complete and the oldest most

@@ -32,10 +32,6 @@ ComposableTuringIDModelsCatalystExt = ["Catalyst", "ModelingToolkit"]
 ComposableTuringIDModelsEnzymeExt = "Enzyme"
 
 [sources]
-# Temporary pins to the release candidates; drop each when its registered release lands:
-# ComposableRecurrences 0.2.1 and CensoredDistributions 0.3.
-# The packages they need (ConvolvedDistributions 0.5, EpiAwareADTools 0.2.5) are
-# pinned in test/ and docs/, since Pkg only reads sources of direct dependencies.
 ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "eb99b68adf82a1eee370a84d20007af7c41b7a06"}  # pragma: allowlist secret
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "da7e1ae53ed7f2deb86748251431240c3aecdf32"}  # pragma: allowlist secret
 
@@ -50,15 +46,15 @@ DynamicPPL = "0.42.1"
 Enzyme = "0.13"
 FlexiChains = "0.6.13, 0.7"
 KernelFunctions = "0.10.65, 0.11"
-LinearAlgebra = "1.11, 1.12"
+LinearAlgebra = "1.11, 1.12, 1.13"
 LogExpFunctions = "0.3.29, 1.0"
 ModelingToolkit = "11"
 OrdinaryDiffEq = "7.1.0"
-Random = "1.11, 1.12"
+Random = "1.11, 1.12, 1.13"
 ReparameterisedDistributions = "0.3.0"
-Statistics = "1.11, 1.12"
+Statistics = "1.11, 1.12, 1.13"
 Tables = "1.13.0"
-Turing = "0.46, 0.47, 0.49"
+Turing = "0.46, 0.47, 0.48, 0.49"
 julia = "1.12"
 
 [workspace]

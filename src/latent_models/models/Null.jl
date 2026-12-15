@@ -6,6 +6,7 @@ A null latent model that generates `nothing` (no latent variables).
 # Examples
 ```jldoctest Null
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Null
 null = Null()
 mdl = as_turing_model(null, 10)
 isnothing(mdl())

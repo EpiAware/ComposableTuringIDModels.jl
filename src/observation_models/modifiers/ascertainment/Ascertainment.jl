@@ -74,7 +74,6 @@ struct Ascertainment{
             M <: AbstractObservationModel,
             F <: Function, P <: String,
         }
-        @assert hasmethod(transform, Tuple{Vector, Vector}) "transform must have a method for (Vector, Vector)"
         # A bare `Distribution` is wrapped in an `Intercept`, a single constant
         # factor drawn once and broadcast.
         # `PrefixLatentModel` namespaces it under `latent_prefix` so the

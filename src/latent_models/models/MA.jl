@@ -44,7 +44,7 @@ struct MA{C <: PriorLike, Q <: Int, E <: PriorLike} <: AbstractPriorModel
         # The order is read off `θ` rather than taken, which keeps every
         # construction path agreeing on it. See `rewrap`'s docstring.
         q = _slot_order(θ)
-        @assert q > 0 "q must be greater than 0"
+        q > 0 || throw(ArgumentError("q must be greater than 0"))
         # `ϵ_t` is a length-`n` PATH slot: a bare `Distribution` is wrapped in
         # an `Intercept` (a constant innovation path), never left as a scalar.
         wrapped = path_prior(ϵ_t)
@@ -65,7 +65,7 @@ end
 
 @model function as_turing_model(model::MA, n::Int)
     q = model.q
-    @assert n > q "n must be longer than the order of the moving average process"
+    n > q || throw(ArgumentError("n must be longer than the order of the moving average process"))
     if q == 1
         # Order 1 draws the coefficient through the single seam.
         # MA is not recursive, so one broadcast over the lagged innovations

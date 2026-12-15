@@ -37,6 +37,7 @@ Both corrections wrap the same composed renewal model as the [renewal tutorial](
 
 ```@example nowcast
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: define_y_t
 using ADTypes: AutoMooncake
 using CSV, DataFrames
 Random.seed!(20240625)

@@ -28,6 +28,7 @@ end
 
 @testitem "observation_components walks a chain and its branches" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractObservationErrorModel
     using ComposableTuringIDModels: observation_components
 
     err = PoissonError()
@@ -106,6 +107,7 @@ end
 
 @testitem "every observation component rebuilds to itself" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractComposableModel
     using ComposableTuringIDModels: wrapped_models, rewrap,
         observation_components
 
@@ -160,6 +162,7 @@ end
 
 @testitem "traversal and rewrap compose into a type-keyed swap" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractObservationErrorModel
     using ComposableTuringIDModels: swap, observation_components
 
     obs = LatentDelay(
@@ -193,6 +196,7 @@ end
 
 @testitem "swap targets a single stream of a Split, not every one" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractObservationErrorModel
     using ComposableTuringIDModels: swap, wrapped_models, rewrap,
         observation_components
 

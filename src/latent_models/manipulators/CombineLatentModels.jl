@@ -16,6 +16,7 @@ When a non-empty prefix is supplied for a component it is wrapped in a
 # Examples
 ```jldoctest CombineLatentModels; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 combined = CombineLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))
 nothing
@@ -38,8 +39,8 @@ struct CombineLatentModels{M <: AbstractVector, P <: AbstractVector{<:String}} <
             models::AbstractVector,
             prefixes::P
         ) where {P <: AbstractVector{<:String}}
-        @assert length(models) > 1 "At least two models are required"
-        @assert length(models) == length(prefixes) "The number of models and prefixes must be equal"
+        length(models) > 1 || throw(ArgumentError("At least two models are required"))
+        length(models) == length(prefixes) || throw(DimensionMismatch("The number of models and prefixes must be equal"))
         # Each member is a length-`n` path slot, so a bare `Distribution` is
         # wrapped in an `Intercept` before it is namespaced.
         prefix_models = [

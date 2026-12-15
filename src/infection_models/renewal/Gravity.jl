@@ -51,7 +51,7 @@ nothing
 "
 function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
     n = length(pop)
-    @assert size(dist) == (n, n) "`dist` must be $n x $n for $n strata"
+    size(dist) == (n, n) || throw(DimensionMismatch("`dist` must be $n x $n for $n strata"))
     p = pop ./ (sum(pop) / n)
     K = [
         g == h ? within : p[g]^α * p[h]^β / dist[g, h]^γ
@@ -152,6 +152,7 @@ Lags are indexed forwards, so `[:, :, 1]` is lag 1.
 # Examples
 ```jldoctest pairwise_gen_int; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: pairwise_gen_int
 K = [0.9 0.1; 0.05 0.95]
 size(pairwise_gen_int(K, [0.2, 0.3, 0.5]))
 nothing
@@ -159,7 +160,7 @@ nothing
 ```
 "
 function pairwise_gen_int(K::AbstractMatrix, G::AbstractArray{<:Any, 3})
-    @assert size(G)[1:2] == size(K) "`G` must be $(size(K)) x lags to match `K`"
+    size(G)[1:2] == size(K) || throw(DimensionMismatch("`G` must be $(size(K)) x lags to match `K`"))
     for idx in CartesianIndices(K)
         _assert_pmf(view(G, idx[1], idx[2], :))
     end
@@ -174,7 +175,7 @@ function pairwise_gen_int(K::AbstractMatrix, g::AbstractVector)
 end
 
 function _assert_pmf(g)
-    @assert all(>=(0), g) "A generation interval must be non-negative"
-    @assert sum(g) ≈ 1 "A generation interval must sum to 1"
+    all(>=(0), g) || throw(ArgumentError("A generation interval must be non-negative"))
+    sum(g) ≈ 1 || throw(ArgumentError("A generation interval must sum to 1"))
     return nothing
 end

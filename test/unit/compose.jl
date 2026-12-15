@@ -247,6 +247,7 @@ end
 
 @testitem "every latent × error-model pairing keeps its names apart" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Intercept
     using DynamicPPL: DebugUtils
     # Pins that only the Gaussian processes collide, and only on `σ`.
     latents = (

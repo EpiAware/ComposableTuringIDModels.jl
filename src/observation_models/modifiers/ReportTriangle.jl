@@ -38,6 +38,7 @@ total is split across delays.
 # Examples
 ```jldoctest ReportingTriangle; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: define_y_t
 # A 4 × 3 matrix (reference days 1..4, delays 0..2); now = 4.
 N = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
 rt = define_y_t(ReportTriangle(PoissonError(), [0.5, 0.3, 0.2]), N, fill(20.0, 4))
@@ -112,8 +113,8 @@ struct ReportingPMF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     pmf::T
 
     function ReportingPMF(pmf::T) where {T <: AbstractVector{<:Real}}
-        @assert all(>=(0), pmf) "Delay PMF must be non-negative"
-        @assert isapprox(sum(pmf), 1) "Delay PMF must sum to 1"
+        all(>=(0), pmf) || throw(ArgumentError("Delay PMF must be non-negative"))
+        isapprox(sum(pmf), 1) || throw(ArgumentError("Delay PMF must sum to 1"))
         return new{T}(pmf)
     end
 end
@@ -270,6 +271,7 @@ the per-time-point error families). It accepts:
 # Examples
 ```jldoctest define_y_t_triangle; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: define_y_t
 obs = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])      # Dmax = 2
 N = [10 5 2; 12 6 3; 14 7 4]                            # 3 reference days
 define_y_t(obs, N, fill(20.0, 3)).observed
@@ -279,7 +281,7 @@ nothing
 "
 function define_y_t(obs_model::ReportTriangle, y_t::ReportingTriangle, Y_t)
     Dmax = _triangle_Dmax(obs_model)
-    @assert y_t.Dmax == Dmax "The triangle's Dmax ($(y_t.Dmax)) must match the model's delay PMF (Dmax = $Dmax)"
+    y_t.Dmax == Dmax || throw(ArgumentError("The triangle's Dmax ($(y_t.Dmax)) must match the model's delay PMF (Dmax = $Dmax)"))
     return y_t
 end
 
@@ -300,7 +302,7 @@ function define_y_t(
     )
     n = size(y_t, 1)
     Dmax = _triangle_Dmax(obs_model)
-    @assert size(y_t, 2) == Dmax + 1 "The count matrix has $(size(y_t, 2)) delay columns; the model expects Dmax + 1 = $(Dmax + 1)"
+    size(y_t, 2) == Dmax + 1 || throw(DimensionMismatch("The count matrix has $(size(y_t, 2)) delay columns; the model expects Dmax + 1 = $(Dmax + 1)"))
     observed = _triangle_mask(n, Dmax, now)
     return ReportingTriangle(y_t, observed, Dmax)
 end
@@ -318,8 +320,8 @@ function define_y_t(
     for r in rows
         t = getproperty(r, reference)
         d = getproperty(r, delay)
-        (1 <= t <= n) || error("reference day $t out of range 1:$n")
-        (0 <= d <= Dmax) || error("delay $d out of range 0:$Dmax")
+        (1 <= t <= n) || throw(ArgumentError("reference day $t out of range 1:$n"))
+        (0 <= d <= Dmax) || throw(ArgumentError("delay $d out of range 0:$Dmax"))
         N[t, d + 1] += getproperty(r, count)
     end
     return define_y_t(obs_model, N, Y_t; now = now)
@@ -336,7 +338,7 @@ end
 function as_turing_model(obs_model::ReportTriangle, y_t, Y_t)
     tri = define_y_t(obs_model, y_t, Y_t)
     n = length(Y_t)
-    @assert size(tri.observed, 1) == n "The triangle has $(size(tri.observed, 1)) reference days; Y_t has $n"
+    size(tri.observed, 1) == n || throw(DimensionMismatch("The triangle has $(size(tri.observed, 1)) reference days; Y_t has $n"))
     counts = concrete_observations(tri.counts)
     return _report_triangle_model(
         obs_model, counts, tri.observed, tri.Dmax, Y_t

@@ -4,6 +4,7 @@
 
 @testitem "every component rebuilds to itself and takes a set field" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Intercept, Matern32Kernel, Matern52Kernel, Null, SqExponentialKernel, broadcast_rule
     using ComposableTuringIDModels: equal_dimensions
     using OrdinaryDiffEq: AutoVern7, Rodas5P
     using Accessors: Accessors
@@ -364,13 +365,13 @@ end
     # Re-deriving it on a rebuild would rename the chain's variables to defaults
     # without saying so, so the length mismatch is raised instead.
     combine = CombineLatentModels([Normal(), Normal()], ["a", "b"])
-    @test_throws AssertionError Accessors.set(
+    @test_throws DimensionMismatch Accessors.set(
         combine, Accessors.PropertyLens{:models}(),
         [Normal(), Normal(), Normal()]
     )
 
     concat = ConcatLatentModels([Normal(), Normal()])
-    @test_throws AssertionError Accessors.set(
+    @test_throws DimensionMismatch Accessors.set(
         concat, Accessors.PropertyLens{:models}(),
         [Normal(), Normal(), Normal()]
     )

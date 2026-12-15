@@ -161,7 +161,7 @@ end
     # A vector `initialisation` must draw one seed per stratum; a length that
     # disagrees with the stratum count is a build-time mistake, not silently
     # broadcast or truncated.
-    @test_throws AssertionError _seed([1.0, 2.0, 3.0], (2, 10))
+    @test_throws DimensionMismatch _seed([1.0, 2.0, 3.0], (2, 10))
 end
 
 @testitem "SusceptibleDepletion and ImportedCases together: order matters" begin

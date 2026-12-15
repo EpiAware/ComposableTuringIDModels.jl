@@ -134,5 +134,5 @@ end
 @testitem "AR rejects a series shorter than its order" begin
     using ComposableTuringIDModels, Distributions
     # `n` must leave at least one step after the order-p initial conditions.
-    @test_throws AssertionError as_turing_model(AR(; damp = RandomWalk()), 1)()
+    @test_throws ArgumentError as_turing_model(AR(; damp = RandomWalk()), 1)()
 end

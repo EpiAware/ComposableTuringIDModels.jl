@@ -20,6 +20,7 @@ length-`n` broadcasted series. Each rule implements its own method.
 # Examples
 ```jldoctest broadcast_n; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_n
 broadcast_n(RepeatEach(), 10, 7), broadcast_n(RepeatBlock(), 10, 7)
 nothing
 # output
@@ -41,6 +42,7 @@ Expand an inner latent series to length `n` under an
 # Examples
 ```jldoctest broadcast_rule; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatEach(), [1, 2], 5, 2)
 nothing
 # output
@@ -94,7 +96,7 @@ struct BroadcastLatentModel{
             model, period::Integer,
             broadcast_rule::B
         ) where {B <: AbstractBroadcastRule}
-        @assert period > 0 "period must be greater than 0"
+        period > 0 || throw(ArgumentError("period must be greater than 0"))
         # `model` is a length-`n` PATH slot: a bare `Distribution` is wrapped in
         # an `Intercept` (a constant inner path), never left as a scalar.
         wrapped = path_prior(model)
