@@ -648,3 +648,28 @@ end
     problem = IDProblem(IDModel(infection, delayed), fill(5.0, 3, 10))
     @test observation_streams(problem, fill(5.0, 3, 10)) == 3
 end
+
+@testitem "a Split's per-stream length is not divided by the stratum count" begin
+    using ComposableTuringIDModels, Distributions
+    # Each stream is already one series over time, so the stratum count comes
+    # from the number of streams and must not divide what was supplied.
+    infection = DirectInfections(;
+        Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        initialisation = IID(Normal(log(20), 0.2))
+    )
+    y = (a = fill(5, 30), b = fill(1, 30))
+    two_streams = IDModel(infection, Split((a = PoissonError(), b = PoissonError())))
+    supplied = [s.n_supplied for s in data_requirements(IDProblem(two_streams, y)).streams]
+    @test supplied == [30, 30]
+    # A weight map collapsing the streams onto one stratum reports the same.
+    collapsed = IDModel(
+        infection, Split((a = PoissonError(), b = PoissonError()), reshape([1.0, 1.0], 2, 1))
+    )
+    supplied = [s.n_supplied for s in data_requirements(IDProblem(collapsed, y)).streams]
+    @test supplied == [30, 30]
+    # The data fits, and a stream that is too long is still refused.
+    @test data_fits(two_streams, y, 30)
+    @test_throws ArgumentError as_turing_model(
+        two_streams, (a = fill(5, 40), b = fill(1, 30)), 30
+    )
+end

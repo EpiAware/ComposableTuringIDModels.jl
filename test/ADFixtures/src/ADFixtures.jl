@@ -20,6 +20,9 @@ using Distributions
 using Random: Random, MersenneTwister
 using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, link, getlogjoint
 import LogDensityProblems as LDP
+# Reverse-mode differentiation through an ODE solve needs SciMLSensitivity
+# loaded; it is never called by name.
+import SciMLSensitivity
 
 export scenarios, sampling_scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios
@@ -318,7 +321,10 @@ function _models()
     sir_process = ODEProcess(;
         params = sir_params,
         sol2infs = sol -> 1_000.0 .* sol[2, :],
-        solver_options = Dict(:saveat => 1.0)
+        # Tight tolerances, so the gradient is the solve's own and not its
+        # truncation error: the backends take different routes through the
+        # solve and agree with the reference only to the solver's accuracy.
+        solver_options = (; saveat = 1.0, reltol = 1.0e-10, abstol = 1.0e-10)
     )
     sir = IDModel(sir_process, TransformObservationModel(PoissonError()))
 
@@ -645,7 +651,9 @@ end
 # entry costs a NUTS run in each of the seven per-backend CI jobs, and the
 # failures this guards against need a sustained sampler loop rather than model
 # variety.
-const _SAMPLING_MODEL_NAMES = ["Renewal+NegativeBinomial posterior"]
+const _SAMPLING_MODEL_NAMES = [
+    "Renewal+NegativeBinomial posterior", "SIR ODEProcess+Poisson posterior",
+]
 
 # A backend can survive one ensemble strategy and not the other, so each is its
 # own scenario.
@@ -811,22 +819,12 @@ correctness sweep runs over, so that backend stops being tested.
 Add an entry only with a measured failure.
 """
 function backend_broken_scenarios()
-    # Reverse-mode differentiation through an ODE solve needs
-    # SciMLSensitivity, which the package does not depend on; the two
-    # non-ForwardDiff forward modes fail inside their own compilers. Only
-    # ForwardDiff carries the ODE infection family.
-    ode = "SIR ODEProcess+Poisson posterior"
-    reverse_only = Set([ode])
+    # Enzyme forward differentiates the SIR solve with an explicit solver
+    # (Vern7 or Tsit5) but not through the composite `AutoVern7(Rodas5P())`
+    # the model uses: type analysis rejects the integrator's `Union` state.
+    # Every other backend, and the other scenarios, pass.
     return Dict{String, Set{String}}(
-        "ReverseDiff (tape)" => reverse_only,
-        "ReverseDiff (compiled)" => reverse_only,
-        "Mooncake reverse" => reverse_only,
-        "Mooncake forward" => reverse_only,
-        "Enzyme reverse" => reverse_only,
-        # Enzyme forward returns a finite but wrong gradient here, every entry
-        # offset by the same constant. Every other backend agrees with the
-        # reference, so the fault is in the backend rather than the model.
-        "Enzyme forward" => Set([ode, "CombineInfections+Split many-to-one posterior"]),
+        "Enzyme forward" => Set(["SIR ODEProcess+Poisson posterior"]),
     )
 end
 

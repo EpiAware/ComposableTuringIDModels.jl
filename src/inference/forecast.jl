@@ -58,6 +58,11 @@ that generically and errors rather than returning a mis-calibrated forecast.
 
   - `rng`: random number generator for the future innovations and the predictive
     draws.
+  - `future`: the values over the horizon of any data field that is not a count.
+    A [`BinomialError`](@ref) reads `(y = successes, N = trials)`, and future
+    trial counts are data the model cannot invent, so
+    `future = (N = trials_over_the_horizon,)` supplies them.
+    A [`Split`](@ref) of such streams is keyed by stream and then by field.
 
 # Examples
 ```jldoctest forecast; output = false
@@ -78,7 +83,7 @@ nothing
 "
 function forecast(
         model::IDModel, y, chain, horizon::Integer;
-        rng::AbstractRNG = default_rng()
+        rng::AbstractRNG = default_rng(), future::NamedTuple = (;)
     )
     horizon ≥ 1 ||
         throw(ArgumentError("horizon must be ≥ 1, got $horizon"))
@@ -86,12 +91,34 @@ function forecast(
     # The forecast model sees no observations.
     # Conditioning on the in-sample data cannot change the horizon, because
     # `y_t` never feeds back into the latent path.
-    y_blank = _blank_series(y, n_time + horizon)
+    y_blank = _forecast_series(model, y, n_time, horizon, future)
     shape = _obs_data_shape(model.observation_model, y, n_time + horizon)
     fc_model = as_turing_model(model, y_blank, shape)
-    extended = _extend_latent_draws(rng, fc_model, chain)
+    # The prior tail is drawn from a copy of the model whose expected series is
+    # finite, because sampling the observations at an infinite expected count
+    # fails and nothing but the latent draws is read from it.
+    latent_model = _latent_prior_model(
+        model, concrete_observations(y_blank), _series_shape(model, shape)
+    )
+    extended = _extend_latent_draws(rng, latent_model, chain)
     return predict(rng, fc_model, extended)
 end
+
+# `model` with its expected series capped at a finite value.
+# A prior draw can overflow to infinite infections, which no observation family
+# can be sampled at, and the draw is read for its latent variables alone.
+# The variable names are the full model's, so the draws splice into the chain.
+@model function _latent_prior_model(model::IDModel, y_t, n)
+    infections ~ as_turing_submodel(model.infection_model, n)
+    obs ~ as_turing_submodel(
+        model.observation_model, y_t, _finite_expected.(infections.I_t)
+    )
+    return infections
+end
+
+# The cap leaves any expected count a model could sensibly observe untouched.
+const _EXPECTED_CAP = 1.0e9
+_finite_expected(x::Real) = isnan(x) ? zero(x) : clamp(x, zero(x), oftype(x, _EXPECTED_CAP))
 
 # A wholly unobserved series shaped like `y`.
 # The stream names of a `NamedTuple` are what tells a data-driven `Split` which
@@ -102,6 +129,80 @@ function _blank_series(y::AbstractMatrix, n_time)
 end
 _blank_series(y::NamedTuple, n_time) = map(v -> _blank_series(v, n_time), y)
 
+# The series the forecast model is built over: the observations blanked out to
+# the forecast length, with the fields that are not counts carried through.
+# A stream that reads more than counts, such as the trials of a
+# `BinomialError`, takes them as a `NamedTuple` with the counts under `y`.
+# The counts are blanked like any series, but the other fields are data the
+# model cannot invent, so the user supplies their values over the horizon
+# through `future`, keyed by field for a single stream or by stream and then
+# field for a `Split`.
+function _forecast_series(model::IDModel, y, n_time, horizon, future)
+    y isa NamedTuple || return _blank_series(y, n_time + horizon)
+    requirements = data_requirements(model.observation_model, y, n_time)
+    if length(requirements) == 1 && requirements[1].name === :y_t
+        return _forecast_stream(
+            y, requirements[1].fields, n_time, horizon, future, :y_t
+        )
+    end
+    streams = map(keys(y)) do k
+        _forecast_stream(
+            y[k], requirements[k].fields, n_time, horizon,
+            get(future, k, (;)), k
+        )
+    end
+    return NamedTuple{keys(y)}(streams)
+end
+
+# A stream that reads only counts is blanked whole, even when the data is a
+# `NamedTuple` with the counts under `y`.
+function _forecast_stream(y, ::Tuple{}, n_time, horizon, future, name)
+    return _blank_series(y, n_time + horizon)
+end
+function _forecast_stream(y::NamedTuple, ::Tuple{}, n_time, horizon, future, name)
+    return _blank_series(y, n_time + horizon)
+end
+function _forecast_stream(
+        y::NamedTuple, fields::Tuple, n_time, horizon, future, name
+    )
+    absent = [f for f in fields if f !== :y && !haskey(future, f)]
+    isempty(absent) || throw(
+        ArgumentError(
+            "forecast: stream `$name` reads the fields $(fields), and the " *
+                "values of $(Tuple(absent)) over the horizon are data the " *
+                "model cannot invent. Pass them as " *
+                "`future = (; $(first(absent)) = ...)`, each of length " *
+                "$horizon."
+        )
+    )
+    entries = map(keys(y)) do f
+        f === :y ? _blank_series(y[f], n_time + horizon) :
+            _extend_field(y[f], future[f], horizon, name, f)
+    end
+    return NamedTuple{keys(y)}(entries)
+end
+
+function _extend_field(
+        field::AbstractVector, future::AbstractVector, horizon, name, f
+    )
+    length(future) == horizon || throw(
+        DimensionMismatch(
+            "forecast: `future.$f` for stream `$name` has length " *
+                "$(length(future)) but the horizon is $horizon"
+        )
+    )
+    return vcat(field, future)
+end
+function _extend_field(field::Number, future::Number, horizon, name, f)
+    field == future || throw(
+        ArgumentError(
+            "forecast: `$f` of stream `$name` is the scalar $field, so " *
+                "`future.$f` must be the same scalar, got $future"
+        )
+    )
+    return field
+end
+
 @doc raw"
 Forecast from a fitted [`IDProblem`](@ref); see [`forecast`](@ref) for the model
 method. The problem holds the series it was fitted to, so only the chain and the
@@ -109,13 +210,16 @@ horizon are needed.
 "
 function forecast(
         problem::IDProblem, chain, horizon::Integer;
-        rng::AbstractRNG = default_rng()
+        rng::AbstractRNG = default_rng(), future::NamedTuple = (;)
     )
-    return forecast(problem.model, problem.data, chain, horizon; rng = rng)
+    return forecast(
+        problem.model, problem.data, chain, horizon; rng = rng, future = future
+    )
 end
 
-# Extend the latent innovation streams in `chain` to the length `fc_model`
-# expects, drawing the extra tail entries from the prior.
+# Extend the latent innovation streams in `chain` to the length `latent_model`
+# expects, drawing the extra tail entries from the prior of the latent model
+# it is given.
 # A stored stream's length is tied to the fitting length, so `predict` alone
 # errors on the dimension mismatch at `T + h`.
 #
@@ -126,7 +230,7 @@ end
 #
 # This reaches into the FlexiChains storage `predict` consumes.
 # A public length-extension API there would replace it.
-function _extend_latent_draws(rng::AbstractRNG, fc_model, chain)
+function _extend_latent_draws(rng::AbstractRNG, latent_model, chain)
     extended = deepcopy(chain)
     data = extended._data
     resized = Dict{FlexiChains.Parameter, Int}()
@@ -136,10 +240,10 @@ function _extend_latent_draws(rng::AbstractRNG, fc_model, chain)
         sample isa AbstractVector && (resized[key] = length(sample))
     end
     isempty(resized) && return extended
-    _assert_factorised(rng, fc_model, resized)
+    _assert_factorised(rng, latent_model, resized)
     ni, nc = size(chain)
     for j in 1:nc, i in 1:ni
-        prior = Dict(vn => val for (vn, val) in pairs(rand(rng, fc_model)))
+        prior = Dict(vn => val for (vn, val) in pairs(rand(rng, latent_model)))
         for (key, fit_len) in resized
             full = prior[key.name]
             length(full) > fit_len || continue
@@ -159,10 +263,10 @@ end
 # batch of prior draws and refused rather than silently mis-forecast.
 const _FORECAST_INDEP_TOL = 0.5
 
-function _assert_factorised(rng::AbstractRNG, fc_model, resized)
+function _assert_factorised(rng::AbstractRNG, latent_model, resized)
     n_probe = 256
     draws = [
-        Dict(vn => val for (vn, val) in pairs(rand(rng, fc_model)))
+        Dict(vn => val for (vn, val) in pairs(rand(rng, latent_model)))
             for _ in 1:n_probe
     ]
     for (key, fit_len) in resized

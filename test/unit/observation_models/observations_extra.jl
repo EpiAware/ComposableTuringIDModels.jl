@@ -940,3 +940,30 @@ end
     full = as_turing_model(agg, fill(13, 28), Y)
     @test logjoint(full, VarInfo(full)) != logjoint(mdl, vi)
 end
+
+@testitem "LatentDelay delays each stratum of a stratified series separately" begin
+    using ComposableTuringIDModels, Distributions
+    # A `strata x time` matrix keeps its strata: the delay acts along time, so
+    # the tail of one stratum never convolves into the head of the next.
+    ld = LatentDelay(PoissonError(), [0.5, 0.3, 0.2])
+    Y = [1.0 * ones(1, 12); 2.0 * ones(1, 12); 3.0 * ones(1, 12)]
+    out = as_turing_model(ld, missing, Y)()
+    @test size(out.expected) == (3, 10)
+    @test out.expected == [1.0 * ones(1, 10); 2.0 * ones(1, 10); 3.0 * ones(1, 10)]
+    @test length(out.y_t) == 30
+    # A vector is unchanged.
+    vec_out = as_turing_model(ld, missing, fill(10.0, 12))()
+    @test size(vec_out.expected) == (10,)
+    # A delay composed over a Split of streams builds end to end on a
+    # stratified model.
+    infection = DirectInfections(;
+        Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        initialisation = IID(Normal(log(20), 0.2))
+    )
+    obs = LatentDelay(Split((a = PoissonError(), b = PoissonError())), [0.5, 0.3, 0.2])
+    model = IDModel(infection, obs)
+    y = (a = fill(5, 30), b = fill(1, 30))
+    sim = as_turing_model(model, y)()
+    @test size(sim.I_t, 1) == 2
+    @test length.(values(sim.generated_y_t)) == (30, 30)
+end
