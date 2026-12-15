@@ -818,17 +818,12 @@ correctness sweep runs over, so that backend stops being tested.
 Add an entry only with a measured failure.
 """
 function backend_broken_scenarios()
-    # The reverse backends differentiate through the ODE solve once
-    # SciMLSensitivity is loaded and the problem is built `FullSpecialize`. The
-    # two non-ForwardDiff forward modes fail inside their own compilers.
-    ode = "SIR ODEProcess+Poisson posterior"
-    forward_only = Set([ode])
+    # Enzyme forward differentiates the SIR solve with an explicit solver
+    # (Vern7 or Tsit5) but not through the composite `AutoVern7(Rodas5P())`
+    # the model uses: type analysis rejects the integrator's `Union` state.
+    # Every other backend, and the other scenarios, pass.
     return Dict{String, Set{String}}(
-        "Mooncake forward" => forward_only,
-        # Enzyme forward returns a finite but wrong gradient here, every entry
-        # offset by the same constant. Every other backend agrees with the
-        # reference, so the fault is in the backend rather than the model.
-        "Enzyme forward" => Set([ode, "CombineInfections+Split many-to-one posterior"]),
+        "Enzyme forward" => Set(["SIR ODEProcess+Poisson posterior"]),
     )
 end
 

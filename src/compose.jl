@@ -145,12 +145,18 @@ concrete_observations(y) = y
     Z_t = infections.Z_t
     obs ~ as_turing_submodel(model.observation_model, y_t, I_t)
     # Uniform observation contract: sampled series and pre-error expected.
-    generated_y_t = obs.y_t
-    expected_y_t = obs.expected
+    generated_y_t, expected_y_t = _observation_outputs(obs)
     return merge(
         (; generated_y_t, expected_y_t, I_t, Z_t), _seed_quantity(infections)
     )
 end
+
+# The two series an observation model returns, read out for the model's
+# returned quantities.
+# Nothing in the log density depends on them, so the Enzyme extension marks this
+# call inactive: reverse mode otherwise reads the returned `NamedTuple` through
+# a type-unstable `getproperty` whose shadow it can lose.
+_observation_outputs(obs) = (obs.y_t, obs.expected)
 
 # The seeding window, passed on when the infection model exposes one.
 # The names are a type parameter, so the branch is resolved at compile time and
