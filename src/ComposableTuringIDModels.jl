@@ -64,11 +64,15 @@ using Tables: rowtable
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
-    Normal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
+    Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
     cdf, ccdf, logcdf, logccdf, invlogcdf, pdf, logpdf, quantile,
     params, mean, var, std, mode, skewness, kurtosis,
     product_distribution
 using Statistics: Statistics
+
+# `reparameterise` solves a `(mean, sd)` pair for a family's native parameters,
+# and `valid_moments` is the per-family predicate that says whether it can.
+using ReparameterisedDistributions: reparameterise, valid_moments
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel
@@ -91,8 +95,9 @@ export TransformLatentModel, PrefixLatentModel, RecordExpectedLatent,
     Stratify, Replicate
 
 # --- infection models ---
-export DirectInfections, ExpGrowthRate, Renewal, SeedingPath,
-    SusceptibleDepletion, ImportedCases,
+export DirectInfections, ExpGrowthRate, Renewal, StochasticRenewal,
+    SeedingPath, SusceptibleDepletion, ImportedCases,
+    InfectionNoise, RecordExpectedInfections,
     R_to_r, r_to_R, expected_Rt
 export CombineInfections
 
@@ -103,8 +108,8 @@ export Gravity, gravity
 export SIRParams, SEIRParams, ODEProcess, CatalystODEParams
 
 # --- observation models ---
-export PoissonError, NegativeBinomialError, NormalError, BinomialError, LatentDelay,
-    UncertainDelay
+export PoissonError, NegativeBinomialError, NormalError, LogNormalError,
+    ObservationError, BinomialError, LatentDelay, UncertainDelay
 
 # --- observation modifiers / manipulators ---
 export Ascertainment, ascertainment_dayofweek, Aggregate, RightTruncate,
@@ -144,8 +149,9 @@ public AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
     Null, Intercept, forecast,
     SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     ModelShape, across_shape, infection_strata, observation_streams,
-    AbstractRenewalModifier,
+    AbstractRenewalModifier, is_noise,
     resolve_coupling, resolve_modifiers, renewal_recurrence,
+    with_expected_infections,
     MissingObservations, AbstractBroadcastRule,
     at, path_prior, prior_order, assert_prior_length,
     wrapped_models, observation_components, rewrap, swap
@@ -156,6 +162,7 @@ include("base/roles.jl")
 include("base/shapes.jl")
 include("base/interfaces.jl")
 include("base/priors.jl")
+include("base/moments.jl")
 include("base/prettyprinting.jl")
 
 # --- utilities and distributions ---
@@ -199,10 +206,13 @@ include("infection_models/renewal/modifiers.jl")
 include("infection_models/renewal/mixing.jl")
 include("infection_models/renewal/Gravity.jl")
 include("infection_models/renewal/ImportedCases.jl")
+include("infection_models/renewal/InfectionNoise.jl")
 include("infection_models/Renewal.jl")
+include("infection_models/StochasticRenewal.jl")
 # `utils.jl` defines the `R_to_r(::Renewal)` method, so it follows `Renewal`.
 include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
+include("infection_models/modifiers/RecordExpectedInfections.jl")
 
 # --- ODE compartmental models ---
 include("ode/SIRParams.jl")
@@ -215,6 +225,7 @@ include("observation_models/ObservationErrorModels/methods.jl")
 include("observation_models/ObservationErrorModels/PoissonError.jl")
 include("observation_models/ObservationErrorModels/NegativeBinomialError.jl")
 include("observation_models/ObservationErrorModels/NormalError.jl")
+include("observation_models/ObservationErrorModels/ObservationError.jl")
 include("observation_models/ObservationErrorModels/BinomialError.jl")
 include("observation_models/modifiers/LatentDelay.jl")
 include("observation_models/modifiers/ascertainment/Ascertainment.jl")
