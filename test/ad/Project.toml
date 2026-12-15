@@ -13,6 +13,7 @@ Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 DynamicPPL = "366bfd00-2699-11ea-058f-f148b4cae6d8"
 EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
@@ -26,10 +27,11 @@ ComposableTuringIDModels = "cbebd14a-101c-4997-a79f-d008ad7c07b2"
 
 [sources]
 # Temporary pins; drop when ConvolvedDistributions 0.5 and EpiAwareADTools 0.2.5 are registered.
-ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "c9b85732dc38f11a479b7b403c1cf5ff88fcfefb"}  # pragma: allowlist secret
-EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}  # pragma: allowlist secret
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "c9b85732dc38f11a479b7b403c1cf5ff88fcfefb"}
+EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}
 ADFixtures = {path = "../ADFixtures"}
 ComposableTuringIDModels = {path = "../.."}
+EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "b8cde361a0abbb79e817c15e4a9069c3014689bd"}
 
 [compat]
 ADTypes = "1.23.0"
@@ -38,13 +40,14 @@ DifferentiationInterfaceTest = "0.11.0"
 Distributions = "0.25.130"
 DynamicPPL = "0.42.4"
 Enzyme = "0.13.199"
-EpiAwarePackageTools = "0.5.3"
+EpiAwarePackageTools = "0.6"
+FiniteDifferences = "0.12"
 ForwardDiff = "1.4.5"
 LogDensityProblems = "2.2.0"
 Mooncake = "0.5.45"
 ReverseDiff = "1.17.0"
 SciMLSensitivity = "7"
 Test = "1.11"
-TestItemRunner = "1.1.5"
+TestItemRunner = "1.3"
 TestItems = "1.1.0"
 Turing = "0.46, 0.47, 0.49"

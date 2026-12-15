@@ -17,7 +17,9 @@ end
     # `Replicate` in the `rt` slot is likewise only tested standalone or
     # inside `Stratify`'s `across`, never as an infection model's own
     # `rt`/`Z`, despite being a documented, independent-per-stratum use case.
-    egr = ExpGrowthRate(; rt = Replicate(RandomWalk()), initialisation = Normal())
+    egr = ExpGrowthRate(
+        ; rt = Replicate(RandomWalk()), initialisation = Normal()
+    )
     out = as_turing_model(egr, (3, 12))()
     @test size(out.I_t) == (3, 12)
     @test size(out.Z_t) == (3, 12)
@@ -29,7 +31,10 @@ end
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(42)
     gen_int = [0.2, 0.3, 0.5]
-    renewal = Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal())
+    renewal = Renewal(
+        ; generation_time = gen_int, rt = RandomWalk(),
+        initialisation = Normal()
+    )
     out = as_turing_model(renewal, 20)()
     @test length(out.I_t) == 20
     @test length(out.Z_t) == 20
@@ -172,7 +177,10 @@ end
     Random.seed!(43)
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         PoissonError()
     )
     y = as_turing_model(model, missing, 20)().generated_y_t

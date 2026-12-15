@@ -1,6 +1,6 @@
 # Binomial observation-error model.
 
-@doc raw"
+@doc raw"""
 A binomial observation-error model: the observed successes are binomially
 distributed about a per-time-point number of trials `N` and a success
 probability supplied by the expected series.
@@ -57,7 +57,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct BinomialError <: AbstractObservationErrorModel end
 
 # `BinomialError` scores the `y` field of the data NamedTuple (shared with the

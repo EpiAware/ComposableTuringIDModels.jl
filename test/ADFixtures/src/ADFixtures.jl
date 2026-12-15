@@ -71,7 +71,8 @@ function _models()
         as_turing_model(m, missing, nn)(MersenneTwister(seed)).generated_y_t
     )
 
-    # --- latent-process log-joints (prior only) ---------------------------------
+    # --- latent-process log-joints (prior only)
+    # ---------------------------------
     rw = as_turing_model(RandomWalk(), n)
     ar = as_turing_model(AR(), n)
     arima = as_turing_model(
@@ -93,7 +94,8 @@ function _models()
     # scale-mixture latent (and the default innovation model everything reuses).
     hier = as_turing_model(HierarchicalNormal(), 8)
     # A random walk wrapped in a `d = 2` `DiffLatentModel` (the differencing
-    # modifier over a non-`AR` inner process, distinct from the `AR`-based ARIMA).
+    # modifier over a non-`AR` inner process, distinct from the `AR`-based
+    # ARIMA).
     diffrw = as_turing_model(
         DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()]), 8
     )
@@ -121,7 +123,8 @@ function _models()
         Hierarchy(; mean = Normal(2, 0.5), across = IID(Normal(0, 0.5))), 6
     )
 
-    # --- prior slots -----------------------------------------------------------
+    # --- prior slots
+    # -----------------------------------------------------------
     # A vector of damping distributions: one i.i.d. draw per lag.
     ar_vec = as_turing_model(
         AR(;
@@ -136,13 +139,17 @@ function _models()
     # `RandomWalk` submodel and mapped through `tanh`.
     ar_lat = as_turing_model(AR(; damp = RandomWalk()), 8)
 
-    # --- infection posteriors ---------------------------------------------------
+    # --- infection posteriors
+    # ---------------------------------------------------
     direct = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
         PoissonError()
     )
     renewal = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         NegativeBinomialError()
     )
     # Both renewal modifier kinds at once: `SusceptibleDepletion` samples
@@ -184,7 +191,10 @@ function _models()
     # Nowcasting, marginal: right-truncation correction from a reporting-delay
     # distribution, scaling the inner error.
     nowcast = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         RightTruncate(
             NegativeBinomialError(),
             truncated(Normal(4.0, 1.5), 0.0, Inf)
@@ -194,21 +204,31 @@ function _models()
     # Nowcasting, joint: a per-cell Poisson likelihood over the masked
     # reporting triangle (`t + d ≤ now`).
     triangle = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         ReportTriangle(PoissonError(), [0.6, 0.25, 0.15])
     )
 
-    # --- observation modifiers / error families over a composed model ----------
+    # --- observation modifiers / error families over a composed model
+    # ----------
     # Reporting delay: convolves the expected observations with a delay PMF
     # (a causal `Convolution`) before the inner error.
     latdelay = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         LatentDelay(NegativeBinomialError(), [0.3, 0.4, 0.3])
     )
     # Uncertain reporting delay: the delay parameters are prior slots, so the
     # pmf is rediscretised per draw. Differentiates through `_discretised_pmf`.
     udelay = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         LatentDelay(
             NegativeBinomialError(),
             UncertainDelay(
@@ -221,7 +241,10 @@ function _models()
     # Time-varying reporting delay: the meanlog is a `RandomWalk`, so the pmf is
     # rebuilt per time step and convolved through a `TimeVarying` kernel.
     tvdelay = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         LatentDelay(
             NegativeBinomialError(),
             UncertainDelay(
@@ -290,8 +313,10 @@ function _models()
         PrefixObservationModel(; model = PoissonError(), prefix = "obspre")
     )
 
-    # Binomial error: a standalone observation model whose success PROBABILITY is
-    # a latent process (a `HierarchicalNormal` pushed through a logistic link via
+    # Binomial error: a standalone observation model whose success PROBABILITY
+    # is
+    # a latent process (a `HierarchicalNormal` pushed through a logistic link
+    # via
     # `Ascertainment`), with the number of trials supplied as data. This is the
     # meaningful way to reach a `BinomialError` gradient (its `Y_t` is a
     # probability, not a count, so it is not fed by an infection model here).
@@ -313,13 +338,18 @@ function _models()
     # delay and splitting after it. Exercises the per-stream prefixing and the
     # expected-series threading gradient path.
     split = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         LatentDelay(
             Split(
                 (
                     cases = NegativeBinomialError(),
                     deaths = LatentDelay(
-                        Ascertainment(NegativeBinomialError(), FixedIntercept(log(0.1))),
+                        Ascertainment(
+                            NegativeBinomialError(), FixedIntercept(log(0.1))
+                        ),
                         [0.2, 0.3, 0.5]
                     ),
                 )
@@ -328,7 +358,8 @@ function _models()
         )
     )
 
-    # --- ODE infection family ---------------------------------------------------
+    # --- ODE infection family
+    # ---------------------------------------------------
     # Differentiating through an ODE solve: the parameter model draws `(u0, p)`,
     # the template problem is remade and solved. `CatalystODEParams` needs the
     # Catalyst extension, which this environment does not load.
@@ -348,7 +379,8 @@ function _models()
     )
     sir = IDModel(sir_process, TransformObservationModel(PoissonError()))
 
-    # --- CombineInfections into a weighted Split --------------------------------
+    # --- CombineInfections into a weighted Split
+    # --------------------------------
     # Two separate infection processes stacked into one `strata x time` series,
     # then aggregated many-to-one through a weight map (the `StrataMap`
     # projection `Split` builds from it).
@@ -363,7 +395,8 @@ function _models()
         Split((total = NegativeBinomialError(),), [1.0 1.0])
     )
 
-    # --- SusceptibleDepletion on its own ----------------------------------------
+    # --- SusceptibleDepletion on its own
+    # ----------------------------------------
     # The depletion modifier alone: it samples nothing, and scales incidence by
     # the remaining susceptible fraction inside the recursion.
     deplete_only = IDModel(
@@ -374,21 +407,25 @@ function _models()
         NegativeBinomialError()
     )
 
-    # --- per-pair generation interval -------------------------------------------
+    # --- per-pair generation interval
+    # -------------------------------------------
     # A coupled two-stratum renewal whose mixing is a `strata x strata x lags`
     # array, so each pair carries its own interval.
     K_mix = [0.9 0.1; 0.2 0.8]
     pairwise = IDModel(
         Renewal(;
             generation_time = gen_int,
-            rt = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))),
+            rt = Stratify(
+                RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))
+            ),
             initialisation = Normal(log(20.0), 0.3),
             mixing = pairwise_gen_int(K_mix, gen_int)
         ),
         NegativeBinomialError()
     )
 
-    # --- the `arima()` helper -----------------------------------------------------
+    # --- the `arima()` helper
+    # -----------------------------------------------------
     # Differencing over an `arma()` inner process, so two nested scans. The
     # function is qualified because a local `arima` names the plain-AR variant.
     arima_helper = as_turing_model(ComposableTuringIDModels.arima(), 8)
@@ -422,7 +459,8 @@ function _models()
 
     # --- coupled / stratified 'patch' models (the patch-models tutorial) -----
     # Stratified latent seams (2-D `Dims{2}` shapes): a shared `RandomWalk` with
-    # partially pooled per-stratum deviations (`Stratify`), and fully independent
+    # partially pooled per-stratum deviations (`Stratify`), and fully
+    # independent
     # per-stratum paths (`Replicate`).
     strat_lat = as_turing_model(
         Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))),
@@ -696,7 +734,8 @@ const _SAMPLING_ENSEMBLES = (
 # `max_depth` is capped because the question is whether the sampler loop
 # survives the backend, not whether it recovers anything.
 const _SAMPLING_BUDGET = (;
-    nchains = 2, ndraws = 10, nadapts = 25, max_depth = 4, target_acceptance = 0.8,
+    nchains = 2, ndraws = 10, nadapts = 25, max_depth = 4,
+    target_acceptance = 0.8,
 )
 
 @doc """
@@ -720,7 +759,8 @@ function sampling_scenarios()
     for name in _SAMPLING_MODEL_NAMES
         haskey(models, name) || error(
             "sampling scenario \"" * name * "\" names no model in the " *
-                "registry; keep `_SAMPLING_MODEL_NAMES` in step with `_models()`."
+                "registry; keep `_SAMPLING_MODEL_NAMES` in step with " *
+                "`_models()`."
         )
         for (label, ensemble) in _SAMPLING_ENSEMBLES
             push!(

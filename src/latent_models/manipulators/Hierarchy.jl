@@ -1,7 +1,7 @@
 # Partial-pooling / hierarchical structure across groups, returning a numeric
 # per-group latent path.
 
-@doc raw"
+@doc raw"""
 Partially pool a per-group level across groups, where the cross-group
 relationship is itself a prior model.
 
@@ -58,7 +58,7 @@ length(as_turing_model(h, 3)())
 nothing
 # output
 ```
-"
+"""
 struct Hierarchy{M <: PriorLike, A <: PriorLike} <: AbstractPriorModel
     "Prior for the shared level ``\\mu``."
     mean::M

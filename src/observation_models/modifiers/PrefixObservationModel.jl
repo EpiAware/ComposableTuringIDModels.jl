@@ -1,6 +1,6 @@
 # Prefix-the-variables observation modifier, via `DynamicPPL.prefix`.
 
-@doc raw"
+@doc raw"""
 Wrap an inner observation model so its sampled variables are prefixed with
 `prefix`.
 
@@ -16,7 +16,7 @@ submodel, so its variables appear as `prefix.varname`.
 # Examples
 ```jldoctest PrefixObservationModel; output = false
 using ComposableTuringIDModels
-pm = PrefixObservationModel(; model = PoissonError(), prefix = \"Test\")
+pm = PrefixObservationModel(; model = PoissonError(), prefix = "Test")
 mdl = as_turing_model(pm, missing, fill(10.0, 5))
 rand(mdl)
 nothing
@@ -27,7 +27,7 @@ nothing
 
   - `model`: the inner observation model to prefix.
   - `prefix`: the string prefix applied to the inner model's variables.
-"
+"""
 @kwdef struct PrefixObservationModel{
         M <: AbstractObservationModel, P <: String,
     } <: AbstractObservationModel

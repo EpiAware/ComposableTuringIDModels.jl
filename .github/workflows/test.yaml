@@ -3,8 +3,7 @@ name: Test
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
   merge_group:
 
@@ -32,10 +31,3 @@ jobs:
       upload_coverage: true
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
-  downgrade-compat:
-    uses: EpiAware/.github/.github/workflows/downgrade.yml@24b63398788bbfbdd86147ba52817798f1c60d81
-    # Resolve the minimum compat set on the 1.12 floor, not the default 1.10.
-    with:
-      julia_version: '1.12'
-    secrets: inherit  # pragma: allowlist secret

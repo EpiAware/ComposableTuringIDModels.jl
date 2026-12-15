@@ -1,6 +1,6 @@
 # Random walk latent process model.
 
-@doc raw"
+@doc raw"""
 Model the latent process ``Z_t`` as a random walk.
 
 ```math
@@ -28,7 +28,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct RandomWalk{D <: PriorLike, E <: PriorLike} <: AbstractPriorModel
     "Prior for the initial value ``Z_0``."
     init::D

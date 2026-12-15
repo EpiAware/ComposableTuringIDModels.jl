@@ -2,7 +2,7 @@
 # ComposableRecurrences takes directly, and a coupling operator that is itself
 # drawn, resolved before the scan.
 
-@doc raw"
+@doc raw"""
 Abstract supertype for **drawn** coupling operators.
 
 A fixed coupling operator is a plain matrix and needs no type. A mixing model is
@@ -20,10 +20,10 @@ The renewal draws it before the scan, through the same seam that resolves a
 prior-carrying [`AbstractRenewalModifier`](@ref).
 Its variables are namespaced under `mixing`, so a fixed and an inferred
 coupling differ in the chain and nowhere else.
-"
+"""
 abstract type AbstractMixingModel <: AbstractComposableModel end
 
-@doc raw"
+@doc raw"""
 Resolve a renewal's `mixing` slot into the coupling passed to
 [`renewal_recurrence`](@ref).
 
@@ -43,7 +43,7 @@ ComposableTuringIDModels.resolve_coupling(I, 10)()
 nothing
 # output
 ```
-"
+"""
 @model function resolve_coupling(mixing, n)
     return mixing
 end
@@ -62,7 +62,7 @@ end
 _renewal_kernel(gen_int::AbstractVector) = gen_int
 _renewal_kernel(gen_int::AbstractMatrix) = PerStratum(gen_int)
 
-@doc raw"
+@doc raw"""
 Build the ComposableRecurrences `Recurrence` for a renewal process from a
 generation interval, a resolved coupling and a tuple of resolved modifiers.
 
@@ -84,7 +84,7 @@ rec([1.5, 1.2, 1.0]; history = [10.0, 12.0, 15.0])
 nothing
 # output
 ```
-"
+"""
 function renewal_recurrence(gen_int, coupling, modifiers)
     return Recurrence(
         _renewal_kernel(gen_int); coupling = coupling, modifiers = modifiers

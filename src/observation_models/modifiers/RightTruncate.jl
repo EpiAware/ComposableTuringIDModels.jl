@@ -2,7 +2,7 @@
 # expected eventual totals by a composable reporting-completeness (CDF)
 # submodel.
 
-@doc raw"
+@doc raw"""
 A composable reporting-completeness component: a `Distribution` (or a precomputed
 vector) turned into the cumulative reporting proportion by age, for use as the
 correction submodel of [`RightTruncate`](@ref).
@@ -45,7 +45,7 @@ nothing
   - `cdf`: the reporting-completeness curve by age (`cdf[a + 1]`), in `[0, 1]`
     (need not be monotonic). Padded with ones up to the requested length when
     shorter.
-"
+"""
 struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     "The reporting-completeness CDF by age."
     cdf::T
@@ -81,7 +81,7 @@ end
     return nF >= n ? F[1:n] : vcat(F, ones(eltype(F), n - nF))
 end
 
-@doc raw"
+@doc raw"""
 Correct an underlying observation model for **right-truncation** (not-yet-reported
 counts), the EpiNow2-style CDF-scaling nowcast.
 
@@ -146,7 +146,7 @@ nothing
     are passed to.
   - `cdf_model`: the correction submodel producing the length-`n` reporting
     completeness curve (by age).
-"
+"""
 struct RightTruncate{M <: AbstractObservationModel, C <: AbstractPriorModel} <:
     AbstractObservationModel
     "The inner observation-error model."

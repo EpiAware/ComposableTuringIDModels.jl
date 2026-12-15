@@ -1,7 +1,7 @@
 # A composed model paired with the data it is fitted to, so the shape of the
 # infection process comes from the data rather than being stored on the model.
 
-@doc raw"
+@doc raw"""
 A composed model and the data it is fitted to.
 
 An [`IDModel`](@ref) says what the process is. The data says how long it runs
@@ -61,7 +61,7 @@ nothing
 
   - `model`: the composed [`IDModel`](@ref).
   - `data`: the observations.
-"
+"""
 struct IDProblem{M <: IDModel, D}
     "The composed model."
     model::M
@@ -122,7 +122,7 @@ function data_requirements(::IDProblem, ::ModelShape)
     )
 end
 
-@doc raw"
+@doc raw"""
 Build the `DynamicPPL.Model` for an [`IDProblem`](@ref).
 
 The problem holds the data, so `as_turing_model(problem)` is
@@ -138,7 +138,7 @@ refit = @set problem.data = y_new
 # Arguments
 
   - `problem`: the [`IDProblem`](@ref).
-"
+"""
 as_turing_model(problem::IDProblem) =
     as_turing_model(problem.model, problem.data)
 

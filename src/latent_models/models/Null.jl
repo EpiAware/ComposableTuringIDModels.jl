@@ -1,6 +1,6 @@
 # Null latent model (generates `nothing`).
 
-@doc raw"
+@doc raw"""
 A null latent model that generates `nothing` (no latent variables).
 
 # Examples
@@ -15,7 +15,7 @@ isnothing(mdl())
 
 true
 ```
-"
+"""
 struct Null <: AbstractPriorModel end
 
 @model function as_turing_model(model::Null, n::Int)

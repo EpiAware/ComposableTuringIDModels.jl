@@ -62,11 +62,13 @@ flags:
     paths:
       - src
       - ext/ComposableTuringIDModelsEnzymeExt.jl
+      - ext/ComposableTuringIDModelsEnzymeODEExt.jl
     carryforward: true
   ad-enzyme-reverse:
     paths:
       - src
       - ext/ComposableTuringIDModelsEnzymeExt.jl
+      - ext/ComposableTuringIDModelsEnzymeODEExt.jl
     carryforward: true
   ad-mooncake-reverse:
     paths:

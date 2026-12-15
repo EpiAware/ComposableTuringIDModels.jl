@@ -1,7 +1,7 @@
 # The latent parameter process is owned by the infection model rather than by a
 # separate top-level slot.
 
-@doc raw"
+@doc raw"""
 A composed epidemiological model linking an infection process and an observation
 model.
 
@@ -52,7 +52,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct IDModel{I <: AbstractInfectionModel, O <: AbstractObservationModel} <:
     AbstractComposableModel
     "Infection process generating ``I_t`` (and its internal latent ``Z_t``)."
@@ -70,7 +70,7 @@ observation_streams(model::IDModel, y_t) = observation_streams(
     model.observation_model, y_t
 )
 
-@doc raw"
+@doc raw"""
 Narrow a data argument to a concrete element type before conditioning a model
 on it, when nothing in it is actually `missing`.
 
@@ -111,7 +111,7 @@ A gap in a fitted series is marginalised out, as described under
 
   - `y`: the data argument to narrow — an `AbstractArray`, a `NamedTuple` of
     them, or a scalar (e.g. `missing`, returned unchanged).
-"
+"""
 function concrete_observations(y::AbstractArray)
     eltype(y) >: Missing || return y
     return any(ismissing, y) ? y : identity.(y)
@@ -179,7 +179,7 @@ function _series_shape(model, n::Dims{2})
     return (n[1], n[2] + _series_lead_in(model))
 end
 
-@doc raw"
+@doc raw"""
 Convenience 2-argument form: read the infection process's shape from the data.
 
 `as_turing_model(model, y_t)` is `as_turing_model(model, y_t, shape)` with
@@ -212,7 +212,7 @@ size(sim.I_t)
 nothing
 # output
 ```
-"
+"""
 function as_turing_model(model::IDModel, y_t)
     return as_turing_model(model, y_t, _data_shape(model, y_t))
 end
@@ -265,7 +265,7 @@ function _series_time_length(y_t::NamedTuple)
     return _series_time_length(hasproperty(y_t, :y) ? y_t.y : first(y_t))
 end
 
-@doc raw"
+@doc raw"""
 The number of infection strata an observation model consumes.
 
 The seam an observation model uses to say how many infection strata it
@@ -288,7 +288,7 @@ ComposableTuringIDModels.infection_strata(
 nothing
 # output
 ```
-"
+"""
 infection_strata(obs, n_obs_strata::Int) = n_obs_strata
 function infection_strata(s::Split, n_obs_strata::Int)
     return s.map === nothing ? n_obs_strata : size(s.map, 2)

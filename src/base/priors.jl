@@ -2,7 +2,7 @@
 # `as_turing_model` gains `Distribution` and vector-of-`Distribution` methods so
 # a raw prior flows through it identically to a full model.
 
-@doc raw"
+@doc raw"""
 Compose a component as a Turing submodel: `to_submodel(as_turing_model(m,
 args...), prefix)`.
 
@@ -61,7 +61,7 @@ length(as_turing_model(Normal(), 4)())
 nothing
 # output
 ```
-"
+"""
 function as_turing_submodel(m, args...; prefix::Bool = false)
     return to_submodel(as_turing_model(m, args...), prefix)
 end
@@ -91,7 +91,7 @@ function as_turing_submodel(
     return product_distribution(v)
 end
 
-@doc raw"
+@doc raw"""
 Widen a raw prior into a well-defined length-`n` PATH prior.
 
 A bare `Distribution` given to a length-`n` PATH slot (an innovation, or a
@@ -114,24 +114,24 @@ ComposableTuringIDModels.path_prior(Normal()) isa Intercept
 nothing
 # output
 ```
-"
+"""
 path_prior(p::Distribution) = Intercept(p)
 path_prior(p) = p
 
 
-@doc raw"
+@doc raw"""
 The types accepted in a prior / process slot: a raw `Distribution`, a vector of
 `Distribution`s, or an [`AbstractPriorModel`](@ref) (a latent process used as a
 prior). Bounding a widened slot to `PriorLike` keeps the fail-fast role guard — a
 wrong-role component (an observation or infection model) is rejected at
 construction — while accepting a bare distribution alongside a process.
-"
+"""
 const PriorLike = Union{
     Distribution, AbstractVector{<:Distribution},
     AbstractPriorModel,
 }
 
-@doc raw"
+@doc raw"""
 Sample a raw prior `Distribution` as a **single scalar** RV.
 
 Giving `as_turing_model` a `Distribution` method lets a **bare distribution** flow
@@ -162,13 +162,13 @@ as_turing_model(Normal(), 3)()   # a single scalar draw
 nothing
 # output
 ```
-"
+"""
 @model function as_turing_model(prior::Distribution, n::ModelShape)
     θ ~ prior
     return θ
 end
 
-@doc raw"
+@doc raw"""
 Sample a vector of prior `Distribution`s as a length-`n` prior submodel, one
 independent draw per element.
 
@@ -188,7 +188,7 @@ as_turing_model([Normal(0, 1), Normal(5, 0.1)], 2)()
 nothing
 # output
 ```
-"
+"""
 @model function as_turing_model(prior::AbstractVector{<:Distribution}, n::Int)
     length(prior) == n || throw(
         DimensionMismatch(
@@ -209,7 +209,7 @@ end
 # A component reads the result per step with `at`, so one recursion serves both
 # the constant and the time-varying case with no per-component special-casing.
 
-@doc raw"
+@doc raw"""
 Read a possibly-time-varying parameter at step `t`.
 
 A scalar (a constant parameter, drawn from a `Distribution` prior through the
@@ -232,14 +232,14 @@ using ComposableTuringIDModels
 nothing
 # output
 ```
-"
+"""
 at(p::Number, t) = p
 at(p::AbstractVector, t) = p[t]
 # A strata × time parameter read at step `t` is that step's column.
 at(p::AbstractMatrix, t) = view(p, :, t)
 
 
-@doc raw"
+@doc raw"""
 The order (`p`/`q`/`d`) implied by a prior slot.
 
 A vector of `Distribution`s fixes the order to the vector length (one
@@ -257,7 +257,7 @@ using ComposableTuringIDModels, Distributions
 nothing
 # output
 ```
-"
+"""
 prior_order(p::AbstractVector{<:Distribution}) = length(p)
 prior_order(::Distribution) = 1
 prior_order(::AbstractPriorModel) = 1
@@ -269,7 +269,7 @@ prior_order(::AbstractPriorModel) = 1
 _slot_order(p::PriorLike) = prior_order(p)
 _slot_order(_) = 1
 
-@doc raw"
+@doc raw"""
 Assert that a vector-of-`Distribution`s prior has exactly `k` elements.
 
 Pairs with [`prior_order`](@ref): once a slot has fixed the order `k` (e.g.
@@ -291,7 +291,7 @@ ComposableTuringIDModels.assert_prior_length([Normal(), Normal()], 2, :damp)
 nothing
 # output
 ```
-"
+"""
 function assert_prior_length(p::AbstractVector{<:Distribution}, k, what)
     length(p) == k || throw(
         DimensionMismatch("$what prior length $(length(p)) must equal $k")

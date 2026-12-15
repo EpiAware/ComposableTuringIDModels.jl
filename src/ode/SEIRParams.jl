@@ -35,7 +35,7 @@ const _seir_function = ODEFunction{true, SciMLBase.FullSpecialize}(
     _seir_vf; jac = _seir_jac
 )
 
-@doc raw"
+@doc raw"""
 SEIR compartmental model parameters and priors, usable as the latent component of
 an [`ODEProcess`](@ref).
 
@@ -50,7 +50,7 @@ The sampled initial infected proportion is split between the exposed and
 infectious compartments using the constant-incidence equilibrium proportions
 ``\gamma/(\alpha+\gamma)`` and ``\alpha/(\alpha+\gamma)``.
 
-!!! tip \"Declarative alternative\"
+!!! tip "Declarative alternative"
     This model's vector field and Jacobian are hand-coded. To build a new or
     custom compartmental network without hand-deriving a Jacobian, use
     [`CatalystODEParams`](@ref): it reads any `Catalyst` reaction network and
@@ -91,7 +91,7 @@ nothing
   - `incubation_rate`: prior for ``\alpha``.
   - `recovery_rate`: prior for ``\gamma``.
   - `initial_prop_infected`: prior for the initial infected proportion.
-"
+"""
 struct SEIRParams{
         P <: ODEProblem, D <: Sampleable, E <: Sampleable,
         F <: Sampleable, G <: Sampleable,

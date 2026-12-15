@@ -1,6 +1,6 @@
 # Negative-binomial observation-error model.
 
-@doc raw"
+@doc raw"""
 A negative-binomial observation-error model with an inferred cluster factor.
 
 The field `cluster_factor` sets the prior for the cluster factor — a
@@ -18,7 +18,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct NegativeBinomialError{S <: PriorLike} <: AbstractObservationErrorModel
     "Prior for the cluster factor."
     cluster_factor::S

@@ -1,6 +1,6 @@
 # Combine latent models by summing their outputs.
 
-@doc raw"
+@doc raw"""
 Combine several latent models of the same length by summing their outputs.
 
 Each component is generated over the full length `n` and the results are added.
@@ -27,7 +27,7 @@ nothing
 
   - `models`: the vector of latent models (prefix-wrapped where a prefix is set).
   - `prefixes`: the vector of prefixes, one per model.
-"
+"""
 struct CombineLatentModels{
         M <: AbstractVector, P <: AbstractVector{<:String},
     } <: AbstractPriorModel

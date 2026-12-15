@@ -1,6 +1,6 @@
 # Prefix-the-variables latent modifier, via `DynamicPPL.prefix`.
 
-@doc raw"
+@doc raw"""
 Wrap an inner latent model so its sampled variables are prefixed with `prefix`.
 
 The inner model is prefixed with `DynamicPPL.prefix` before being sampled as a
@@ -15,7 +15,7 @@ submodel, so its variables appear as `prefix.varname`.
 # Examples
 ```jldoctest PrefixLatentModel; output = false
 using ComposableTuringIDModels
-pm = PrefixLatentModel(; model = HierarchicalNormal(), prefix = \"Test\")
+pm = PrefixLatentModel(; model = HierarchicalNormal(), prefix = "Test")
 rand(as_turing_model(pm, 10))
 nothing
 # output
@@ -28,7 +28,7 @@ vector of them).
 
   - `model`: the latent model to prefix.
   - `prefix`: the string prefix applied to the inner model's variables.
-"
+"""
 @kwdef struct PrefixLatentModel{M <: PriorLike, P <: String} <:
     AbstractPriorModel
     "The latent model."

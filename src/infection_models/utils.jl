@@ -1,7 +1,7 @@
 # Growth-rate / reproduction-number conversion utilities shared by the
 # infection models.
 
-@doc raw"
+@doc raw"""
 Exponential growth rate `r` implied by a reproduction number `R₀` and discrete
 generation interval `w`.
 
@@ -22,7 +22,7 @@ R_to_r(1.5, [0.2, 0.3, 0.5])
 nothing
 # output
 ```
-"
+"""
 function R_to_r(R₀, w::AbstractVector{<:Real})
     return CR.growth(Recurrence(w), R₀).rate
 end
@@ -54,7 +54,7 @@ function R_to_r(R₀, infection::_RenewalModel)
     return R_to_r(R₀, _fixed_gen_int(infection))
 end
 
-@doc raw"
+@doc raw"""
 Expected reproduction number ``R_t`` from a discrete generation interval and an
 infection series.
 
@@ -75,7 +75,7 @@ expected_Rt([0.2, 0.3, 0.5], [100.0, 200, 300, 400, 500])
 nothing
 # output
 ```
-"
+"""
 function expected_Rt(gen_int::AbstractVector, infections::Vector{<:Real})
     n = length(gen_int)
     n < length(infections) || throw(
@@ -92,7 +92,7 @@ function expected_Rt(infection::_RenewalModel, infections::Vector{<:Real})
     return expected_Rt(_fixed_gen_int(infection), infections)
 end
 
-@doc raw"
+@doc raw"""
 Reproduction number implied by an exponential growth rate `r` and discrete
 generation interval `w`: ``1 / \sum_i w_i e^{-r i}``.
 
@@ -108,7 +108,7 @@ r_to_R(0.1, [0.2, 0.3, 0.5])
 nothing
 # output
 ```
-"
+"""
 function r_to_R(r, w::AbstractVector)
     return CR.growth_gain(Recurrence(w), r)
 end

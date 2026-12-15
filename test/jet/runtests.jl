@@ -31,5 +31,7 @@ if @isdefined(JET_REPORT_FILTER)
     isempty(kept) || error("JET found $(length(kept)) report(s)")
     println("JET: no reports survived the configured filter")
 else
-    JET.test_package(ComposableTuringIDModels; target_modules = (ComposableTuringIDModels,))
+    JET.test_package(
+        ComposableTuringIDModels; target_modules = (ComposableTuringIDModels,)
+    )
 end

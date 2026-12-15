@@ -1,6 +1,6 @@
 # A gravity coupling operator, fixed or inferred.
 
-@doc raw"
+@doc raw"""
 Build a gravity coupling operator from populations and distances.
 
 ```math
@@ -48,7 +48,7 @@ gravity(pop, dist; α = 0.0, β = 1.0, γ = 2.0)
 nothing
 # output
 ```
-"
+"""
 function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
     n = length(pop)
     size(dist) == (n, n) || throw(
@@ -62,7 +62,7 @@ function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
     return K ./ sum(K; dims = 2)
 end
 
-@doc raw"
+@doc raw"""
 A gravity coupling operator with inferred exponents.
 
 The exponents of [`gravity`](@ref) are prior slots, so the operator is
@@ -99,7 +99,7 @@ size(as_turing_model(g, (2, 20))())
 nothing
 # output
 ```
-"
+"""
 struct Gravity{P, D, A <: PriorLike, B <: PriorLike, C <: PriorLike, W} <:
     AbstractMixingModel
     "The population of each stratum."
@@ -133,7 +133,7 @@ end
     )
 end
 
-@doc raw"
+@doc raw"""
 Fold per-pair generation intervals into a coupling operator.
 
 Returns the `strata × strata × lags` array a [`Renewal`](@ref)'s `mixing` takes,
@@ -160,7 +160,7 @@ size(pairwise_gen_int(K, [0.2, 0.3, 0.5]))
 nothing
 # output
 ```
-"
+"""
 function pairwise_gen_int(K::AbstractMatrix, G::AbstractArray{<:Any, 3})
     size(G)[1:2] == size(K) || throw(
         DimensionMismatch("`G` must be $(size(K)) x lags to match `K`")

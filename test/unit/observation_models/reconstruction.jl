@@ -100,12 +100,16 @@ end
     infection = DirectInfections(;
         Z = RandomWalk(), initialisation = Normal(1.0, 0.1)
     )
-    varnames(obs) = keys(VarInfo(as_turing_model(IDModel(infection, obs), missing, 30)))
+    varnames(obs) = keys(
+        VarInfo(as_turing_model(IDModel(infection, obs), missing, 30))
+    )
 
     cases = chain(FixedIntercept(log(0.6)), LogNormal(1.6, 0.5))
     built = chain(Intercept(Normal(log(0.015), 0.25)), LogNormal(2.8, 0.4))
 
-    derived = @set cases.model.latent_model = Intercept(Normal(log(0.015), 0.25))
+    derived = @set cases.model.latent_model = Intercept(
+        Normal(log(0.015), 0.25)
+    )
     derived = @set derived.delay = LogNormal(2.8, 0.4)
 
     @test varnames(derived) == varnames(built)
@@ -119,7 +123,8 @@ end
     using ComposableTuringIDModels: Intercept
 
     # A `PrefixLatentModel` holds a `PriorLike`, so re-prefixing one to an empty
-    # prefix unwraps it and can uncover a bare `Distribution`. The slot still has
+    # prefix unwraps it and can uncover a bare `Distribution`. The slot still
+    # has
     # to widen that into a constant path, which its declared field type would
     # otherwise reject at construction.
     wrapped = PrefixLatentModel(Normal(0.0, 0.1), "own")

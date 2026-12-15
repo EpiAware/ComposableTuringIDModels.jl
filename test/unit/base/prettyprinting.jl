@@ -7,7 +7,10 @@
 
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(
-        Renewal(; generation_time = gen_int, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = gen_int, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         NegativeBinomialError()
     )
     out = sprint(show, MIME"text/plain"(), model)
@@ -32,12 +35,14 @@ end
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: Intercept
 
-    # A manipulator holding a vector of latent models exercises the vector branch
+    # A manipulator holding a vector of latent models exercises the vector
+    # branch
     # of the child collector: each element is indexed and recursed into.
     model = ConcatLatentModels([Intercept(Normal(2, 0.2)), RandomWalk()])
     out = sprint(show, MIME"text/plain"(), model)
     @test occursin("ConcatLatentModels", out)
-    # Each vector element is indexed and recursed into (the models are prefixed).
+    # Each vector element is indexed and recursed into (the models are
+    # prefixed).
     @test occursin("models[1]: PrefixLatentModel", out)
     @test occursin("models[2]: PrefixLatentModel", out)
     @test occursin("model: Intercept", out)
@@ -71,7 +76,8 @@ end
     )
     out = sprint(show, MIME"text/plain"(), split)
 
-    # Each stream is a labelled branch on its own line, keyed by its name, and the
+    # Each stream is a labelled branch on its own line, keyed by its name, and
+    # the
     # inner model of each stream is recursed into beneath it.
     @test startswith(out, "Split")
     @test occursin("├─ cases: LatentDelay", out)
@@ -86,7 +92,8 @@ end
 @testitem "Split show composes with nesting in both directions" begin
     using ComposableTuringIDModels, Distributions
 
-    # A Split nested inside a modifier, with a further submodel nested inside one
+    # A Split nested inside a modifier, with a further submodel nested inside
+    # one
     # of its streams: indentation must compose through both layers.
     model = LatentDelay(
         Split(

@@ -1,7 +1,7 @@
 # `ODEProcess` infection model: solve a compartmental ODE and map the solution
 # to a latent-infection series.
 
-@doc raw"
+@doc raw"""
 Rebuild an `ODEProcess`'s `ODEProblem` with freshly sampled state `u0` and
 parameters `p`.
 
@@ -23,11 +23,11 @@ backend-agnostic.
   - `prob`: the template `ODEProblem` to rebuild.
   - `u0`: the sampled initial state vector.
   - `p`: the sampled parameter vector.
-"
+"""
 remake_ode_problem(params::AbstractPriorModel, prob, u0, p) =
     remake(prob; u0 = u0, p = p)
 
-@doc raw"
+@doc raw"""
 An infection process defined by solving an ODE.
 
 `ODEProcess` combines a parameter struct (`params`, e.g. [`SIRParams`](@ref) or
@@ -72,7 +72,7 @@ nothing
   - `sol2infs`: link mapping the ODE solution to an infection series.
   - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
     `Dict` is converted to one when the process is built).
-"
+"""
 struct ODEProcess{
         P <: AbstractPriorModel, S, F <: Function, D <: NamedTuple,
     } <: AbstractInfectionModel

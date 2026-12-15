@@ -2,12 +2,20 @@
     using ComposableTuringIDModels
     using ComposableTuringIDModels: broadcast_n, broadcast_rule
     @test broadcast_n(InWindow(20:30), 40, 1) == 11
-    @test broadcast_rule(InWindow(2:3), [1.0, 2.0], 5, 1) == [0.0, 1.0, 2.0, 0.0, 0.0]
+    @test broadcast_rule(
+        InWindow(2:3), [1.0, 2.0], 5, 1
+    ) == [0.0, 1.0, 2.0, 0.0, 0.0]
     # A window touching either end needs no special case.
-    @test broadcast_rule(InWindow(1:2), [1.0, 2.0], 4, 1) == [1.0, 2.0, 0.0, 0.0]
-    @test broadcast_rule(InWindow(3:4), [1.0, 2.0], 4, 1) == [0.0, 0.0, 1.0, 2.0]
+    @test broadcast_rule(
+        InWindow(1:2), [1.0, 2.0], 4, 1
+    ) == [1.0, 2.0, 0.0, 0.0]
+    @test broadcast_rule(
+        InWindow(3:4), [1.0, 2.0], 4, 1
+    ) == [0.0, 0.0, 1.0, 2.0]
     # The whole series is a window too.
-    @test broadcast_rule(InWindow(1:3), [1.0, 2.0, 3.0], 3, 1) == [1.0, 2.0, 3.0]
+    @test broadcast_rule(
+        InWindow(1:3), [1.0, 2.0, 3.0], 3, 1
+    ) == [1.0, 2.0, 3.0]
     @test_throws ArgumentError InWindow(3:2)
     @test_throws ArgumentError InWindow(0:2)
     @test_throws ArgumentError broadcast_rule(InWindow(3:4), [1.0, 2.0], 3, 1)
@@ -143,7 +151,9 @@ end
     win = 20:30
     multiplied = TransformLatentModel(
         CombineLatentModels(
-            [base, broadcast_window(FixedIntercept(log(2)), win)], ["", "Window"]
+            [
+                base, broadcast_window(FixedIntercept(log(2)), win),
+            ], ["", "Window"]
         ), x -> exp.(x)
     )
     plain = TransformLatentModel(base, x -> exp.(x))

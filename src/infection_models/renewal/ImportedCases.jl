@@ -8,7 +8,7 @@
 # process has to make that hold structurally, because an unconstrained process
 # spends much of its time below zero.
 
-@doc raw"
+@doc raw"""
 Imported-cases modifier for a [`Renewal`](@ref).
 
 Adds an externally seeded importation rate to the renewal incidence,
@@ -93,7 +93,7 @@ nothing
 
   - `importation_rate`: the unconstrained importation-rate prior.
   - `transformation`: the map onto the positive importation rate.
-"
+"""
 struct ImportedCases{I <: PriorLike, F <: Function} <: AbstractRenewalModifier
     "The unconstrained importation-rate prior."
     importation_rate::I
@@ -117,7 +117,7 @@ function ImportedCases(
     return ImportedCases(importation_rate, transformation)
 end
 
-@doc raw"
+@doc raw"""
 Sample the importation rate ahead of the scan.
 
 Draws the unconstrained rate slot through [`as_turing_submodel`](@ref) — a bare
@@ -132,7 +132,7 @@ and time.
 
   - `mod`: the [`ImportedCases`](@ref) modifier.
   - `n`: the length of the renewal series.
-"
+"""
 @model function as_turing_model(mod::ImportedCases, n)
     import_rates ~ as_turing_submodel(mod.importation_rate, n; prefix = true)
     return CR.Transform(+, _time_param(mod.transformation.(import_rates)))

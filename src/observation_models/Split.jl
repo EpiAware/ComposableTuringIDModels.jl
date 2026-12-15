@@ -1,7 +1,7 @@
 # Each stream sees the expected series arriving at the point where `Split` sits
 # in the pipeline, so placement alone gives parallel streams or a cascade.
 
-@doc raw"
+@doc raw"""
 A strata mapping supplied as the expected series to a [`Split`](@ref): project a
 **multi-stratum** expected series onto observation streams through a (possibly
 weighted) linear map.
@@ -36,7 +36,7 @@ size(sm.map, 1)                      # 3 observation streams
 nothing
 # output
 ```
-"
+"""
 struct StrataMap{M <: AbstractMatrix, W <: AbstractMatrix}
     "The `inf_strata × time` expected series (per infection stratum)."
     strata::M
@@ -99,7 +99,7 @@ function _split_expected(Y_t::StrataMap, names)
     return [transpose(M) * W[k, :] for k in 1:length(names)]
 end
 
-@doc raw"
+@doc raw"""
 Split one expected series into several named observation streams — the single
 observation-composition construct for **parallel**, **cascade**, and
 **data-driven strata** composition.
@@ -144,7 +144,7 @@ per-stream series. When `Split` is nested inside another modifier the incoming
 still fan out.
 
 In the data-driven strata mode (`m.names === nothing`), `y_t` may instead be
-an `AbstractMatrix` (one stream per row, `\"group1\"`, `\"group2\"`, … as the
+an `AbstractMatrix` (one stream per row, `"group1"`, `"group2"`, … as the
 generated names) — the data contract a multi-stratum [`IDModel`](@ref) using
 [`CombineInfections`](@ref) on the infection side uses.
 
@@ -213,7 +213,7 @@ nothing
   - `names`: the stream names, or `nothing` in strata mode (names come from data).
   - `map`: an `obs_strata × inf_strata` weight matrix projecting infection strata
     onto streams, or `nothing` when the incoming expected series is used directly.
-"
+"""
 struct Split{S, N, W} <: AbstractObservationModel
     "Per-stream observation models (NamedTuple) or a single strata template."
     streams::S

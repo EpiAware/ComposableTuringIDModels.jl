@@ -1,7 +1,7 @@
 # Stochastic infections: the noise specification both parameterisations share,
 # and the non-centred renewal modifier that applies it.
 
-@doc raw"
+@doc raw"""
 Stochastic infections for a renewal process, giving the noise family and its width.
 
 A deterministic renewal fixes infections at the renewal expectation ``\iota_t``.
@@ -67,7 +67,7 @@ nothing
   - `overdispersion`: the prior for ``\xi``, or a fixed scalar.
   - `cv_cap`: the soft upper limit on the coefficient of variation.
   - `cv_sharpness`: the sharpness of that limit.
-"
+"""
 struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
     "The noise family, matched to the negative-binomial moments."
     dist::D
@@ -187,7 +187,7 @@ is_noise(::_InfectionNoiseStep) = true
 _noise_raw(::Int) = IID(Normal())
 _noise_raw(::Dims{2}) = Replicate(IID(Normal()))
 
-@doc raw"
+@doc raw"""
 Sample the **non-centred** infection noise ahead of the scan.
 
 Draws `n` standard normals through the [`IID`](@ref) seam and resolves the
@@ -212,7 +212,7 @@ The parameterisation is non-centred because a recurrence modifier is
 deterministic. The sampled quantity is the standard normal ``\tilde I_t``, with
 the location and scale applied against ``\iota_t`` inside the step.
 
-!!! warning \"Non-centred is the known-worse parameterisation here\"
+!!! warning "Non-centred is the known-worse parameterisation here"
     When the observations inform the infections, which is the usual case for a
     renewal model, a non-centred latent path costs sampling efficiency.
     The cost shows up as maximum tree depth rather than as a wrong answer.
@@ -237,7 +237,7 @@ as_turing_model(r, 8)(Xoshiro(1)).I_t
 nothing
 # output
 ```
-"
+"""
 @model function as_turing_model(mod::InfectionNoise, n)
     I_raw ~ as_turing_submodel(_noise_raw(n), n; prefix = true)
     ξ ~ to_submodel(_noise_overdispersion(mod, n), false)

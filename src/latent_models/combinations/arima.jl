@@ -1,6 +1,6 @@
 # ARIMA(p, d, q) latent process combination.
 
-@doc raw"
+@doc raw"""
 Build an ARIMA(p, d, q) latent process: an [`arma`](@ref) wrapped in a
 `d`-fold [`DiffLatentModel`](@ref).
 
@@ -31,7 +31,7 @@ keys(VarInfo(as_turing_model(model, 10)))
 nothing
 # output
 ```
-"
+"""
 function arima(;
         ar_init = [Normal()], diff_init = [Normal()],
         damp = [truncated(Normal(0.0, 0.05), 0, 1)],

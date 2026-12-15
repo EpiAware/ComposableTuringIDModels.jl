@@ -118,7 +118,9 @@ end
     y = fill(5, 14)
     @test keys(VarInfo(as_turing_model(model, y))) ==
         keys(VarInfo(as_turing_model(model, y, length(y))))
-    @test length(as_turing_model(model, Vector{Missing}(missing, 14))().Z_t) == 14
+    @test length(
+        as_turing_model(model, Vector{Missing}(missing, 14))().Z_t
+    ) == 14
 
     # A `NamedTuple` of streams gives the stream count and the shared time
     # length.

@@ -1,6 +1,7 @@
 @testitem "continuous distributions discretise into valid PMFs (CensoredDistributions)" begin
     using ComposableTuringIDModels, Distributions
-    # Renewal and LatentDelay discretise a continuous distribution into a PMF via
+    # Renewal and LatentDelay discretise a continuous distribution into a PMF
+    # via
     # ComposableRecurrences.delay_masses (internal `_discretised_pmf`).
     pmf = ComposableTuringIDModels._discretised_pmf(Gamma(2.0, 1.0); D = 10.0)
     @test isapprox(sum(pmf), 1.0)
@@ -23,8 +24,12 @@ end
     gen = Gamma(1.5625, 1.92) + 1.0 # mean 3, sd 2.4, shifted
     truncated_gen = truncated(gen, nothing, 15.0)
 
-    explicit = ComposableTuringIDModels._discretised_pmf(gen; Δd = 1.0, D = 15.0)
-    from_support = ComposableTuringIDModels._discretised_pmf(truncated_gen; Δd = 1.0)
+    explicit = ComposableTuringIDModels._discretised_pmf(
+        gen; Δd = 1.0, D = 15.0
+    )
+    from_support = ComposableTuringIDModels._discretised_pmf(
+        truncated_gen; Δd = 1.0
+    )
     explicit_upper = ComposableTuringIDModels._discretised_pmf(
         truncated_gen; Δd = 1.0, upper = 1.0
     )

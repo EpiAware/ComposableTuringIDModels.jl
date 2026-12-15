@@ -1,6 +1,6 @@
 # Transform-the-output latent modifier.
 
-@doc raw"
+@doc raw"""
 Apply a transformation function to the output of an inner latent model.
 
 # Arguments
@@ -28,7 +28,7 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
 
   - `model`: the latent model to transform.
   - `transform`: the transformation function applied to the latent vector.
-"
+"""
 struct TransformLatentModel{M <: PriorLike, F <: Function} <:
     AbstractPriorModel
     "The latent model to transform."

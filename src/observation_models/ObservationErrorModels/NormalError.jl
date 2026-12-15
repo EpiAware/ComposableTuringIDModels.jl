@@ -1,6 +1,6 @@
 # Normal (Gaussian) observation-error model.
 
-@doc raw"
+@doc raw"""
 A normal (Gaussian) observation-error model with an inferred standard deviation.
 
 Unlike [`PoissonError`](@ref) and [`NegativeBinomialError`](@ref), which model
@@ -34,7 +34,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct NormalError{S <: PriorLike} <: AbstractObservationErrorModel
     "Prior for the observation standard deviation."
     std::S

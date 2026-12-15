@@ -45,7 +45,8 @@ end
     Random.seed!(310)
     n = 5
 
-    # A modifier consumes its member as a length-`n` path, so a bare `Distribution`
+    # A modifier consumes its member as a length-`n` path, so a bare
+    # `Distribution`
     # given there is auto-wrapped in an `Intercept` (a constant path, one shared
     # draw broadcast to length `n`) — use `IID`/a process for a varying member.
     @test TransformLatentModel(Normal(), x -> exp.(x)).model isa Intercept
@@ -61,7 +62,8 @@ end
     @test PrefixLatentModel(; model = Normal(), prefix = "Test").model isa
         Distribution
 
-    # For a length-n member use IID() (n i.i.d.) or a process; it composes like a
+    # For a length-n member use IID() (n i.i.d.) or a process; it composes like
+    # a
     # model and produces a length-n path.
     trans = TransformLatentModel(IID(Normal()), x -> exp.(x))
     @test length(as_turing_model(trans, n)()) == n
@@ -133,7 +135,9 @@ end
     Random.seed!(340)
     # Exercises the default equal_dimensions on a partition with a non-trivial
     # remainder (10 across 3 -> [4, 3, 3]); previously threw at model build.
-    combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR(), RandomWalk()])
+    combined = ConcatLatentModels(
+        [Intercept(Normal(2, 0.2)), AR(), RandomWalk()]
+    )
     out = as_turing_model(combined, 10)()
     @test length(out) == 10
     @test all(isfinite, out)
@@ -143,7 +147,8 @@ end
 @testitem "MA convolves innovations in correct lag order" begin
     using ComposableTuringIDModels, Distributions
     using DynamicPPL: fix
-    # MA(2): Z_t = ϵ_t + θ1 ϵ_{t-1} + θ2 ϵ_{t-2}; the first q outputs are the raw
+    # MA(2): Z_t = ϵ_t + θ1 ϵ_{t-1} + θ2 ϵ_{t-2}; the first q outputs are the
+    # raw
     # warm-up innovations in natural order.
     θ = [0.5, 0.2]
     ϵ = [1.0, 2.0, 3.0, 4.0, 5.0]

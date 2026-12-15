@@ -1,7 +1,7 @@
 # Reporting-delay observation modifier: a ComposableRecurrences causal
 # convolution of the expected observations with the delay PMF.
 
-@doc raw"
+@doc raw"""
 Apply a reporting delay to an underlying observation model.
 
 The expected observations are convolved with the delay PMF before being passed
@@ -83,7 +83,7 @@ as_turing_model(tv, missing, fill(100.0, n))().y_t
 nothing
 # output
 ```
-"
+"""
 struct LatentDelay{M <: AbstractObservationModel, D} <: AbstractObservationModel
     model::M
     delay::D
@@ -144,7 +144,7 @@ function LatentDelay(model::AbstractObservationModel, delay::AbstractPriorModel)
     return LatentDelay{typeof(model), typeof(delay)}(model, delay)
 end
 
-@doc raw"
+@doc raw"""
 A delay whose distribution's **parameters are prior slots**, so the reporting
 delay is inferred rather than fixed.
 
@@ -210,7 +210,7 @@ as_turing_model(tv_obs, missing, fill(100.0, 40))().y_t
 nothing
 # output
 ```
-"
+"""
 struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
     params::P
     family::F
@@ -272,7 +272,7 @@ end
     return _discretised_pmf(u.family(θ...); Δd = u.Δd, D = u.D)
 end
 
-@doc raw"
+@doc raw"""
 Sample a **constant-parameter** [`UncertainDelay`](@ref) over an axis,
 returning the same pmf at every point.
 
@@ -284,7 +284,7 @@ constant `UncertainDelay`: drawn at `n_strata`, every stratum gets the same
 [`Hierarchy`](@ref) instead for a **partially pooled** per-stratum interval —
 that makes the delay time-varying (see the method below) rather than needing
 this one.
-"
+"""
 @model function as_turing_model(
         u::UncertainDelay{P, F, T, false}, n::Int
     ) where {P, F, T}
@@ -305,7 +305,7 @@ function as_turing_model(u::UncertainDelay{P, F, T, true}) where {P, F, T}
     )
 end
 
-@doc raw"
+@doc raw"""
 Sample a **time-varying** [`UncertainDelay`](@ref) as a length-`n` sequence of
 delay pmfs.
 
@@ -315,7 +315,7 @@ parameter (an [`AbstractPriorModel`](@ref)) draws a length-`n` path. The pmf at
 time `t` is built from each parameter read at `t` via [`at`](@ref), so the delay
 distribution — and its discretised pmf — varies with time. The fixed horizon `D`
 keeps every pmf the same length.
-"
+"""
 @model function as_turing_model(
         u::UncertainDelay{P, F, T, true}, n::Int
     ) where {P, F, T}

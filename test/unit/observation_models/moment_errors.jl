@@ -77,7 +77,9 @@ end
     end
     # It is the same component the generic form builds.
     generic = ObservationError(LogNormal; sd = lne.cv, relative = true)
-    @test observation_error(generic, 100.0, 0.2) == observation_error(lne, 100.0, 0.2)
+    @test observation_error(
+        generic, 100.0, 0.2
+    ) == observation_error(lne, 100.0, 0.2)
 end
 
 @testitem "LogNormalError names its prior cv and simulates positive data" begin
@@ -157,7 +159,9 @@ end
             ObservationError(LogNormal), ObservationError(Normal),
             LogNormalError(), NormalError(),
         )
-        rt = only(Base.return_types(observation_error, (typeof(m), Float64, Float64)))
+        rt = only(
+            Base.return_types(observation_error, (typeof(m), Float64, Float64))
+        )
         @test isconcretetype(rt) || rt isa Union
         @test !(rt === Any)
     end

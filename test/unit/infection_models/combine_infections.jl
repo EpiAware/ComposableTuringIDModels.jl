@@ -26,8 +26,12 @@ end
 @testitem "CombineInfections stacks independent infection curves" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(901)
-    a = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
-    b = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2))
+    a = DirectInfections(
+        ; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2)
+    )
+    b = DirectInfections(
+        ; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2)
+    )
     model = CombineInfections([a, b], ["north", "south"])
     n = 12
     sim = as_turing_model(model, n)()

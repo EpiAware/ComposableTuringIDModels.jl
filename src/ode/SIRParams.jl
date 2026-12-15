@@ -33,7 +33,7 @@ const _sir_function = ODEFunction{true, SciMLBase.FullSpecialize}(
     _sir_vf; jac = _sir_jac
 )
 
-@doc raw"
+@doc raw"""
 SIR compartmental model parameters and priors, usable as the latent component of
 an [`ODEProcess`](@ref).
 
@@ -43,7 +43,7 @@ an [`ODEProcess`](@ref).
 \frac{dR}{dt} = \gamma I
 ```
 
-!!! tip \"Declarative alternative\"
+!!! tip "Declarative alternative"
     This model's vector field and Jacobian are hand-coded. To build a new or
     custom compartmental network without hand-deriving a Jacobian, use
     [`CatalystODEParams`](@ref): it reads any `Catalyst` reaction network and
@@ -81,7 +81,7 @@ nothing
   - `infectiousness`: prior for ``\beta``.
   - `recovery_rate`: prior for ``\gamma``.
   - `initial_prop_infected`: prior for the initial infected proportion.
-"
+"""
 struct SIRParams{
         P <: ODEProblem, D <: Sampleable, E <: Sampleable, F <: Sampleable,
     } <: AbstractPriorModel
