@@ -78,7 +78,7 @@ struct AR{
         # constructor is what makes every construction path agree. See
         # `rewrap`'s docstring.
         p = _slot_order(damp)
-        @assert p > 0 "p must be greater than 0"
+        p > 0 || throw(ArgumentError("p must be greater than 0"))
         init = (p > 1 && init isa Distribution) ? fill(init, p) : init
         assert_prior_length(init, p, "init")
         # `ϵ_t` is a length-`n` path slot, so a bare `Distribution` is wrapped
@@ -108,7 +108,7 @@ end
 
 @model function as_turing_model(model::AR, n::Int)
     p = model.p
-    @assert n > p "n must be longer than the order of the autoregressive process"
+    n > p || throw(ArgumentError("n must be longer than the order of the autoregressive process"))
     init ~ as_turing_submodel(model.init, p; prefix = true)
     if p == 1
         # Order 1 draws the coefficient through the single seam.

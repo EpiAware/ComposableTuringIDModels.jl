@@ -1,5 +1,6 @@
 @testitem "latent components generate length-n paths" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept, Null
     Random.seed!(1)
     n = 12
     for m in (

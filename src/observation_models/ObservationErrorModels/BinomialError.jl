@@ -82,12 +82,12 @@ function _trial_dist(obs_model, p_t, N, diff_t)
     N_t = _binomial_trials(N, n)
     first_step = first(_scored_steps(diff_t, p_t))
     n_diff = length(N_t) - n
-    @assert first_step + n_diff >= 1 "The number of trials `N` (length $(length(N_t))) must cover every scored time point: $(n - first_step + 1) are needed to score $(n + diff_t) observations against $n expected values"
+    first_step + n_diff >= 1 || throw(ArgumentError("The number of trials `N` (length $(length(N_t))) must cover every scored time point: $(n - first_step + 1) are needed to score $(n + diff_t) observations against $n expected values"))
     return _TrialDist(obs_model, p_t, N_t, n_diff)
 end
 
 @model function as_turing_model(obs_model::BinomialError, y_t, Y_t)
-    @assert y_t isa NamedTuple&&haskey(y_t, :N) "BinomialError needs `y_t` to be a NamedTuple carrying the number of trials, e.g. `(y = successes, N = trials)` (use `y = missing` to simulate)"
+    (y_t isa NamedTuple&&haskey(y_t, :N)) || throw(ArgumentError("BinomialError needs `y_t` to be a NamedTuple carrying the number of trials, e.g. `(y = successes, N = trials)` (use `y = missing` to simulate)"))
 
     # Read the number of trials from the data before `y_t` is rebound to the
     # observed successes below.

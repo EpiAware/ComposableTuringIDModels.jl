@@ -52,7 +52,7 @@ function RandomWalk(; init = Normal(), ϵ_t = HierarchicalNormal())
 end
 
 @model function as_turing_model(model::RandomWalk, n::Int)
-    @assert n > 0 "n must be greater than 0"
+    n > 0 || throw(ArgumentError("n must be greater than 0"))
     init ~ as_turing_submodel(model.init, 1; prefix = true)
     ϵ_t ~ as_turing_submodel(model.ϵ_t, n - 1)
     # The running total of the innovations from `init`, returned first.

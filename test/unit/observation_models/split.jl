@@ -1,5 +1,6 @@
 @testitem "Split composes several streams in parallel with name prefixes" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationModel, implements_observation_interface
     Random.seed!(80)
     split = Split((cases = PoissonError(), deaths = NegativeBinomialError()))
     @test split isa AbstractObservationModel

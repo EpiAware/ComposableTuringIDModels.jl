@@ -7,6 +7,7 @@
 
 @testitem "role supertypes form the intended shallow hierarchy" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: AbstractComposableModel, AbstractInfectionModel, AbstractObservationErrorModel, AbstractObservationModel, AbstractPriorModel
     for R in (AbstractPriorModel, AbstractInfectionModel, AbstractObservationModel)
         @test R <: AbstractComposableModel
     end
@@ -20,6 +21,7 @@ end
 
 @testitem "latent models and latent manipulators are AbstractPriorModel" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, Intercept, Null
     # Concrete latent models.
     for m in (
             IID(Normal()), HierarchicalNormal(), RandomWalk(), AR(), MA(),
@@ -44,6 +46,7 @@ end
 
 @testitem "infection models are AbstractInfectionModel; ODE params are latent" begin
     using ComposableTuringIDModels, Distributions, OrdinaryDiffEq
+    using ComposableTuringIDModels: AbstractInfectionModel, AbstractPriorModel
     gen_int = [0.2, 0.3, 0.5]
     for m in (
             DirectInfections(; Z = RandomWalk()), ExpGrowthRate(; rt = RandomWalk()),
@@ -64,6 +67,7 @@ end
 
 @testitem "observation models and observation modifiers are AbstractObservationModel" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractObservationErrorModel, AbstractObservationModel
     for m in (PoissonError(), NegativeBinomialError())
         @test m isa AbstractObservationModel
         @test m isa AbstractObservationErrorModel
@@ -110,6 +114,7 @@ end
 
 @testitem "reusable interface checkers confirm role conformance" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Matern52Kernel, implements_infection_interface, implements_observation_interface, implements_prior_interface
     gen_int = [0.2, 0.3, 0.5]
     # Each checker is true for an in-role model implementing its as_turing_model.
     @test implements_prior_interface(RandomWalk())
@@ -129,6 +134,7 @@ end
 
 @testitem "a user-defined struct in a role composes via its interface" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, implements_prior_interface
     using DynamicPPL: @model
 
     # In-test extension proof: a tiny custom latent model. Subtyping the role and

@@ -5,6 +5,7 @@
 
 @testitem "Hierarchy constructs and is an AbstractPriorModel" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel
     h = Hierarchy(Normal(), IID(Normal(0.0, 1.0)))
     @test h isa Hierarchy
     @test h isa AbstractPriorModel
@@ -67,6 +68,8 @@ end
 
 @testitem "Hierarchy conforms to the latent interface and composes numerically" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: implements_infection_interface, implements_observation_interface
+    using ComposableTuringIDModels: implements_prior_interface
     Random.seed!(385)
     h = Hierarchy(Normal(), IID(Normal(0.0, 1.0)))
     @test implements_prior_interface(h; n = 4)

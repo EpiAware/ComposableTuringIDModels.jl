@@ -112,6 +112,7 @@ end
 
 @testitem "ReportingCDF produces a length-n completeness curve" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractPriorModel, implements_prior_interface
 
     # Role + interface conformance: the correction is a latent-role component.
     c = ReportingCDF([0.2, 0.6, 1.0])
@@ -147,6 +148,7 @@ end
 
 @testitem "RightTruncate construction and interface" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractObservationModel, implements_observation_interface
 
     # Role + interface conformance (the nowcasting modifier is an observation model).
     o = RightTruncate(PoissonError(), [0.2, 0.6, 1.0])
@@ -207,6 +209,7 @@ end
 
 @testitem "RightTruncate accepts a custom (non-default) correction submodel" begin
     using ComposableTuringIDModels, Random
+    using ComposableTuringIDModels: implements_observation_interface
     Random.seed!(64)
     # The correction is a submodel, so a user can supply any latent component
     # producing the length-n completeness curve — here a flat 0.5 correction
@@ -298,6 +301,7 @@ end
 
 @testitem "ReportTriangle constructs the reporting triangle and masks t+d≤now" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationModel, define_y_t, implements_observation_interface
     Random.seed!(70)
     obs = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])     # Dmax = 2
 
@@ -331,6 +335,7 @@ end
 
 @testitem "ReportTriangle takes the delay as a composable PMF submodel" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractPriorModel, define_y_t, implements_prior_interface
     Random.seed!(76)
 
     # ReportingPMF is the delay submodel (a latent-role component), mirroring how
@@ -364,6 +369,7 @@ end
 
 @testitem "define_y_t builds a triangle from a matrix and a long-form table" begin
     using ComposableTuringIDModels, Random
+    using ComposableTuringIDModels: define_y_t
     Random.seed!(71)
     obs = ReportTriangle(PoissonError(), [0.6, 0.25, 0.15])   # Dmax = 2
     N = [10 5 2; 12 6 3; 14 7 4]                            # 3 reference days
@@ -495,6 +501,7 @@ end
 
 @testitem "UncertainDelay builds an inferred-delay LatentDelay" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AbstractObservationModel
     u = UncertainDelay(
         LogNormal,
         [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0
@@ -503,7 +510,7 @@ end
     obs = LatentDelay(NegativeBinomialError(), u)
     @test obs isa AbstractObservationModel
     # A fixed horizon `D` is required so the PMF length is constant across draws.
-    @test_throws AssertionError UncertainDelay(
+    @test_throws ArgumentError UncertainDelay(
         LogNormal,
         [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = nothing
     )
@@ -588,6 +595,7 @@ end
 
 @testitem "LatentDelay accepts a per-time sequence of delay PMFs" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AbstractObservationModel
     using ComposableTuringIDModels: _delay_timevarying
     Random.seed!(80)
     n = 20
@@ -724,6 +732,7 @@ end
 
 @testitem "forecast extends a time-varying (process-param) delay" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(83)
     # A time-varying delay adds a latent (RandomWalk) stream for its meanlog. That
     # stream is non-centred, so `forecast` extends it with independent prior draws

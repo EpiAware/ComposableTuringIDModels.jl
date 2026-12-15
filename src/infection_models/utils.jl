@@ -77,7 +77,7 @@ nothing
 "
 function expected_Rt(gen_int::AbstractVector, infections::Vector{<:Real})
     n = length(gen_int)
-    @assert n < length(infections) "Infections vector must be longer than the generation interval"
+    n < length(infections) || throw(ArgumentError("Infections vector must be longer than the generation interval"))
     denom_Rt = Convolution(gen_int; lags = 1:n)(infections; start = n + 1)
     return infections[(n + 1):end] ./ denom_Rt
 end
@@ -129,7 +129,7 @@ function _seed(x, ::Int)
 end
 _seed(x::Real, n::Dims{2}) = fill(x, n[1])
 function _seed(x::AbstractVector, n::Dims{2})
-    @assert length(x) == n[1] "`initialisation` drew $(length(x)) values but the model has $(n[1]) strata"
+    length(x) == n[1] || throw(DimensionMismatch("`initialisation` drew $(length(x)) values but the model has $(n[1]) strata"))
     return x
 end
 

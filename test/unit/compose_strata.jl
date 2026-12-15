@@ -16,7 +16,7 @@ end
     ok = Split((a = PoissonError(), b = PoissonError()), [1.0 0.0; 0.0 1.0])
     @test ok isa Split
     @test ok.map == [1.0 0.0; 0.0 1.0]
-    @test_throws AssertionError Split(
+    @test_throws DimensionMismatch Split(
         (a = PoissonError(), b = PoissonError()), [1.0 0.0 0.0]
     )
 end

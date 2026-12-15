@@ -39,14 +39,7 @@ const EXPLANATION = [
 
 const TUTORIAL_STUBS = Pair{String, String}[]
 
-## `ad-comparison.jl` benchmarks every (backend, scenario) pair in-process,
-## serially. Expanding the matrix across all seven backends and 43+ scenarios
-## pushed that past 2h without finishing. Stubbed
-## here as an interim measure pending an artefact-based redesign that reads
-## pre-computed per-backend CI benchmark output instead of running it live
-## during the docs build -- tracked upstream in EpiAwarePackageTools.jl.
-## Drop this entry once that lands and the page is cheap again.
-const FORCE_STUB_TUTORIALS = String["ad-comparison.jl"]
+const FORCE_STUB_TUTORIALS = String[]
 
 const HEAVY_BENCHMARKS = String["ad-comparison.jl"]
 

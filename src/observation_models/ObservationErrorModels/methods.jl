@@ -132,6 +132,7 @@ ergonomic (a plain vector just works) while letting a model opt into a richer
 # Examples
 ```jldoctest define_y_t; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: define_y_t
 # A plain vector passes through; a NamedTuple's `y` field is unpacked.
 define_y_t(PoissonError(), [1, 2, 3], fill(10.0, 3)),
 define_y_t(PoissonError(), (y = [1, 2, 3],), fill(10.0, 3))
@@ -182,6 +183,7 @@ tuple consumed by [`observation_error`](@ref). The default is an empty tuple.
 # Examples
 ```jldoctest generate_observation_error_priors; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: generate_observation_error_priors
 m = generate_observation_error_priors(NegativeBinomialError(), missing, fill(10.0, 5))
 rand(m)
 nothing
@@ -209,6 +211,7 @@ the sampled priors. Each error family implements its own method.
 # Examples
 ```jldoctest observation_error; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: observation_error
 observation_error(PoissonError(), 10.0)
 nothing
 # output

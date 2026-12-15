@@ -28,6 +28,7 @@ through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: implements_prior_interface
 implements_prior_interface(RandomWalk())
 nothing
 # output
@@ -59,6 +60,7 @@ passes only a series length `n` (no external latent path).
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: implements_infection_interface
 implements_infection_interface(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()))
 nothing
@@ -88,6 +90,7 @@ is an observation model and `as_turing_model(model, y_t, Y_t)` returns a
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: implements_observation_interface
 implements_observation_interface(PoissonError())
 nothing
 # output

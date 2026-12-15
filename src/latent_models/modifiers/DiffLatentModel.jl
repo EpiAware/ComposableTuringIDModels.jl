@@ -63,7 +63,7 @@ struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractPriorModel
         # keeps every construction path agreeing on it. See `rewrap`'s
         # docstring.
         d = _slot_order(init)
-        @assert d > 0 "d must be greater than 0"
+        d > 0 || throw(ArgumentError("d must be greater than 0"))
         # `model` is a length-`n` PATH slot: a bare `Distribution` is wrapped in
         # an `Intercept` (a constant inner path), never left as a scalar.
         wrapped = path_prior(model)
@@ -81,7 +81,7 @@ end
 
 @model function as_turing_model(model::DiffLatentModel, n::Int)
     d = model.d
-    @assert n > d "n must be longer than d"
+    n > d || throw(ArgumentError("n must be longer than d"))
     init ~ as_turing_submodel(model.init, d; prefix = true)
     # The inner process draws its own `init`, so it is namespaced.
     # The bare `init` above is this model's integration constants and `diff.*`

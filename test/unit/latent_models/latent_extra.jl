@@ -1,5 +1,6 @@
 @testitem "latent modifiers generate length-n paths" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept
     Random.seed!(31)
     n = 10
     trans = TransformLatentModel(Intercept(Normal(2, 0.2)), x -> exp.(x))
@@ -40,6 +41,7 @@ end
 
 @testitem "latent modifiers accept a Distribution / IID / process member" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept, broadcast_rule
     Random.seed!(310)
     n = 5
 
@@ -87,6 +89,7 @@ end
 
 @testitem "CombineLatentModels sums components" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept
     Random.seed!(33)
     combined = CombineLatentModels([Intercept(Normal(2, 0.2)), AR()])
     out = as_turing_model(combined, 10)()
@@ -96,6 +99,7 @@ end
 
 @testitem "ConcatLatentModels concatenates segments" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept
     Random.seed!(34)
     combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR()])
     out = as_turing_model(combined, 10)()
@@ -110,7 +114,7 @@ end
     # Regression: the remainder must be distributed across the leading segments,
     # not dumped onto the first, so the lengths always sum to exactly n. The old
     # `vcat(ceil(n/m), fill(floor(n/m), m-1))` gave [3,2,2,2]=9 for (10, 4) and
-    # tripped ConcatLatentModels' `@assert sum(dims) == n`.
+    # tripped ConcatLatentModels' `sum(dims) == n` check.
     ed = ComposableTuringIDModels.equal_dimensions
     @test ed(10, 4) == [3, 3, 2, 2]
     @test ed(11, 3) == [4, 4, 3]
@@ -125,6 +129,7 @@ end
 
 @testitem "ConcatLatentModels builds and runs with >=3 segments" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Intercept
     Random.seed!(340)
     # Exercises the default equal_dimensions on a partition with a non-trivial
     # remainder (10 across 3 -> [4, 3, 3]); previously threw at model build.
@@ -175,6 +180,7 @@ end
 
 @testitem "broadcasting expands a shorter process to length n" begin
     using ComposableTuringIDModels, Random
+    using ComposableTuringIDModels: broadcast_rule
     Random.seed!(35)
     each = BroadcastLatentModel(RandomWalk(), 7, RepeatEach())
     @test length(as_turing_model(each, 10)()) == 10

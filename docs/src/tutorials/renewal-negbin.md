@@ -27,6 +27,7 @@ Strong autocorrelation in the reproduction number is encoded by a first damping 
 
 ```@example renewal
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: forecast
 using ADTypes: AutoMooncake
 Random.seed!(1234)
 

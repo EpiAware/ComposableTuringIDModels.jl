@@ -12,6 +12,7 @@ Apply a transformation function to the output of an inner latent model.
 # Examples
 ```jldoctest TransformLatentModel; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 trans = TransformLatentModel(Intercept(Normal(2, 0.2)), x -> exp.(x))
 rand(as_turing_model(trans, 5))
 nothing

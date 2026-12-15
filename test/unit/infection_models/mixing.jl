@@ -166,7 +166,7 @@ end
 
 @testitem "gravity rejects a dist matrix that doesn't match pop" begin
     using ComposableTuringIDModels
-    @test_throws AssertionError gravity(
+    @test_throws DimensionMismatch gravity(
         [1.0e6, 2.0e5, 3.0e5], [0.0 1.0; 1.0 0.0]
     )
 end
@@ -250,6 +250,7 @@ end
 
 @testitem "a pairwise mixing array must match the interval's lags" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: pairwise_gen_int
     model = Renewal(;
         generation_time = [0.2, 0.3, 0.5],
         rt = Stratify(RandomWalk(), FixedIntercept(0.0)),
@@ -261,6 +262,7 @@ end
 
 @testitem "pairwise_gen_int builds a strata x strata x lags mixing array" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: pairwise_gen_int
     K = [0.9 0.1; 0.05 0.95]
     g = [0.2, 0.3, 0.5]
     P = pairwise_gen_int(K, g)
@@ -284,6 +286,7 @@ end
 
 @testitem "pairwise_gen_int plugs into a Renewal's mixing slot" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: pairwise_gen_int
     using LinearAlgebra: I
     # `pairwise_gen_int` is only unit-tested as a bare function elsewhere; a
     # `strata x strata x lags` array built from it is never actually handed
@@ -327,6 +330,7 @@ end
 
 @testitem "a pairwise mixing array replaces the shared generation interval" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: pairwise_gen_int
     using ComposableTuringIDModels: renewal_recurrence
     # The per-pair intervals carry the convolution, so the shared interval
     # changes nothing in the recurrence itself; it only sets the growth rate

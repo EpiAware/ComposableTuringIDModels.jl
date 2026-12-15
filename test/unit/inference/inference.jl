@@ -243,6 +243,7 @@ end
 
 @testitem "a data axis stratifies only where the component says it is streams" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: define_y_t
     using ComposableTuringIDModels: _obs_data_shape
     # A reporting triangle's rows are reference days and its columns reporting
     # delays, so neither axis is a stream axis.
@@ -335,6 +336,7 @@ end
 
 @testitem "IDProblem builds one series for a reporting triangle either way" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: define_y_t
     using DynamicPPL: VarInfo
     Random.seed!(2460)
     # A dense count matrix and the carrier built from it are the same dataset,
@@ -382,6 +384,7 @@ end
 
 @testitem "forecast rejects a non-positive horizon" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: forecast
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
         PoissonError()
@@ -391,6 +394,7 @@ end
 
 @testitem "forecast extends a RandomWalk model over the horizon" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(101)
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
@@ -426,6 +430,7 @@ end
 
 @testitem "forecast refuses a correlated (non-iid) latent stream" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random, LinearAlgebra
+    using ComposableTuringIDModels: AbstractPriorModel, forecast
     Random.seed!(104)
     # A deliberately correlated latent: its stored stream is a smooth MvNormal,
     # so it does NOT factorise across time. Independent-tail extension would be
@@ -443,11 +448,12 @@ end
     T, h = 15, 5
     y = as_turing_model(model, fill(missing, T), T)().generated_y_t
     chain = sample(as_turing_model(model, y, T), Prior(), 30; progress = false)
-    @test_throws ErrorException forecast(model, y, chain, h)
+    @test_throws ArgumentError forecast(model, y, chain, h)
 end
 
 @testitem "forecast works through an IDProblem and an AR latent" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(102)
     T, h = 18, 5
     model = IDModel(
@@ -465,6 +471,7 @@ end
 
 @testitem "forecast extends a stratified model given a matrix y" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(105)
     model = IDModel(
         DirectInfections(;
@@ -499,6 +506,7 @@ end
 
 @testitem "forecast extends a stratified model given a NamedTuple y" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(106)
     model = IDModel(
         DirectInfections(;
@@ -523,6 +531,7 @@ end
 
 @testitem "forecast extends a renewal with an inferred generation interval" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(103)
     # An INFERRED generation interval (its distribution parameters carry priors)
     # must not break forecasting: the interval's only RV is the fixed-length
@@ -552,6 +561,7 @@ end
     :sample,
 ] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(104)
     # A `:=` quantity such as a recorded `exp_I_t` is stored as a parameter but
     # is not a model input, so it has no prior tail to splice. `predict`
@@ -601,6 +611,7 @@ end
 
 @testitem "forecast generates its horizon from the posterior" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(104)
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
