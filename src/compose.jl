@@ -141,28 +141,24 @@ concrete_observations(y) = y
 # Hence the private `@model` plus the wrapper.
 @model function _as_turing_model_idmodel(model::IDModel, y_t, n)
     infections ~ as_turing_submodel(model.infection_model, n)
-    I_t = infections.I_t
-    Z_t = infections.Z_t
-    obs ~ as_turing_submodel(model.observation_model, y_t, I_t)
+    obs ~ as_turing_submodel(model.observation_model, y_t, infections.I_t)
     # Uniform observation contract: sampled series and pre-error expected.
-    generated_y_t, expected_y_t = _observation_outputs(obs)
-    return merge(
-        (; generated_y_t, expected_y_t, I_t, Z_t), _seed_quantity(infections)
-    )
+    return _returned_quantities(infections, obs)
 end
 
-# The two series an observation model returns, read out for the model's
-# returned quantities.
+# The quantities an `IDModel` returns, read out of the infection and observation
+# models, with an `I_seed` when the infection model exposes a seeding window.
+# The names are a type parameter, so the branch is resolved at compile time.
 # Nothing in the log density depends on them, so the Enzyme extension marks this
-# call inactive: reverse mode otherwise reads the returned `NamedTuple` through
-# a type-unstable `getproperty` whose shadow it can lose.
-_observation_outputs(obs) = (obs.y_t, obs.expected)
-
-# The seeding window, passed on when the infection model exposes one.
-# The names are a type parameter, so the branch is resolved at compile time and
-# an infection model without a seeding window returns the tuple it always did.
-function _seed_quantity(infections::NamedTuple{names}) where {names}
-    return :I_seed in names ? (; I_seed = infections.I_seed) : (;)
+# call inactive: reverse mode otherwise reads the returned `NamedTuple`s through
+# type-unstable `getproperty` calls whose shadows it can lose.
+function _returned_quantities(infections::NamedTuple{names}, obs) where {names}
+    returned = (;
+        generated_y_t = obs.y_t, expected_y_t = obs.expected,
+        I_t = infections.I_t, Z_t = infections.Z_t,
+    )
+    :I_seed in names || return returned
+    return merge(returned, (; I_seed = infections.I_seed))
 end
 
 function as_turing_model(model::IDModel, y_t, n)
