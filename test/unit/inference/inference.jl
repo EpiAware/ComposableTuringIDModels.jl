@@ -561,6 +561,7 @@ end
     :sample,
 ] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(104)
     # A `:=` quantity such as a recorded `exp_I_t` is stored as a parameter but
     # is not a model input, so it has no prior tail to splice. `predict`
