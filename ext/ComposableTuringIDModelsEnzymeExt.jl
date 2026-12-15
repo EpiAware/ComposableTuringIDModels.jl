@@ -19,4 +19,12 @@ function EnzymeRules.inactive(
     return nothing
 end
 
+# The returned quantities read out of an observation model carry no derivative
+# of the log density, so the call is inactive.
+function EnzymeRules.inactive(
+        ::typeof(ComposableTuringIDModels._observation_outputs), ::Any
+    )
+    return nothing
+end
+
 end # module ComposableTuringIDModelsEnzymeExt
