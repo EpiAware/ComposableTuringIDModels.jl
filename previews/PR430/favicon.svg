@@ -1,0 +1,16 @@
+<!-- ComposableTuringIDModels.jl favicon: stacked Latent, EpiModel (with
+     intersecting red/emerald/blue curves), and Observation blocks, drawn for 16 to 48 px.
+     Regenerate favicon.ico after editing:
+       for s in 16 32 48; do rsvg-convert -w $s favicon.svg -o $s.png; done
+       convert 16.png 32.png 48.png favicon.ico && rm 16.png 32.png 48.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="ComposableTuringIDModels.jl favicon">
+  <title>ComposableTuringIDModels.jl favicon</title>
+  <rect x="7" y="1.5" width="18" height="3.8" rx="1.6" fill="#8b5cf6" fill-opacity="0.28" stroke="#8b5cf6" stroke-width="1.7"/>
+  <path d="M 16,5.3 L 16,8" fill="none" stroke="#94a3b8" stroke-width="1.7" stroke-linecap="round"/>
+  <rect x="2" y="8" width="28" height="16" rx="2.5" fill="none" stroke="#71809a" stroke-width="1.8"/>
+  <path d="M 5.5,21 C 8,21 9.5,12.5 11.8,12.5 C 14,12.5 15.5,21 18,21" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round" opacity="0.92"/>
+  <path d="M 9.8,21 C 12.2,21 13.8,10.5 16,10.5 C 18.2,10.5 19.8,21 22.2,21" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" opacity="0.92"/>
+  <path d="M 14,21 C 16.5,21 18,13 20.2,13 C 22.5,13 24,21 26.5,21" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round" opacity="0.92"/>
+  <path d="M 16,24 L 16,26.7" fill="none" stroke="#94a3b8" stroke-width="1.7" stroke-linecap="round"/>
+  <rect x="5" y="26.7" width="22" height="3.8" rx="1.6" fill="#0ea5e9" fill-opacity="0.28" stroke="#0ea5e9" stroke-width="1.7"/>
+</svg>
