@@ -334,23 +334,19 @@ end
 
 # The per-stream data and expected series as tuples with one entry per stream.
 # A `NamedTuple` is read by key, so streams of different types keep their types.
-_static_each(v::AbstractVector, ks) = ntuple(i -> v[i], Val(length(ks)))
+# Anything else is split into a vector by `_split_y_t` / `_split_expected` and
+# indexed.
+_per_stream(x::NamedTuple, ks) = map(k -> x[k], ks)
+_per_stream(x::AbstractVector, ks) = ntuple(i -> x[i], Val(length(ks)))
 
-function _named_y(names, ks, y_t::NamedTuple)
-    _split_y_t(names, y_t)
-    return map(k -> y_t[k], ks)
+function _named_y(names, ks, y_t)
+    split = _split_y_t(names, y_t)
+    return _per_stream(y_t isa NamedTuple ? y_t : split, ks)
 end
-_named_y(names, ks, y_t) = _static_each(_split_y_t(names, y_t), ks)
 
-function _named_expected(m::Split, names, ks, Y_t::NamedTuple)
-    if m.map === nothing
-        _split_expected(Y_t, names)
-        return map(k -> Y_t[k], ks)
-    end
-    return _static_each(_split_expected(m, Y_t, names), ks)
-end
 function _named_expected(m::Split, names, ks, Y_t)
-    return _static_each(_split_expected(m, Y_t, names), ks)
+    split = _split_expected(m, Y_t, names)
+    return _per_stream(Y_t isa NamedTuple && m.map === nothing ? Y_t : split, ks)
 end
 
 @model function _split_loop(m::Split, y_t, Y_t)
