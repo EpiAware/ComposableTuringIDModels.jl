@@ -34,7 +34,7 @@ ComposableTuringIDModelsEnzymeExt = "Enzyme"
 ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 
 [sources]
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "eb99b68adf82a1eee370a84d20007af7c41b7a06"}  # pragma: allowlist secret
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "e780614e2eb43de518136723948fb29b0f149e55"}  # pragma: allowlist secret
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "da7e1ae53ed7f2deb86748251431240c3aecdf32"}  # pragma: allowlist secret
 
 [compat]
