@@ -324,59 +324,27 @@ _first_step(Rt::AbstractVector) = first(Rt)
 _first_step(Rt::AbstractMatrix) = Rt[:, 1]
 
 @model function as_turing_model(infection::Renewal, n::ModelShape)
-    Z_t ~ as_turing_submodel(infection.rt, n)
-    Rt = infection.transformation.(Z_t)
-
-    # An inferred generation interval is sampled through the single seam, with
-    # the lag-0 bin dropped and the remainder renormalised per draw, so the
-    # gradient flows through the discretisation.
-    if infection.gen_int isa AbstractPriorModel
-        gen ~ as_turing_submodel(
-            infection.gen_int, _gen_int_shape(n)...; prefix = true
-        )
-        gen_int = _drop_lag_zero(gen)
-    else
-        gen_int = infection.gen_int
-    end
-
-    # The `initialisation` slot is either a level at ``t_0`` or a whole seeding
-    # path drawn at the incidence window's own shape.
-    # Both branches are decided by the slot's type, so nothing is chosen at run
-    # time.
-    if infection.initialisation isa SeedingPath
-        init_incidence ~ as_turing_submodel(
-            infection.initialisation.model,
-            _seeding_shape(n, _n_lags(gen_int)); prefix = true
-        )
-    else
-        init_incidence ~ as_turing_submodel(
-            infection.initialisation, _n_strata(n); prefix = true
-        )
-    end
-
-    # Resolve the coupling and the modifiers before the scan, so a mixing
-    # model or a modifier carrying priors draws them here and hands back what
-    # the recurrence uses.
-    coupling ~ to_submodel(resolve_coupling(infection.mixing, n), false)
-    modifiers ~ to_submodel(
-        resolve_modifiers(infection.modifiers, n), false
+    setup ~ to_submodel(_renewal_setup(infection, n), false)
+    renewal = renewal_recurrence(
+        setup.gen_int, setup.coupling, setup.modifiers
     )
-    renewal = renewal_recurrence(gen_int, coupling, modifiers)
+    I_t = renewal(setup.Rt; history = setup.I_seed)
+    return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed)
+end
 
-    # A seeding path is the incidence window itself; a level is decayed into one
-    # at the growth rate implied by ``\mathcal R_1``.
-    if infection.initialisation isa SeedingPath
-        I_seed = infection.transformation.(init_incidence)
-        n_seed = _n_lags(I_seed)
-        @assert n_seed == _n_lags(gen_int) "a `SeedingPath` must draw one " *
-            "value per generation-interval lag, but it drew $(n_seed) for " *
-            "$(_n_lags(gen_int)) lags"
-    else
-        I₀ = infection.transformation.(_seed(init_incidence, n))
-        I_seed = CR.exponential_history(
-            I₀, _init_rate(_first_step(Rt), gen_int), _n_lags(gen_int)
-        )
+@model function with_expected_infections(infection::Renewal, n::ModelShape)
+    setup ~ to_submodel(_renewal_setup(infection, n), false)
+    renewal = renewal_recurrence(
+        setup.gen_int, setup.coupling, setup.modifiers
+    )
+    idx = findfirst(is_noise, setup.modifiers)
+    if idx === nothing
+        I_t = renewal(setup.Rt; history = setup.I_seed)
+        return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t = I_t)
     end
-    I_t = renewal(Rt; history = I_seed)
-    return (; I_t, Z_t, I_seed)
+    trace_idx = count(m -> !CR.isstateless(m), setup.modifiers[1:idx])
+    run = renewal(setup.Rt; history = setup.I_seed, record = CR.Trace())
+    raw_exp = run.trace[trace_idx]
+    exp_I_t = n isa Int ? vec(raw_exp) : raw_exp
+    return (; I_t = run.y, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t)
 end

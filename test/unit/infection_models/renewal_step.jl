@@ -235,3 +235,64 @@ end
         gi, exp, PoissonError(), Normal(), kw.mixing, ()
     )
 end
+
+@testitem "the scan's expectation stops at the first modifier that draws" begin
+    using ComposableTuringIDModels, Distributions
+    using DynamicPPL: fix
+    import ComposableRecurrences as CR
+    import ComposableTuringIDModels: is_noise, with_expected_infections, r_to_R
+
+    # A drawing modifier stubbed to a fixed doubling, so the three series it
+    # separates are exact: the bare force of infection, the incidence after
+    # depletion, and the committed draw.
+    struct Doubling <: ComposableTuringIDModels.AbstractRenewalModifier end
+    CR.init(::Doubling, θ, history) = 0.0
+    CR.step(::Doubling, θ, v, s) = (2 * v, s)
+    CR.ntrace(::Doubling, S) = S
+    CR.trace(::Doubling, θ, v, s, v′, s′) = (v,)
+    ComposableTuringIDModels.is_noise(::Doubling) = true
+    ComposableTuringIDModels._draws_nothing(::Doubling) = true
+    ComposableTuringIDModels._fixed_modifier(d::Doubling, n) = d
+
+    gen_int = [0.2, 0.3, 0.5]
+    N = 1000.0
+    Rt = [1.6, 1.4, 1.2, 1.0, 0.9]
+    mdl = Renewal(
+        gen_int, SusceptibleDepletion(N), Doubling();
+        rt = IID(Normal()), transformation = identity,
+        initialisation = Normal(log(5.0), 0.0)
+    )
+    out = fix(with_expected_infections(mdl, length(Rt)), (; ϵ_t = Rt))()
+
+    fois, expectations, committed = Float64[], Float64[], Float64[]
+    let window = copy(out.I_seed), S = N
+        for R in Rt
+            foi = R * sum(reverse(gen_int) .* window)
+            depleted = max(S / N, 1.0e-6) * foi
+            draw = 2 * depleted
+            S -= depleted
+            push!(fois, foi)
+            push!(expectations, depleted)
+            push!(committed, draw)
+            window = vcat(window[2:end], draw)
+        end
+    end
+
+    @test out.I_t ≈ committed
+    @test out.exp_I_t ≈ expectations
+    @test !isapprox(out.exp_I_t, out.I_t)
+    @test !isapprox(out.exp_I_t, fois)
+end
+
+@testitem "a step with nothing drawing commits its own expectation" begin
+    using ComposableTuringIDModels, Distributions, Random
+    import ComposableTuringIDModels: with_expected_infections
+    gen_int = [0.2, 0.3, 0.5]
+    for mods in ((), (SusceptibleDepletion(1.0e4),))
+        mdl = Renewal(
+            gen_int, mods...; rt = RandomWalk(), initialisation = Normal()
+        )
+        out = with_expected_infections(mdl, 6)(Xoshiro(31))
+        @test out.exp_I_t == out.I_t
+    end
+end
