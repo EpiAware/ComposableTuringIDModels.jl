@@ -848,13 +848,7 @@ correctness sweep runs over, so that backend stops being tested.
 Add an entry only with a measured failure.
 """
 function backend_broken_scenarios()
-    # Enzyme forward differentiates the SIR solve with an explicit solver
-    # (Vern7 or Tsit5) but not through the composite `AutoVern7(Rodas5P())`
-    # the model uses: type analysis rejects the integrator's `Union` state.
-    # Every other backend, and the other scenarios, pass.
-    return Dict{String, Set{String}}(
-        "Enzyme forward" => Set(["SIR ODEProcess+Poisson posterior"]),
-    )
+    return Dict{String, Set{String}}()
 end
 
 @doc """

@@ -25,11 +25,13 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 [weakdeps]
 Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 
 [extensions]
 ComposableTuringIDModelsCatalystExt = ["Catalyst", "ModelingToolkit"]
 ComposableTuringIDModelsEnzymeExt = "Enzyme"
+ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 
 [sources]
 ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "314c18b99b1207449cc05f165880f823b881954b"}  # pragma: allowlist secret
@@ -45,6 +47,7 @@ DocStringExtensions = "0.9.5, 0.10"
 DynamicPPL = "0.42.1"
 Enzyme = "0.13"
 FlexiChains = "0.6.13, 0.7"
+ForwardDiff = "1"
 KernelFunctions = "0.10.65, 0.11"
 LinearAlgebra = "1.11, 1.12, 1.13"
 LogExpFunctions = "0.3.29, 1.0"
