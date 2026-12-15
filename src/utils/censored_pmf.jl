@@ -5,8 +5,12 @@
 # PMF as covering `[0, D)` in whole `Δd`-wide bins.
 # Rounding down would drop the support between the rounded point and the true
 # bound, while rounding up only widens the last bin into a region with no mass.
-function _discretised_pmf(dist::Distribution; Δd = 1.0, D = nothing, upper = 0.99)
-    minimum(dist) >= 0.0 || throw(ArgumentError("Distribution must be non-negative."))
+function _discretised_pmf(
+        dist::Distribution; Δd = 1.0, D = nothing, upper = 0.99
+    )
+    minimum(dist) >= 0.0 || throw(
+        ArgumentError("Distribution must be non-negative.")
+    )
     Δd > 0.0 || throw(ArgumentError("Δd must be positive."))
     if isnothing(D)
         D = isfinite(maximum(dist)) ? ceil(maximum(dist) / Δd) * Δd :

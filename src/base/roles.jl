@@ -1,8 +1,8 @@
 # Role supertypes: the shallow layer beneath `AbstractComposableModel` encoding
 # what role a component plays.
-# Each role fixes the `as_turing_model` signature its members must implement, and
-# the composer and the manipulators constrain on these so a wrong-role component
-# fails at construction.
+# Each role fixes the `as_turing_model` signature its members must implement,
+# and the composer and the manipulators constrain on these so a wrong-role
+# component fails at construction.
 # This is the only type structure beyond the single root supertype.
 
 @doc raw"

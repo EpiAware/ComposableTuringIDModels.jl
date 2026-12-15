@@ -213,10 +213,13 @@ deterministic. The sampled quantity is the standard normal ``\tilde I_t``, with
 the location and scale applied against ``\iota_t`` inside the step.
 
 !!! warning \"Non-centred is the known-worse parameterisation here\"
-    When the observations inform the infections, which is the usual case for a renewal model, a non-centred latent path costs sampling efficiency.
+    When the observations inform the infections, which is the usual case for a
+    renewal model, a non-centred latent path costs sampling efficiency.
     The cost shows up as maximum tree depth rather than as a wrong answer.
-    [`StochasticRenewal`](@ref) draws the same noise centred and is what to reach for.
-    Use this modifier when a non-centred draw is wanted, or for a stratified renewal, which the centred loop does not cover.
+    [`StochasticRenewal`](@ref) draws the same noise centred and is what to
+    reach for.
+    Use this modifier when a non-centred draw is wanted, or for a stratified
+    renewal, which the centred loop does not cover.
 
 # Arguments
 

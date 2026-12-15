@@ -42,7 +42,9 @@ end
 
 NormalError(; std = HalfNormal(0.1)) = NormalError(std)
 
-@model function generate_observation_error_priors(obs_model::NormalError, y_t, Y_t)
+@model function generate_observation_error_priors(
+        obs_model::NormalError, y_t, Y_t
+    )
     σ ~ as_turing_submodel(obs_model.std, length(Y_t); prefix = true)
     return (; σ = σ)
 end

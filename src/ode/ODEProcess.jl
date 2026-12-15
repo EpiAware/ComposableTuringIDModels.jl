@@ -24,7 +24,8 @@ backend-agnostic.
   - `u0`: the sampled initial state vector.
   - `p`: the sampled parameter vector.
 "
-remake_ode_problem(params::AbstractPriorModel, prob, u0, p) = remake(prob; u0 = u0, p = p)
+remake_ode_problem(params::AbstractPriorModel, prob, u0, p) =
+    remake(prob; u0 = u0, p = p)
 
 @doc raw"
 An infection process defined by solving an ODE.

@@ -28,8 +28,9 @@ nothing
   - `models`: the vector of latent models (prefix-wrapped where a prefix is set).
   - `prefixes`: the vector of prefixes, one per model.
 "
-struct CombineLatentModels{M <: AbstractVector, P <: AbstractVector{<:String}} <:
-    AbstractPriorModel
+struct CombineLatentModels{
+        M <: AbstractVector, P <: AbstractVector{<:String},
+    } <: AbstractPriorModel
     "A vector of latent models."
     models::M
     "A vector of prefixes for the latent models."
@@ -39,8 +40,12 @@ struct CombineLatentModels{M <: AbstractVector, P <: AbstractVector{<:String}} <
             models::AbstractVector,
             prefixes::P
         ) where {P <: AbstractVector{<:String}}
-        length(models) > 1 || throw(ArgumentError("At least two models are required"))
-        length(models) == length(prefixes) || throw(DimensionMismatch("The number of models and prefixes must be equal"))
+        length(models) > 1 || throw(
+            ArgumentError("At least two models are required")
+        )
+        length(models) == length(prefixes) || throw(
+            DimensionMismatch("The number of models and prefixes must be equal")
+        )
         # Each member is a length-`n` path slot, so a bare `Distribution` is
         # wrapped in an `Intercept` before it is namespaced.
         prefix_models = [

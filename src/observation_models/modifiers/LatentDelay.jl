@@ -96,7 +96,9 @@ end
 # Fixed PMF: validated and stored as given. A reversed PMF is still a valid
 # one, so storing it reversed would make a PMF set into the slot convolve
 # backwards with nothing to say so.
-function LatentDelay(model::AbstractObservationModel, pmf::AbstractVector{<:Real})
+function LatentDelay(
+        model::AbstractObservationModel, pmf::AbstractVector{<:Real}
+    )
     all(>=(0), pmf) || throw(ArgumentError("Delay PMF must be non-negative"))
     isapprox(sum(pmf), 1) || throw(ArgumentError("Delay PMF must sum to 1"))
     return LatentDelay{typeof(model), typeof(pmf)}(model, pmf)
@@ -119,12 +121,20 @@ function LatentDelay(
         model::AbstractObservationModel,
         pmfs::AbstractVector{<:AbstractVector{<:Real}}
     )
-    !isempty(pmfs) || throw(ArgumentError("Delay PMF sequence must be non-empty"))
+    !isempty(pmfs) || throw(
+        ArgumentError("Delay PMF sequence must be non-empty")
+    )
     d = length(first(pmfs))
     for pmf in pmfs
-        all(>=(0), pmf) || throw(ArgumentError("Each delay PMF must be non-negative"))
-        isapprox(sum(pmf), 1) || throw(ArgumentError("Each delay PMF must sum to 1"))
-        length(pmf) == d || throw(DimensionMismatch("All delay PMFs must have the same length"))
+        all(>=(0), pmf) || throw(
+            ArgumentError("Each delay PMF must be non-negative")
+        )
+        isapprox(sum(pmf), 1) || throw(
+            ArgumentError("Each delay PMF must sum to 1")
+        )
+        length(pmf) == d || throw(
+            DimensionMismatch("All delay PMFs must have the same length")
+        )
     end
     return LatentDelay{typeof(model), typeof(pmfs)}(model, pmfs)
 end
@@ -214,9 +224,21 @@ struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
     function UncertainDelay(
             params::Union{AbstractVector, Tuple}, family, D, Δd
         )
-        !isnothing(D) || throw(ArgumentError("UncertainDelay needs a fixed horizon `D` so the delay PMF length is constant across draws"))
+        !isnothing(D) || throw(
+            ArgumentError(
+                "UncertainDelay needs a fixed horizon `D` so the " *
+                    "delay PMF length is constant across draws"
+            )
+        )
         Δd > 0.0 || throw(ArgumentError("Δd must be positive"))
-        all(p -> p isa Distribution || p isa AbstractPriorModel, params) || throw(ArgumentError("Each UncertainDelay parameter must be a `Distribution` (constant → uncertain) or a process (an `AbstractPriorModel` → time-varying)"))
+        is_prior(p) = p isa Distribution || p isa AbstractPriorModel
+        all(is_prior, params) || throw(
+            ArgumentError(
+                "Each UncertainDelay parameter must be a " *
+                    "`Distribution` (constant → uncertain) or a process " *
+                    "(an `AbstractPriorModel` → time-varying)"
+            )
+        )
         Dp, Δdp = promote(float(D), float(Δd))
         Dp >= Δdp || throw(ArgumentError("D can't be shorter than Δd"))
         # A process-valued parameter makes the delay time-varying; recorded as a
@@ -243,7 +265,9 @@ end
 # the delay is rebuilt and discretised per draw.
 # A tuple product keeps each prior's concrete type, where a product of a vector
 # of mixed priors has an abstract element type that Enzyme rejects.
-@model function as_turing_model(u::UncertainDelay{P, F, T, false}) where {P, F, T}
+@model function as_turing_model(
+        u::UncertainDelay{P, F, T, false}
+    ) where {P, F, T}
     θ ~ Distributions.ProductDistribution(u.params)
     return _discretised_pmf(u.family(θ...); Δd = u.Δd, D = u.D)
 end
@@ -268,15 +292,15 @@ this one.
     return [pmf for _ in 1:n]
 end
 
-# A time-varying delay yields a pmf per time point, so it needs a series length and
-# cannot stand in for a single time-invariant pmf.
+# A time-varying delay yields a pmf per time point, so it needs a series length
+# and cannot stand in for a single time-invariant pmf.
 function as_turing_model(u::UncertainDelay{P, F, T, true}) where {P, F, T}
     throw(
         ArgumentError(
-            "A time-varying UncertainDelay (a process-valued parameter) yields a " *
-                "pmf per time point and needs a series length `n`; it cannot be used " *
-                "where a single time-invariant pmf is required (e.g. a Renewal " *
-                "generation interval)."
+            "A time-varying UncertainDelay (a process-valued parameter) " *
+                "yields a pmf per time point and needs a series length `n`; " *
+                "it cannot be used where a single time-invariant pmf is " *
+                "required (e.g. a Renewal generation interval)."
         )
     )
 end
@@ -292,9 +316,9 @@ time `t` is built from each parameter read at `t` via [`at`](@ref), so the delay
 distribution — and its discretised pmf — varies with time. The fixed horizon `D`
 keeps every pmf the same length.
 "
-@model function as_turing_model(u::UncertainDelay{P, F, T, true}, n::Int) where {
-        P, F, T,
-    }
+@model function as_turing_model(
+        u::UncertainDelay{P, F, T, true}, n::Int
+    ) where {P, F, T}
     # Each parameter's submodel is drawn under its own explicit prefix,
     # `param1`, `param2`, ..., through a recursion over the prior tuple, so
     # every draw keeps its own concrete type.
@@ -321,7 +345,8 @@ end
 _time_length(Y_t::AbstractVector) = length(Y_t)
 _time_length(Y_t::AbstractMatrix) = size(Y_t, 2)
 
-# Whether a `delay` field yields per-time kernels or a single time-invariant pmf.
+# Whether a `delay` field yields per-time kernels or a single time-invariant
+# pmf.
 # Dispatched on the field type so the `LatentDelay` convolution branch is
 # type-stable, with no runtime `isa` on sampled values.
 _delay_timevarying(::AbstractVector{<:Real}) = false
@@ -340,15 +365,15 @@ end
     # the lead-in at its head coming back as `missing` rather than not coming
     # back at all.
     #
-    # An aggregation is the exception, because its reporting windows are read off
-    # the length of `y_t` and it right-aligns a shorter `Y_t` against them.
+    # An aggregation is the exception, because its reporting windows are read
+    # off the length of `y_t` and it right-aligns a shorter `Y_t` against them.
     # It needs the series on the input calendar, which sizing it here supplies.
     if ismissing(y_t) && _needs_input_calendar(obs_model.model)
         y_t = Vector{Missing}(missing, length(Y_t))
     end
     # A stratified expected series is `strata × time`, and the delay acts along
-    # the time axis of each stratum, so `n` is the time length, not the length of
-    # the flattened array.
+    # the time axis of each stratum, so `n` is the time length, not the length
+    # of the flattened array.
     n = _time_length(Y_t)
 
     # `_delay_timevarying` is a compile-time-constant trait on the `delay` field
@@ -363,9 +388,19 @@ end
         else
             pmfs = spec
         end
-        length(pmfs) == n || throw(DimensionMismatch("A per-time delay needs one PMF per time point (length must equal the observation vector)"))
+        length(pmfs) == n || throw(
+            DimensionMismatch(
+                "A per-time delay needs one PMF per time point " *
+                    "(length must equal the observation vector)"
+            )
+        )
         d = length(first(pmfs))
-        d <= n || throw(ArgumentError("The delay PMF must be no longer than the observation vector"))
+        d <= n || throw(
+            ArgumentError(
+                "The delay PMF must be no longer than the " *
+                    "observation vector"
+            )
+        )
         # Only the times with a full delay window, `d:n`, are reported.
         expected_obs = Convolution(TimeVarying(reduce(hcat, pmfs)))(
             Y_t; start = d
@@ -380,7 +415,12 @@ end
             pmf = spec
         end
         d = length(pmf)
-        d <= n || throw(ArgumentError("The delay PMF must be no longer than the observation vector"))
+        d <= n || throw(
+            ArgumentError(
+                "The delay PMF must be no longer than the " *
+                    "observation vector"
+            )
+        )
         # Only the times with a full delay window, `d:n`, are reported.
         expected_obs = Convolution(pmf)(Y_t; start = d)
     end

@@ -35,10 +35,13 @@ struct SafeNegativeBinomial{T <: Real} <: SafeDiscreteUnivariateDistribution
     SafeNegativeBinomial{T}(r::T, p::T) where {T <: Real} = new{T}(r, p)
 end
 
-SafeNegativeBinomial(r::T, p::T) where {T <: Real} = SafeNegativeBinomial{T}(r, p)
+function SafeNegativeBinomial(r::T, p::T) where {T <: Real}
+    return SafeNegativeBinomial{T}(r, p)
+end
 SafeNegativeBinomial(r::Real, p::Real) = SafeNegativeBinomial(promote(r, p)...)
 
-_negbin(d::SafeNegativeBinomial) = NegativeBinomial(d.r, d.p; check_args = false)
+_negbin(d::SafeNegativeBinomial) =
+    NegativeBinomial(d.r, d.p; check_args = false)
 
 Base.minimum(d::SafeNegativeBinomial) = 0
 Base.maximum(d::SafeNegativeBinomial) = Inf
@@ -46,7 +49,9 @@ Distributions.insupport(d::SafeNegativeBinomial, x::Integer) = x >= 0
 Distributions.params(d::SafeNegativeBinomial) = _negbin(d) |> params
 Distributions.partype(::SafeNegativeBinomial{T}) where {T} = T
 Distributions.succprob(d::SafeNegativeBinomial) = _negbin(d).p
-Distributions.failprob(d::SafeNegativeBinomial{T}) where {T} = one(T) - _negbin(d).p
+function Distributions.failprob(d::SafeNegativeBinomial{T}) where {T}
+    return one(T) - _negbin(d).p
+end
 Distributions.mean(d::SafeNegativeBinomial) = _negbin(d) |> mean
 Distributions.var(d::SafeNegativeBinomial) = _negbin(d) |> var
 Distributions.std(d::SafeNegativeBinomial) = _negbin(d) |> std
@@ -88,7 +93,9 @@ function Base.rand(rng::AbstractRNG, d::SafeNegativeBinomial)
     else
         return rand(
             rng,
-            SafePoisson(rand(rng, Gamma(d.r, (1 - d.p) / d.p; check_args = false)))
+            SafePoisson(
+                rand(rng, Gamma(d.r, (1 - d.p) / d.p; check_args = false))
+            ),
         )
     end
 end

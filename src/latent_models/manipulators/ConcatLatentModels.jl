@@ -48,14 +48,28 @@ struct ConcatLatentModels{
         ) where {
             F <: Function, P <: AbstractVector{<:String},
         }
-        length(models) > 1 || throw(ArgumentError("At least two models are required"))
+        length(models) > 1 || throw(
+            ArgumentError("At least two models are required")
+        )
         # The count is read off `models` rather than taken, which keeps every
         # construction path agreeing on it. See `rewrap`'s docstring.
         no_models = length(models)
         check_dim = dimension_adaptor(no_models, no_models)
-        typeof(check_dim) <: AbstractVector{Int} || throw(ArgumentError("Output of dimension_adaptor must be a vector of integers"))
-        length(check_dim) == no_models || throw(DimensionMismatch("The vector of dimensions must have the same length as the number of models"))
-        length(prefixes) == no_models || throw(DimensionMismatch("The number of models and prefixes must be equal"))
+        typeof(check_dim) <: AbstractVector{Int} || throw(
+            ArgumentError(
+                "Output of dimension_adaptor must be a vector of " *
+                    "integers"
+            )
+        )
+        length(check_dim) == no_models || throw(
+            DimensionMismatch(
+                "The vector of dimensions must have the same length " *
+                    "as the number of models"
+            )
+        )
+        length(prefixes) == no_models || throw(
+            DimensionMismatch("The number of models and prefixes must be equal")
+        )
         # Each member is a length-`n` segment path slot, so a bare
         # `Distribution` is wrapped in an `Intercept` before it is namespaced.
         prefix_models = [
@@ -123,10 +137,19 @@ function equal_dimensions(n::Int, m::Int)::Vector{Int}
 end
 
 @model function as_turing_model(latent_models::ConcatLatentModels, n::Int)
-    latent_models.no_models < n || throw(ArgumentError("The number of latent variables must be greater than the number of models"))
+    latent_models.no_models < n || throw(
+        ArgumentError(
+            "The number of latent variables must be greater than " *
+                "the number of models"
+        )
+    )
     dims = latent_models.dimension_adaptor(n, latent_models.no_models)
-    all(x -> x > 0, dims) || throw(ArgumentError("Non-positive dimensions are not allowed"))
-    sum(dims) == n || throw(ArgumentError("Sum of dimensions must equal the latent dimension"))
+    all(x -> x > 0, dims) || throw(
+        ArgumentError("Non-positive dimensions are not allowed")
+    )
+    sum(dims) == n || throw(
+        ArgumentError("Sum of dimensions must equal the latent dimension")
+    )
     final_latent ~ to_submodel(
         _concat_latents(
             latent_models.models, 1, nothing, dims,
@@ -137,7 +160,8 @@ end
 end
 
 @model function _concat_latents(
-        models, index::Int, acc_latent, dims::AbstractVector{<:Int}, n_models::Int
+        models, index::Int, acc_latent, dims::AbstractVector{<:Int},
+        n_models::Int,
     )
     if index > n_models
         return acc_latent
@@ -145,7 +169,8 @@ end
         latent ~ as_turing_submodel(models[index], dims[index])
         acc_latent = isnothing(acc_latent) ? latent : vcat(acc_latent, latent)
         updated_latent ~ to_submodel(
-            _concat_latents(models, index + 1, acc_latent, dims, n_models), false
+            _concat_latents(models, index + 1, acc_latent, dims, n_models),
+            false,
         )
         return updated_latent
     end

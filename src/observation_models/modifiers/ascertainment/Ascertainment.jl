@@ -62,7 +62,8 @@ struct Ascertainment{
     model::M
     "The prior model generating the ascertainment effect."
     latent_model::L
-    "The function combining expected observations with the ascertainment effect."
+    "The function combining expected observations with the " *
+        "ascertainment effect."
     transform::F
     "The prefix applied to the ascertainment prior's variables."
     latent_prefix::P

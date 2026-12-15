@@ -65,7 +65,12 @@ end
 
 @model function as_turing_model(model::MA, n::Int)
     q = model.q
-    n > q || throw(ArgumentError("n must be longer than the order of the moving average process"))
+    n > q || throw(
+        ArgumentError(
+            "n must be longer than the order of the moving " *
+                "average process"
+        )
+    )
     if q == 1
         # Order 1 draws the coefficient through the single seam.
         # MA is not recursive, so one broadcast over the lagged innovations

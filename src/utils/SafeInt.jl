@@ -1,7 +1,7 @@
-# Safe count distributions wrap `Distributions.Poisson` and `NegativeBinomial` to
-# avoid `InexactError` at very large means.
-# They declare a `SafeIntValued` support so `eltype` stays integer-typed inside a
-# Turing model.
+# Safe count distributions wrap `Distributions.Poisson` and `NegativeBinomial`
+# to avoid `InexactError` at very large means.
+# They declare a `SafeIntValued` support so `eltype` stays integer-typed inside
+# a Turing model.
 
 const SafeInt = Union{Int, BigInt}
 
@@ -10,7 +10,9 @@ A value-support tag for real-valued count distributions whose `eltype` must stay
 integer-typed inside a `Turing` model even when `rand` is called.
 "
 struct SafeIntValued <: Distributions.ValueSupport end
-function Base.eltype(::Type{<:Distributions.Sampleable{F, SafeIntValued}}) where {F}
+function Base.eltype(
+        ::Type{<:Distributions.Sampleable{F, SafeIntValued}}
+    ) where {F}
     return SafeInt
 end
 
@@ -25,7 +27,9 @@ integer. Raises a clear `DomainError` naming the offending value for a
 non-finite input, instead of letting the eventual `floor`/`Int` conversion
 fail with an opaque `InexactError` deep in `Distributions.jl` or `Base`.
 "
-function _require_finite_for_int(x::Real, caller::AbstractString = "_safe_int_floor")
+function _require_finite_for_int(
+        x::Real, caller::AbstractString = "_safe_int_floor"
+    )
     isfinite(x) || throw(
         DomainError(
             x,

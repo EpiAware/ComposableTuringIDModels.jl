@@ -30,8 +30,9 @@ nothing
     passed to.
   - `transform`: the transformation applied to the expected observations.
 "
-@kwdef struct TransformObservationModel{M <: AbstractObservationModel, F <: Function} <:
-    AbstractObservationModel
+@kwdef struct TransformObservationModel{
+        M <: AbstractObservationModel, F <: Function,
+    } <: AbstractObservationModel
     "The inner observation model."
     model::M
     "The transformation applied to the expected observations."

@@ -8,8 +8,9 @@ _default_transform(::Distribution) = identity
 _default_transform(::AbstractVector{<:Distribution}) = identity
 _default_transform(::AbstractPriorModel) = tanh
 
-# Order-1 prior: unwrap a length-1 vector slot to its single element so an order-1
-# `damp` is drawn as a scalar coefficient regardless of how it was written.
+# Order-1 prior: unwrap a length-1 vector slot to its single element so an
+# order-1 `damp` is drawn as a scalar coefficient regardless of how it was
+# written.
 _order1_prior(prior) = prior
 _order1_prior(prior::AbstractVector) = only(prior)
 
@@ -108,7 +109,12 @@ end
 
 @model function as_turing_model(model::AR, n::Int)
     p = model.p
-    n > p || throw(ArgumentError("n must be longer than the order of the autoregressive process"))
+    n > p || throw(
+        ArgumentError(
+            "n must be longer than the order of the " *
+                "autoregressive process"
+        )
+    )
     init ~ as_turing_submodel(model.init, p; prefix = true)
     if p == 1
         # Order 1 draws the coefficient through the single seam.
@@ -118,8 +124,8 @@ end
             _order1_prior(model.damp), n - 1;
             prefix = true
         )
-        # Track the coefficient as a generated quantity so it is recoverable from
-        # the chain.
+        # Track the coefficient as a generated quantity so it is recoverable
+        # from the chain.
         # `transform` broadcasts over a scalar or a path.
         ρ := model.transform.(damp)
         ϵ_t ~ as_turing_submodel(model.ϵ_t, n - 1)

@@ -33,15 +33,16 @@ const _RenewalModel = Union{Renewal, StochasticRenewal}
 
 # The fixed generation interval of a renewal model, or a clear error when it is
 # inferred.
-# An uncertain interval varies per draw, so there is no single interval for these
-# deterministic summaries to use.
+# An uncertain interval varies per draw, so there is no single interval for
+# these deterministic summaries to use.
 function _fixed_gen_int(infection::_RenewalModel)
     infection.gen_int isa AbstractVector && return infection.gen_int
     throw(
         ArgumentError(
-            "`R_to_r`/`expected_Rt` need a fixed generation interval, but this " *
-                "model has an inferred (uncertain) generation interval that varies " *
-                "per draw. Summarise the sampled interval per posterior draw instead."
+            "`R_to_r`/`expected_Rt` need a fixed generation interval, " *
+                "but this model has an inferred (uncertain) generation " *
+                "interval that varies per draw. Summarise the sampled " *
+                "interval per posterior draw instead."
         )
     )
 end
@@ -77,7 +78,12 @@ nothing
 "
 function expected_Rt(gen_int::AbstractVector, infections::Vector{<:Real})
     n = length(gen_int)
-    n < length(infections) || throw(ArgumentError("Infections vector must be longer than the generation interval"))
+    n < length(infections) || throw(
+        ArgumentError(
+            "Infections vector must be longer than the " *
+                "generation interval"
+        )
+    )
     denom_Rt = Convolution(gen_int; lags = 1:n)(infections; start = n + 1)
     return infections[(n + 1):end] ./ denom_Rt
 end
@@ -129,7 +135,12 @@ function _seed(x, ::Int)
 end
 _seed(x::Real, n::Dims{2}) = fill(x, n[1])
 function _seed(x::AbstractVector, n::Dims{2})
-    length(x) == n[1] || throw(DimensionMismatch("`initialisation` drew $(length(x)) values but the model has $(n[1]) strata"))
+    length(x) == n[1] || throw(
+        DimensionMismatch(
+            "`initialisation` drew $(length(x)) values but the " *
+                "model has $(n[1]) strata"
+        )
+    )
     return x
 end
 

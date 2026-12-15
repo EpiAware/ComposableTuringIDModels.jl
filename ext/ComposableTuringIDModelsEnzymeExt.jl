@@ -1,5 +1,5 @@
-# Enzyme AD-safety machinery: the rebuild of a partially missing series is marked
-# inactive.
+# Enzyme AD-safety machinery: the rebuild of a partially missing series is
+# marked inactive.
 # The matching `deepcopy` rule for missing-bearing conditioning data lives in
 # `EpiAwareADTools.jl`, which `CensoredDistributions.jl` loads, so it is not
 # repeated here: defining it twice is a method overwrite that breaks

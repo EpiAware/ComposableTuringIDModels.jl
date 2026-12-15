@@ -114,9 +114,10 @@ data_requirements(problem::IDProblem) = data_requirements(
 function data_requirements(::IDProblem, ::ModelShape)
     return throw(
         ArgumentError(
-            "an `IDProblem` holds its own data, so `data_requirements(problem)` " *
-                "takes no length; to report over a different length or dataset " *
-                "use `data_requirements(problem.model, y_t, n)`"
+            "an `IDProblem` holds its own data, so " *
+                "`data_requirements(problem)` takes no length; to report " *
+                "over a different length or dataset use " *
+                "`data_requirements(problem.model, y_t, n)`"
         )
     )
 end
@@ -138,7 +139,8 @@ refit = @set problem.data = y_new
 
   - `problem`: the [`IDProblem`](@ref).
 "
-as_turing_model(problem::IDProblem) = as_turing_model(problem.model, problem.data)
+as_turing_model(problem::IDProblem) =
+    as_turing_model(problem.model, problem.data)
 
 # --- printing ---------------------------------------------------------------
 

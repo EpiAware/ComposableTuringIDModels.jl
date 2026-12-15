@@ -124,16 +124,16 @@ _delay_lead_in(u::UncertainDelay) = length(0.0:(u.Δd):(u.D - u.Δd)) - 1
 function _delay_lead_in(spec)
     throw(
         ArgumentError(
-            "The lead-in of a $(nameof(typeof(spec))) delay cannot be read " *
-                "before it is sampled. Use a fixed PMF, a per-time sequence of " *
-                "PMFs, or an `UncertainDelay` (whose horizon `D` fixes the PMF " *
-                "length)."
+            "The lead-in of a $(nameof(typeof(spec))) delay cannot be " *
+                "read before it is sampled. Use a fixed PMF, a per-time " *
+                "sequence of PMFs, or an `UncertainDelay` (whose horizon `D` " *
+                "fixes the PMF length)."
         )
     )
 end
 
-# A `Split`'s streams are parallel branches of one expected series, so they share
-# a lead-in rather than accumulating one.
+# A `Split`'s streams are parallel branches of one expected series, so they
+# share a lead-in rather than accumulating one.
 # Streams that consume the same amount report it once.
 # Streams that consume different amounts report one lead-in each, because no
 # single number describes them all.
@@ -170,8 +170,8 @@ _observation_chain(model::AbstractObservationModel) = model
 
 # The per-stream observation models a chain fans out to, or `nothing` when it
 # scores a single series.
-# Follows the same structural path as `observation_lead_in`, so a report is keyed
-# by the same streams.
+# Follows the same structural path as `observation_lead_in`, so a report is
+# keyed by the same streams.
 _stream_models(m::AbstractObservationModel) = _stream_models(_wrapped_model(m))
 
 # The walk reached the component that consumes the expected series without
@@ -233,7 +233,8 @@ struct StreamRequirement
     alignment::Symbol
     "The fields the scoring model reads, when it needs more than the counts."
     fields::Tuple{Vararg{Symbol}}
-    "The length of the supplied series, or `nothing` when asked for without data."
+    "The length of the supplied series, or `nothing` when asked " *
+        "for without data."
     n_supplied::Union{Int, Nothing}
 end
 
@@ -435,10 +436,11 @@ _needs_input_calendar(::Nothing) = false
 _needs_input_calendar(::Aggregate) = true
 
 # Whether a stream right-aligns its data against its expected series.
-# The per-time-point error families do, so a shorter series is scored at the end.
-# An `Aggregate` indexes its data by a presence mask over the expected series and
-# a `ReportTriangle` asserts its reference days, so neither tolerates a length
-# that differs.
+# The per-time-point error families do, so a shorter series is scored at the
+# end.
+# An `Aggregate` indexes its data by a presence mask over the expected series
+# and a `ReportTriangle` asserts its reference days, so neither tolerates a
+# length that differs.
 _alignment(model::AbstractObservationModel) = _alignment(_wrapped_model(model))
 _alignment(::Nothing) = :right
 _alignment(::Aggregate) = :exact
@@ -567,9 +569,9 @@ _stream_axis_size(y::AbstractMatrix) = size(y, 1)
 _stream_axis_size(y::NamedTuple) = length(y)
 _stream_axis_size(::Any) = nothing
 
-# The infection process's `ModelShape` implied by an observation model and a data
-# value, shared by `IDProblem` and `forecast` so the two build a data-driven
-# model's shape the same way.
+# The infection process's `ModelShape` implied by an observation model and a
+# data value, shared by `IDProblem` and `forecast` so the two build a
+# data-driven model's shape the same way.
 # The chain states what it can before any data is seen, and only what it leaves
 # open is read off the data.
 _obs_data_shape(obs, y_t, time_steps) = _shape_from_strata(
@@ -604,7 +606,8 @@ _n_scored(::Nothing, n::Int) = n
 # unpredicted: inside an aggregation a delay's lead-in is counted in windows.
 function _n_scored(model::Aggregate, n::Int)
     windows = count(_present_mask(model, n))
-    return _n_scored(model.model, max(0, windows - observation_lead_in(model.model)))
+    lead_in = observation_lead_in(model.model)
+    return _n_scored(model.model, max(0, windows - lead_in))
 end
 
 # The presence mask an `Aggregate` applies over `n` time points, broadcast by

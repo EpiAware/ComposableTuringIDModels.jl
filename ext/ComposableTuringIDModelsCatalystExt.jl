@@ -1,31 +1,33 @@
 # Catalyst.jl-backed ODE infection models (opt-in package extension).
 #
 # Loads only when `Catalyst` and `ModelingToolkit` are present alongside
-# `ComposableTuringIDModels`. The public, model-agnostic parameter component itself —
-# `CatalystODEParams` — is defined in `src/` (so it is exported and `@ref`-able);
+# `ComposableTuringIDModels`. The public, model-agnostic parameter component
+# itself — `CatalystODEParams` — is defined in `src/` (so it is exported and
+# `@ref`-able);
 # this extension supplies only the parts that genuinely need the symbolic stack:
-# the `ReactionSystem` constructor, the `as_turing_model` sampling method, and the
-# `remake_ode_problem` hook.
+# the `ReactionSystem` constructor, the `as_turing_model` sampling method, and
+# the `remake_ode_problem` hook.
 #
 # Nothing here is specialised to a particular compartmental model. You hand
-# `CatalystODEParams` ANY Catalyst `@reaction_network` plus priors for its initial
-# conditions and rate parameters; Catalyst + ModelingToolkit generate the ODE
-# system and a symbolic Jacobian, kept consistent by construction. SIR, SEIR, a
-# vaccinated class, a second strain, etc. are all just different reaction networks
-# passed to the same type.
+# `CatalystODEParams` ANY Catalyst `@reaction_network` plus priors for its
+# initial conditions and rate parameters; Catalyst + ModelingToolkit generate
+# the ODE system and a symbolic Jacobian, kept consistent by construction. SIR,
+# SEIR, a vaccinated class, a second strain, etc. are all just different
+# reaction networks passed to the same type.
 #
 # The hand-coded `SIRParams` / `SEIRParams` path stays the zero-latency DEFAULT;
 # this extension is purely additive and only pulls in the heavy symbolic stack
 # when a user explicitly `using Catalyst`.
 #
 # Sampling and problem rebuilding are fully SYMBOLIC. `as_turing_model` returns
-# `symbol => value` maps and `remake` places each value into the problem by name,
-# so we never resolve or sort stored indices and never assume a positional layout
-# (Catalyst sorts species/parameters internally, so that order is not the order
-# you wrote the network in). The solution is likewise indexed symbolically with
-# the network's own handles, e.g. `sol2infs = sol -> sol[rn.I, :]`.
+# `symbol => value` maps and `remake` places each value into the problem by
+# name, so we never resolve or sort stored indices and never assume a positional
+# layout (Catalyst sorts species/parameters internally, so that order is not the
+# order you wrote the network in). The solution is likewise indexed symbolically
+# with the network's own handles, e.g. `sol2infs = sol -> sol[rn.I, :]`.
 #
-# The MTK/Catalyst `ODEProblem` stores parameters as a structured `MTKParameters`
+# The MTK/Catalyst `ODEProblem` stores parameters as a structured
+# `MTKParameters`
 # object and runs an initialization system, so we rebuild with
 # `build_initializeprob = false`, which bypasses that init system and is the
 # reverse-mode-AD-safe path.
@@ -46,12 +48,12 @@ using OrdinaryDiffEq: ODEProblem, remake
 using DynamicPPL: DynamicPPL, @model
 using Distributions: Distribution
 
-# A specification for one species or parameter: its symbolic handle (used to build
-# the symbolic `symbol => value` remake map), the flat Symbol `name` that names the
-# sampled Turing variable, and the `spec` giving its value — either a
+# A specification for one species or parameter: its symbolic handle (used to
+# build the symbolic `symbol => value` remake map), the flat Symbol `name` that
+# names the sampled Turing variable, and the `spec` giving its value — either a
 # `Distribution` (sampled) or a plain `Real` (a fixed constant, NOT sampled, so
-# fixed compartments / rates don't introduce discrete `Dirac` variables that break
-# NUTS gradient checks).
+# fixed compartments / rates don't introduce discrete `Dirac` variables that
+# break NUTS gradient checks).
 struct SymbolSpec{S, D <: Union{Distribution, Real}}
     symbol::S
     name::Symbol
@@ -73,12 +75,14 @@ function ComposableTuringIDModels.CatalystODEParams(
     rates = ModelingToolkit.parameters(rn)
     length(u0_priors) == length(species) || throw(
         ArgumentError(
-            "u0_priors must give a prior for every species ($(length(species)) of them)"
+            "u0_priors must give a prior for every species " *
+                "($(length(species)) of them)"
         )
     )
     length(p_priors) == length(rates) || throw(
         ArgumentError(
-            "p_priors must give a prior for every parameter ($(length(rates)) of them)"
+            "p_priors must give a prior for every parameter " *
+                "($(length(rates)) of them)"
         )
     )
 
@@ -115,9 +119,11 @@ function _named_tilde!!(model, varinfo, dist, vn)
     )
 end
 
-# Sample every distribution-valued spec into a flat, symbol-named Turing variable
-# (`β`, `S`, ...) — fixed `Real` specs are used as constants, NOT sampled — and
-# return the initial state and parameters as SYMBOLIC `symbol => value` maps. The
+# Sample every distribution-valued spec into a flat, symbol-named Turing
+# variable (`β`, `S`, ...) — fixed `Real` specs are used as constants, NOT
+# sampled — and return the initial state and parameters as SYMBOLIC `symbol =>
+# value` maps.
+# The
 # symbolic `remake` below places each value into the problem by name, so the
 # stored (Catalyst-sorted) layout is never assumed and the ForwardDiff `Dual`
 # values propagate through `remake` unchanged.
@@ -149,11 +155,13 @@ end
     return (u0, p)
 end
 
-# Catalyst/MTK `remake` hook: place the sampled values by symbolic name and bypass
-# the initialization system. `build_initializeprob = false` is the
-# reverse-mode-AD-safe path; the symbolic maps keep ordering out of the picture and
-# let promoted `Dual` values flow straight through `remake`.
-function ComposableTuringIDModels.remake_ode_problem(::CatalystODEParams, prob, u0, p)
+# Catalyst/MTK `remake` hook: place the sampled values by symbolic name and
+# bypass the initialization system. `build_initializeprob = false` is the
+# reverse-mode-AD-safe path; the symbolic maps keep ordering out of the picture
+# and let promoted `Dual` values flow straight through `remake`.
+function ComposableTuringIDModels.remake_ode_problem(
+        ::CatalystODEParams, prob, u0, p
+    )
     return remake(prob; u0 = u0, p = p, build_initializeprob = false)
 end
 

@@ -78,9 +78,10 @@ function as_turing_model(model, args...; kwargs...)
     end
     throw(
         ArgumentError(
-            "no `as_turing_model` method is defined for $(typeof(model)) with " *
-                "$(length(args)) positional argument(s);$hint. Each model struct must " *
-                "implement `@model function as_turing_model(m::T, ...)`"
+            "no `as_turing_model` method is defined for $(typeof(model)) " *
+                "with $(length(args)) positional argument(s);$hint. Each " *
+                "model struct must implement `@model function " *
+                "as_turing_model(m::T, ...)`"
         )
     )
 end
