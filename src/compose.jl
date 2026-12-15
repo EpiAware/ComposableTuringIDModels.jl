@@ -145,12 +145,18 @@ concrete_observations(y) = y
     Z_t = infections.Z_t
     obs ~ as_turing_submodel(model.observation_model, y_t, I_t)
     # Uniform observation contract: sampled series and pre-error expected.
-    generated_y_t = obs.y_t
-    expected_y_t = obs.expected
+    generated_y_t, expected_y_t = _observation_outputs(obs)
     return merge(
         (; generated_y_t, expected_y_t, I_t, Z_t), _seed_quantity(infections)
     )
 end
+
+# The two series an observation model returns, read out for the model's
+# returned quantities.
+# Nothing in the log density depends on them, so the Enzyme extension marks this
+# call inactive: reverse mode otherwise reads the returned `NamedTuple` through
+# a type-unstable `getproperty` whose shadow it can lose.
+_observation_outputs(obs) = (obs.y_t, obs.expected)
 
 # The seeding window, passed on when the infection model exposes one.
 # The names are a type parameter, so the branch is resolved at compile time and
@@ -254,7 +260,12 @@ end
 _series_time_length(y_t::AbstractVector) = length(y_t)
 _series_time_length(y_t::AbstractMatrix) = size(y_t, 2)
 _series_time_length(y_t::ReportingTriangle) = size(y_t.counts, 1)
-_series_time_length(y_t::NamedTuple) = _series_time_length(first(y_t))
+# Streams share one time length, and a stream that reads more than counts keeps
+# them under `y`, so that field is read when it is there rather than whichever
+# comes first.
+function _series_time_length(y_t::NamedTuple)
+    return _series_time_length(hasproperty(y_t, :y) ? y_t.y : first(y_t))
+end
 
 @doc raw"
 The number of infection strata an observation model consumes.

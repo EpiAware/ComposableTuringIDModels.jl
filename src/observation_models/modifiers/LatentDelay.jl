@@ -316,6 +316,11 @@ function _at_all(params::Tuple, t)
     return (at(first(params), t), _at_all(Base.tail(params), t)...)
 end
 
+# The length of an expected series along its time axis, which is the last axis
+# of a stratified `strata × time` matrix and the only axis of a vector.
+_time_length(Y_t::AbstractVector) = length(Y_t)
+_time_length(Y_t::AbstractMatrix) = size(Y_t, 2)
+
 # Whether a `delay` field yields per-time kernels or a single time-invariant pmf.
 # Dispatched on the field type so the `LatentDelay` convolution branch is
 # type-stable, with no runtime `isa` on sampled values.
@@ -341,7 +346,10 @@ end
     if ismissing(y_t) && _needs_input_calendar(obs_model.model)
         y_t = Vector{Missing}(missing, length(Y_t))
     end
-    n = length(Y_t)
+    # A stratified expected series is `strata × time`, and the delay acts along
+    # the time axis of each stratum, so `n` is the time length, not the length of
+    # the flattened array.
+    n = _time_length(Y_t)
 
     # `_delay_timevarying` is a compile-time-constant trait on the `delay` field
     # type, so this branch is type-stable and the fast time-invariant path is

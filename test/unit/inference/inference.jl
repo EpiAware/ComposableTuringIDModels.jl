@@ -573,17 +573,17 @@ end
     @test all(d -> length(d) == T + h, vec(fc[:exp_I_t]))
 end
 
-@testitem "forecast's factorisation probe fails clearly on an explosive prior" tags = [
+@testitem "forecast draws an explosive prior's latent tail without observing it" tags = [
     :sample,
 ] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast
     Random.seed!(2024)
     # An un-damped `DiffLatentModel(RandomWalk())` on `log R_t` is
-    # prior-explosive: incidence can reach `Inf` on some prior draws, and
-    # `forecast`'s `_assert_factorised` probe samples the whole model,
-    # observation included. A non-finite rate reaching `SafePoisson` must
-    # raise a `DomainError` naming the value, not an `InexactError` from
-    # deep inside the sampler.
+    # prior-explosive: incidence can reach `Inf` on some prior draws.
+    # `forecast` reads only the latent variables from its prior draws, so an
+    # overflowing draw must not reach the observation family, where a
+    # non-finite rate is a `DomainError`.
     diffrt = DiffLatentModel(model = RandomWalk(), init = [Normal(0.0, 0.2)])
     ren = Renewal(
         generation_time = Gamma(6.5, 0.62); rt = diffrt,
@@ -594,7 +594,9 @@ end
     chain = sample(
         as_turing_model(model, y, length(y)), Prior(), 12; progress = false
     )
-    @test_throws DomainError forecast(model, y, chain, 6)
+    @test size(forecast(model, y, chain, 6), 1) == 12
+    # The family itself still names a non-finite rate.
+    @test_throws DomainError rand(SafePoisson(Inf))
 end
 
 @testitem "forecast generates its horizon from the posterior" tags = [:sample] begin
@@ -622,4 +624,87 @@ end
     # same chain carries the in-sample posterior predictive at the gaps.
     @test length(vec(fc[@varname(y_t[4])])) == 30
     @test all(x -> x isa Integer && x >= 0, vec(fc[@varname(y_t[9])]))
+end
+
+@testitem "the two-argument form reads a reporting triangle and a binomial's shape" begin
+    using ComposableTuringIDModels, Distributions, Random
+    using DynamicPPL: VarInfo
+    Random.seed!(374)
+    # The three-argument form has the caller state the shape, so only the routes
+    # that read it from the data say whether the data is read correctly.
+    infection = DirectInfections(;
+        Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+    )
+    triangle = IDModel(infection, ReportTriangle(PoissonError(), [0.5, 0.3, 0.2]))
+    N = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
+    @test length(as_turing_model(triangle, N)().Z_t) == 4
+    @test length(as_turing_model(IDProblem(triangle, N))().Z_t) == 4
+
+    binomial = IDModel(infection, BinomialError())
+    y = (y = fill(5, 10), N = fill(20, 10))
+    @test length(as_turing_model(binomial, y)().Z_t) == 10
+    @test length(as_turing_model(IDProblem(binomial, y))().Z_t) == 10
+    # A scalar number of trials is one value for every time point, so the
+    # series length comes from the counts whichever field is listed first.
+    @test length(as_turing_model(binomial, (N = 20, y = fill(5, 10)))().Z_t) == 10
+end
+
+@testitem "forecast of a BinomialError takes the horizon's trials from `future`" begin
+    using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: forecast
+    Random.seed!(273)
+    T = 10
+    y = (y = fill(20, T), N = fill(1000, T))
+    model = IDModel(
+        DirectInfections(; Z = RandomWalk(), initialisation = Normal(-3.0, 0.2)),
+        BinomialError()
+    )
+    chain = sample(as_turing_model(model, y, T), Prior(), 10; progress = false)
+    fc = forecast(model, y, chain, 3; future = (N = fill(1000, 3),))
+    @test size(fc, 1) == 10
+    # Future trials are data the model cannot invent, so leaving them out is an
+    # error that names the field, rather than a shape failure further in.
+    err = try
+        forecast(model, y, chain, 3)
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("N", err.msg)
+    @test_throws DimensionMismatch forecast(
+        model, y, chain, 3; future = (N = fill(1000, 2),)
+    )
+    # A problem takes the same keyword.
+    problem = IDProblem(model, y)
+    @test size(
+        forecast(problem, chain, 3; future = (N = fill(1000, 3),)), 1
+    ) == 10
+end
+
+@testitem "forecast draws the prior tail without sampling the observations" begin
+    using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: forecast
+    Random.seed!(403)
+    T = 12
+    y = fill(100, T)
+    obs = NegativeBinomialError()
+    # Fitted under a moderate prior, then forecast under a prior whose draws
+    # overflow to infinite expected cases.
+    # Only the latent tail is drawn from the prior, so those draws never reach
+    # the observation sampler that rejects an infinite mean.
+    fitted = IDModel(
+        DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50), 0.1)),
+        obs
+    )
+    chain = sample(as_turing_model(fitted, y, T), Prior(), 20; progress = false)
+    wild = IDModel(
+        DirectInfections(; Z = RandomWalk(), initialisation = Normal(800.0, 1.0)),
+        obs
+    )
+    prior_draw = as_turing_model(wild, missing, T)
+    @test_throws DomainError prior_draw()
+    fc = forecast(fitted, y, chain, 4)
+    @test size(fc, 1) == 20
+    # The same extension holds when the model's own prior is the wild one.
+    @test size(forecast(wild, y, chain, 4), 1) == 20
 end

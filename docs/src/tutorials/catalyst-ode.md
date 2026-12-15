@@ -102,10 +102,10 @@ model = IDModel(sir_process, observation)
 nothing # hide
 ```
 
-!!! warning "Use forward-mode autodiff for ODE models"
-    The rest of these docs recommend Mooncake as the default AD backend, but ODE infection models are the exception and sample under **ForwardDiff** today.
-    Reverse-mode **Mooncake-driven NUTS through the ODE solver is not yet supported** for the hand-coded *or* the Catalyst model.
-    This is a pre-existing Turing/`SciMLSensitivity` integration gap (tracked in [issue #46](https://github.com/EpiAware/ComposableTuringIDModels.jl/issues/46)) rather than anything introduced by Catalyst.
+!!! warning "Use forward-mode autodiff for the Catalyst model"
+    The rest of these docs recommend Mooncake as the default AD backend, but the Catalyst ODE model samples under **ForwardDiff** today.
+    The hand-coded ODE models sample under the reverse-mode backends once SciMLSensitivity.jl is loaded.
+    The Catalyst extension does not yet, because it remakes the problem with symbolic parameter maps and indexes the solution symbolically, which the reverse backends cannot differentiate.
     We therefore pass `AutoForwardDiff()` to NUTS explicitly.
 
 ```@example catalyst

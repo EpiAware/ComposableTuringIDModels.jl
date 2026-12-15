@@ -24,7 +24,16 @@ function _seir_jac(J, u, p, t)
     return nothing
 end
 
-const _seir_function = ODEFunction(_seir_vf; jac = _seir_jac)
+# `FullSpecialize` keeps the vector field and its Jacobian generic over the
+# number type.
+# The default `AutoSpecialize` wraps both in `FunctionWrappers` typed for
+# `Float64` and a fixed set of `ForwardDiff` duals.
+# A reverse-mode solve that switches to the stiff half of the solver then calls
+# the Jacobian with a dual type no wrapper matches
+# (`NoFunctionWrapperFoundError`).
+const _seir_function = ODEFunction{true, SciMLBase.FullSpecialize}(
+    _seir_vf; jac = _seir_jac
+)
 
 @doc raw"
 SEIR compartmental model parameters and priors, usable as the latent component of

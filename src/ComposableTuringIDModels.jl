@@ -46,7 +46,8 @@ const CR = ComposableRecurrences
 using ConstructionBase: ConstructionBase
 using LinearAlgebra: cholesky, Symmetric, I
 using LogExpFunctions: softmax, xexpy, log1pexp
-using OrdinaryDiffEq: ODEProblem, ODEFunction, solve, remake, AutoVern7, Rodas5P
+using OrdinaryDiffEq: SciMLBase, ODEProblem, ODEFunction, solve, remake,
+    AutoVern7, Rodas5P
 using Random: AbstractRNG, randexp, default_rng
 
 # KernelFunctions.jl supplies the covariance kernel types.
