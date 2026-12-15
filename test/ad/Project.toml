@@ -31,7 +31,7 @@ ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributi
 EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}
 ADFixtures = {path = "../ADFixtures"}
 ComposableTuringIDModels = {path = "../.."}
-EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
+EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "b8cde361a0abbb79e817c15e4a9069c3014689bd"}
 
 [compat]
 ADTypes = "1.23.0"
