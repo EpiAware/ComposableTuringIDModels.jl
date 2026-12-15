@@ -81,8 +81,8 @@ end
 @model function as_turing_model(h::Hierarchy, n_groups::Int)
     n_groups > 0 || throw(ArgumentError("n_groups must be greater than 0"))
     # One shared level μ plus `n_groups` deviations from the cross-group prior.
-    # The latent parameterises the pooling, so `IID` gives exchangeable groups and
-    # a `RandomWalk` gives correlated neighbours.
+    # The latent parameterises the pooling, so `IID` gives exchangeable groups
+    # and a `RandomWalk` gives correlated neighbours.
     mean ~ as_turing_submodel(h.mean, 1; prefix = true)
     group_effects ~ as_turing_submodel(h.across, n_groups; prefix = true)
     return only(mean) .+ group_effects

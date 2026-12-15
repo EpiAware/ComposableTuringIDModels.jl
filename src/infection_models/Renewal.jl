@@ -195,7 +195,7 @@ nothing
 struct Renewal{
         G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple,
     } <: AbstractInfectionModel
-    "Discrete generation interval, or a pmf-producing prior model when inferred."
+    "Discrete generation interval, or a pmf prior model when inferred."
     gen_int::G
     "Transformation between unconstrained and constrained domains."
     transformation::F
@@ -253,8 +253,8 @@ function Renewal(
     )
 end
 
-# The modifier slot takes one modifier or a collection of them, and a tuple keeps
-# the modifier types concrete.
+# The modifier slot takes one modifier or a collection of them, and a tuple
+# keeps the modifier types concrete.
 # The keyword form has no signature to constrain it, so what it was given is
 # checked here rather than failing as a `MethodError` from inside the seam.
 function _modifier_tuple(mods)
@@ -274,14 +274,18 @@ end
 # and an inferred interval passes straight through, so it is idempotent.
 # `generation_time` as a discrete PMF: use it directly (must be a valid pmf).
 function _renewal_gen_int(gen_int::AbstractVector; D_gen = nothing, Δd = 1.0)
-    all(gen_int .>= 0) || throw(ArgumentError("Generation interval must be non-negative"))
-    sum(gen_int) ≈ 1 || throw(ArgumentError("Generation interval must sum to 1"))
+    all(gen_int .>= 0) || throw(
+        ArgumentError("Generation interval must be non-negative")
+    )
+    sum(gen_int) ≈ 1 || throw(
+        ArgumentError("Generation interval must sum to 1")
+    )
     return collect(gen_int)
 end
 
 # A continuous `generation_time` is discretised by double-interval censoring.
-# The delay-0 bin is dropped, because a generation interval has no mass at lag 0,
-# and the remainder renormalised.
+# The delay-0 bin is dropped, because a generation interval has no mass at lag
+# 0, and the remainder renormalised.
 function _renewal_gen_int(
         gen_distribution::ContinuousDistribution;
         D_gen = nothing, Δd = 1.0
@@ -291,7 +295,11 @@ function _renewal_gen_int(
 end
 
 # An inferred generation interval is the pmf-producing prior model itself.
-_renewal_gen_int(gen_int::AbstractPriorModel; D_gen = nothing, Δd = 1.0) = gen_int
+function _renewal_gen_int(
+        gen_int::AbstractPriorModel; D_gen = nothing, Δd = 1.0
+    )
+    return gen_int
+end
 
 # The shape a `gen_int` prior slot is drawn at.
 # A single series takes no shape argument and a stratified renewal takes

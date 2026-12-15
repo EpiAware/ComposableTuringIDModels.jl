@@ -18,8 +18,11 @@ nothing
 # output
 ```
 "
-function broadcast_dayofweek(model::AbstractPriorModel; link = x -> 7 * softmax(x))
-    return BroadcastLatentModel(TransformLatentModel(model, link), 7, RepeatEach())
+function broadcast_dayofweek(
+        model::AbstractPriorModel; link = x -> 7 * softmax(x)
+    )
+    transformed = TransformLatentModel(model, link)
+    return BroadcastLatentModel(transformed, 7, RepeatEach())
 end
 
 @doc raw"
@@ -70,7 +73,7 @@ nothing
 "
 function broadcast_window(model, window::AbstractUnitRange{<:Integer})
     # `period` is meaningless for `InWindow`, which reads its length from the
-    # window, so it is fixed at the smallest value `BroadcastLatentModel` accepts
-    # rather than exposed as an argument.
+    # window, so it is fixed at the smallest value `BroadcastLatentModel`
+    # accepts rather than exposed as an argument.
     return BroadcastLatentModel(model, 1, InWindow(window))
 end

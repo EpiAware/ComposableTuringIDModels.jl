@@ -136,7 +136,9 @@ function ExactGP(;
         length_scale::UnivariateDistribution = truncated(
             Normal(0.0, 0.4), _DEFAULT_LENGTH_SCALE_FLOOR, Inf
         ),
-        marginal_std::UnivariateDistribution = truncated(Normal(0.0, 1.0), 0, Inf),
+        marginal_std::UnivariateDistribution = truncated(
+            Normal(0.0, 1.0), 0, Inf
+        ),
         kernel::Kernel = SqExponentialKernel(), jitter::Real = 1.0e-6
     )
     return ExactGP(length_scale, marginal_std, kernel, jitter)

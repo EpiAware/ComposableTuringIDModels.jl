@@ -57,8 +57,8 @@ struct ReportingTriangle{A <: AbstractMatrix, M <: AbstractMatrix{Bool}}
 end
 
 # A `ReportingTriangle` keeps its counts in a struct field, which DynamicPPL
-# cannot see into, so that field is narrowed with the rest of the data before the
-# triangle is stored on the model.
+# cannot see into, so that field is narrowed with the rest of the data before
+# the triangle is stored on the model.
 function concrete_observations(y::ReportingTriangle)
     counts = concrete_observations(y.counts)
     counts === y.counts && return y
@@ -113,7 +113,9 @@ struct ReportingPMF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     pmf::T
 
     function ReportingPMF(pmf::T) where {T <: AbstractVector{<:Real}}
-        all(>=(0), pmf) || throw(ArgumentError("Delay PMF must be non-negative"))
+        all(>=(0), pmf) || throw(
+            ArgumentError("Delay PMF must be non-negative")
+        )
         isapprox(sum(pmf), 1) || throw(ArgumentError("Delay PMF must sum to 1"))
         return new{T}(pmf)
     end
@@ -228,7 +230,8 @@ function ReportTriangle(
     ) where {
         E <: AbstractObservationErrorModel, C <: ContinuousDistribution,
     }
-    return ReportTriangle(error_model, ReportingPMF(distribution; D = D, Δd = Δd))
+    delay_model = ReportingPMF(distribution; D = D, Δd = Δd)
+    return ReportTriangle(error_model, delay_model)
 end
 
 # The maximum reporting delay carried by the model, covering delays `0 … Dmax`.
@@ -281,7 +284,12 @@ nothing
 "
 function define_y_t(obs_model::ReportTriangle, y_t::ReportingTriangle, Y_t)
     Dmax = _triangle_Dmax(obs_model)
-    y_t.Dmax == Dmax || throw(ArgumentError("The triangle's Dmax ($(y_t.Dmax)) must match the model's delay PMF (Dmax = $Dmax)"))
+    y_t.Dmax == Dmax || throw(
+        ArgumentError(
+            "The triangle's Dmax ($(y_t.Dmax)) must match the " *
+                "model's delay PMF (Dmax = $Dmax)"
+        )
+    )
     return y_t
 end
 
@@ -289,8 +297,9 @@ function define_y_t(obs_model::ReportTriangle, y_t::Missing, Y_t)
     n = length(Y_t)
     Dmax = _triangle_Dmax(obs_model)
     counts = Matrix{Missing}(missing, n, Dmax + 1)
-    # Simulating: every cell is reported, so take `now` past the last delay of the
-    # last reference day (`now = n + Dmax`) — the full rectangle is observed.
+    # Simulating: every cell is reported, so take `now` past the last delay of
+    # the last reference day (`now = n + Dmax`) — the full rectangle is
+    # observed.
     observed = _triangle_mask(n, Dmax, n + Dmax)
     return ReportingTriangle(counts, observed, Dmax)
 end
@@ -302,7 +311,12 @@ function define_y_t(
     )
     n = size(y_t, 1)
     Dmax = _triangle_Dmax(obs_model)
-    size(y_t, 2) == Dmax + 1 || throw(DimensionMismatch("The count matrix has $(size(y_t, 2)) delay columns; the model expects Dmax + 1 = $(Dmax + 1)"))
+    size(y_t, 2) == Dmax + 1 || throw(
+        DimensionMismatch(
+            "The count matrix has $(size(y_t, 2)) delay columns; " *
+                "the model expects Dmax + 1 = $(Dmax + 1)"
+        )
+    )
     observed = _triangle_mask(n, Dmax, now)
     return ReportingTriangle(y_t, observed, Dmax)
 end
@@ -320,8 +334,12 @@ function define_y_t(
     for r in rows
         t = getproperty(r, reference)
         d = getproperty(r, delay)
-        (1 <= t <= n) || throw(ArgumentError("reference day $t out of range 1:$n"))
-        (0 <= d <= Dmax) || throw(ArgumentError("delay $d out of range 0:$Dmax"))
+        (1 <= t <= n) || throw(
+            ArgumentError("reference day $t out of range 1:$n")
+        )
+        (0 <= d <= Dmax) || throw(
+            ArgumentError("delay $d out of range 0:$Dmax")
+        )
         N[t, d + 1] += getproperty(r, count)
     end
     return define_y_t(obs_model, N, Y_t; now = now)
@@ -338,7 +356,12 @@ end
 function as_turing_model(obs_model::ReportTriangle, y_t, Y_t)
     tri = define_y_t(obs_model, y_t, Y_t)
     n = length(Y_t)
-    size(tri.observed, 1) == n || throw(DimensionMismatch("The triangle has $(size(tri.observed, 1)) reference days; Y_t has $n"))
+    size(tri.observed, 1) == n || throw(
+        DimensionMismatch(
+            "The triangle has $(size(tri.observed, 1)) reference " *
+                "days; Y_t has $n"
+        )
+    )
     counts = concrete_observations(tri.counts)
     return _report_triangle_model(
         obs_model, counts, tri.observed, tri.Dmax, Y_t
@@ -356,16 +379,18 @@ end
     # `ReportingPMF` returns a fixed PMF; a richer component could sample it).
     pmf ~ as_turing_submodel(obs_model.delay_model, n)
 
-    # Per-cell error priors (e.g. the NegBin cluster factor) are shared across all
-    # observed cells, sampled once from the inner error family.
+    # Per-cell error priors (e.g. the NegBin cluster factor) are shared across
+    # all observed cells, sampled once from the inner error family.
     priors ~ to_submodel(
-        generate_observation_error_priors(obs_model.error_model, missing, Y_t), false
+        generate_observation_error_priors(obs_model.error_model, missing, Y_t),
+        false,
     )
 
     for t in 1:n, d in 0:Dmax
 
         observed[t, d + 1] || continue
-        # Expected cell mean: eventual total × reporting-delay PMF at this delay.
+        # Expected cell mean: eventual total × reporting-delay PMF at this
+        # delay.
         μ = Y_t[t] * pmf[d + 1] + 1.0e-6
         y_t[t, d + 1] ~ observation_error(obs_model.error_model, μ, priors...)
     end

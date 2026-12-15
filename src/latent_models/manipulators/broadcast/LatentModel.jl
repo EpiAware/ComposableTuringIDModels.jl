@@ -114,8 +114,8 @@ function BroadcastLatentModel(
 end
 
 # How a rule appears in a model tree.
-# Built here rather than from `show`, which module-qualifies the name outside the
-# package's own scope.
+# Built here rather than from `show`, which module-qualifies the name outside
+# the package's own scope.
 _rule_label(rule::AbstractBroadcastRule) = string(nameof(typeof(rule)))
 
 # What a `BroadcastLatentModel` does is set by its rule rather than by its own

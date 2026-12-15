@@ -51,7 +51,9 @@ nothing
 "
 function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
     n = length(pop)
-    size(dist) == (n, n) || throw(DimensionMismatch("`dist` must be $n x $n for $n strata"))
+    size(dist) == (n, n) || throw(
+        DimensionMismatch("`dist` must be $n x $n for $n strata")
+    )
     p = pop ./ (sum(pop) / n)
     K = [
         g == h ? within : p[g]^α * p[h]^β / dist[g, h]^γ
@@ -160,7 +162,9 @@ nothing
 ```
 "
 function pairwise_gen_int(K::AbstractMatrix, G::AbstractArray{<:Any, 3})
-    size(G)[1:2] == size(K) || throw(DimensionMismatch("`G` must be $(size(K)) x lags to match `K`"))
+    size(G)[1:2] == size(K) || throw(
+        DimensionMismatch("`G` must be $(size(K)) x lags to match `K`")
+    )
     for idx in CartesianIndices(K)
         _assert_pmf(view(G, idx[1], idx[2], :))
     end
@@ -175,7 +179,9 @@ function pairwise_gen_int(K::AbstractMatrix, g::AbstractVector)
 end
 
 function _assert_pmf(g)
-    all(>=(0), g) || throw(ArgumentError("A generation interval must be non-negative"))
+    all(>=(0), g) || throw(
+        ArgumentError("A generation interval must be non-negative")
+    )
     sum(g) ≈ 1 || throw(ArgumentError("A generation interval must sum to 1"))
     return nothing
 end

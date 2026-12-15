@@ -57,8 +57,15 @@ struct CombineInfections{M <: AbstractVector, P <: AbstractVector{<:String}} <:
     function CombineInfections(
             models::M, names::P
         ) where {M <: AbstractVector, P <: AbstractVector{<:String}}
-        !isempty(models) || throw(ArgumentError("CombineInfections needs at least one model"))
-        length(models) == length(names) || throw(DimensionMismatch("The number of models ($(length(models))) and names ($(length(names))) must be equal"))
+        !isempty(models) || throw(
+            ArgumentError("CombineInfections needs at least one model")
+        )
+        length(models) == length(names) || throw(
+            DimensionMismatch(
+                "The number of models ($(length(models))) and names " *
+                    "($(length(names))) must be equal"
+            )
+        )
         return new{M, P}(models, names)
     end
 end

@@ -1,6 +1,6 @@
-# Coupling between the strata of a renewal: the fixed forms ComposableRecurrences
-# takes directly, and a coupling operator that is itself drawn, resolved
-# before the scan.
+# Coupling between the strata of a renewal: the fixed forms
+# ComposableRecurrences takes directly, and a coupling operator that is itself
+# drawn, resolved before the scan.
 
 @doc raw"
 Abstract supertype for **drawn** coupling operators.

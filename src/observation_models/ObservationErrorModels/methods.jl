@@ -37,7 +37,9 @@ Returns the uniform `(; y_t, expected)` tuple: `y_t` is the observed (or
 simulated) counts and `expected` is the pre-error series. Exposing `expected`
 lets a [`Split`](@ref) thread one stream's expectation into another.
 "
-@model function as_turing_model(obs_model::AbstractObservationErrorModel, y_t, Y_t)
+@model function as_turing_model(
+        obs_model::AbstractObservationErrorModel, y_t, Y_t
+    )
     priors ~ to_submodel(
         generate_observation_error_priors(obs_model, y_t, Y_t), false
     )
@@ -149,7 +151,8 @@ end
 # Rebuild the ragged `Vector{Union{Missing,T}}` a `MissingObservations` carrier
 # stands in for.
 _restore_missing(y) = y
-_restore_missing(y::MissingObservations) = map((v, p) -> p ? v : missing, y.value, y.present)
+_restore_missing(y::MissingObservations) =
+    map((v, p) -> p ? v : missing, y.value, y.present)
 
 # A blank in a series is marginalised, not drawn, whichever route the series
 # arrives by.

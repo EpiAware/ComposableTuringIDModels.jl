@@ -118,7 +118,8 @@ end
 
 # The cap leaves any expected count a model could sensibly observe untouched.
 const _EXPECTED_CAP = 1.0e9
-_finite_expected(x::Real) = isnan(x) ? zero(x) : clamp(x, zero(x), oftype(x, _EXPECTED_CAP))
+_finite_expected(x::Real) =
+    isnan(x) ? zero(x) : clamp(x, zero(x), oftype(x, _EXPECTED_CAP))
 
 # A wholly unobserved series shaped like `y`.
 # The stream names of a `NamedTuple` are what tells a data-driven `Split` which
@@ -159,7 +160,9 @@ end
 function _forecast_stream(y, ::Tuple{}, n_time, horizon, future, name)
     return _blank_series(y, n_time + horizon)
 end
-function _forecast_stream(y::NamedTuple, ::Tuple{}, n_time, horizon, future, name)
+function _forecast_stream(
+        y::NamedTuple, ::Tuple{}, n_time, horizon, future, name
+    )
     return _blank_series(y, n_time + horizon)
 end
 function _forecast_stream(
@@ -297,10 +300,12 @@ function _assert_factorised(rng::AbstractRNG, fc_model, resized, first_draw)
         )
         corr < _FORECAST_INDEP_TOL || throw(
             ArgumentError(
-                "forecast: latent stream `$(key.name)` is correlated across the " *
-                    "forecast boundary (|corr| ≈ $(round(corr; digits = 2))), so " *
-                    "extending it with independent prior draws would be incorrect. " *
-                    "Forecasting a jointly-correlated latent (e.g. an exact-GP) needs " *
+                "forecast: latent stream `$(key.name)` is correlated across " *
+                    "the forecast boundary (|corr| ≈ " *
+                    "$(round(corr; digits = 2))), so extending it with " *
+                    "independent prior draws would be incorrect. " *
+                    "Forecasting a jointly-correlated latent (e.g. an " *
+                    "exact-GP) needs " *
                     "conditional extension, which is not yet supported."
             )
         )

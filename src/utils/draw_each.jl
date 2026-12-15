@@ -10,10 +10,14 @@
 # with one that draws none.
 # Items for which `is_fixed` holds draw nothing and are resolved by the plain
 # function `make_fixed(item, n)`, with no submodel level.
-@model function _draw_each(items::Tuple{}, n, tag, index, drawn, is_fixed, make_fixed)
+@model function _draw_each(
+        items::Tuple{}, n, tag, index, drawn, is_fixed, make_fixed
+    )
     return drawn
 end
-@model function _draw_each(items::Tuple, n, tag, index, drawn, is_fixed, make_fixed)
+@model function _draw_each(
+        items::Tuple, n, tag, index, drawn, is_fixed, make_fixed
+    )
     if all(is_fixed, items)
         return (drawn..., map(item -> make_fixed(item, n), items)...)
     end
@@ -38,6 +42,8 @@ end
 # The usual entry: start at the first position with nothing drawn yet.
 # `make_fixed` is only called when `is_fixed` holds, so its default is unused
 # when nothing is fixed.
-function _draw_each(items, n, tag, is_fixed = Returns(false), make_fixed = nothing)
+function _draw_each(
+        items, n, tag, is_fixed = Returns(false), make_fixed = nothing
+    )
     return _draw_each(items, n, tag, 1, (), is_fixed, make_fixed)
 end

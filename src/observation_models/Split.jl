@@ -43,8 +43,16 @@ struct StrataMap{M <: AbstractMatrix, W <: AbstractMatrix}
     "The `obs_strata × inf_strata` weight matrix."
     map::W
 
-    function StrataMap(strata::M, map::W) where {M <: AbstractMatrix, W <: AbstractMatrix}
-        size(map, 2) == size(strata, 1) || throw(DimensionMismatch("The strata map has $(size(map, 2)) columns but the expected series has $(size(strata, 1)) infection strata (rows)"))
+    function StrataMap(
+            strata::M, map::W
+        ) where {M <: AbstractMatrix, W <: AbstractMatrix}
+        size(map, 2) == size(strata, 1) || throw(
+            DimensionMismatch(
+                "The strata map has $(size(map, 2)) columns but the " *
+                    "expected series has $(size(strata, 1)) infection " *
+                    "strata (rows)"
+            )
+        )
         return new{M, W}(strata, map)
     end
 end
@@ -56,20 +64,36 @@ _split_expected(Y_t::AbstractVector, names) = [Y_t for _ in names]
 
 # A per-stream NamedTuple supplies each stream's series by name.
 function _split_expected(Y_t::NamedTuple, names)
-    Set(Symbol.(names)) == Set(keys(Y_t)) || throw(ArgumentError("The expected series keys $(keys(Y_t)) must match the stream names $(Tuple(Symbol.(names)))"))
+    Set(Symbol.(names)) == Set(keys(Y_t)) || throw(
+        ArgumentError(
+            "The expected series keys $(keys(Y_t)) must match " *
+                "the stream names $(Tuple(Symbol.(names)))"
+        )
+    )
     return [Y_t[Symbol(nm)] for nm in names]
 end
 
 # A multi-stratum matrix: stream `k` is row `k` (one-to-one).
 function _split_expected(Y_t::AbstractMatrix, names)
-    size(Y_t, 1) == length(names) || throw(DimensionMismatch("The expected series has $(size(Y_t, 1)) strata (rows) but there are $(length(names)) streams; supply a `StrataMap` for a non-identity mapping"))
+    size(Y_t, 1) == length(names) || throw(
+        DimensionMismatch(
+            "The expected series has $(size(Y_t, 1)) strata " *
+                "(rows) but there are $(length(names)) streams; " *
+                "supply a `StrataMap` for a non-identity mapping"
+        )
+    )
     return [Y_t[k, :] for k in 1:length(names)]
 end
 
 # A StrataMap: project infection strata onto streams via the weight matrix.
 function _split_expected(Y_t::StrataMap, names)
     W, M = Y_t.map, Y_t.strata
-    size(W, 1) == length(names) || throw(DimensionMismatch("The strata map has $(size(W, 1)) observation strata (rows) but there are $(length(names)) streams"))
+    size(W, 1) == length(names) || throw(
+        DimensionMismatch(
+            "The strata map has $(size(W, 1)) observation strata " *
+                "(rows) but there are $(length(names)) streams"
+        )
+    )
     # One matrix-vector product per stream: its weights over the strata at
     # each time.
     return [transpose(M) * W[k, :] for k in 1:length(names)]
@@ -200,15 +224,24 @@ struct Split{S, N, W} <: AbstractObservationModel
 end
 
 function Split(streams::NamedTuple)
-    !isempty(streams) || throw(ArgumentError("A Split needs at least one stream"))
+    !isempty(streams) || throw(
+        ArgumentError("A Split needs at least one stream")
+    )
     return Split(streams, collect(string.(keys(streams))), nothing)
 end
 
 # Named streams fed by a weight map: the map's row count must match the
 # number of named streams, one row per stream.
 function Split(streams::NamedTuple, map::AbstractMatrix)
-    !isempty(streams) || throw(ArgumentError("A Split needs at least one stream"))
-    size(map, 1) == length(streams) || throw(DimensionMismatch("The strata map has $(size(map, 1)) rows but there are $(length(streams)) streams"))
+    !isempty(streams) || throw(
+        ArgumentError("A Split needs at least one stream")
+    )
+    size(map, 1) == length(streams) || throw(
+        DimensionMismatch(
+            "The strata map has $(size(map, 1)) rows but there " *
+                "are $(length(streams)) streams"
+        )
+    )
     return Split(streams, collect(string.(keys(streams))), map)
 end
 
@@ -262,10 +295,13 @@ function _split_expected(m::Split, Y_t, names)
     return _split_expected(StrataMap(strata, m.map), names)
 end
 
-# The named branch is a `Tuple` rather than a `Vector`, because differently-typed
-# streams infer a packed `Union` eltype Enzyme's type analysis rejects.
+# The named branch is a `Tuple` rather than a `Vector`, because
+# differently-typed streams infer a packed `Union` eltype Enzyme's type analysis
+# rejects.
 function _split_models(m::Split, names)
-    m.streams isa NamedTuple && return Tuple(m.streams[Symbol(nm)] for nm in names)
+    if m.streams isa NamedTuple
+        return Tuple(m.streams[Symbol(nm)] for nm in names)
+    end
     return [m.streams for _ in names]
 end
 
@@ -273,18 +309,29 @@ end
 # `_split_names`'s matrix branch.
 # Anything else is shared to every stream.
 function _split_y_t(names, y_t::NamedTuple)
-    Set(Symbol.(names)) == Set(keys(y_t)) || throw(ArgumentError("The stream names $(Tuple(names)) must match the observed-series keys $(keys(y_t))"))
+    Set(Symbol.(names)) == Set(keys(y_t)) || throw(
+        ArgumentError(
+            "The stream names $(Tuple(names)) must match the " *
+                "observed-series keys $(keys(y_t))"
+        )
+    )
     return [y_t[Symbol(nm)] for nm in names]
 end
 function _split_y_t(names, y_t::AbstractMatrix)
-    size(y_t, 1) == length(names) || throw(DimensionMismatch("The data matrix has $(size(y_t, 1)) rows but there are $(length(names)) streams"))
+    size(y_t, 1) == length(names) || throw(
+        DimensionMismatch(
+            "The data matrix has $(size(y_t, 1)) rows but there " *
+                "are $(length(names)) streams"
+        )
+    )
     return [y_t[i, :] for i in eachindex(names)]
 end
 _split_y_t(names, y_t) = [y_t for _ in names]
 
 # Named streams are drawn as straight-line code, one prefixed submodel per
 # stream, generated for up to `_MAX_NAMED_STREAMS` streams.
-# Each stream is prefixed by its name as a type (`Val`), not a run-time `Symbol`:
+# Each stream is prefixed by its name as a type (`Val`), not a run-time
+# `Symbol`:
 # a `VarName` whose type depends on a run-time value makes the tilde statements
 # type-unstable, and Enzyme's reverse-mode type analysis rejects the `Union`.
 # A loop or a recursion that returns the draws through nested submodels meets
@@ -322,8 +369,8 @@ end
 # Streams of one type, and the data-driven template, are drawn in a loop.
 # Streams of different types are drawn as the straight-line code above, which
 # is what Enzyme's reverse mode accepts for them.
-# The stream count and the stream types are part of the `NamedTuple` type, so the
-# choice is made by dispatch.
+# The stream count and the stream types are part of the `NamedTuple` type, so
+# the choice is made by dispatch.
 as_turing_model(m::Split, y_t, Y_t) = _split_loop(m, y_t, Y_t)
 function as_turing_model(m::Split{<:NamedTuple}, y_t, Y_t)
     return _split_named(m, y_t, Y_t, Val(length(m.streams)))
@@ -348,7 +395,8 @@ end
 
 function _named_expected(m::Split, names, ks, Y_t)
     split = _split_expected(m, Y_t, names)
-    return _per_stream(Y_t isa NamedTuple && m.map === nothing ? Y_t : split, ks)
+    by_key = Y_t isa NamedTuple && m.map === nothing
+    return _per_stream(by_key ? Y_t : split, ks)
 end
 
 @model function _split_loop(m::Split, y_t, Y_t)

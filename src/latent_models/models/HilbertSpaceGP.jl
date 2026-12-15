@@ -70,7 +70,12 @@ end
 # so this is a backstop for a direct call.
 function _check_spectral_args(σ, ℓ)
     ℓ > 0 || throw(ArgumentError("the length scale ℓ must be greater than 0"))
-    σ >= 0 || throw(ArgumentError("the marginal standard deviation σ must not be negative"))
+    σ >= 0 || throw(
+        ArgumentError(
+            "the marginal standard deviation σ must not be " *
+                "negative"
+        )
+    )
     return nothing
 end
 
@@ -186,7 +191,8 @@ rejects it.
   - `marginal_std`: prior for the marginal standard deviation ``\sigma``; it
     must put no mass below zero. Checked at construction.
   - `m`: number of basis functions.
-  - `c`: boundary factor; the GP is approximated on ``[-L, L]`` with ``L = c S``.
+  - `c`: boundary factor; the GP is approximated on ``[-L, L]`` with
+    ``L = c S``.
   - `kernel`: the covariance kernel, a KernelFunctions.jl `Kernel` (default
     `SqExponentialKernel()`).
 
@@ -258,11 +264,18 @@ struct HilbertSpaceGP{
             marginal_std::UnivariateDistribution, m::Int, c::Real,
             kernel::Kernel
         )
-        m > 0 || throw(ArgumentError("m (the number of basis functions) must be greater than 0"))
+        m > 0 || throw(
+            ArgumentError(
+                "m (the number of basis functions) must be greater " *
+                    "than 0"
+            )
+        )
         # Below c = 1.2 the boundary effect leaves an error floor no number of
         # basis functions can clear, at 24% for c = 1.05 and 6% for c = 1.2 as
         # relative Frobenius error against the Gram matrix.
-        c >= 1.2 || throw(ArgumentError("c (the boundary factor) must be at least 1.2"))
+        c >= 1.2 || throw(
+            ArgumentError("c (the boundary factor) must be at least 1.2")
+        )
         _check_hyperprior_support(length_scale, marginal_std)
         return new{typeof(length_scale), typeof(marginal_std), typeof(kernel)}(
             length_scale, marginal_std, m, Float64(c), kernel
@@ -280,7 +293,9 @@ function HilbertSpaceGP(;
         length_scale::UnivariateDistribution = truncated(
             Normal(0.0, 0.4), _DEFAULT_LENGTH_SCALE_FLOOR, Inf
         ),
-        marginal_std::UnivariateDistribution = truncated(Normal(0.0, 1.0), 0, Inf),
+        marginal_std::UnivariateDistribution = truncated(
+            Normal(0.0, 1.0), 0, Inf
+        ),
         m::Int = 20, c::Real = 1.5,
         kernel::Kernel = SqExponentialKernel()
     )
@@ -317,7 +332,9 @@ nothing
 ```
 "
 function standardised_index(n::Int)
-    n > 1 || throw(ArgumentError("n must be greater than 1 to standardise the index"))
+    n > 1 || throw(
+        ArgumentError("n must be greater than 1 to standardise the index")
+    )
     return (collect(1:n) .- Statistics.mean(1:n)) ./ Statistics.std(1:n)
 end
 
@@ -341,7 +358,12 @@ deviation (and hence ``S``) is positive; `n = 1` would give ``S = L = 0`` and a
 basis of `NaN`.
 "
 function hsgp_basis(n::Int, m::Int, c::Real)
-    n > 1 || throw(ArgumentError("n must be greater than 1 for a well-defined basis (S > 0)"))
+    n > 1 || throw(
+        ArgumentError(
+            "n must be greater than 1 for a well-defined basis " *
+                "(S > 0)"
+        )
+    )
     x = standardised_index(n)
     S = maximum(abs, x)          # half-range of the standardised inputs
     L = c * S

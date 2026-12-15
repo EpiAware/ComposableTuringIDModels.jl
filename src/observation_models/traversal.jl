@@ -1,7 +1,8 @@
 # Structural traversal of an assembled observation chain.
-# `wrapped_models` is the contract a component implements, `observation_components`
-# is the walk built on it, and `rewrap` puts a component back together around new
-# wrapped models.
+# `wrapped_models` is the contract a component implements,
+# `observation_components`
+# is the walk built on it, and `rewrap` puts a component back together around
+# new wrapped models.
 
 @doc raw"
 The observation models a component wraps directly, as a `Tuple`.
@@ -53,7 +54,8 @@ function wrapped_models(model::AbstractObservationModel)
 end
 
 # Deliberately not the same walk as `_component_children` in
-# `base/prettyprinting.jl`, which also descends into `Vector` and `Tuple` fields.
+# `base/prettyprinting.jl`, which also descends into `Vector` and `Tuple`
+# fields.
 # This is the typed `Tuple` seam `rewrap` rebuilds against, so a component
 # holding its wrapped models in a container states its own `wrapped_models`
 # rather than having one inferred from field shapes.
@@ -71,9 +73,10 @@ end
 # a future error family holding one must not be mistaken for a wrapper.
 wrapped_models(::AbstractObservationErrorModel) = ()
 
-# A `Split`'s streams run in parallel off one expected series, so all of them are
-# wrapped at once.
-# In the data-driven strata mode `streams` is one template, so one wrapped model.
+# A `Split`'s streams run in parallel off one expected series, so all of them
+# are wrapped at once.
+# In the data-driven strata mode `streams` is one template, so one wrapped
+# model.
 function wrapped_models(model::Split)
     model.streams isa NamedTuple || return (model.streams,)
     return values(model.streams)
@@ -211,8 +214,8 @@ function _substitute_observations(values::Tuple, models::Tuple)
     )
 end
 
-# A `Split` holds its streams in a `NamedTuple` rather than in fields of its own,
-# so the replacements go back under the same names.
+# A `Split` holds its streams in a `NamedTuple` rather than in fields of its
+# own, so the replacements go back under the same names.
 # The stream names and the weight map are the split's own state and are carried
 # across.
 function rewrap(model::Split, models::Tuple)

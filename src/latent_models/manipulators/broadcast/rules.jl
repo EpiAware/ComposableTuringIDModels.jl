@@ -18,7 +18,9 @@ struct RepeatEach <: AbstractBroadcastRule end
 broadcast_n(::RepeatEach, n, period) = period
 
 function broadcast_rule(::RepeatEach, latent, n, period)
-    length(latent) == period || throw(DimensionMismatch("length(latent) must equal period"))
+    length(latent) == period || throw(
+        DimensionMismatch("length(latent) must equal period")
+    )
     broadcast_latent = repeat(latent; outer = ceil(Int, n / period))
     return broadcast_latent[1:n]
 end
@@ -41,7 +43,9 @@ struct RepeatBlock <: AbstractBroadcastRule end
 broadcast_n(::RepeatBlock, n, period) = ceil(Int, n / period)
 
 function broadcast_rule(::RepeatBlock, latent, n, period)
-    n <= period * length(latent) || throw(ArgumentError("n must be ≤ period * length(latent)"))
+    n <= period * length(latent) || throw(
+        ArgumentError("n must be ≤ period * length(latent)")
+    )
     broadcast_latent = [latent[j] for j in 1:length(latent) for _ in 1:period]
     return broadcast_latent[1:n]
 end
@@ -71,22 +75,29 @@ struct InWindow{R <: AbstractUnitRange{<:Integer}} <: AbstractBroadcastRule
     window::R
 
     function InWindow(window::AbstractUnitRange{<:Integer})
-        !isempty(window) || throw(ArgumentError("window must contain at least one index"))
-        first(window) >= 1 || throw(ArgumentError("window must start at index 1 or later"))
+        !isempty(window) || throw(
+            ArgumentError("window must contain at least one index")
+        )
+        first(window) >= 1 || throw(
+            ArgumentError("window must start at index 1 or later")
+        )
         return new{typeof(window)}(window)
     end
 end
 
 # The window is what distinguishes one `InWindow` from another, so it belongs in
 # the label.
-_rule_label(rule::InWindow) = string(nameof(typeof(rule)), "(", rule.window, ")")
+_rule_label(rule::InWindow) =
+    string(nameof(typeof(rule)), "(", rule.window, ")")
 
 broadcast_n(rule::InWindow, n, period) = length(rule.window)
 
 function broadcast_rule(rule::InWindow, latent, n, period)
     w = rule.window
     last(w) <= n || throw(ArgumentError("window $w must lie within 1:$n"))
-    length(latent) == length(w) || throw(DimensionMismatch("length(latent) must equal length(window)"))
+    length(latent) == length(w) || throw(
+        DimensionMismatch("length(latent) must equal length(window)")
+    )
     offset = first(w) - 1
     z = zero(eltype(latent))
     return [i in w ? latent[i - offset] : z for i in 1:n]

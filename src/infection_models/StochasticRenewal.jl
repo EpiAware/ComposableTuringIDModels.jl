@@ -75,7 +75,7 @@ nothing
 struct StochasticRenewal{
         G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple, N,
     } <: AbstractInfectionModel
-    "Discrete generation interval, or a pmf-producing prior model when inferred."
+    "Discrete generation interval, or a pmf prior model when inferred."
     gen_int::G
     "Transformation between unconstrained and constrained domains."
     transformation::F
@@ -142,8 +142,8 @@ function _commit_step(state, drawn, n_lags::Int)
     return CR.State(state, next)
 end
 
-# Widen an expectation buffer on type mismatch so fixed initial steps do not fail
-# when later steps promote to AD types; compiles away when `v isa T`.
+# Widen an expectation buffer on type mismatch so fixed initial steps do not
+# fail when later steps promote to AD types; compiles away when `v isa T`.
 function _set_expectation(xs::Vector{T}, i::Int, v) where {T}
     out = v isa T ? xs : promote_type(T, typeof(v)).(xs)
     out[i] = v
@@ -161,7 +161,9 @@ end
     renewal = renewal_recurrence(
         setup.gen_int, setup.coupling, setup.modifiers
     )
-    state = renewal(; history = setup.I_seed, stop = 0, record = CR.Resume()).state
+    state = renewal(;
+        history = setup.I_seed, stop = 0, record = CR.Resume()
+    ).state
     n_lags = _n_lags(setup.gen_int)
     step1 = CR.advance!(renewal, state, setup.Rt; stop = 1)
     ι1 = only(step1.y)
@@ -192,22 +194,27 @@ end
 end
 
 @model function as_turing_model(infection::StochasticRenewal, n::Int)
-    return out ~ to_submodel(_stochastic_renewal(infection, n, Val(false)), false)
+    return out ~ to_submodel(
+        _stochastic_renewal(infection, n, Val(false)), false
+    )
 end
 
 @model function with_expected_infections(infection::StochasticRenewal, n::Int)
-    return out ~ to_submodel(_stochastic_renewal(infection, n, Val(true)), false)
+    return out ~ to_submodel(
+        _stochastic_renewal(infection, n, Val(true)), false
+    )
 end
 
 # The loop draws once per step, so a strata axis it cannot fill is refused
 # rather than seeded.
 function as_turing_model(infection::StochasticRenewal, n::Dims{2})
     return error(
-        "`StochasticRenewal` runs one series. A stratified renewal needs " *
-            "one draw per stratum at every step, and what that draw should " *
-            "be is an open question: " *
-            "https://github.com/EpiAware/ComposableTuringIDModels.jl/issues/355" *
-            ". Use `Renewal` with an `InfectionNoise` modifier for a " *
+        "`StochasticRenewal` runs one series. A stratified renewal " *
+            "needs one draw per stratum at every step, and what that " *
+            "draw should be is an open question: " *
+            "https://github.com/EpiAware/ComposableTuringIDModels.jl" *
+            "/issues/355. " *
+            "Use `Renewal` with an `InfectionNoise` modifier for a " *
             "stratified stochastic renewal, at the cost of a non-centred " *
             "parameterisation."
     )

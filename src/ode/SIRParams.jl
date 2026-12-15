@@ -82,8 +82,9 @@ nothing
   - `recovery_rate`: prior for ``\gamma``.
   - `initial_prop_infected`: prior for the initial infected proportion.
 "
-struct SIRParams{P <: ODEProblem, D <: Sampleable, E <: Sampleable, F <: Sampleable} <:
-    AbstractPriorModel
+struct SIRParams{
+        P <: ODEProblem, D <: Sampleable, E <: Sampleable, F <: Sampleable,
+    } <: AbstractPriorModel
     "The `ODEProblem` instance for the SIR model."
     prob::P
     "Prior for the infectiousness parameter."

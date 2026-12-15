@@ -55,7 +55,7 @@ nothing
 "
 struct IDModel{I <: AbstractInfectionModel, O <: AbstractObservationModel} <:
     AbstractComposableModel
-    "Infection process model generating ``I_t`` (and its internal latent ``Z_t``)."
+    "Infection process generating ``I_t`` (and its internal latent ``Z_t``)."
     infection_model::I
     "Observation model mapping ``I_t`` to ``y_t``."
     observation_model::O
@@ -63,7 +63,8 @@ end
 
 # A composed model's lead-in is its observation model's, and so is the chain a
 # requirements report is read off.
-observation_lead_in(model::IDModel) = observation_lead_in(model.observation_model)
+observation_lead_in(model::IDModel) =
+    observation_lead_in(model.observation_model)
 _observation_chain(model::IDModel) = model.observation_model
 observation_streams(model::IDModel, y_t) = observation_streams(
     model.observation_model, y_t
@@ -169,8 +170,8 @@ function as_turing_model(model::IDModel, y_t, n)
 end
 
 # The shape the infection process is built at.
-# `n` is the number of observations, so the series carries the chain's lead-in on
-# top of it.
+# `n` is the number of observations, so the series carries the chain's lead-in
+# on top of it.
 # The delays consume the head of the convolution, leaving exactly the `n`
 # expected values the error model scores.
 _series_shape(model, n::Int) = n + _series_lead_in(model)
@@ -247,9 +248,10 @@ end
 function _series_time_length(::Missing)
     throw(
         ArgumentError(
-            "a scalar `missing` carries no length to read a model shape from; \
-            pass the number of observations, as `as_turing_model(model, missing, n)`, \
-            or simulate over a blank series such as `Vector{Missing}(missing, n)`"
+            "a scalar `missing` carries no length to read a model shape " *
+                "from; pass the number of observations, as " *
+                "`as_turing_model(model, missing, n)`, or simulate over a " *
+                "blank series such as `Vector{Missing}(missing, n)`"
         )
     )
 end

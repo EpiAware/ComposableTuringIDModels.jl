@@ -96,7 +96,9 @@ nothing
 # output
 ```
 "
-function implements_observation_interface(model; y_t = missing, Y_t = fill(10.0, 10))
+function implements_observation_interface(
+        model; y_t = missing, Y_t = fill(10.0, 10)
+    )
     model isa AbstractObservationModel || return false
     return as_turing_model(model, y_t, Y_t) isa DynamicPPL.Model
 end

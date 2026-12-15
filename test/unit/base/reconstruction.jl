@@ -4,7 +4,8 @@
 
 @testitem "every component rebuilds to itself and takes a set field" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Intercept, Matern32Kernel, Matern52Kernel, Null, SqExponentialKernel, broadcast_rule
+    using ComposableTuringIDModels: Intercept, Null, broadcast_rule
+    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using ComposableTuringIDModels: equal_dimensions
     using OrdinaryDiffEq: AutoVern7, Rodas5P
     using Accessors: Accessors
