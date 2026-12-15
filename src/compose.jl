@@ -55,8 +55,7 @@ nothing
 "
 struct IDModel{I <: AbstractInfectionModel, O <: AbstractObservationModel} <:
     AbstractComposableModel
-    "Infection process model generating ``I_t`` (and its " *
-        "internal latent ``Z_t``)."
+    "Infection process generating ``I_t`` (and its internal latent ``Z_t``)."
     infection_model::I
     "Observation model mapping ``I_t`` to ``y_t``."
     observation_model::O

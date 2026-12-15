@@ -195,8 +195,7 @@ nothing
 struct Renewal{
         G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple,
     } <: AbstractInfectionModel
-    "Discrete generation interval, or a pmf-producing prior " *
-        "model when inferred."
+    "Discrete generation interval, or a pmf prior model when inferred."
     gen_int::G
     "Transformation between unconstrained and constrained domains."
     transformation::F

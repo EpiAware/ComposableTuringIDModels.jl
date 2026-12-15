@@ -23,11 +23,11 @@ function EnzymeRules.forward(
         ::Type{RT}, infection::Const, u0, p
     ) where {W, RT <: Union{Const, Duplicated, BatchDuplicated}}
     incidence = ComposableTuringIDModels._ode_incidence
-    primal = incidence(infection.val, u0.val, p.val)
+    inf = infection.val
+    primal = incidence(inf, u0.val, p.val)
     shadows = map(_tangents(u0, Val(W)), _tangents(p, Val(W))) do du0, dp
-        return ForwardDiff.derivative(
-            t -> incidence(infection.val, u0.val .+ t .* du0, p.val .+ t .* dp), 0.0
-        )
+        along(t) = incidence(inf, u0.val .+ t .* du0, p.val .+ t .* dp)
+        return ForwardDiff.derivative(along, 0.0)
     end
     if EnzymeRules.needs_primal(config) && EnzymeRules.needs_shadow(config)
         return RT(primal, _shadow(Val(W), shadows))

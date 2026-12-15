@@ -233,8 +233,7 @@ struct StreamRequirement
     alignment::Symbol
     "The fields the scoring model reads, when it needs more than the counts."
     fields::Tuple{Vararg{Symbol}}
-    "The length of the supplied series, or `nothing` when asked " *
-        "for without data."
+    "The length of the supplied series, or `nothing` without data."
     n_supplied::Union{Int, Nothing}
 end
 
