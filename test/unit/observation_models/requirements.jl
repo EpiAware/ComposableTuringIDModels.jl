@@ -29,14 +29,18 @@ end
 
     # A ReportTriangle's delay is a nowcasting kernel, not a series-shortening
     # convolution, so it contributes nothing of its own.
-    @test observation_lead_in(ReportTriangle(PoissonError(), fill(1 / 3, 3))) == 0
+    @test observation_lead_in(
+        ReportTriangle(PoissonError(), fill(1 / 3, 3))
+    ) == 0
 
     # An aggregation applied to a delayed series is on the time axis, so it
     # passes the lead-in through. A delay applied INSIDE one consumes reporting
     # windows drawn from the series the aggregation already has, so the series
     # does not lengthen and the lead-in in time points is zero.
     weekly = [0, 0, 0, 0, 0, 0, 7]
-    @test observation_lead_in(LatentDelay(Aggregate(PoissonError(), weekly), pmf)) == 4
+    @test observation_lead_in(
+        LatentDelay(Aggregate(PoissonError(), weekly), pmf)
+    ) == 4
     @test observation_lead_in(Aggregate(PoissonError(), weekly)) == 0
     @test observation_lead_in(Aggregate(delayed, weekly)) == 0
 
@@ -52,7 +56,9 @@ end
     # surrounding delay adds to every stream.
     mismatched = Split(
         (
-            cases = delayed, deaths = LatentDelay(PoissonError(), fill(1 / 9, 9)),
+            cases = delayed, deaths = LatentDelay(
+                PoissonError(), fill(1 / 9, 9)
+            ),
         )
     )
     @test observation_lead_in(mismatched) == (cases = 4, deaths = 8)
@@ -64,7 +70,9 @@ end
     # A stacked chain sums each delay it passes through.
     stacked = LatentDelay(
         Ascertainment(
-            LatentDelay(RecordExpectedObs(NegativeBinomialError()), fill(1 / 4, 4)),
+            LatentDelay(
+                RecordExpectedObs(NegativeBinomialError()), fill(1 / 4, 4)
+            ),
             FixedIntercept(0.0)
         ),
         pmf
@@ -85,7 +93,9 @@ end
     # The walk is the traversal API's, not a second one: a chain's lead-in is
     # the sum over the `LatentDelay`s the traversal reports.
     obs = LatentDelay(
-        Ascertainment(LatentDelay(PoissonError(), fill(1 / 4, 4)), FixedIntercept(0.0)),
+        Ascertainment(
+            LatentDelay(PoissonError(), fill(1 / 4, 4)), FixedIntercept(0.0)
+        ),
         fill(1 / 5, 5)
     )
     delays = filter(x -> x isa LatentDelay, observation_components(obs))
@@ -104,7 +114,9 @@ end
     # An `UncertainDelay` has a fixed horizon, so its pmf length is known
     # before the parameters are drawn.
     uncertain = UncertainDelay(
-        LogNormal, [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 8.0
+        LogNormal, [
+            Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf),
+        ]; D = 8.0
     )
     obs_uncertain = LatentDelay(NegativeBinomialError(), uncertain)
     @test observation_lead_in(obs_uncertain) == 7
@@ -136,7 +148,9 @@ end
         LatentDelay(Ascertainment(PoissonError(), FixedIntercept(0.0)), pmf),
         LatentDelay(LatentDelay(PoissonError(), pmf), fill(1 / 4, 4)),
         Ascertainment(LatentDelay(PoissonError(), pmf), FixedIntercept(0.0)),
-        TransformObservationModel(LatentDelay(PoissonError(), pmf); transform = identity),
+        TransformObservationModel(
+            LatentDelay(PoissonError(), pmf); transform = identity
+        ),
         RightTruncate(LatentDelay(PoissonError(), pmf), fill(1.0, n)),
     ]
     for obs in chains
@@ -198,7 +212,9 @@ end
     # leaves the strata axis alone.
     model = IDModel(
         DirectInfections(;
-            Z = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))),
+            Z = Stratify(
+                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+            ),
             initialisation = Normal(log(50), 0.2)
         ),
         Split(LatentDelay(PoissonError(), fill(1 / 5, 5)), [1.0 1.0])
@@ -227,7 +243,9 @@ end
         ),
         PoissonError()
     )
-    y = as_turing_model(model, missing, (3, 8))(MersenneTwister(119)).generated_y_t
+    y = as_turing_model(
+        model, missing, (3, 8)
+    )(MersenneTwister(119)).generated_y_t
     @test y isa AbstractVector
     @test length(y) == 24
 
@@ -272,7 +290,9 @@ end
 @testitem "data_requirements reports what a model needs" begin
     using ComposableTuringIDModels, Distributions
 
-    obs = LatentDelay(LatentDelay(PoissonError(), fill(1 / 15, 15)), fill(1 / 30, 30))
+    obs = LatentDelay(
+        LatentDelay(PoissonError(), fill(1 / 15, 15)), fill(1 / 30, 30)
+    )
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()), obs
     )
@@ -328,7 +348,9 @@ end
     @test data_requirements(plain, carrier, n)[:y_t].n_supplied == 30
 
     # A stratified model's data is `strata x time`: the time axis counts.
-    @test data_requirements(plain, fill(10, 2, n), (2, n))[:y_t].n_supplied == 30
+    @test data_requirements(
+        plain, fill(10, 2, n), (2, n)
+    )[:y_t].n_supplied == 30
 
     # `BinomialError` takes `(; y, N)`. The trials are known covariates, not
     # observations, so the contract names both fields and counts only `y`.
@@ -399,7 +421,9 @@ end
     @test req[:cases].n_max == n + 19 - 4
     @test req[:deaths].n_max == n
     @test data_fits(streams, (cases = fill(10, n + 15), deaths = fill(1, n)), n)
-    @test !data_fits(streams, (cases = fill(10, n + 16), deaths = fill(1, n)), n)
+    @test !data_fits(
+        streams, (cases = fill(10, n + 16), deaths = fill(1, n)), n
+    )
 
     # A stream taking `(; y, N)` data is read by its own contract, not unpacked
     # as if `N` were another stream.
@@ -434,7 +458,9 @@ end
 
     # A delay INSIDE the aggregation costs scored windows rather than series
     # length: it consumes the leading windows, which go unpredicted.
-    nested = Aggregate(LatentDelay(PoissonError(), fill(1 / 3, 3)), [0, 0, 0, 0, 0, 0, 7])
+    nested = Aggregate(
+        LatentDelay(PoissonError(), fill(1 / 3, 3)), [0, 0, 0, 0, 0, 0, 7]
+    )
     inner = data_requirements(nested, fill(10, n), n)
     @test inner.series_length == n
     @test inner[:y_t].n_required == n
@@ -528,7 +554,9 @@ end
     model = IDModel(
         Renewal(;
             generation_time = [0.2, 0.3, 0.3, 0.2],
-            rt = RandomWalk(; init = Normal(0.0, 0.05), ϵ_t = Normal(0.0, 0.01)),
+            rt = RandomWalk(
+                ; init = Normal(0.0, 0.05), ϵ_t = Normal(0.0, 0.01)
+            ),
             initialisation = Normal(log(100.0), 0.1)
         ),
         streams
@@ -627,7 +655,9 @@ end
     # A component whose data means something else says so.
     tri = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])
     @test observation_streams(tri, [10 5 2; 12 6 3]) === nothing
-    @test observation_streams(LatentDelay(tri, [0.5, 0.5]), [10 5 2]) === nothing
+    @test observation_streams(
+        LatentDelay(tri, [0.5, 0.5]), [10 5 2]
+    ) === nothing
     binom = BinomialError()
     @test observation_streams(binom, (y = fill(5, 10), N = fill(20, 10))) ===
         nothing
@@ -658,14 +688,24 @@ end
         initialisation = IID(Normal(log(20), 0.2))
     )
     y = (a = fill(5, 30), b = fill(1, 30))
-    two_streams = IDModel(infection, Split((a = PoissonError(), b = PoissonError())))
-    supplied = [s.n_supplied for s in data_requirements(IDProblem(two_streams, y)).streams]
+    two_streams = IDModel(
+        infection, Split((a = PoissonError(), b = PoissonError()))
+    )
+    supplied = [
+        s.n_supplied for s in data_requirements(
+                IDProblem(two_streams, y)
+            ).streams
+    ]
     @test supplied == [30, 30]
     # A weight map collapsing the streams onto one stratum reports the same.
     collapsed = IDModel(
-        infection, Split((a = PoissonError(), b = PoissonError()), reshape([1.0, 1.0], 2, 1))
+        infection, Split(
+            (a = PoissonError(), b = PoissonError()), reshape([1.0, 1.0], 2, 1)
+        )
     )
-    supplied = [s.n_supplied for s in data_requirements(IDProblem(collapsed, y)).streams]
+    supplied = [
+        s.n_supplied for s in data_requirements(IDProblem(collapsed, y)).streams
+    ]
     @test supplied == [30, 30]
     # The data fits, and a stream that is too long is still refused.
     @test data_fits(two_streams, y, 30)

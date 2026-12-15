@@ -1,7 +1,7 @@
 # Ascertainment observation modifier (scale expected observations by a latent
 # process).
 
-@doc raw"
+@doc raw"""
 Scale the expected observations of an underlying observation model by an
 ascertainment prior process.
 
@@ -53,7 +53,7 @@ nothing
   - `transform`: the function `(Y_t, x)` combining expected observations with the
     ascertainment effect.
   - `latent_prefix`: the prefix applied to the ascertainment prior's variables.
-"
+"""
 struct Ascertainment{
         M <: AbstractObservationModel, L <: AbstractPriorModel, F <: Function,
         P <: String,

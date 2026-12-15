@@ -109,7 +109,7 @@ function _native_dist(family, mean, sd)
     return reparameterise(family; mean = mean, sd = sd, check_args = false)
 end
 
-@doc raw"
+@doc raw"""
 The distribution of family `family` with mean `mean` and standard deviation
 `sd`, or a rejection distribution when that pair describes no member of the
 family.
@@ -123,7 +123,7 @@ Asking one for a value raises instead, because there is no proposal to reject an
   - `family`: the distribution family (a type, e.g. `LogNormal`).
   - `mean`: the mean the distribution is matched to.
   - `sd`: the standard deviation it is matched to.
-"
+"""
 function _moment_dist(family, mean, sd)
     _moment_valid(family, mean, sd) || return _moment_reject(family, mean, sd)
     return _native_dist(family, mean, sd)
@@ -148,7 +148,7 @@ function _moment_quantile(family, mean, sd, z)
     return quantile(_native_dist(family, mean, sd), cdf(Normal(), z))
 end
 
-@doc raw"
+@doc raw"""
 A non-centred draw from the family `family` matched to `mean` and `sd`: the
 quantile at the standard normal draw `z`.
 
@@ -165,7 +165,7 @@ The guard keeps `quantile` off such a pair, which it raises on as `rand` does.
   - `mean`: the mean the draw is matched to.
   - `sd`: the standard deviation it is matched to.
   - `z`: the standard normal draw.
-"
+"""
 function _moment_draw(family, mean, sd, z)
     _moment_valid(family, mean, sd) ||
         return convert(typeof(float(mean + sd * z)), NaN)
@@ -179,7 +179,7 @@ end
 # reaches that. `log1pexp` returns its argument there instead.
 _softplus(x, k) = log1pexp(k * x) / k
 
-@doc raw"
+@doc raw"""
 A smooth upper limit on `x`,
 
 ```math
@@ -195,5 +195,5 @@ unchanged, which is how a component offers the exact, uncapped quantity.
   - `x`: the quantity being limited.
   - `u`: the upper limit.
   - `k`: the sharpness of the limit.
-"
+"""
 _soft_upper(x, u, k) = isfinite(u) ? u - _softplus(u - x, k) : x

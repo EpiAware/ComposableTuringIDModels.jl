@@ -4,7 +4,7 @@
 # A new kernel plugs in by adding `spectral_density(::MyKernel, ω, σ, ℓ)` and
 # needs no other change.
 
-@doc raw"
+@doc raw"""
 Spectral density ``S(\omega)`` of a [`HilbertSpaceGP`](@ref) covariance `kernel` at
 frequency `ω`, for marginal standard deviation `σ` and length scale `ℓ`.
 
@@ -45,7 +45,7 @@ spectral_density(SqExponentialKernel(), [0.0, 1.0, 2.0], 1.0, 0.8)
 nothing
 # output
 ```
-"
+"""
 function spectral_density(::SqExponentialKernel, ω, σ, ℓ)
     _check_spectral_args(σ, ℓ)
     return σ^2 * sqrt(2π) * ℓ .* exp.(-(ℓ^2 / 2) .* ω .^ 2)
@@ -93,7 +93,7 @@ function _check_hyperprior_support(length_scale, marginal_std)
     return nothing
 end
 
-@doc raw"
+@doc raw"""
 A **Hilbert-space approximate Gaussian process** (HSGP) latent process.
 
 A Gaussian process places a prior over functions and is a natural latent process
@@ -160,7 +160,7 @@ path feels that boundary; adding basis functions does nothing for it. Below
 `c = 1.2` that boundary error cannot be cleared by any `m`, so the constructor
 rejects it.
 
-!!! warning \"The defaults are tuned for the squared-exponential kernel\"
+!!! warning "The defaults are tuned for the squared-exponential kernel"
     With `m = 20` and `c = 1.5` the squared-exponential covariance is
     reconstructed to a few parts in ten thousand for ``\ell`` between roughly
     0.3 and 0.5, degrading to 1.6% at ``\ell = 0.2`` and 26% at ``\ell = 0.1``
@@ -234,7 +234,7 @@ using DynamicPPL: VarInfo
 composed = IDModel(
     Renewal(;
         generation_time = [0.3, 0.4, 0.3],
-        rt = PrefixLatentModel(; model = gp, prefix = \"gp\"),
+        rt = PrefixLatentModel(; model = gp, prefix = "gp"),
         initialisation = Normal()
     ),
     NormalError()
@@ -243,7 +243,7 @@ keys(VarInfo(as_turing_model(composed, fill(10.0, 20), 20)))
 nothing
 # output
 ```
-"
+"""
 struct HilbertSpaceGP{
         L <: UnivariateDistribution, S <: UnivariateDistribution,
         K <: Kernel,
@@ -302,7 +302,7 @@ function HilbertSpaceGP(;
     return HilbertSpaceGP(length_scale, marginal_std, m, c, kernel)
 end
 
-@doc raw"
+@doc raw"""
 Standardise the integer index ``1:n`` to zero mean and unit standard deviation.
 
 This is the input grid both [`HilbertSpaceGP`](@ref) and [`ExactGP`](@ref) hand
@@ -330,7 +330,7 @@ standardised_index(5)
 nothing
 # output
 ```
-"
+"""
 function standardised_index(n::Int)
     n > 1 || throw(
         ArgumentError("n must be greater than 1 to standardise the index")
@@ -338,7 +338,7 @@ function standardised_index(n::Int)
     return (collect(1:n) .- Statistics.mean(1:n)) ./ Statistics.std(1:n)
 end
 
-@doc raw"
+@doc raw"""
 Build the Hilbert-space GP basis for `n` evenly spaced inputs.
 
 Returns `(Φ, sqrt_λ)` where `Φ` is the ``n \times m`` matrix of eigenfunctions
@@ -356,7 +356,7 @@ inside the `@model` body; see [`HilbertSpaceGP`](@ref) for what that leaves when
 the GP is composed inside another model. Requires `n > 1` so the standard
 deviation (and hence ``S``) is positive; `n = 1` would give ``S = L = 0`` and a
 basis of `NaN`.
-"
+"""
 function hsgp_basis(n::Int, m::Int, c::Real)
     n > 1 || throw(
         ArgumentError(

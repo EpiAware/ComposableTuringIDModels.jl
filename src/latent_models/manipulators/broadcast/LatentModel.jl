@@ -1,13 +1,13 @@
 # Broadcasting of a shorter latent process to length `n`.
 
-@doc raw"
+@doc raw"""
 Abstract supertype for broadcast rules used by [`BroadcastLatentModel`](@ref).
 A rule defines [`broadcast_n`](@ref) (how long an inner series to generate) and
 [`broadcast_rule`](@ref) (how to expand it to length `n`).
-"
+"""
 abstract type AbstractBroadcastRule end
 
-@doc raw"
+@doc raw"""
 Length of the inner series an [`AbstractBroadcastRule`](@ref) needs to produce a
 length-`n` broadcasted series. Each rule implements its own method.
 
@@ -25,10 +25,10 @@ broadcast_n(RepeatEach(), 10, 7), broadcast_n(RepeatBlock(), 10, 7)
 nothing
 # output
 ```
-"
+"""
 function broadcast_n end
 
-@doc raw"
+@doc raw"""
 Expand an inner latent series to length `n` under an
 [`AbstractBroadcastRule`](@ref). Each rule implements its own method.
 
@@ -47,10 +47,10 @@ broadcast_rule(RepeatEach(), [1, 2], 5, 2)
 nothing
 # output
 ```
-"
+"""
 function broadcast_rule end
 
-@doc raw"
+@doc raw"""
 Broadcast a shorter latent process to length `n` under a broadcast rule.
 
 The inner model is generated over the length the rule requires
@@ -80,7 +80,7 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
   - `model`: the underlying latent model.
   - `period`: the broadcast period.
   - `broadcast_rule`: the [`AbstractBroadcastRule`](@ref) applied.
-"
+"""
 struct BroadcastLatentModel{
         M <: PriorLike, P <: Integer,
         B <: AbstractBroadcastRule,

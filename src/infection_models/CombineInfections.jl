@@ -3,7 +3,7 @@
 # `Split` and `StrataMap` carry the observation-side mapping from that matrix
 # onto observation streams.
 
-@doc raw"
+@doc raw"""
 Combine several infection processes into one `n_strata x n_time` `I_t` matrix.
 
 Each model in `models` is drawn **independently** over the same series length
@@ -40,13 +40,13 @@ models](@ref case-study-patches) for the couplable case.
 using ComposableTuringIDModels, Distributions
 north = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
 south = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2))
-model = CombineInfections([north, south], [\"north\", \"south\"])
+model = CombineInfections([north, south], ["north", "south"])
 sim = as_turing_model(model, 12)()
 size(sim.I_t)   # 2 strata x 12 time points
 nothing
 # output
 ```
-"
+"""
 struct CombineInfections{M <: AbstractVector, P <: AbstractVector{<:String}} <:
     AbstractInfectionModel
     "The vector of infection models, one per stratum."

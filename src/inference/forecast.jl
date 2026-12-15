@@ -1,7 +1,7 @@
 # Out-of-sample forecasting: fit at length `T`, predict the observations over a
 # future horizon `t = T+1 … T+h`, propagating parameter and latent uncertainty.
 
-@doc raw"
+@doc raw"""
 Forecast observations over a future horizon from a fitted model.
 
 Given a `model` fit to an observed series `y` of length ``T`` (yielding `chain`),
@@ -80,7 +80,7 @@ size(fc)
 nothing
 # output
 ```
-"
+"""
 function forecast(
         model::IDModel, y, chain, horizon::Integer;
         rng::AbstractRNG = default_rng(), future::NamedTuple = (;)
@@ -206,11 +206,11 @@ function _extend_field(field::Number, future::Number, horizon, name, f)
     return field
 end
 
-@doc raw"
+@doc raw"""
 Forecast from a fitted [`IDProblem`](@ref); see [`forecast`](@ref) for the model
 method. The problem holds the series it was fitted to, so only the chain and the
 horizon are needed.
-"
+"""
 function forecast(
         problem::IDProblem, chain, horizon::Integer;
         rng::AbstractRNG = default_rng(), future::NamedTuple = (;)

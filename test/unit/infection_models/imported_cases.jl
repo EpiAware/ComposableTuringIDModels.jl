@@ -402,7 +402,9 @@ end
         fixinit
     )().I_t
     # The same depletion and importation, wrapped and bare.
-    wrapped = run(SusceptibleDepletion(50.0), ImportedCases(FixedIntercept(0.0)))
+    wrapped = run(
+        SusceptibleDepletion(50.0), ImportedCases(FixedIntercept(0.0))
+    )
     bare = run(CR.Depletion(50.0, CR.Floor()), CR.Transform(+, 1.0))
     @test bare ≈ wrapped
     # A depletion form with no wrapper of its own.

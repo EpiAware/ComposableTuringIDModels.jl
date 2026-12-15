@@ -6,7 +6,7 @@
 # Everything that does need Catalyst lives in
 # `ComposableTuringIDModelsCatalystExt`.
 
-@doc raw"
+@doc raw"""
 Declarative, model-agnostic ODE parameter component built from **any** `Catalyst`
 `ReactionSystem`, usable as the parameter component of an [`ODEProcess`](@ref) in
 place of the hand-coded [`SIRParams`](@ref) / [`SEIRParams`](@ref).
@@ -26,7 +26,7 @@ bookkeeping, so species / parameter ordering inside the compiled problem is neve
 assumed. Index the resulting solution symbolically too, with the network's own
 handles: `sol2infs = sol -> sol[rn.I, :]`.
 
-!!! note \"Optional extension\"
+!!! note "Optional extension"
     The constructor and sampling logic load only when `Catalyst` and
     `ModelingToolkit` are present (`using ComposableTuringIDModels, Catalyst,
     ModelingToolkit`). The heavy symbolic stack stays out of the default
@@ -72,7 +72,7 @@ params = CatalystODEParams(sir;
     ])
 process = ODEProcess(params = params, sol2infs = sol -> sol[sir.I, :])
 ```
-"
+"""
 struct CatalystODEParams{P, U, R} <: AbstractPriorModel
     "The `ODEProblem` built from the reaction network (auto symbolic Jacobian)."
     prob::P

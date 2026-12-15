@@ -24,7 +24,9 @@
         σ² = log1p(1 / ι + ξ^2)
         @test drawn ≈ exp(log(ι) - σ² / 2 + raw[i] * sqrt(σ²))
         @test s_next == s0
-        @test CR.trace(mod, (; overdispersion = ξ, raw = raw[i]), ι, s0, drawn, s_next) == (ι,)
+        @test CR.trace(
+            mod, (; overdispersion = ξ, raw = raw[i]), ι, s0, drawn, s_next
+        ) == (ι,)
     end
 end
 
@@ -180,7 +182,9 @@ end
     # True for the one that replaces it with a draw, resolved or not, since
     # the trace lookup inspects the resolved modifier tuple.
     @test is_noise(InfectionNoise())
-    @test is_noise(_infection_noise_step(InfectionNoise(), 0.1, _time_param([0.0])))
+    @test is_noise(
+        _infection_noise_step(InfectionNoise(), 0.1, _time_param([0.0]))
+    )
 end
 
 @testitem "InfectionNoise composes with the other modifiers" begin
@@ -222,13 +226,17 @@ end
         @test Base.isdispatchelem(ft)
         @test !(ft isa UnionAll)
 
-        mod = _infection_noise_step(noise, noise.overdispersion, _time_param(randn(8)))
+        mod = _infection_noise_step(
+            noise, noise.overdispersion, _time_param(randn(8))
+        )
         θ = (;
             overdispersion = noise.overdispersion, raw = 0.5,
             cv_cap = noise.cv_cap, cv_sharpness = noise.cv_sharpness,
         )
         rt = only(
-            Base.return_types(CR.step, (typeof(mod), typeof(θ), Float64, Float64))
+            Base.return_types(
+                CR.step, (typeof(mod), typeof(θ), Float64, Float64)
+            )
         )
         @test rt === Tuple{Float64, Float64}
     end

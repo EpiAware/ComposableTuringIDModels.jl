@@ -1,6 +1,6 @@
 # Transform-the-expected-observations modifier.
 
-@doc raw"
+@doc raw"""
 Apply a transformation function to the expected observations before passing them
 to an inner observation model.
 
@@ -29,7 +29,7 @@ nothing
   - `model`: the inner observation model the transformed expected observations are
     passed to.
   - `transform`: the transformation applied to the expected observations.
-"
+"""
 @kwdef struct TransformObservationModel{
         M <: AbstractObservationModel, F <: Function,
     } <: AbstractObservationModel

@@ -4,7 +4,7 @@
 # prior model that draws the pmf.
 const GenerationTime = Union{AbstractVector, Distribution, AbstractPriorModel}
 
-@doc raw"
+@doc raw"""
 Model unobserved infections via a time-varying renewal process driven by an
 internally generated (log) reproduction number.
 
@@ -191,7 +191,7 @@ size(as_turing_model(strat, (3, 20))().I_t)
 nothing
 # output
 ```
-"
+"""
 struct Renewal{
         G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple,
     } <: AbstractInfectionModel

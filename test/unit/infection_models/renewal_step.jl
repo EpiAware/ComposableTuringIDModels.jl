@@ -94,7 +94,8 @@ end
     using Random
     Random.seed!(48)
     gen_int = [0.2, 0.3, 0.5]
-    # Pin R_t high and constant so, without depletion, incidence grows unbounded.
+    # Pin R_t high and constant so, without depletion, incidence grows
+    # unbounded.
     logR = log(2.0)
     plain = Renewal(gen_int; rt = FixedIntercept(logR))
     depleting = Renewal(

@@ -2,7 +2,7 @@
 # recursion, and a scan step is a deterministic function, so this is an
 # infection model rather than a renewal modifier.
 
-@doc raw"
+@doc raw"""
 A renewal process whose infections are drawn around the renewal expectation
 rather than fixed at it, **centred**.
 
@@ -71,7 +71,7 @@ keys(rand(Xoshiro(1), as_turing_model(sr, 12)))
 nothing
 # output
 ```
-"
+"""
 struct StochasticRenewal{
         G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple, N,
     } <: AbstractInfectionModel

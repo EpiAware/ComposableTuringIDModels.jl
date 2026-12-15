@@ -1,6 +1,6 @@
 # Differenced latent process modifier.
 
-@doc raw"
+@doc raw"""
 Model a latent process as a `d`-fold differenced version of an inner process.
 
 If ``\tilde Z_t`` is the inner (undifferenced) latent path supplied via `model`,
@@ -49,7 +49,7 @@ keys(VarInfo(mdl))
 nothing
 # output
 ```
-"
+"""
 struct DiffLatentModel{M <: PriorLike, P <: PriorLike} <: AbstractPriorModel
     "Underlying (undifferenced) latent model."
     model::M

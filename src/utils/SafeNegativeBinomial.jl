@@ -1,7 +1,7 @@
 # Negative-binomial distribution that avoids `InexactError` at very large
 # means, plus the mean/cluster-factor constructor.
 
-@doc raw"
+@doc raw"""
 A negative binomial distribution parameterised by `(r, p)` that avoids
 `InexactError` at very large means.
 
@@ -27,7 +27,7 @@ logpdf(d, 100)
 nothing
 # output
 ```
-"
+"""
 struct SafeNegativeBinomial{T <: Real} <: SafeDiscreteUnivariateDistribution
     r::T
     p::T
@@ -100,7 +100,7 @@ function Base.rand(rng::AbstractRNG, d::SafeNegativeBinomial)
     end
 end
 
-@doc raw"
+@doc raw"""
 Construct a [`SafeNegativeBinomial`](@ref) from a mean `μ` and cluster factor
 `α` using the variance relationship ``\sigma^2 = \mu + \alpha\,\mu^2``.
 
@@ -116,7 +116,7 @@ NegativeBinomialMeanClust(10.0, 0.1)
 nothing
 # output
 ```
-"
+"""
 function NegativeBinomialMeanClust(μ, α)
     μ² = μ^2
     σ² = μ + α * μ²

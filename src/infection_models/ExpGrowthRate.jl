@@ -4,7 +4,7 @@
 # This is the default `transformation`.
 _oneexpy(y::T) where {T} = xexpy(one(T), y)
 
-@doc raw"
+@doc raw"""
 Model unobserved infections via an internally generated time-varying exponential
 growth rate.
 
@@ -58,7 +58,7 @@ size(as_turing_model(strat, (3, 10))().I_t)
 nothing
 # output
 ```
-"
+"""
 struct ExpGrowthRate{L <: PriorLike, F <: Function, S <: PriorLike} <:
     AbstractInfectionModel
     "Latent process model generating the growth-rate path."

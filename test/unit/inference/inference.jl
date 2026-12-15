@@ -54,7 +54,9 @@ end
     # Both simulation routes stay constructible.
     @test IDProblem(plain, Vector{Missing}(missing, 20)) isa IDProblem
     blank = (
-        cases = Vector{Missing}(missing, 20), deaths = Vector{Missing}(missing, 20),
+        cases = Vector{Missing}(
+            missing, 20
+        ), deaths = Vector{Missing}(missing, 20),
     )
     @test IDProblem(model, blank) isa IDProblem
     # And a model reading named fields rather than streams is not mistaken for
@@ -68,7 +70,9 @@ end
     using DynamicPPL: VarInfo
     Random.seed!(73)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20), 0.2)),
+        DirectInfections(
+            ; Z = RandomWalk(), initialisation = Normal(log(20), 0.2)
+        ),
         LatentDelay(PoissonError(), fill(1 / 5, 5))
     )
     # A blank series is how a shape is fixed before the observations arrive.
@@ -129,7 +133,9 @@ end
     # A wholly blank series says it is simulating rather than reporting zero
     # observations.
     blank = render(IDProblem(model, Vector{Missing}(missing, 30)))
-    @test occursin("└─ data: none, 30 time points (simulating from the prior)", blank)
+    @test occursin(
+        "└─ data: none, 30 time points (simulating from the prior)", blank
+    )
 
     gappy = render(
         IDProblem(model, Vector{Union{Missing, Int}}([missing; fill(5, 29)]))
@@ -142,12 +148,16 @@ end
     split = IDModel(
         infection, Split((cases = PoissonError(), deaths = PoissonError()))
     )
-    streams = render(IDProblem(split, (cases = fill(5, 30), deaths = fill(1, 30))))
+    streams = render(
+        IDProblem(split, (cases = fill(5, 30), deaths = fill(1, 30)))
+    )
     @test occursin("└─ data: 30 observations in each of cases, deaths", streams)
 
     binom = render(
         IDProblem(
-            IDModel(infection, BinomialError()), (y = fill(5, 30), N = fill(20, 30))
+            IDModel(infection, BinomialError()), (
+                y = fill(5, 30), N = fill(20, 30),
+            )
         )
     )
     @test occursin("└─ data: 30 observations in each of y, N", binom)
@@ -161,7 +171,8 @@ end
         )
     )
     @test occursin(
-        "└─ data: none, 30 time points (simulating from the prior)", blank_streams
+        "└─ data: none, 30 time points (simulating from the prior)",
+        blank_streams,
     )
 
     stratified = IDModel(
@@ -174,9 +185,12 @@ end
     strata = render(IDProblem(stratified, fill(5, 2, 30)))
     @test occursin("└─ data: 2 strata x 30 observations", strata)
 
-    blank_strata = render(IDProblem(stratified, Matrix{Missing}(missing, 2, 30)))
+    blank_strata = render(
+        IDProblem(stratified, Matrix{Missing}(missing, 2, 30))
+    )
     @test occursin(
-        "└─ data: none, 30 time points (simulating from the prior)", blank_strata
+        "└─ data: none, 30 time points (simulating from the prior)",
+        blank_strata,
     )
 
     # Compact rendering stays one line, as it does for a component.
@@ -459,7 +473,9 @@ end
     model = IDModel(
         DirectInfections(; Z = AR(), initialisation = Normal()), PoissonError()
     )
-    y = as_turing_model(IDProblem(model, Vector{Missing}(missing, T)))().generated_y_t
+    y = as_turing_model(
+        IDProblem(model, Vector{Missing}(missing, T))
+    )().generated_y_t
     # The fitted problem holds the series, so the forecast needs only the chain
     # and the horizon.
     problem = IDProblem(model, y)
@@ -646,7 +662,9 @@ end
     infection = DirectInfections(;
         Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
     )
-    triangle = IDModel(infection, ReportTriangle(PoissonError(), [0.5, 0.3, 0.2]))
+    triangle = IDModel(
+        infection, ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])
+    )
     N = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
     @test length(as_turing_model(triangle, N)().Z_t) == 4
     @test length(as_turing_model(IDProblem(triangle, N))().Z_t) == 4
@@ -657,7 +675,9 @@ end
     @test length(as_turing_model(IDProblem(binomial, y))().Z_t) == 10
     # A scalar number of trials is one value for every time point, so the
     # series length comes from the counts whichever field is listed first.
-    @test length(as_turing_model(binomial, (N = 20, y = fill(5, 10)))().Z_t) == 10
+    @test length(
+        as_turing_model(binomial, (N = 20, y = fill(5, 10)))().Z_t
+    ) == 10
 end
 
 @testitem "forecast of a BinomialError takes the horizon's trials from `future`" begin
@@ -667,7 +687,9 @@ end
     T = 10
     y = (y = fill(20, T), N = fill(1000, T))
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(-3.0, 0.2)),
+        DirectInfections(
+            ; Z = RandomWalk(), initialisation = Normal(-3.0, 0.2)
+        ),
         BinomialError()
     )
     chain = sample(as_turing_model(model, y, T), Prior(), 10; progress = false)
@@ -704,12 +726,16 @@ end
     # Only the latent tail is drawn from the prior, so those draws never reach
     # the observation sampler that rejects an infinite mean.
     fitted = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50), 0.1)),
+        DirectInfections(
+            ; Z = RandomWalk(), initialisation = Normal(log(50), 0.1)
+        ),
         obs
     )
     chain = sample(as_turing_model(fitted, y, T), Prior(), 20; progress = false)
     wild = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(800.0, 1.0)),
+        DirectInfections(
+            ; Z = RandomWalk(), initialisation = Normal(800.0, 1.0)
+        ),
         obs
     )
     prior_draw = as_turing_model(wild, missing, T)

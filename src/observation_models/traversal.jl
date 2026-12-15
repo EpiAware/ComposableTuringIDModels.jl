@@ -4,7 +4,7 @@
 # is the walk built on it, and `rewrap` puts a component back together around
 # new wrapped models.
 
-@doc raw"
+@doc raw"""
 The observation models a component wraps directly, as a `Tuple`.
 
 This is the seam an observation chain is traversed through. A component that
@@ -41,7 +41,7 @@ ComposableTuringIDModels.wrapped_models(obs)
 nothing
 # output
 ```
-"
+"""
 function wrapped_models end
 
 # The default is the fields that are themselves observation models, in
@@ -82,7 +82,7 @@ function wrapped_models(model::Split)
     return values(model.streams)
 end
 
-@doc raw"
+@doc raw"""
 Every component of an observation chain, outermost first.
 
 Returns a `Vector` holding `model` itself, then the models it wraps, depth first
@@ -117,7 +117,7 @@ ComposableTuringIDModels.observation_components(obs)
 nothing
 # output
 ```
-"
+"""
 function observation_components(model::AbstractObservationModel)
     return _push_components!(AbstractObservationModel[], model)
 end
@@ -135,7 +135,7 @@ function _push_components!(out::Vector, model::AbstractObservationModel)
     return out
 end
 
-@doc raw"
+@doc raw"""
 Rebuild a component around new wrapped models, returning a new component.
 
 The inverse of [`wrapped_models`](@ref): `rewrap(model, wrapped_models(model))`
@@ -178,7 +178,7 @@ ComposableTuringIDModels.rewrap(obs, (NegativeBinomialError(),))
 nothing
 # output
 ```
-"
+"""
 function rewrap end
 
 function rewrap(model::AbstractObservationModel, models::Tuple)
@@ -227,7 +227,7 @@ function rewrap(model::Split, models::Tuple)
     )
 end
 
-@doc raw"
+@doc raw"""
 Rebuild every component of a given type in an observation chain.
 
 `swap(f, obs)` applies `f` to the whole chain and to every observation model it
@@ -271,7 +271,7 @@ ComposableTuringIDModels.swap(
 nothing
 # output
 ```
-"
+"""
 function swap(f, model::AbstractObservationModel)
     return f(rewrap(model, map(x -> swap(f, x), wrapped_models(model))))
 end

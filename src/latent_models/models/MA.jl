@@ -1,7 +1,7 @@
 # Moving-average (MA) latent process model, a causal ComposableRecurrences
 # `Convolution` of the innovations.
 
-@doc raw"
+@doc raw"""
 A moving-average MA(`q`) latent process.
 
 ```math
@@ -31,7 +31,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct MA{C <: PriorLike, Q <: Int, E <: PriorLike} <: AbstractPriorModel
     "Prior for the MA coefficients."
     θ::C

@@ -1,7 +1,7 @@
 # This and [`HilbertSpaceGP`](@ref) share the standardised input grid
 # (`standardised_index`), so a given length scale means the same thing for both.
 
-@doc raw"
+@doc raw"""
 An **exact Gaussian-process** latent process.
 
 The exact counterpart of [`HilbertSpaceGP`](@ref). Where the Hilbert-space model
@@ -97,7 +97,7 @@ using DynamicPPL: VarInfo
 composed = IDModel(
     Renewal(;
         generation_time = [0.3, 0.4, 0.3],
-        rt = PrefixLatentModel(; model = gp, prefix = \"gp\"),
+        rt = PrefixLatentModel(; model = gp, prefix = "gp"),
         initialisation = Normal()
     ),
     NormalError()
@@ -106,7 +106,7 @@ keys(VarInfo(as_turing_model(composed, fill(10.0, 20), 20)))
 nothing
 # output
 ```
-"
+"""
 struct ExactGP{
         L <: UnivariateDistribution, S <: UnivariateDistribution,
         K <: Kernel,

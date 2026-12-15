@@ -5,7 +5,8 @@
 
 @testitem "HilbertSpaceGP draws a length-n path with named GP parameters" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: AbstractPriorModel, implements_prior_interface
+    using ComposableTuringIDModels: AbstractPriorModel,
+        implements_prior_interface
     Random.seed!(5)
     gp = HilbertSpaceGP(; m = 8)
     @test gp isa AbstractPriorModel
@@ -66,7 +67,9 @@ end
     # sharpest single check on the eigenfunction normalisation: a factor α in
     # φ_j rescales the whole diagonal by α².
     Φ, sqrt_λ = hsgp_basis(50, 100, 3.0)
-    K(σ) = Φ * Diagonal(spectral_density(SqExponentialKernel(), sqrt_λ, σ, 0.5)) *
+    K(σ) = Φ * Diagonal(
+        spectral_density(SqExponentialKernel(), sqrt_λ, σ, 0.5)
+    ) *
         Φ'
     for σ in (0.5, 1.0, 3.0)
         @test all(d -> isapprox(d, σ^2; rtol = 1.0e-6), diag(K(σ)))
@@ -241,11 +244,17 @@ end
     ladder = ((10, 1.5), (20, 1.5), (40, 2.0), (120, 4.0))
     # `ExactGP` adds a relative nugget τ(σ² + 1) to its diagonal, so the two
     # cannot agree below about 2τ/σ² ≈ 2e-6 however large m gets.
-    for (kernel, tol) in ((SqExponentialKernel(), 1.0e-5), (Matern52Kernel(), 1.0e-4))
-        exact = implied_cov(as_turing_model(ExactGP(; kernel = kernel), n), :z, n)
+    for (kernel, tol) in (
+            (SqExponentialKernel(), 1.0e-5), (Matern52Kernel(), 1.0e-4),
+        )
+        exact = implied_cov(
+            as_turing_model(ExactGP(; kernel = kernel), n), :z, n
+        )
         errs = map(ladder) do (m, c)
             hs = implied_cov(
-                as_turing_model(HilbertSpaceGP(; m = m, c = c, kernel = kernel), n),
+                as_turing_model(
+                    HilbertSpaceGP(; m = m, c = c, kernel = kernel), n
+                ),
                 :β, m
             )
             return norm(hs - exact) / norm(exact)
@@ -470,7 +479,8 @@ end
 
 @testitem "ExactGP draws a length-n path with named GP parameters" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: AbstractPriorModel, implements_prior_interface
+    using ComposableTuringIDModels: AbstractPriorModel,
+        implements_prior_interface
     Random.seed!(9)
     gp = ExactGP()
     @test gp isa AbstractPriorModel

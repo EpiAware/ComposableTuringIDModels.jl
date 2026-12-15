@@ -1,6 +1,7 @@
 # PACKAGE-OWNED — scaffold writes this once and never overwrites it.
 #
-# Benchmark suite for ComposableTuringIDModels. Defines a BenchmarkTools `BenchmarkGroup`
+# Benchmark suite for ComposableTuringIDModels. Defines a BenchmarkTools
+# `BenchmarkGroup`
 # named `SUITE` that the managed `run.jl` / `compare.jl` consume.
 #
 # Groups:
@@ -40,7 +41,10 @@ function _eval_models()
         PoissonError()
     )
     renewal = IDModel(
-        Renewal(; generation_time = GEN_INT, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = GEN_INT, rt = RandomWalk(),
+            initialisation = Normal()
+        ),
         NegativeBinomialError()
     )
     y_direct = as_turing_model(direct, missing, N)(
@@ -95,7 +99,9 @@ let samp_grp = SUITE["Sampling"] = BenchmarkGroup()
     # revision. Seeding removes the variance this benchmark controls; it
     # cannot rule the collapse out, since runner contention alone can blow the
     # budget.
-    samp_grp["NUTS (DirectInfections+Poisson, 50 draws)"] = @benchmarkable sample(
+    samp_grp[
+        "NUTS (DirectInfections+Poisson, 50 draws)",
+    ] = @benchmarkable sample(
         MersenneTwister(4), $cond, NUTS(), 50; progress = false
     )
 end

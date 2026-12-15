@@ -5,7 +5,7 @@
 # arguments. `NormalError` and `LogNormalError` stay as named components,
 # because a name is worth having for the two families most models reach for.
 
-@doc raw"
+@doc raw"""
 An observation-error model parameterised by the moments of any family.
 
 Each observed value has the expected value as its mean and a sampled spread as
@@ -56,7 +56,7 @@ nothing
   - `dist`: the observation family.
   - `sd`: the prior for the spread.
   - `relative`: whether the spread scales with the expected value.
-"
+"""
 struct ObservationError{D, S <: PriorLike} <: AbstractObservationErrorModel
     "The observation family, matched to the expected value and the spread."
     dist::D
@@ -90,7 +90,7 @@ function observation_error(obs_model::ObservationError, Y_t, σ)
     )
 end
 
-@doc raw"
+@doc raw"""
 A log-normal observation-error model with an inferred coefficient of variation.
 
 The noise is **relative**. The distribution's real-space mean is the expected
@@ -131,7 +131,7 @@ nothing
 ## Fields
 
   - `cv`: prior for the coefficient of variation.
-"
+"""
 struct LogNormalError{S <: PriorLike} <: AbstractObservationErrorModel
     "Prior for the coefficient of variation."
     cv::S

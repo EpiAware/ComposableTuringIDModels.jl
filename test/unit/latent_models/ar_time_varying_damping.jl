@@ -61,7 +61,8 @@ end
         @test length(dk) == 1
         @test draw[only(dk)] isa Real          # scalar, not a length-n vector
     end
-    # By contrast a process damp draws a length-(n-1) path, so its parameter count
+    # By contrast a process damp draws a length-(n-1) path, so its parameter
+    # count
     # DOES scale with n — the flexibility is there when asked for.
     Random.seed!(4)
     proc = rand(as_turing_model(AR(; damp = RandomWalk()), 30))
@@ -72,7 +73,8 @@ end
 @testitem "AR(damp = RandomWalk()) composes as a latent in the stack" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(2)
-    # It returns a numeric path, so it drops into a bare-vector latent slot such as
+    # It returns a numeric path, so it drops into a bare-vector latent slot such
+    # as
     # a Renewal's rt inside a composed IDModel.
     idmodel = IDModel(
         Renewal(;
@@ -123,7 +125,8 @@ end
         model, NUTS(0.8; adtype = Turing.AutoForwardDiff()), 300;
         progress = false
     )
-    # ρ is tracked (via `:=`) so it is recovered from the chain: `chain[:ρ]` is a
+    # ρ is tracked (via `:=`) so it is recovered from the chain: `chain[:ρ]` is
+    # a
     # per-draw vector of the coefficient path.
     ρ_draws = reduce(hcat, vec(chain[:ρ]))   # (n-1) × draws
     ρ_mean = vec(mean(ρ_draws; dims = 2))

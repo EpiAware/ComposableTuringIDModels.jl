@@ -1,7 +1,7 @@
 # 2D reporting-triangle nowcasting (epinowcast-style): the reference-date ×
 # reporting-delay triangle data structure and the per-cell observation model.
 
-@doc raw"
+@doc raw"""
 A **reporting triangle**: the reference-date × reporting-delay count matrix with
 the not-yet-reported cells masked off.
 
@@ -46,7 +46,7 @@ rt.observed
 nothing
 # output
 ```
-"
+"""
 struct ReportingTriangle{A <: AbstractMatrix, M <: AbstractMatrix{Bool}}
     "The `N[t, d+1]` reference-day × delay count matrix."
     counts::A
@@ -70,7 +70,7 @@ function _triangle_mask(n::Int, Dmax::Int, now::Int)
     return BitMatrix([t + d <= now for t in 1:n, d in 0:Dmax])
 end
 
-@doc raw"
+@doc raw"""
 A composable reporting-delay PMF component: a `Distribution` (or a precomputed
 vector) turned into the reporting-delay PMF `p` (delays `0 … Dmax`), for use as
 the delay submodel of [`ReportTriangle`](@ref).
@@ -107,7 +107,7 @@ nothing
 
   - `pmf`: the reporting-delay PMF `p` (delays `0 … Dmax`, non-negative, sums to
     1); `Dmax = length(pmf) - 1`.
-"
+"""
 struct ReportingPMF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     "The reporting-delay PMF (delays `0 … Dmax`)."
     pmf::T
@@ -134,7 +134,7 @@ _pmf_Dmax(c::ReportingPMF) = length(c.pmf) - 1
     return c.pmf
 end
 
-@doc raw"
+@doc raw"""
 A **2D reporting-triangle** observation model (epinowcast-style nowcasting), the
 *joint* counterpart to the [`RightTruncate`](@ref) marginal.
 
@@ -204,7 +204,7 @@ sim.y_t.observed
 nothing
 # output
 ```
-"
+"""
 @kwdef struct ReportTriangle{
         E <: AbstractObservationErrorModel,
         D <: AbstractPriorModel,
@@ -239,7 +239,7 @@ end
 # before the PMF is sampled.
 _triangle_Dmax(o::ReportTriangle) = _pmf_Dmax(o.delay_model)
 
-@doc raw"
+@doc raw"""
 Build the [`ReportingTriangle`](@ref) data a [`ReportTriangle`](@ref) scores.
 
 Dispatched on [`ReportTriangle`](@ref) as the triangle method of the shared
@@ -281,7 +281,7 @@ define_y_t(obs, N, fill(20.0, 3)).observed
 nothing
 # output
 ```
-"
+"""
 function define_y_t(obs_model::ReportTriangle, y_t::ReportingTriangle, Y_t)
     Dmax = _triangle_Dmax(obs_model)
     y_t.Dmax == Dmax || throw(

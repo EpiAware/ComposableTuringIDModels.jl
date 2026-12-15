@@ -1,6 +1,6 @@
 # Concatenate latent models along time.
 
-@doc raw"
+@doc raw"""
 Concatenate several latent models along time into one length-`n` series.
 
 The length `n` is partitioned across the component models by `dimension_adaptor`
@@ -28,7 +28,7 @@ nothing
   - `no_models`: the number of models in the collection.
   - `dimension_adaptor`: maps `(n, no_models)` to a vector of segment lengths.
   - `prefixes`: the vector of prefixes, one per model.
-"
+"""
 struct ConcatLatentModels{
         M <: AbstractVector, N <: Int, F <: Function,
         P <: AbstractVector{<:String},
@@ -109,7 +109,7 @@ function ConcatLatentModels(;
     return ConcatLatentModels(models, dimension_adaptor; prefixes = prefixes)
 end
 
-@doc raw"
+@doc raw"""
 Partition `n` elements into `m` segments of as-equal-as-possible length.
 
 Each segment gets `floor(n / m)`, and the `n mod m` leftover elements are handed
@@ -130,7 +130,7 @@ ComposableTuringIDModels.equal_dimensions(10, 3)
 nothing
 # output
 ```
-"
+"""
 function equal_dimensions(n::Int, m::Int)::Vector{Int}
     base, r = divrem(n, m)
     return [base + (i <= r ? 1 : 0) for i in 1:m]

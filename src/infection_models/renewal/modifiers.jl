@@ -2,7 +2,7 @@
 # each step's new infections, resolved before the scan into the
 # ComposableRecurrences modifiers the recurrence runs.
 
-@doc raw"
+@doc raw"""
 Abstract supertype for renewal modifiers composed onto a [`Renewal`](@ref).
 
 A renewal modifier transforms each step's new infections after the
@@ -48,10 +48,10 @@ collide on a variable name — in
 `Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal()))` the
 importation rate is `modifier_2.import_rates`. Inserting or reordering a
 modifier therefore renames the variables of every modifier after it.
-"
+"""
 abstract type AbstractRenewalModifier end
 
-@doc raw"
+@doc raw"""
 Whether a modifier is the one that gives infections their noise.
 
 A trait, `false` for every modifier by default.
@@ -72,10 +72,10 @@ is_noise(SusceptibleDepletion(1000.0)), is_noise(InfectionNoise())
 nothing
 # output
 ```
-"
+"""
 is_noise(::Any) = false
 
-@doc raw"
+@doc raw"""
 Susceptible-depletion modifier for a [`Renewal`](@ref).
 
 Scales the proposed incidence by the available susceptible fraction and depletes
@@ -104,7 +104,7 @@ It samples nothing, and resolves to ComposableRecurrences'
 ## Fields
 
   - `pop_size`: the population size, one value or one per stratum.
-"
+"""
 struct SusceptibleDepletion{T} <: AbstractRenewalModifier
     "The population size, one value or one per stratum."
     pop_size::T
@@ -137,7 +137,7 @@ function as_turing_model(mod::AbstractRenewalModifier, n)
     )
 end
 
-@doc raw"
+@doc raw"""
 Resolve a [`SusceptibleDepletion`](@ref) into the floored
 ComposableRecurrences `Depletion` the recurrence applies.
 
@@ -145,7 +145,7 @@ ComposableRecurrences `Depletion` the recurrence applies.
 
   - `mod`: the [`SusceptibleDepletion`](@ref) modifier.
   - `n`: the renewal's [`ModelShape`](@ref).
-"
+"""
 @model function as_turing_model(mod::SusceptibleDepletion, n)
     return _fixed_modifier(mod, n)
 end
@@ -179,7 +179,7 @@ end
 # parameters cannot draw them inside it.
 # The modifiers are resolved once beforehand, in order.
 
-@doc raw"
+@doc raw"""
 Resolve a tuple of renewal modifiers into a tuple of ComposableRecurrences
 modifiers before the scan.
 
@@ -200,7 +200,7 @@ ComposableTuringIDModels.resolve_modifiers((SusceptibleDepletion(1_000.0),), 10)
 nothing
 # output
 ```
-"
+"""
 function resolve_modifiers(mods::Tuple, n)
     return _draw_each(mods, n, :modifier_, _draws_nothing, _fixed_modifier)
 end

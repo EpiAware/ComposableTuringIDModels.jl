@@ -63,7 +63,9 @@ end
     )
     for model in models
         bare = keys(VarInfo(as_turing_model(model, 15)))
-        wrapped = keys(VarInfo(as_turing_model(RecordExpectedInfections(model), 15)))
+        wrapped = keys(
+            VarInfo(as_turing_model(RecordExpectedInfections(model), 15))
+        )
         @test bare == wrapped
     end
 end
@@ -103,7 +105,8 @@ end
 end
 
 @testitem "RecordExpectedInfections differentiates when StochasticRenewal has fixed priors" begin
-    using ComposableTuringIDModels, Distributions, ForwardDiff, DynamicPPL, LogDensityProblems
+    using ComposableTuringIDModels, Distributions, ForwardDiff, DynamicPPL,
+        LogDensityProblems
     using DynamicPPL: @varname, LogDensityFunction, fix
 
     y = [120, 145, 160, 190]
@@ -134,13 +137,17 @@ end
     # must widen cleanly when `I_t[2]` carries `Dual`.
     partial = fix(
         as_turing_model(
-            IDModel(RecordExpectedInfections(models[1]), NegativeBinomialError()),
+            IDModel(
+                RecordExpectedInfections(models[1]), NegativeBinomialError()
+            ),
             y, length(y)
         ),
         Dict(@varname(I_t[1]) => 100.0)
     )
     ldf_p = LogDensityFunction(partial)
     θ_p = VarInfo(partial)[:]
-    g_p = ForwardDiff.gradient(x -> LogDensityProblems.logdensity(ldf_p, x), θ_p)
+    g_p = ForwardDiff.gradient(
+        x -> LogDensityProblems.logdensity(ldf_p, x), θ_p
+    )
     @test all(isfinite, g_p)
 end

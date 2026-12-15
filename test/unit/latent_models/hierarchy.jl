@@ -1,7 +1,9 @@
 # Tests for the numeric `Hierarchy` partial-pooling construct: it returns a
-# length-`n_groups` numeric per-group level path (shared mean + group deviations),
+# length-`n_groups` numeric per-group level path (shared mean + group
+# deviations),
 # with the cross-group relationship supplied through the prior interface
-# (iid-Normal ⇒ classic exchangeable pooling, RandomWalk ⇒ correlated neighbours).
+# (iid-Normal ⇒ classic exchangeable pooling, RandomWalk ⇒ correlated
+# neighbours).
 
 @testitem "Hierarchy constructs and is an AbstractPriorModel" begin
     using ComposableTuringIDModels, Distributions
@@ -68,7 +70,8 @@ end
 
 @testitem "Hierarchy conforms to the latent interface and composes numerically" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: implements_infection_interface, implements_observation_interface
+    using ComposableTuringIDModels: implements_infection_interface,
+        implements_observation_interface
     using ComposableTuringIDModels: implements_prior_interface
     Random.seed!(385)
     h = Hierarchy(Normal(), IID(Normal(0.0, 1.0)))
@@ -102,7 +105,8 @@ end
 
     @model function grouped_epidemic(idmodel, hierarchy, Y)
         n_time, n_groups = size(Y)
-        # Namespace the group prior so its IID innovations do not collide with the
+        # Namespace the group prior so its IID innovations do not collide with
+        # the
         # infection process's own `ϵ_t` under the prefix-off convention: this is
         # the group-requirement threading made explicit.
         group_levels ~ to_submodel(
@@ -139,7 +143,9 @@ end
     )
     @test size(chain, 1) == 80
     # The per-group levels are recovered as generated quantities.
-    draws = reduce(hcat, [g.group_levels for g in vec(returned(posterior, chain))])
+    draws = reduce(
+        hcat, [g.group_levels for g in vec(returned(posterior, chain))]
+    )
     @test size(draws) == (n_groups, 80)
     post_mean = vec(mean(draws; dims = 2))
     @test cor(sim.group_levels, post_mean) > 0.5

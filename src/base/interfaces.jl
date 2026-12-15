@@ -8,7 +8,7 @@
 # The helpers below construct the model but do not sample it, so they are cheap
 # conformance checks.
 
-@doc raw"
+@doc raw"""
 Check that `model` satisfies the [`AbstractPriorModel`](@ref) interface: it is a
 prior model and `as_turing_model(model, n)` returns a `DynamicPPL.Model`.
 
@@ -33,13 +33,13 @@ implements_prior_interface(RandomWalk())
 nothing
 # output
 ```
-"
+"""
 function implements_prior_interface(model; n::Int = 10)
     model isa AbstractPriorModel || return false
     return as_turing_model(model, n) isa DynamicPPL.Model
 end
 
-@doc raw"
+@doc raw"""
 Check that `model` satisfies the [`AbstractInfectionModel`](@ref) interface: it is
 an infection model and `as_turing_model(model, n)` returns a `DynamicPPL.Model`.
 
@@ -66,13 +66,13 @@ implements_infection_interface(
 nothing
 # output
 ```
-"
+"""
 function implements_infection_interface(model; n = 10)
     model isa AbstractInfectionModel || return false
     return as_turing_model(model, n) isa DynamicPPL.Model
 end
 
-@doc raw"
+@doc raw"""
 Check that `model` satisfies the [`AbstractObservationModel`](@ref) interface: it
 is an observation model and `as_turing_model(model, y_t, Y_t)` returns a
 `DynamicPPL.Model`.
@@ -95,7 +95,7 @@ implements_observation_interface(PoissonError())
 nothing
 # output
 ```
-"
+"""
 function implements_observation_interface(
         model; y_t = missing, Y_t = fill(10.0, 10)
     )

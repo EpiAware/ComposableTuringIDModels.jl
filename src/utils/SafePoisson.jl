@@ -1,6 +1,6 @@
 # Poisson distribution that avoids `InexactError` at very large means.
 
-@doc raw"
+@doc raw"""
 A Poisson distribution parameterised by its mean `λ` that avoids `InexactError`
 for very large means.
 
@@ -16,7 +16,7 @@ logpdf(d, 100)
 nothing
 # output
 ```
-"
+"""
 struct SafePoisson{T <: Real} <: SafeDiscreteUnivariateDistribution
     λ::T
 

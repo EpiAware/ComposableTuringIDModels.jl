@@ -43,7 +43,9 @@ end
     @test _moment_draw(LogNormal, m, s, -40.0) > 0.0
     # The loss sets in well before the endpoint is reached: three digits are
     # already gone at eight standard deviations.
-    @test !isapprox(generic(8.0), _moment_draw(LogNormal, m, s, 8.0); rtol = 1.0e-3)
+    @test !isapprox(
+        generic(8.0), _moment_draw(LogNormal, m, s, 8.0); rtol = 1.0e-3
+    )
     # A family with no closed form has only the generic path, so it collapses.
     @test _moment_draw(Gamma, m, s, 9.0) == Inf
 end
@@ -125,13 +127,17 @@ end
 
     for family in (Normal, LogNormal)
         rt = only(
-            Base.return_types(_moment_draw, (Type{family}, Float64, Float64, Float64))
+            Base.return_types(
+                _moment_draw, (Type{family}, Float64, Float64, Float64)
+            )
         )
         @test rt === Float64
     end
     # The draw differentiates through both closed forms.
     for family in (Normal, LogNormal)
-        g = ForwardDiff.derivative(m -> _moment_draw(family, m, 0.2 * m, 1.5), 40.0)
+        g = ForwardDiff.derivative(
+            m -> _moment_draw(family, m, 0.2 * m, 1.5), 40.0
+        )
         @test isfinite(g)
         @test g > 0
     end
@@ -151,5 +157,7 @@ end
     @test_throws ArgumentError ObservationError(Normal(0.0, 1.0))
     # The family itself is stored in the type domain, which is what keeps the
     # draw's return type concrete.
-    @test fieldtype(typeof(InfectionNoise(; dist = Normal)), :dist) === Type{Normal}
+    @test fieldtype(
+        typeof(InfectionNoise(; dist = Normal)), :dist
+    ) === Type{Normal}
 end

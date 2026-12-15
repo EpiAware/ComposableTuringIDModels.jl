@@ -1,4 +1,4 @@
-@doc raw"
+@doc raw"""
 Composable probabilistic infectious disease modelling in Julia.
 
 `ComposableTuringIDModels` builds epidemiological models from small, reusable
@@ -21,7 +21,7 @@ rand(as_turing_model(model, missing, 20))
 nothing
 # output
 ```
-"
+"""
 module ComposableTuringIDModels
 
 # Distributions and Turing are deliberately not blanket-reexported, so users

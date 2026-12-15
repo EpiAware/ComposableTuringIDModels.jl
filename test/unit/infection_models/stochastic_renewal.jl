@@ -10,7 +10,9 @@
     # matched to. Uncapped, so the exact variance is kept.
     noise = InfectionNoise(; cv_cap = Inf)
     for ι in (5.0, 250.0, 4000.0), ξ in (0.0, 0.1, 0.4)
-        d = _noise_dist(InfectionNoise(; overdispersion = ξ, cv_cap = Inf), ι, ξ)
+        d = _noise_dist(
+            InfectionNoise(; overdispersion = ξ, cv_cap = Inf), ι, ξ
+        )
         @test mean(d) ≈ ι rtol = 1.0e-10
         @test var(d) ≈ ι * (1 + ι * ξ^2) rtol = 1.0e-10
         @test _noise_sd(noise, ι, ξ) ≈ sqrt(ι * (1 + ι * ξ^2)) rtol = 1.0e-10
@@ -29,7 +31,9 @@ end
     ξ, ι = 0.1, 1.0e-4
     capped = InfectionNoise(; overdispersion = ξ)
     uncapped = InfectionNoise(; overdispersion = ξ, cv_cap = Inf)
-    @test _noise_sd(capped, ι, ξ) / ι ≈ _soft_upper(sqrt(1 / ι + ξ^2), 0.5, 10.0)
+    @test _noise_sd(capped, ι, ξ) / ι ≈ _soft_upper(
+        sqrt(1 / ι + ξ^2), 0.5, 10.0
+    )
     # Saturated at the cap there, two orders of magnitude below the exact
     # coefficient of variation.
     @test _noise_sd(capped, ι, ξ) / ι ≈ 0.5 atol = 1.0e-6
@@ -41,7 +45,9 @@ end
     # expectation it takes it to zero. `cv_cap = Inf` is the way out.
     u, k = 0.5, 10.0
     c = sqrt(1 / 1.0e4 + ξ^2)
-    @test _noise_sd(capped, 1.0e4, ξ) ≈ (c - log1p(exp(-k * (u - c))) / k) * 1.0e4
+    @test _noise_sd(capped, 1.0e4, ξ) ≈ (
+        c - log1p(exp(-k * (u - c))) / k
+    ) * 1.0e4
     @test _noise_sd(capped, 1.0e4, ξ) > 0.97 * _noise_sd(uncapped, 1.0e4, ξ)
     # Past that point the cap would return a negative coefficient of
     # variation, so the exact one is used instead and the draw stays valid.
@@ -92,7 +98,9 @@ end
     fixinit = (init_incidence = log(1.0e5),)
     det = fix(
         as_turing_model(
-            Renewal(gen; rt = FixedIntercept(log(1.2)), initialisation = Normal()),
+            Renewal(
+                gen; rt = FixedIntercept(log(1.2)), initialisation = Normal()
+            ),
             10
         ), fixinit
     )().I_t
@@ -102,7 +110,9 @@ end
         gen; rt = FixedIntercept(log(1.2)), initialisation = Normal(),
         noise = InfectionNoise(; overdispersion = 0.0)
     )
-    paths = [fix(as_turing_model(sr, 10), fixinit)(Xoshiro(s)).I_t for s in 1:60]
+    paths = [
+        fix(as_turing_model(sr, 10), fixinit)(Xoshiro(s)).I_t for s in 1:60
+    ]
     got = mean(paths)
     @test all(isapprox.(got, det; rtol = 0.05))
 end
@@ -134,7 +144,9 @@ end
         gen, ImportedCases(Normal(0.5, 0.01));
         rt = FixedIntercept(log(1.0)), initialisation = Normal()
     )
-    names = string.(collect(keys(rand(Xoshiro(5), as_turing_model(imported, 12)))))
+    names = string.(
+        collect(keys(rand(Xoshiro(5), as_turing_model(imported, 12))))
+    )
     @test any(contains("modifier_1.import_rates"), names)
 end
 
@@ -176,13 +188,18 @@ end
     # A fixed scalar is a constant, not a point-mass parameter.
     @test !any(contains("ξ"), slots(InfectionNoise()))
     # A prior on it adds one slot.
-    @test any(contains("ξ"), slots(InfectionNoise(; overdispersion = HalfNormal(0.1))))
+    @test any(
+        contains("ξ"),
+        slots(InfectionNoise(; overdispersion = HalfNormal(0.1)))
+    )
 end
 
 @testitem "StochasticRenewal runs one series" begin
     using ComposableTuringIDModels, Distributions
 
-    sr = StochasticRenewal([0.2, 0.3, 0.5]; rt = Stratify(RandomWalk(), Hierarchy()))
+    sr = StochasticRenewal(
+        [0.2, 0.3, 0.5]; rt = Stratify(RandomWalk(), Hierarchy())
+    )
     @test_throws ErrorException as_turing_model(sr, (3, 10))
 end
 
@@ -267,7 +284,9 @@ end
     # every name is the one it carries when the setup is written out inline.
     # Pinned here because a prefix slipping back on renames every chain and
     # nothing else would fail.
-    varnames(m, n) = string.(collect(keys(VarInfo(Xoshiro(1), as_turing_model(m, n)))))
+    varnames(m, n) = string.(
+        collect(keys(VarInfo(Xoshiro(1), as_turing_model(m, n))))
+    )
     gen = [0.2, 0.3, 0.5]
     uncertain = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
@@ -275,14 +294,22 @@ end
     )
     latent = ["init", "std", "ϵ_t"]
     seed_path = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))
-    seed_names = ["init_incidence.init", "init_incidence.std", "init_incidence.ϵ_t"]
+    seed_names = [
+        "init_incidence.init", "init_incidence.std", "init_incidence.ϵ_t",
+    ]
 
     det(; kwargs...) = Renewal(; rt = RandomWalk(), kwargs...)
-    @test varnames(det(; generation_time = gen, initialisation = Normal()), 20) ==
+    @test varnames(
+        det(; generation_time = gen, initialisation = Normal()), 20
+    ) ==
         [latent; "init_incidence"]
-    @test varnames(det(; generation_time = gen, initialisation = seed_path), 20) ==
+    @test varnames(
+        det(; generation_time = gen, initialisation = seed_path), 20
+    ) ==
         [latent; seed_names]
-    @test varnames(det(; generation_time = uncertain, initialisation = Normal()), 20) ==
+    @test varnames(
+        det(; generation_time = uncertain, initialisation = Normal()), 20
+    ) ==
         [latent; "gen.θ"; "init_incidence"]
     @test varnames(
         Renewal(gen, ImportedCases(Normal(-1, 0.5)); rt = RandomWalk()), 20
@@ -299,11 +326,17 @@ end
     n = 12
     I_names = ["I_t[$t]" for t in 1:n]
     sto(; kwargs...) = StochasticRenewal(; rt = RandomWalk(), kwargs...)
-    @test varnames(sto(; generation_time = gen, initialisation = Normal()), n) ==
+    @test varnames(
+        sto(; generation_time = gen, initialisation = Normal()), n
+    ) ==
         [latent; "init_incidence"; I_names]
-    @test varnames(sto(; generation_time = gen, initialisation = seed_path), n) ==
+    @test varnames(
+        sto(; generation_time = gen, initialisation = seed_path), n
+    ) ==
         [latent; seed_names; I_names]
-    @test varnames(sto(; generation_time = uncertain, initialisation = Normal()), n) ==
+    @test varnames(
+        sto(; generation_time = uncertain, initialisation = Normal()), n
+    ) ==
         [latent; "gen.θ"; "init_incidence"; I_names]
     # A drawn overdispersion sits between the setup and the recursion, as it
     # does when the setup is inline.

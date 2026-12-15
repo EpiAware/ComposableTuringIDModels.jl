@@ -14,7 +14,7 @@ _default_transform(::AbstractPriorModel) = tanh
 _order1_prior(prior) = prior
 _order1_prior(prior::AbstractVector) = only(prior)
 
-@doc raw"
+@doc raw"""
 An autoregressive AR(`p`) latent process.
 
 ```math
@@ -56,7 +56,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct AR{
         D <: PriorLike, I <: PriorLike, P <: Int, E <: PriorLike,
         F <: Function,

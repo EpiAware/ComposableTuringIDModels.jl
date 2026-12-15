@@ -1,6 +1,8 @@
-# Per-step parameters wired through the single seam + `at`: a bare `Distribution`
+# Per-step parameters wired through the single seam + `at`: a bare
+# `Distribution`
 # draws a SCALAR (constant, no length-n allocation) while a process draws a
-# length-n path (time-varying / hierarchical), with no per-component special-casing.
+# length-n path (time-varying / hierarchical), with no per-component
+# special-casing.
 
 @testitem "wired params: Distribution ⇒ scalar, process ⇒ length-n path" begin
     using ComposableTuringIDModels, Distributions, Random
@@ -28,7 +30,9 @@
     ) > 1
 
     # NormalError.std
-    @test nkeys(as_turing_model(NormalError(), missing, fill(10.0, 30)), "σ") == 1
+    @test nkeys(
+        as_turing_model(NormalError(), missing, fill(10.0, 30)), "σ"
+    ) == 1
     @test nkeys(
         as_turing_model(
             NormalError(; std = RandomWalk()), missing,
@@ -54,7 +58,9 @@ end
     Random.seed!(2)
     # HierarchicalNormal with a (positive) time-varying scale returns length n
     tv_scale = TransformLatentModel(RandomWalk(), x -> exp.(x))
-    @test length(as_turing_model(HierarchicalNormal(; std = tv_scale), 15)()) == 15
+    @test length(
+        as_turing_model(HierarchicalNormal(; std = tv_scale), 15)()
+    ) == 15
     # MA(1) with a time-varying coefficient returns length n
     @test length(as_turing_model(MA(; θ = RandomWalk()), 15)()) == 15
 end

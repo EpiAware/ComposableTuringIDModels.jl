@@ -1,6 +1,6 @@
 # Record-the-expected-infections modifier, and the seam it reads through.
 
-@doc raw"
+@doc raw"""
 The infection model `model`, rebuilt to return its noise-free expectation as
 `exp_I_t` alongside its usual output.
 
@@ -25,7 +25,7 @@ out.exp_I_t == out.I_t
 nothing
 # output
 ```
-"
+"""
 @model function with_expected_infections(
         model::AbstractInfectionModel, n::ModelShape
     )
@@ -33,7 +33,7 @@ nothing
     return (; inner..., exp_I_t = inner.I_t)
 end
 
-@doc raw"
+@doc raw"""
 Record an infection model's noise-free expectation as a tracked generated
 quantity (`exp_I_t`).
 
@@ -69,7 +69,7 @@ nothing
 ## Fields
 
   - `model`: the infection model whose expected infections are recorded.
-"
+"""
 struct RecordExpectedInfections{M <: AbstractInfectionModel} <:
     AbstractInfectionModel
     "The infection model whose expected infections are recorded."

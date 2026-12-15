@@ -1,7 +1,7 @@
 # The seeding window of a renewal process, estimated as a process rather than
 # decayed deterministically from a single initial level.
 
-@doc raw"
+@doc raw"""
 Mark a latent process as the **seeding path** of a [`Renewal`](@ref): the whole
 pre-window incidence is estimated, rather than decaying from a single initial
 level.
@@ -39,7 +39,7 @@ as_turing_model(renewal, 10)().I_seed
 nothing
 # output
 ```
-"
+"""
 struct SeedingPath{M <: AbstractPriorModel} <: AbstractPriorModel
     "The latent process generating the (unconstrained) seeding path."
     model::M

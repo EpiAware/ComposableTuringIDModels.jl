@@ -20,7 +20,7 @@ function _return_aggregate(pred_obs, idx, n)
     return agg_obs
 end
 
-@doc raw"
+@doc raw"""
 Aggregate the expected observations of an underlying model over reporting windows.
 
 Each entry of `aggregation` gives the window length to sum over at the
@@ -64,7 +64,7 @@ nothing
   - `model`: the underlying observation model applied to the aggregated windows.
   - `aggregation`: the per-period window lengths (`0` marks an unreported point).
   - `present`: the boolean presence mask (`aggregation .!= 0`).
-"
+"""
 struct Aggregate{
         M <: AbstractObservationModel, A <: AbstractVector{<:Int},
         P <: AbstractVector{<:Bool},

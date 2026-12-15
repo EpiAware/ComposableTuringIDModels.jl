@@ -98,7 +98,9 @@ end
     @test ag2.present == ag.present
 
     # A `Split` keeps its stream names and weight map.
-    split = Split((cases = PoissonError(), deaths = PoissonError()), [1.0; 1.0;;])
+    split = Split(
+        (cases = PoissonError(), deaths = PoissonError()), [1.0; 1.0;;]
+    )
     split2 = rewrap(split, (replacement, replacement))
     @test keys(split2.streams) == (:cases, :deaths)
     @test split2.names == split.names
@@ -122,7 +124,9 @@ end
             x, y = getfield(a, f), getfield(b, f)
             x isa Function ? x === y :
                 (
-                    x isa Union{AbstractComposableModel, NamedTuple} ? same(x, y) :
+                    x isa Union{
+                        AbstractComposableModel, NamedTuple,
+                    } ? same(x, y) :
                     x == y
                 )
         end
@@ -155,7 +159,9 @@ end
     # Every component in the package's own chains is reachable and rebuildable.
     for w in wrappers
         @test all(
-            c -> same(rewrap(c, wrapped_models(c)), c), observation_components(w)
+            c -> same(
+                rewrap(c, wrapped_models(c)), c
+            ), observation_components(w)
         )
     end
 end
@@ -211,7 +217,9 @@ end
     # order — a 0-field struct like `PoissonError` has no identity to match),
     # then put the updated split back into the same wrapper.
     split = obs.model
-    updated_split = rewrap(split, (split.streams.cases, NegativeBinomialError()))
+    updated_split = rewrap(
+        split, (split.streams.cases, NegativeBinomialError())
+    )
     replaced = rewrap(obs, (updated_split,))
 
     leaves = observation_components(replaced)

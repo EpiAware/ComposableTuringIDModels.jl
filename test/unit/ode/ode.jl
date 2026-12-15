@@ -26,7 +26,8 @@
 end
 
 @testitem "ODEProcess solves the SIR model into an infection series" begin
-    using ComposableTuringIDModels, OrdinaryDiffEq, Distributions, LogExpFunctions, Random
+    using ComposableTuringIDModels, OrdinaryDiffEq, Distributions,
+        LogExpFunctions, Random
     Random.seed!(62)
     sir = SIRParams(
         tspan = (0.0, 100.0),
@@ -48,7 +49,8 @@ end
 end
 
 @testitem "ODEProcess samples its parameters from the prior" begin
-    using ComposableTuringIDModels, OrdinaryDiffEq, Distributions, LogExpFunctions, Random
+    using ComposableTuringIDModels, OrdinaryDiffEq, Distributions,
+        LogExpFunctions, Random
     Random.seed!(63)
     sir = SIRParams(
         tspan = (0.0, 50.0),

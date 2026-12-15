@@ -3,7 +3,7 @@
 # Structural accessors over an assembled observation model, with no sampling and
 # no data beyond its shape.
 
-@doc raw"
+@doc raw"""
 The number of leading time points an observation model consumes before it scores
 anything — the chain's **lead-in**.
 
@@ -70,7 +70,7 @@ observation_lead_in(streams)
 nothing
 # output
 ```
-"
+"""
 function observation_lead_in end
 
 # The single observation model a component wraps, or `nothing` for one that
@@ -182,7 +182,7 @@ _stream_models(::Nothing) = nothing
 # there are no per-stream models to key a report by either.
 _stream_models(m::Split) = m.streams isa NamedTuple ? m.streams : nothing
 
-@doc raw"
+@doc raw"""
 What a single observation stream requires of the data supplied for it.
 
 ## Fields
@@ -215,7 +215,7 @@ What a single observation stream requires of the data supplied for it.
     requirements were asked for without data. It counts positions in the
     series, so one that is wholly `missing` reports its length rather than
     `nothing`.
-"
+"""
 struct StreamRequirement
     "The stream's name, or `:y_t` for a single series."
     name::Symbol
@@ -248,7 +248,7 @@ function _stream_fits(r::StreamRequirement)
     return r.n_supplied <= r.n_max
 end
 
-@doc raw"
+@doc raw"""
 What data a model needs, stream by stream.
 
 ## Fields
@@ -260,7 +260,7 @@ What data a model needs, stream by stream.
 
 Indexing by stream name returns that stream's requirement, and iterating runs
 over the streams in order.
-"
+"""
 struct DataRequirements
     "The number of observations the model was asked for."
     n::Int
@@ -284,7 +284,7 @@ function _stream_named(r::DataRequirements, name::Symbol)
     return r.streams[i]
 end
 
-@doc raw"
+@doc raw"""
 Whether a dataset fits a model: a straight yes or no.
 
 `true` when every observation supplied would be scored. A stream that
@@ -321,14 +321,14 @@ data_fits(obs, fill(10, 30), 30), data_fits(obs, fill(10, 40), 30)
 nothing
 # output
 ```
-"
+"""
 data_fits(r::DataRequirements) = all(_stream_fits, r.streams)
 data_fits(r::StreamRequirement) = _stream_fits(r)
 data_fits(model, y_t, n::ModelShape) = data_fits(
     data_requirements(model, y_t, n)
 )
 
-@doc raw"
+@doc raw"""
 What a caller must supply to fit a model to `n` observations.
 
 Returns a [`DataRequirements`](@ref): one [`StreamRequirement`](@ref) per
@@ -378,7 +378,7 @@ data_requirements(model, 100)
 nothing
 # output
 ```
-"
+"""
 function data_requirements(model, n::ModelShape)
     return _requirements(model, missing, _n_time(n), _n_strata(n))
 end
@@ -498,7 +498,7 @@ function _declared_strata(m::Split)
     return infection_strata(m, length(m.streams))
 end
 
-@doc raw"
+@doc raw"""
 The number of observation streams a data value holds for a model, or `nothing`
 when it holds a single series.
 
@@ -540,7 +540,7 @@ observation_streams(obs, [10 5 2; 12 6 3])
 nothing
 # output
 ```
-"
+"""
 function observation_streams(model::AbstractObservationModel, y_t)
     return _wrapped_streams(_wrapped_model(model), y_t)
 end

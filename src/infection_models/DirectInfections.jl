@@ -1,6 +1,6 @@
 # Direct-infections process model.
 
-@doc raw"
+@doc raw"""
 Model unobserved infections as a direct transformation of an internally
 generated latent path.
 
@@ -56,7 +56,7 @@ size(as_turing_model(strat, (3, 10))().I_t)
 nothing
 # output
 ```
-"
+"""
 struct DirectInfections{L <: PriorLike, F <: Function, S <: PriorLike} <:
     AbstractInfectionModel
     "Latent process model generating ``Z_t``."
