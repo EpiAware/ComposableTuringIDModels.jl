@@ -34,7 +34,7 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
 # Temporary pins to the release candidates; drop each when its registered release lands.
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "314c18b99b1207449cc05f165880f823b881954b"}  # pragma: allowlist secret
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "eb99b68adf82a1eee370a84d20007af7c41b7a06"}  # pragma: allowlist secret
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "c9b85732dc38f11a479b7b403c1cf5ff88fcfefb"}  # pragma: allowlist secret
 EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}  # pragma: allowlist secret
 ComposableTuringIDModels = {path = ".."}
