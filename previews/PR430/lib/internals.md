@@ -11,9 +11,12 @@ Documentation for `ComposableTuringIDModels`'s internal interface.
 ## Index
 - [`ComposableTuringIDModels.PriorLike`](#ComposableTuringIDModels.PriorLike)
 - [`ComposableTuringIDModels.SafeIntValued`](#ComposableTuringIDModels.SafeIntValued)
+- [`ComposableTuringIDModels._moment_dist`](#ComposableTuringIDModels._moment_dist)
+- [`ComposableTuringIDModels._moment_draw`](#ComposableTuringIDModels._moment_draw)
 - [`ComposableTuringIDModels._n_strata`](#ComposableTuringIDModels._n_strata)
 - [`ComposableTuringIDModels._n_time`](#ComposableTuringIDModels._n_time)
 - [`ComposableTuringIDModels._require_finite_for_int`](#ComposableTuringIDModels._require_finite_for_int)
+- [`ComposableTuringIDModels._soft_upper`](#ComposableTuringIDModels._soft_upper)
 - [`ComposableTuringIDModels.concrete_observations`](#ComposableTuringIDModels.concrete_observations)
 - [`ComposableTuringIDModels.hsgp_basis`](#ComposableTuringIDModels.hsgp_basis)
 - [`ComposableTuringIDModels.remake_ode_problem`](#ComposableTuringIDModels.remake_ode_problem)
@@ -28,6 +31,36 @@ ComposableTuringIDModels.SafeIntValued
 
 A value-support tag for real-valued count distributions whose `eltype` must stay integer-typed inside a `Turing` model even when `rand` is called.
 
+ComposableTuringIDModels._moment_dist
+
+The distribution of family `family` with mean `mean` and standard deviation `sd`, or a rejection distribution when that pair describes no member of the family.
+
+The guarded entry point every moment-parameterised component builds its per-time-point distribution through. An invalid pair scores $-\infty$, so a diverging proposal is rejected rather than raising mid-gradient. Asking one for a value raises instead, because there is no proposal to reject and no honest number to return.
+
+**Arguments**
+- `family`: the distribution family (a type, e.g. `LogNormal`).
+
+- `mean`: the mean the distribution is matched to.
+
+- `sd`: the standard deviation it is matched to.
+
+ComposableTuringIDModels._moment_draw
+
+A non-centred draw from the family `family` matched to `mean` and `sd`: the quantile at the standard normal draw `z`.
+
+$$X = F^{-1}_{m, s}(\Phi(z)), \qquad z \sim \mathrm{Normal}(0, 1)$$
+
+`NaN` for a `(mean, sd)` pair describing no member of the family, which a guarded observation model downstream turns into a $-\infty$ score. The guard keeps `quantile` off such a pair, which it raises on as `rand` does.
+
+**Arguments**
+- `family`: the distribution family (a type, e.g. `LogNormal`).
+
+- `mean`: the mean the draw is matched to.
+
+- `sd`: the standard deviation it is matched to.
+
+- `z`: the standard normal draw.
+
 ComposableTuringIDModels._n_strata
 
 The number of strata implied by a [`ModelShape`](/lib/public#ComposableTuringIDModels.ModelShape): `1` for a length-`n` path, the first dimension for an `(n_strata, n_time)` matrix.
@@ -39,6 +72,21 @@ The time-axis length implied by a [`ModelShape`](/lib/public#ComposableTuringIDM
 ComposableTuringIDModels._require_finite_for_int
 
 Guard shared by every entry point that floors a `SafePoisson` / `SafeNegativeBinomial` parameter, quantile or summary statistic to an integer. Raises a clear `DomainError` naming the offending value for a non-finite input, instead of letting the eventual `floor`/`Int` conversion fail with an opaque `InexactError` deep in `Distributions.jl` or `Base`.
+
+ComposableTuringIDModels._soft_upper
+
+A smooth upper limit on `x`,
+
+$$\mathrm{soft\_upper}(x, u, k) = u - \mathrm{softplus}(u - x, k),$$
+
+which tracks `x` well below the limit `u` and saturates at it above. `k` sets how sharply the two meet. An infinite `u` is no limit at all and returns `x` unchanged, which is how a component offers the exact, uncapped quantity.
+
+**Arguments**
+- `x`: the quantity being limited.
+
+- `u`: the upper limit.
+
+- `k`: the sharpness of the limit.
 
 ComposableTuringIDModels.concrete_observations
 

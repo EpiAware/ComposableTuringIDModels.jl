@@ -13,6 +13,8 @@ Both are latent models in their own right, so giving one a series length returns
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random
+using ComposableTuringIDModels: standardised_index
+using KernelFunctions: SqExponentialKernel
 Random.seed!(202)
 
 hsgp = HilbertSpaceGP(m = 20, c = 1.5)
@@ -130,7 +132,7 @@ axislegend(ax_y; position = :lt)
 fig_sim
 ```
 
-![](kisprmr.png){width=760px height=480px}
+![](uvdkxuj.png){width=760px height=480px}
 
 ## Fit both GPs and compare
 
@@ -170,7 +172,7 @@ score(f) = (days = f.n, cor = round(f.cor, digits = 2),
 ```
 
 ```ansi
-(hsgp = (days = 70, cor = 0.99, rmse = 0.046, seconds = 64.5), exact = (days = 60, cor = 0.99, rmse = 0.048, seconds = 382.0))
+(hsgp = (days = 70, cor = 0.99, rmse = 0.046, seconds = 74.9), exact = (days = 60, cor = 0.99, rmse = 0.044, seconds = 286.1))
 ```
 
 Both fits recover the simulated $\log R_t$ over the days they cover, and the posterior-trajectory figure below shows them agreeing where they overlap and following the simulated rise, peak and turn-over. The exact GP is fit to `n_ex` days rather than all `n` because its $O(n^3)$ factorisation at the full length would dominate the cost of building this page.
@@ -197,7 +199,7 @@ round(grad.exact / grad.hsgp; sigdigits = 2)
 ```
 
 ```ansi
-7.2
+4.4
 ```
 
 The exact GP costs more per gradient even on the shorter series, and the gap widens with series length, which is why the approximation exists.
@@ -243,7 +245,7 @@ axislegend(ax2; position = :lt)
 fig
 ```
 
-![](jbmzsce.png){width=760px height=620px}
+![](zwazmxf.png){width=760px height=620px}
 
 >
 > This example uses a short sampler run and simulated data to stay fast to build. For a real analysis you would use more iterations, check convergence diagnostics, tune the number of basis functions `m` to the expected smoothness, and supply observed data.

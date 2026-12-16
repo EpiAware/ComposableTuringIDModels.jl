@@ -17,10 +17,11 @@ $g_s$ is the discretised generation interval, $\rho$ the autoregressive damping,
 
 ## Components
 
-The latent process is a second-order autoregressive model on $\log R_t$ with a [`HierarchicalNormal`](@ref) innovation term, matching [Mishra _et al._ [2]](/reference/references#mishra2020derivation). Strong autocorrelation in the reproduction number is encoded by a first damping prior concentrated near one, $\rho_1 \sim \mathrm{Normal}(0.8, 0.05)$ on $[0,1]$, with a weaker second lag.
+The latent process is a second-order autoregressive model on $\log R_t$ with a [`HierarchicalNormal`](/lib/public#ComposableTuringIDModels.HierarchicalNormal) innovation term, matching [Mishra _et al._ [2]](/reference/references#mishra2020derivation). Strong autocorrelation in the reproduction number is encoded by a first damping prior concentrated near one, $\rho_1 \sim \mathrm{Normal}(0.8, 0.05)$ on $[0,1]$, with a weaker second lag.
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: forecast
 using ADTypes: AutoMooncake
 Random.seed!(1234)
 
@@ -152,9 +153,9 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.003125
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0015625
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.003125
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 17 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
@@ -264,7 +265,7 @@ The posterior-predictive band tracks the observed South Korean series closely. T
 
 ## Forecasting the next weeks
 
-The same fitted model forecasts out of sample in one call. The latent [`AR`](/lib/public#ComposableTuringIDModels.AR) process is non-centred, so [`forecast`](/lib/public#ComposableTuringIDModels.forecast) carries each posterior draw forward and then draws the future reported cases. It holds the fitted parameters and the in-sample $\log R_t$ path fixed, and continues the process over the horizon with fresh prior innovations.
+The same fitted model forecasts out of sample in one call. The latent [`AR`](/lib/public#ComposableTuringIDModels.AR) process is non-centred, so [`forecast`](@ref) carries each posterior draw forward and then draws the future reported cases. It holds the fitted parameters and the in-sample $\log R_t$ path fixed, and continues the process over the horizon with fresh prior innovations.
 
 ```julia
 h = 14

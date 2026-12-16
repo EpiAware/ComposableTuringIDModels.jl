@@ -1,6 +1,5 @@
 # Public API — ComposableTuringIDModels.jl
 
-
 Composable probabilistic infectious disease modelling in Julia.
 
 `ComposableTuringIDModels` builds epidemiological models from small, reusable
@@ -25,7 +24,6 @@ nothing
 ```
 
 ## `AR`
-
 
 An autoregressive AR(`p`) latent process.
 
@@ -71,13 +69,11 @@ nothing
 
 ## `AbstractBroadcastRule`
 
-
 Abstract supertype for broadcast rules used by [`BroadcastLatentModel`](@ref).
 A rule defines [`broadcast_n`](@ref) (how long an inner series to generate) and
 [`broadcast_rule`](@ref) (how to expand it to length `n`).
 
 ## `AbstractComposableModel`
-
 
 The single light supertype for every model component in `ComposableTuringIDModels`.
 
@@ -97,7 +93,6 @@ sampling. See [`AbstractPriorModel`](@ref) and its siblings for the interface
 each role's `as_turing_model` must satisfy.
 
 ## `AbstractInfectionModel`
-
 
 Supertype for **infection process** models.
 
@@ -133,7 +128,6 @@ infection↔observation mapping cardinalities.
 
 ## `AbstractMixingModel`
 
-
 Abstract supertype for **drawn** coupling operators.
 
 A fixed coupling operator is a plain matrix and needs no type. A mixing model is
@@ -154,7 +148,6 @@ coupling differ in the chain and nowhere else.
 
 ## `AbstractObservationErrorModel`
 
-
 Internal supertype shared by simple observation-error models (Poisson, negative
 binomial).
 
@@ -166,7 +159,6 @@ error sub-role of [`AbstractObservationModel`](@ref); the package keeps no
 deeper hierarchy than this.
 
 ## `AbstractObservationModel`
-
 
 Supertype for **observation** models.
 
@@ -189,7 +181,6 @@ error families (Poisson, negative binomial).
 
 ## `AbstractPriorModel`
 
-
 Supertype for **prior** models — a parameter prior expressed as a length-`n`
 submodel rather than a bare `Distribution`.
 
@@ -211,7 +202,6 @@ directly. A genuinely scalar parameter is drawn with a native tilde
 (`σ ~ model.std`), keeping the chain as small as a bare `~ dist`.
 
 ## `AbstractRenewalModifier`
-
 
 Abstract supertype for renewal modifiers composed onto a [`Renewal`](@ref).
 
@@ -261,7 +251,6 @@ modifier therefore renames the variables of every modifier after it.
 
 ## `Aggregate`
 
-
 Aggregate the expected observations of an underlying model over reporting windows.
 
 Each entry of `aggregation` gives the window length to sum over at the
@@ -307,7 +296,6 @@ nothing
   - `present`: the boolean presence mask (`aggregation .!= 0`).
 
 ## `Ascertainment`
-
 
 Scale the expected observations of an underlying observation model by an
 ascertainment prior process.
@@ -362,7 +350,6 @@ nothing
   - `latent_prefix`: the prefix applied to the ascertainment prior's variables.
 
 ## `BinomialError`
-
 
 A binomial observation-error model: the observed successes are binomially
 distributed about a per-time-point number of trials `N` and a success
@@ -423,7 +410,6 @@ nothing
 
 ## `BroadcastLatentModel`
 
-
 Broadcast a shorter latent process to length `n` under a broadcast rule.
 
 The inner model is generated over the length the rule requires
@@ -456,7 +442,6 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
 
 ## `CatalystODEParams`
 
-
 Declarative, model-agnostic ODE parameter component built from **any** `Catalyst`
 `ReactionSystem`, usable as the parameter component of an [`ODEProcess`](@ref) in
 place of the hand-coded [`SIRParams`](@ref) / [`SEIRParams`](@ref).
@@ -479,9 +464,10 @@ handles: `sol2infs = sol -> sol[rn.I, :]`.
 !!! note "Optional extension"
     The constructor and sampling logic load only when `Catalyst` and
     `ModelingToolkit` are present (`using ComposableTuringIDModels, Catalyst,
-    ModelingToolkit`). The heavy symbolic stack stays out of the default install;
-    the hand-coded models remain the zero-latency default. Constructing a
-    `CatalystODEParams` before loading `Catalyst` raises an informative error.
+    ModelingToolkit`). The heavy symbolic stack stays out of the default
+    install; the hand-coded models remain the zero-latency default.
+    Constructing a `CatalystODEParams` before loading `Catalyst` raises an
+    informative error.
 
 # Arguments
 
@@ -493,11 +479,11 @@ handles: `sol2infs = sol -> sol[rn.I, :]`.
   - `u0_priors`: the initial conditions, as symbolic-handle ⇒ spec pairs
     (`[rn.S => Beta(...), rn.R => 0.0, ...]`). Each spec is either a
     `Distribution` (sampled, as a flat variable named after the species) or a
-    plain `Real` (a fixed initial value, not sampled). Every species of `rn` must
-    appear.
+    plain `Real` (a fixed initial value, not sampled). Every species of `rn`
+    must appear.
   - `p_priors`: the rate parameters, as symbolic-handle ⇒ spec pairs
-    (`[rn.β => LogNormal(...), ...]`), each a `Distribution` (sampled) or a fixed
-    `Real`. Every parameter of `rn` must appear.
+    (`[rn.β => LogNormal(...), ...]`), each a `Distribution` (sampled) or a
+    fixed `Real`. Every parameter of `rn` must appear.
 
 # Fields
 
@@ -507,7 +493,8 @@ handles: `sol2infs = sol -> sol[rn.I, :]`.
 
 # Examples
 ```julia
-using ComposableTuringIDModels, Catalyst, ModelingToolkit, OrdinaryDiffEq, Distributions
+using ComposableTuringIDModels, Catalyst, ModelingToolkit
+using OrdinaryDiffEq, Distributions
 sir = @reaction_network begin
     β, S + I --> 2I
     γ, I --> R
@@ -515,12 +502,13 @@ end
 params = CatalystODEParams(sir;
     tspan = (0.0, 30.0),
     u0_priors = [sir.S => Beta(99, 1), sir.I => Beta(1, 99), sir.R => 0.0],
-    p_priors = [sir.β => LogNormal(log(0.3), 0.1), sir.γ => LogNormal(log(0.1), 0.1)])
+    p_priors = [
+        sir.β => LogNormal(log(0.3), 0.1), sir.γ => LogNormal(log(0.1), 0.1),
+    ])
 process = ODEProcess(params = params, sol2infs = sol -> sol[sir.I, :])
 ```
 
 ## `CombineInfections`
-
 
 Combine several infection processes into one `n_strata x n_time` `I_t` matrix.
 
@@ -567,7 +555,6 @@ nothing
 
 ## `CombineLatentModels`
 
-
 Combine several latent models of the same length by summing their outputs.
 
 Each component is generated over the full length `n` and the results are added.
@@ -583,6 +570,7 @@ When a non-empty prefix is supplied for a component it is wrapped in a
 # Examples
 ```jldoctest CombineLatentModels; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 combined = CombineLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))
 nothing
@@ -595,7 +583,6 @@ nothing
   - `prefixes`: the vector of prefixes, one per model.
 
 ## `ConcatLatentModels`
-
 
 Concatenate several latent models along time into one length-`n` series.
 
@@ -611,6 +598,7 @@ and the segments are concatenated.
 # Examples
 ```jldoctest ConcatLatentModels; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))
 nothing
@@ -626,7 +614,6 @@ nothing
 
 ## `DataRequirements`
 
-
 What data a model needs, stream by stream.
 
 ## Fields
@@ -640,7 +627,6 @@ Indexing by stream name returns that stream's requirement, and iterating runs
 over the streams in order.
 
 ## `DiffLatentModel`
-
 
 Model a latent process as a `d`-fold differenced version of an inner process.
 
@@ -692,7 +678,6 @@ nothing
 ```
 
 ## `DirectInfections`
-
 
 Model unobserved infections as a direct transformation of an internally
 generated latent path.
@@ -751,7 +736,6 @@ nothing
 ```
 
 ## `ExactGP`
-
 
 An **exact Gaussian-process** latent process.
 
@@ -834,6 +818,7 @@ nothing
 
 A rougher prior with a Matérn-3/2 kernel:
 ```jldoctest ExactGP; output = false
+using ComposableTuringIDModels: Matern32Kernel
 gp_matern = ExactGP(kernel = Matern32Kernel())
 length(as_turing_model(gp_matern, 30)())
 nothing
@@ -858,7 +843,6 @@ nothing
 ```
 
 ## `ExpGrowthRate`
-
 
 Model unobserved infections via an internally generated time-varying exponential
 growth rate.
@@ -916,11 +900,9 @@ nothing
 
 ## `FixedIntercept`
 
-
 A fixed (non-sampled) intercept broadcast to a length-`n` latent process.
 
 ## `Gravity`
-
 
 A gravity coupling operator with inferred exponents.
 
@@ -961,7 +943,6 @@ nothing
 
 ## `HalfNormal`
 
-
 A half-normal prior distribution parameterised by its mean `μ`.
 
 ```math
@@ -979,8 +960,35 @@ nothing
 # output
 ```
 
-## `Hierarchy`
+## `HierarchicalNormal`
 
+A non-centred hierarchical normal latent process.
+
+```math
+\eta_t = \text{mean} + \sigma\, \epsilon_t, \quad \epsilon_t \sim
+\mathrm{Normal}(0, 1), \quad \sigma \sim \text{std\_prior}
+```
+
+## Fields
+
+  - `mean`: the mean of the normal process.
+  - `std`: the prior for the standard deviation ``\sigma`` — a `Distribution`
+    (a constant ``\sigma``, one scalar RV) or a process (a length-`n`, e.g.
+    time-varying, scale). Drawn through the single [`as_turing_submodel`](@ref)
+    seam and broadcast over the innovations, so a process makes the scale
+    time-varying (stochastic volatility) with no other change.
+
+# Examples
+```jldoctest HierarchicalNormal; output = false
+using ComposableTuringIDModels, Distributions
+hn = HierarchicalNormal()
+mdl = as_turing_model(hn, 10)
+rand(mdl)
+nothing
+# output
+```
+
+## `Hierarchy`
 
 Partially pool a per-group level across groups, where the cross-group
 relationship is itself a prior model.
@@ -1040,7 +1048,6 @@ nothing
 ```
 
 ## `HilbertSpaceGP`
-
 
 A **Hilbert-space approximate Gaussian process** (HSGP) latent process.
 
@@ -1139,7 +1146,8 @@ rejects it.
   - `marginal_std`: prior for the marginal standard deviation ``\sigma``; it
     must put no mass below zero. Checked at construction.
   - `m`: number of basis functions.
-  - `c`: boundary factor; the GP is approximated on ``[-L, L]`` with ``L = c S``.
+  - `c`: boundary factor; the GP is approximated on ``[-L, L]`` with
+    ``L = c S``.
   - `kernel`: the covariance kernel, a KernelFunctions.jl `Kernel` (default
     `SqExponentialKernel()`).
 
@@ -1167,6 +1175,7 @@ nothing
 
 A rougher prior with a Matérn-3/2 kernel:
 ```jldoctest HilbertSpaceGP; output = false
+using ComposableTuringIDModels: Matern32Kernel
 gp_matern = HilbertSpaceGP(kernel = Matern32Kernel())
 length(as_turing_model(gp_matern, 30)())
 nothing
@@ -1191,7 +1200,6 @@ nothing
 ```
 
 ## `IDModel`
-
 
 A composed epidemiological model linking an infection process and an observation
 model.
@@ -1245,7 +1253,6 @@ nothing
 ```
 
 ## `IDProblem`
-
 
 A composed model and the data it is fitted to.
 
@@ -1309,7 +1316,6 @@ nothing
 
 ## `IID`
 
-
 Model a latent process ``\epsilon_t`` as independent, identically distributed
 draws from `ϵ_t`.
 
@@ -1328,7 +1334,6 @@ nothing
 ```
 
 ## `ImportedCases`
-
 
 Imported-cases modifier for a [`Renewal`](@ref).
 
@@ -1417,7 +1422,6 @@ nothing
 
 ## `InWindow`
 
-
 Broadcast rule that places the latent process on a declared index window and
 returns zero at every index outside it.
 
@@ -1427,6 +1431,7 @@ outside the window and its own dynamics run only across it.
 # Examples
 ```jldoctest InWindow; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(InWindow(2:3), [1.0, 2.0], 5, 1)
 nothing
 # output
@@ -1436,8 +1441,75 @@ nothing
 
   - `window`: the index window the process is placed on.
 
-## `Intercept`
+## `InfectionNoise`
 
+Stochastic infections for a renewal process, giving the noise family and its width.
+
+A deterministic renewal fixes infections at the renewal expectation ``\iota_t``.
+`InfectionNoise` gives them a distribution of their own, matched to the first two moments of a negative binomial.
+
+```math
+\mathbb{E}[I_t] = \iota_t, \qquad
+\mathrm{Var}[I_t] = \iota_t \left(1 + \iota_t \xi^2\right),
+```
+
+``\iota_t = R_t \sum_i I_{t-i} g_i`` is the renewal expectation and ``\xi`` the overdispersion, so ``\xi = 0`` leaves Poisson variance.
+The coefficient of variation that follows is ``c_t = \sqrt{1/\iota_t + \xi^2}``, which diverges as ``\iota_t`` approaches zero.
+An arbitrarily small expectation would then get an arbitrarily wide draw.
+A smooth upper limit ``u - \mathrm{softplus}(u - c_t, k)`` holds it, with `cv_cap` = ``u`` and `cv_sharpness` = ``k``.
+An infinite `cv_cap` removes the limit and restores the exact negative-binomial variance.
+
+Being smooth costs the limit an absolute offset, ``\log(1 + e^{-k(u - c_t)}) / k``, which is 0.2% of the coefficient of variation at the defaults and ``6.7 \times 10^{-4}`` as ``c_t`` approaches zero.
+Subtracting it from a smaller coefficient of variation would leave zero or less, which is no distribution at all, so the limit applies only while it returns a positive value.
+Below that the limit is nowhere near binding, 0.5 against ``6.7 \times 10^{-4}``, and the exact coefficient of variation is used.
+This is reached with `overdispersion = 0` past a few million infections.
+
+`dist` is the family those moments are matched onto.
+The default `LogNormal` keeps infections positive by construction, so no truncation is needed and no proposal can drive a downstream log-normal observation model to a negative mean.
+`Normal` gives the linear form, at the cost of an unbounded support the renewal recursion can carry below zero.
+Any family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
+Non-centred gradient sampling on `Renewal` also requires a parameter-differentiable `quantile` (`LogNormal` and `Normal` work; families such as `Gamma` do not until `EpiAwareADTools` supports `quantile_ad_safe`).
+
+The same specification drives both parameterisations.
+
+  - [`StochasticRenewal`](@ref) is **centred**.
+    Infections are the sampled parameter and the likelihood informs them directly.
+    Prefer it.
+  - Used as a positional modifier on a [`Renewal`](@ref) it is **non-centred**.
+    Standard normals are sampled and the location and scale applied inside the scan.
+    That is what the modifier seam can express, and it is the worse parameterisation when the data are informative.
+
+# Keyword Arguments
+
+  - `dist`: the noise family (default `LogNormal`).
+  - `overdispersion`: the prior for ``\xi``, or a fixed scalar that costs no parameter.
+  - `cv_cap`: the soft upper limit on the coefficient of variation.
+  - `cv_sharpness`: how sharply that limit is approached.
+
+# Examples
+
+A wider family and no cap, used by a [`StochasticRenewal`](@ref).
+
+```jldoctest InfectionNoise; output = false
+using ComposableTuringIDModels, Distributions, Random
+noise = InfectionNoise(; dist = Normal, overdispersion = 0.3, cv_cap = Inf)
+sr = StochasticRenewal(
+    [0.2, 0.3, 0.5]; rt = FixedIntercept(0.0),
+    initialisation = Normal(log(500.0), 0.0), noise = noise
+)
+as_turing_model(sr, 8)(Xoshiro(1)).I_t
+nothing
+# output
+```
+
+## Fields
+
+  - `dist`: the noise family, matched to the negative-binomial moments.
+  - `overdispersion`: the prior for ``\xi``, or a fixed scalar.
+  - `cv_cap`: the soft upper limit on the coefficient of variation.
+  - `cv_sharpness`: the sharpness of that limit.
+
+## `Intercept`
 
 Broadcast a single sampled intercept value to a length-`n` latent process.
 
@@ -1448,6 +1520,7 @@ length `n`).
 # Examples
 ```jldoctest Intercept; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 int = Intercept(Normal(0, 1))
 mdl = as_turing_model(int, 10)
 rand(mdl)
@@ -1456,7 +1529,6 @@ nothing
 ```
 
 ## `LatentDelay`
-
 
 Apply a reporting delay to an underlying observation model.
 
@@ -1540,8 +1612,50 @@ nothing
 # output
 ```
 
-## `MA`
+## `LogNormalError`
 
+A log-normal observation-error model with an inferred coefficient of variation.
+
+The noise is **relative**. The distribution's real-space mean is the expected
+value and its real-space standard deviation is proportional to it, so
+``\sigma`` is a coefficient of variation rather than an absolute scale.
+
+```math
+\mathbb{E}[y_t] = Y_t, \qquad \mathrm{sd}[y_t] = \sigma Y_t, \qquad
+y_t \sim \mathrm{LogNormal}(\mu_t, s)
+```
+
+A `LogNormal` is parameterised on the log scale, so those two moments are
+converted to its native parameters:
+
+```math
+s^2 = \log(1 + \sigma^2), \qquad \mu_t = \log Y_t - s^2 / 2
+```
+
+``s`` does not depend on ``Y_t``, so a constant coefficient of variation is a constant variance on the log scale.
+Reach for it where the spread grows with the level, which [`NormalError`](@ref) cannot express.
+
+`cv` sets the prior for ``\sigma``, drawn through the single
+[`as_turing_submodel`](@ref) seam and read per time point via `at`, so a
+process makes the noise time-varying. It is sampled under the name `cv`.
+
+Equivalent to `ObservationError(LogNormal; sd = cv, relative = true)`, which
+is what to reach for with any other family.
+
+# Examples
+```jldoctest LogNormalError; output = false
+using ComposableTuringIDModels, Distributions
+lne = LogNormalError()
+rand(as_turing_model(lne, missing, fill(100.0, 5)))
+nothing
+# output
+```
+
+## Fields
+
+  - `cv`: prior for the coefficient of variation.
+
+## `MA`
 
 A moving-average MA(`q`) latent process.
 
@@ -1573,43 +1687,7 @@ nothing
 # output
 ```
 
-## `Matern32Kernel`
-
-    Matern32Kernel(; metric=Euclidean())
-
-Matérn kernel of order ``3/2`` with respect to the `metric`.
-
-# Definition
-
-For inputs ``x, x'`` and metric ``d(\cdot, \cdot)``, the Matérn kernel of order ``3/2`` is
- given by
-```math
-k(x, x') = \big(1 + \sqrt{3} d(x, x') \big) \exp\big(- \sqrt{3} d(x, x') \big).
-```
-By default, ``d`` is the Euclidean metric ``d(x, x') = \|x - x'\|_2``.
-
-See also: [`MaternKernel`](@ref)
-
-## `Matern52Kernel`
-
-    Matern52Kernel(; metric=Euclidean())
-
-Matérn kernel of order ``5/2`` with respect to the `metric`.
-
-# Definition
-
-For inputs ``x, x'`` and metric ``d(\cdot, \cdot)``, the Matérn kernel of order ``5/2`` is
-given by
-```math
-k(x, x') = \bigg(1 + \sqrt{5} d(x, x') + \frac{5}{3} d(x, x')^2\bigg)
-           \exp\big(- \sqrt{5} d(x, x') \big).
-```
-By default, ``d`` is the Euclidean metric ``d(x, x') = \|x - x'\|_2``.
-
-See also: [`MaternKernel`](@ref)
-
 ## `MissingObservations`
-
 
 A partially-missing observation vector split into a concrete value vector and
 a presence mask, so it carries no `Missing` in its type.
@@ -1641,7 +1719,6 @@ nothing
 
 ## `ModelShape`
 
-
 The shape a shape-aware component's `n` argument can take.
 
 `n::Int` asks for a length-`n` path; `n::Dims{2}` asks for an
@@ -1658,7 +1735,6 @@ nothing
 ```
 
 ## `NegativeBinomialError`
-
 
 A negative-binomial observation-error model with an inferred cluster factor.
 
@@ -1680,7 +1756,6 @@ nothing
 
 ## `NegativeBinomialMeanClust`
 
-
 Construct a [`SafeNegativeBinomial`](@ref) from a mean `μ` and cluster factor
 `α` using the variance relationship ``\sigma^2 = \mu + \alpha\,\mu^2``.
 
@@ -1699,7 +1774,6 @@ nothing
 
 ## `NormalError`
 
-
 A normal (Gaussian) observation-error model with an inferred standard deviation.
 
 Unlike [`PoissonError`](@ref) and [`NegativeBinomialError`](@ref), which model
@@ -1714,6 +1788,9 @@ with the standard deviation ``\sigma`` drawn from the prior in `std`. It is the
 minimal non-count observation error, useful for already-aggregated or transformed
 quantities (e.g. log-incidence, prevalence proportions, wastewater
 concentrations) where a Gaussian likelihood is appropriate.
+
+The noise is **absolute**, so ``\sigma`` does not scale with the expected value.
+For noise proportional to it use [`LogNormalError`](@ref), and for any other family [`ObservationError`](@ref).
 
 The field `std` sets the prior for ``\sigma`` — a `Distribution` (a constant, one
 scalar RV) or a process (a length-`n`, e.g. time-varying, standard deviation). It
@@ -1733,12 +1810,12 @@ nothing
 
 ## `Null`
 
-
 A null latent model that generates `nothing` (no latent variables).
 
 # Examples
 ```jldoctest Null
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Null
 null = Null()
 mdl = as_turing_model(null, 10)
 isnothing(mdl())
@@ -1749,7 +1826,6 @@ true
 ```
 
 ## `ODEProcess`
-
 
 An infection process defined by solving an ODE.
 
@@ -1796,8 +1872,60 @@ nothing
   - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
     `Dict` is converted to one when the process is built).
 
-## `PoissonError`
+## `ObservationError`
 
+An observation-error model parameterised by the moments of any family.
+
+Each observed value has the expected value as its mean and a sampled spread as
+its standard deviation, with the family's native parameters solved for from
+that pair:
+
+```math
+\mathbb{E}[y_t] = Y_t, \qquad
+\mathrm{sd}[y_t] = \sigma \ \text{or} \ \sigma Y_t, \qquad
+y_t \sim F(Y_t, \sigma)
+```
+
+`relative` chooses between the two.
+`false`, the default, makes ``\sigma`` an absolute standard deviation.
+`true` makes it a coefficient of variation, so the noise scales with the expected value.
+A relative log-normal is the usual choice for a concentration or another strictly positive continuous measurement.
+An absolute normal is [`NormalError`](@ref).
+
+The family is any `ReparameterisedDistributions` registers for `(:mean, :sd)`, which is how a new family becomes a call rather than a new type.
+`Normal` and `LogNormal` take a closed-form path instead of the moment solve.
+An invalid moment pair, which a diverging sampler reaches, scores ``-\infty`` rather than raising mid-gradient.
+
+`sd` sets the prior for ``\sigma``, either a `Distribution` giving one scalar or a process giving a length-`n` spread.
+It is drawn through the single [`as_turing_submodel`](@ref) seam and read per time point via `at`, so a process makes the observation noise time-varying.
+It is sampled under the name `σ`.
+
+# Arguments
+
+  - `dist`: the observation family, e.g. `LogNormal`.
+
+# Keyword Arguments
+
+  - `sd`: the prior for the spread ``\sigma``.
+  - `relative`: whether the spread scales with the expected value.
+
+# Examples
+```jldoctest ObservationError; output = false
+using ComposableTuringIDModels, Distributions
+# A relative-noise gamma: 20% coefficient of variation about the expectation.
+oe = ObservationError(Gamma; sd = HalfNormal(0.2), relative = true)
+rand(as_turing_model(oe, missing, fill(100.0, 5)))
+nothing
+# output
+```
+
+## Fields
+
+  - `dist`: the observation family.
+  - `sd`: the prior for the spread.
+  - `relative`: whether the spread scales with the expected value.
+
+## `PoissonError`
 
 A Poisson observation-error model.
 
@@ -1812,7 +1940,6 @@ nothing
 ```
 
 ## `PrefixLatentModel`
-
 
 Wrap an inner latent model so its sampled variables are prefixed with `prefix`.
 
@@ -1844,7 +1971,6 @@ vector of them).
 
 ## `PrefixObservationModel`
 
-
 Wrap an inner observation model so its sampled variables are prefixed with
 `prefix`.
 
@@ -1874,7 +2000,6 @@ nothing
 
 ## `R_to_r`
 
-
 Exponential growth rate `r` implied by a reproduction number `R₀` and discrete
 generation interval `w`.
 
@@ -1897,7 +2022,6 @@ nothing
 ```
 
 ## `RandomWalk`
-
 
 Model the latent process ``Z_t`` as a random walk.
 
@@ -1927,8 +2051,45 @@ nothing
 # output
 ```
 
-## `RecordExpectedLatent`
+## `RecordExpectedInfections`
 
+Record an infection model's noise-free expectation as a tracked generated
+quantity (`exp_I_t`).
+
+The wrapped model runs unchanged, keeping its own variable names, and the
+expectation is tracked with `:=` so a chain recovers it as `chain[:exp_I_t]`.
+Where the wrapped model draws infections, as a [`StochasticRenewal`](@ref) does
+and as a [`Renewal`](@ref) carrying an [`InfectionNoise`](@ref) modifier does,
+`exp_I_t` is the incidence entering the draw, so it is
+post-[`SusceptibleDepletion`](@ref) and pre-noise. Where the model draws none it
+is the committed series itself.
+
+A model used unwrapped computes no expectation at all.
+
+# Arguments
+
+  - `model`: the infection model whose expectation is recorded.
+
+# Examples
+```jldoctest RecordExpectedInfections; output = false
+using ComposableTuringIDModels, Distributions, Random
+rec = RecordExpectedInfections(
+    Renewal(
+        [0.2, 0.3, 0.5], InfectionNoise(); rt = FixedIntercept(0.0),
+        initialisation = Normal(log(100.0), 0.0)
+    )
+)
+out = as_turing_model(rec, 8)(Xoshiro(1))
+out.exp_I_t
+nothing
+# output
+```
+
+## Fields
+
+  - `model`: the infection model whose expected infections are recorded.
+
+## `RecordExpectedLatent`
 
 Record the inner latent vector as a tracked generated quantity (`exp_latent`).
 
@@ -1958,7 +2119,6 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
 
 ## `RecordExpectedObs`
 
-
 Record the expected observations as a tracked generated quantity (`exp_y_t`).
 
 The expected observations `Y_t` are tracked via the `:=` syntax before the inner
@@ -1986,7 +2146,6 @@ nothing
   - `model`: the inner observation model whose expected observations are recorded.
 
 ## `Renewal`
-
 
 Model unobserved infections via a time-varying renewal process driven by an
 internally generated (log) reproduction number.
@@ -2177,13 +2336,13 @@ nothing
 
 ## `RepeatBlock`
 
-
 Broadcast rule that repeats the latent process in blocks of length `period`
 (e.g. a piecewise-constant weekly process).
 
 # Examples
 ```jldoctest RepeatBlock; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatBlock(), [1, 2, 3, 4, 5], 10, 2)
 nothing
 # output
@@ -2191,20 +2350,19 @@ nothing
 
 ## `RepeatEach`
 
-
 Broadcast rule that repeats the latent process at each position within a period
 (e.g. a fixed day-of-week effect).
 
 # Examples
 ```jldoctest RepeatEach; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatEach(), [1, 2], 10, 2)
 nothing
 # output
 ```
 
 ## `Replicate`
-
 
 Draw `n_strata` independent copies of a path model, one per stratum.
 
@@ -2249,7 +2407,6 @@ nothing
 ```
 
 ## `ReportTriangle`
-
 
 A **2D reporting-triangle** observation model (epinowcast-style nowcasting), the
 *joint* counterpart to the [`RightTruncate`](@ref) marginal.
@@ -2323,7 +2480,6 @@ nothing
 
 ## `ReportingCDF`
 
-
 A composable reporting-completeness component: a `Distribution` (or a precomputed
 vector) turned into the cumulative reporting proportion by age, for use as the
 correction submodel of [`RightTruncate`](@ref).
@@ -2369,7 +2525,6 @@ nothing
 
 ## `ReportingPMF`
 
-
 A composable reporting-delay PMF component: a `Distribution` (or a precomputed
 vector) turned into the reporting-delay PMF `p` (delays `0 … Dmax`), for use as
 the delay submodel of [`ReportTriangle`](@ref).
@@ -2409,7 +2564,6 @@ nothing
 
 ## `ReportingTriangle`
 
-
 A **reporting triangle**: the reference-date × reporting-delay count matrix with
 the not-yet-reported cells masked off.
 
@@ -2446,6 +2600,7 @@ total is split across delays.
 # Examples
 ```jldoctest ReportingTriangle; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: define_y_t
 # A 4 × 3 matrix (reference days 1..4, delays 0..2); now = 4.
 N = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
 rt = define_y_t(ReportTriangle(PoissonError(), [0.5, 0.3, 0.2]), N, fill(20.0, 4))
@@ -2455,7 +2610,6 @@ nothing
 ```
 
 ## `RightTruncate`
-
 
 Correct an underlying observation model for **right-truncation** (not-yet-reported
 counts), the EpiNow2-style CDF-scaling nowcast.
@@ -2524,7 +2678,6 @@ nothing
 
 ## `SEIRParams`
 
-
 SEIR compartmental model parameters and priors, usable as the latent component of
 an [`ODEProcess`](@ref).
 
@@ -2583,7 +2736,6 @@ nothing
 
 ## `SIRParams`
 
-
 SIR compartmental model parameters and priors, usable as the latent component of
 an [`ODEProcess`](@ref).
 
@@ -2634,7 +2786,6 @@ nothing
 
 ## `SafeNegativeBinomial`
 
-
 A negative binomial distribution parameterised by `(r, p)` that avoids
 `InexactError` at very large means.
 
@@ -2663,7 +2814,6 @@ nothing
 
 ## `SafePoisson`
 
-
 A Poisson distribution parameterised by its mean `λ` that avoids `InexactError`
 for very large means.
 
@@ -2681,7 +2831,6 @@ nothing
 ```
 
 ## `SeedingPath`
-
 
 Mark a latent process as the **seeding path** of a [`Renewal`](@ref): the whole
 pre-window incidence is estimated, rather than decaying from a single initial
@@ -2722,7 +2871,6 @@ nothing
 ```
 
 ## `Split`
-
 
 Split one expected series into several named observation streams — the single
 observation-composition construct for **parallel**, **cascade**, and
@@ -2838,25 +2986,78 @@ nothing
   - `map`: an `obs_strata × inf_strata` weight matrix projecting infection strata
     onto streams, or `nothing` when the incoming expected series is used directly.
 
-## `SqExponentialKernel`
+## `StochasticRenewal`
 
-    SqExponentialKernel(; metric=Euclidean())
+A renewal process whose infections are drawn around the renewal expectation
+rather than fixed at it, **centred**.
 
-Squared exponential kernel with respect to the `metric`.
-
-# Definition
-
-For inputs ``x, x'`` and metric ``d(\cdot, \cdot)``, the squared exponential kernel is
-defined as
 ```math
-k(x, x') = \exp\bigg(- \frac{d(x, x')^2}{2}\bigg).
+Z_t \sim \text{latent}, \qquad
+\mathcal R_t = g(Z_t), \qquad
+\iota_t = \mathcal R_t \sum_{i=1}^{n-1} I_{t-i} g_i, \qquad
+I_t \sim F(\iota_t, c_t \iota_t)
 ```
-By default, ``d`` is the Euclidean metric ``d(x, x') = \|x - x'\|_2``.
 
-See also: [`GammaExponentialKernel`](@ref)
+``F`` and the coefficient of variation ``c_t`` come from the `noise` specification ([`InfectionNoise`](@ref)), matching a negative binomial's first two moments.
+Everything else is [`Renewal`](@ref)'s, and the two take the same arguments.
+
+Infections are the sampled parameter, so the likelihood informs them directly.
+The same noise applied through the renewal modifier seam can only be non-centred, which is the worse parameterisation when the data are informative about the latent path.
+Reach for this first, and for the modifier only when a non-centred draw is wanted or when the renewal is stratified.
+
+The default `LogNormal` noise family keeps infections positive, which is where the centred draw's support constraint comes from.
+A `Normal` family has no such bound.
+
+Single-series only.
+A stratified renewal needs one draw per stratum per step, which this does not provide.
+
+## Fields
+
+  - `gen_int`: the discrete generation interval, or the pmf-producing prior
+    model when it is inferred.
+  - `transformation`: the transformation between the unconstrained and
+    constrained domains (default `exp`).
+  - `rt`: the latent process model generating the (log) reproduction number.
+  - `initialisation`: prior for the unconstrained infections at ``t_0``, or a
+    [`SeedingPath`](@ref).
+  - `mixing`: the coupling operator, which is `I` because this is single-series.
+  - `modifiers`: the renewal modifiers applied to each step's new infections.
+  - `noise`: the [`InfectionNoise`](@ref) specification.
+
+## Constructors
+
+Both mirror [`Renewal`](@ref)'s, with a `noise` keyword added:
+
+  - `StochasticRenewal(; generation_time, rt, initialisation, noise, …)`
+  - `StochasticRenewal(generation_time, modifiers...; noise, …)`
+
+# Examples
+
+Infections are stochastic, so two draws differ even with ``R_t`` and the
+seeding held fixed:
+
+```jldoctest StochasticRenewal; output = false
+using ComposableTuringIDModels, Distributions, Random
+sr = StochasticRenewal(
+    [0.2, 0.3, 0.5]; rt = FixedIntercept(0.0),
+    initialisation = Normal(log(500.0), 0.0)
+)
+a = as_turing_model(sr, 12)(Xoshiro(1)).I_t
+b = as_turing_model(sr, 12)(Xoshiro(2)).I_t
+all(>(0), a), isapprox(a, b)
+nothing
+# output
+```
+
+Infections carry their own variable in the chain:
+
+```jldoctest StochasticRenewal; output = false
+keys(rand(Xoshiro(1), as_turing_model(sr, 12)))
+nothing
+# output
+```
 
 ## `StrataMap`
-
 
 A strata mapping supplied as the expected series to a [`Split`](@ref): project a
 **multi-stratum** expected series onto observation streams through a (possibly
@@ -2894,7 +3095,6 @@ nothing
 ```
 
 ## `Stratify`
-
 
 Add a strata axis to a shared latent path.
 
@@ -2959,7 +3159,6 @@ nothing
 
 ## `StreamRequirement`
 
-
 What a single observation stream requires of the data supplied for it.
 
 ## Fields
@@ -2995,7 +3194,6 @@ What a single observation stream requires of the data supplied for it.
 
 ## `SusceptibleDepletion`
 
-
 Susceptible-depletion modifier for a [`Renewal`](@ref).
 
 Scales the proposed incidence by the available susceptible fraction and depletes
@@ -3027,7 +3225,6 @@ It samples nothing, and resolves to ComposableRecurrences'
 
 ## `TransformLatentModel`
 
-
 Apply a transformation function to the output of an inner latent model.
 
 # Arguments
@@ -3039,6 +3236,7 @@ Apply a transformation function to the output of an inner latent model.
 # Examples
 ```jldoctest TransformLatentModel; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 trans = TransformLatentModel(Intercept(Normal(2, 0.2)), x -> exp.(x))
 rand(as_turing_model(trans, 5))
 nothing
@@ -3056,7 +3254,6 @@ independent draws. It is composed through [`as_turing_submodel`](@ref).
   - `transform`: the transformation function applied to the latent vector.
 
 ## `TransformObservationModel`
-
 
 Apply a transformation function to the expected observations before passing them
 to an inner observation model.
@@ -3088,7 +3285,6 @@ nothing
   - `transform`: the transformation applied to the expected observations.
 
 ## `UncertainDelay`
-
 
 A delay whose distribution's **parameters are prior slots**, so the reporting
 delay is inferred rather than fixed.
@@ -3158,7 +3354,6 @@ nothing
 
 ## `across_shape`
 
-
 The shape `Stratify` draws its `across` slot at.
 
 The default method returns `n[1]`, the stratum count alone, so `across` draws
@@ -3183,7 +3378,6 @@ nothing
 ```
 
 ## `arima`
-
 
 Build an ARIMA(p, d, q) latent process: an [`arma`](@ref) wrapped in a
 `d`-fold [`DiffLatentModel`](@ref).
@@ -3218,7 +3412,6 @@ nothing
 
 ## `arma`
 
-
 Build an ARMA(p, q) latent process: an [`AR`](@ref) whose innovation model is an
 [`MA`](@ref).
 
@@ -3240,7 +3433,6 @@ nothing
 ```
 
 ## `as_turing_model`
-
 
 Construct a `DynamicPPL.Model` from an `ComposableTuringIDModels` model component.
 
@@ -3286,7 +3478,6 @@ nothing
 # output
 ```
 
-
 A path model has no strata axis of its own; ask for one explicitly rather than
 guessing whether a shared path was meant to be pooled across strata.
 
@@ -3308,7 +3499,6 @@ end
 nothing
 # output
 ```
-
 
 Sample a raw prior `Distribution` as a **single scalar** RV.
 
@@ -3341,7 +3531,6 @@ nothing
 # output
 ```
 
-
 Sample a vector of prior `Distribution`s as a length-`n` prior submodel, one
 independent draw per element.
 
@@ -3362,7 +3551,6 @@ nothing
 # output
 ```
 
-
 Resolve a [`SusceptibleDepletion`](@ref) into the floored
 ComposableRecurrences `Depletion` the recurrence applies.
 
@@ -3370,7 +3558,6 @@ ComposableRecurrences `Depletion` the recurrence applies.
 
   - `mod`: the [`SusceptibleDepletion`](@ref) modifier.
   - `n`: the renewal's [`ModelShape`](@ref).
-
 
 Sample the importation rate ahead of the scan.
 
@@ -3387,6 +3574,55 @@ and time.
   - `mod`: the [`ImportedCases`](@ref) modifier.
   - `n`: the length of the renewal series.
 
+Sample the **non-centred** infection noise ahead of the scan.
+
+Draws `n` standard normals through the [`IID`](@ref) seam and resolves the
+overdispersion slot, returning the ComposableRecurrences modifier the recurrence
+runs.
+A fixed scalar `overdispersion` costs no parameter.
+The draws are named `I_raw`, prefixed by the modifier's position in the renewal's
+modifier tuple.
+
+A `Dims{2}` shape wraps the [`IID`](@ref) seam in a [`Replicate`](@ref), giving
+a `strata x time` block of standard normals, one per stratum per step, read via
+`TimeVarying(PerStratum(...))`.
+Each stratum therefore gets its own noise about its own expectation, in the same
+way a [`Stratify`](@ref) or [`Replicate`](@ref) rate gives [`ImportedCases`](@ref)
+one exogenous stream per stratum.
+The draws are then named `I_raw.stratum<g>.ϵ_t` under the modifier's position,
+following `Replicate`'s own naming.
+A process-valued `overdispersion` still draws one path, so wrap it to vary that
+across strata too.
+
+The parameterisation is non-centred because a recurrence modifier is
+deterministic. The sampled quantity is the standard normal ``\tilde I_t``, with
+the location and scale applied against ``\iota_t`` inside the step.
+
+!!! warning "Non-centred is the known-worse parameterisation here"
+    When the observations inform the infections, which is the usual case for a
+    renewal model, a non-centred latent path costs sampling efficiency.
+    The cost shows up as maximum tree depth rather than as a wrong answer.
+    [`StochasticRenewal`](@ref) draws the same noise centred and is what to
+    reach for.
+    Use this modifier when a non-centred draw is wanted, or for a stratified
+    renewal, which the centred loop does not cover.
+
+# Arguments
+
+  - `mod`: the [`InfectionNoise`](@ref) specification.
+  - `n`: the length of the renewal series.
+
+# Examples
+```jldoctest InfectionNoiseModifier; output = false
+using ComposableTuringIDModels, Distributions, Random
+r = Renewal(
+    [0.2, 0.3, 0.5], InfectionNoise();
+    rt = FixedIntercept(0.0), initialisation = Normal(log(500.0), 0.0)
+)
+as_turing_model(r, 8)(Xoshiro(1)).I_t
+nothing
+# output
+```
 
 Generate observations from an observation-error model.
 
@@ -3409,7 +3645,6 @@ Returns the uniform `(; y_t, expected)` tuple: `y_t` is the observed (or
 simulated) counts and `expected` is the pre-error series. Exposing `expected`
 lets a [`Split`](@ref) thread one stream's expectation into another.
 
-
 Sample a **constant-parameter** [`UncertainDelay`](@ref) over an axis,
 returning the same pmf at every point.
 
@@ -3422,7 +3657,6 @@ constant `UncertainDelay`: drawn at `n_strata`, every stratum gets the same
 that makes the delay time-varying (see the method below) rather than needing
 this one.
 
-
 Sample a **time-varying** [`UncertainDelay`](@ref) as a length-`n` sequence of
 delay pmfs.
 
@@ -3432,7 +3666,6 @@ parameter (an [`AbstractPriorModel`](@ref)) draws a length-`n` path. The pmf at
 time `t` is built from each parameter read at `t` via [`at`](@ref), so the delay
 distribution — and its discretised pmf — varies with time. The fixed horizon `D`
 keeps every pmf the same length.
-
 
 Convenience 2-argument form: read the infection process's shape from the data.
 
@@ -3467,7 +3700,6 @@ nothing
 # output
 ```
 
-
 Build the `DynamicPPL.Model` for an [`IDProblem`](@ref).
 
 The problem holds the data, so `as_turing_model(problem)` is
@@ -3485,7 +3717,6 @@ refit = @set problem.data = y_new
   - `problem`: the [`IDProblem`](@ref).
 
 ## `as_turing_submodel`
-
 
 Compose a component as a Turing submodel: `to_submodel(as_turing_model(m,
 args...), prefix)`.
@@ -3548,7 +3779,6 @@ nothing
 
 ## `ascertainment_dayofweek`
 
-
 Build an [`Ascertainment`](@ref) model for a day-of-week reporting effect.
 
 The latent model is wrapped with [`broadcast_dayofweek`](@ref) so a 7-day effect
@@ -3580,7 +3810,6 @@ nothing
 
 ## `assert_prior_length`
 
-
 Assert that a vector-of-`Distribution`s prior has exactly `k` elements.
 
 Pairs with [`prior_order`](@ref): once a slot has fixed the order `k` (e.g.
@@ -3604,7 +3833,6 @@ nothing
 ```
 
 ## `at`
-
 
 Read a possibly-time-varying parameter at step `t`.
 
@@ -3631,7 +3859,6 @@ nothing
 
 ## `broadcast_dayofweek`
 
-
 Build a [`BroadcastLatentModel`](@ref) for a day-of-week effect: a transformed
 inner model repeated across a 7-day period.
 
@@ -3651,7 +3878,6 @@ nothing
 
 ## `broadcast_n`
 
-
 Length of the inner series an [`AbstractBroadcastRule`](@ref) needs to produce a
 length-`n` broadcasted series. Each rule implements its own method.
 
@@ -3664,13 +3890,13 @@ length-`n` broadcasted series. Each rule implements its own method.
 # Examples
 ```jldoctest broadcast_n; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_n
 broadcast_n(RepeatEach(), 10, 7), broadcast_n(RepeatBlock(), 10, 7)
 nothing
 # output
 ```
 
 ## `broadcast_rule`
-
 
 Expand an inner latent series to length `n` under an
 [`AbstractBroadcastRule`](@ref). Each rule implements its own method.
@@ -3685,13 +3911,13 @@ Expand an inner latent series to length `n` under an
 # Examples
 ```jldoctest broadcast_rule; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatEach(), [1, 2], 5, 2)
 nothing
 # output
 ```
 
 ## `broadcast_weekly`
-
 
 Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
 
@@ -3708,7 +3934,6 @@ nothing
 ```
 
 ## `broadcast_window`
-
 
 Build a [`BroadcastLatentModel`](@ref) for an effect confined to an index window.
 
@@ -3737,7 +3962,6 @@ nothing
 ```
 
 ## `data_fits`
-
 
 Whether a dataset fits a model: a straight yes or no.
 
@@ -3777,7 +4001,6 @@ nothing
 ```
 
 ## `data_requirements`
-
 
 What a caller must supply to fit a model to `n` observations.
 
@@ -3831,7 +4054,6 @@ nothing
 
 ## `define_y_t`
 
-
 Unpack the observed count series an observation-error model scores from the data
 `y_t`, dispatching on the model type.
 
@@ -3856,13 +4078,13 @@ ergonomic (a plain vector just works) while letting a model opt into a richer
 # Examples
 ```jldoctest define_y_t; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: define_y_t
 # A plain vector passes through; a NamedTuple's `y` field is unpacked.
 define_y_t(PoissonError(), [1, 2, 3], fill(10.0, 3)),
 define_y_t(PoissonError(), (y = [1, 2, 3],), fill(10.0, 3))
 nothing
 # output
 ```
-
 
 Build the [`ReportingTriangle`](@ref) data a [`ReportTriangle`](@ref) scores.
 
@@ -3898,6 +4120,7 @@ the per-time-point error families). It accepts:
 # Examples
 ```jldoctest define_y_t_triangle; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: define_y_t
 obs = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])      # Dmax = 2
 N = [10 5 2; 12 6 3; 14 7 4]                            # 3 reference days
 define_y_t(obs, N, fill(20.0, 3)).observed
@@ -3907,13 +4130,12 @@ nothing
 
 ## `equal_dimensions`
 
-
 Partition `n` elements into `m` segments of as-equal-as-possible length.
 
 Each segment gets `floor(n / m)`, and the `n mod m` leftover elements are handed
 out one apiece to the leading segments. The segment lengths therefore always sum
 to exactly `n` (differing by at most one), which is required by
-[`ConcatLatentModels`](@ref)'s `@assert sum(dims) == n` check. This is the
+[`ConcatLatentModels`](@ref)'s `sum(dims) == n` check. This is the
 default `dimension_adaptor` for [`ConcatLatentModels`](@ref).
 
 # Arguments
@@ -3930,7 +4152,6 @@ nothing
 ```
 
 ## `expected_Rt`
-
 
 Expected reproduction number ``R_t`` from a discrete generation interval and an
 infection series.
@@ -3954,7 +4175,6 @@ nothing
 ```
 
 ## `forecast`
-
 
 Forecast observations over a future horizon from a fitted model.
 
@@ -4021,6 +4241,7 @@ that generically and errors rather than returning a mis-calibrated forecast.
 # Examples
 ```jldoctest forecast; output = false
 using ComposableTuringIDModels, Distributions, Turing, Random
+using ComposableTuringIDModels: forecast
 Random.seed!(1)
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
@@ -4034,13 +4255,11 @@ nothing
 # output
 ```
 
-
 Forecast from a fitted [`IDProblem`](@ref); see [`forecast`](@ref) for the model
 method. The problem holds the series it was fitted to, so only the chain and the
 horizon are needed.
 
 ## `generate_observation_error_priors`
-
 
 Generate the priors required by an observation-error model. Returns a named
 tuple consumed by [`observation_error`](@ref). The default is an empty tuple.
@@ -4054,6 +4273,7 @@ tuple consumed by [`observation_error`](@ref). The default is an empty tuple.
 # Examples
 ```jldoctest generate_observation_error_priors; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: generate_observation_error_priors
 m = generate_observation_error_priors(NegativeBinomialError(), missing, fill(10.0, 5))
 rand(m)
 nothing
@@ -4061,7 +4281,6 @@ nothing
 ```
 
 ## `gravity`
-
 
 Build a gravity coupling operator from populations and distances.
 
@@ -4113,7 +4332,6 @@ nothing
 
 ## `implements_infection_interface`
 
-
 Check that `model` satisfies the [`AbstractInfectionModel`](@ref) interface: it is
 an infection model and `as_turing_model(model, n)` returns a `DynamicPPL.Model`.
 
@@ -4134,6 +4352,7 @@ passes only a series length `n` (no external latent path).
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: implements_infection_interface
 implements_infection_interface(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()))
 nothing
@@ -4141,7 +4360,6 @@ nothing
 ```
 
 ## `implements_observation_interface`
-
 
 Check that `model` satisfies the [`AbstractObservationModel`](@ref) interface: it
 is an observation model and `as_turing_model(model, y_t, Y_t)` returns a
@@ -4160,13 +4378,13 @@ is an observation model and `as_turing_model(model, y_t, Y_t)` returns a
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: implements_observation_interface
 implements_observation_interface(PoissonError())
 nothing
 # output
 ```
 
 ## `implements_prior_interface`
-
 
 Check that `model` satisfies the [`AbstractPriorModel`](@ref) interface: it is a
 prior model and `as_turing_model(model, n)` returns a `DynamicPPL.Model`.
@@ -4187,13 +4405,13 @@ through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: implements_prior_interface
 implements_prior_interface(RandomWalk())
 nothing
 # output
 ```
 
 ## `infection_strata`
-
 
 The number of infection strata an observation model consumes.
 
@@ -4218,8 +4436,30 @@ nothing
 # output
 ```
 
-## `observation_components`
+## `is_noise`
 
+Whether a modifier is the one that gives infections their noise.
+
+A trait, `false` for every modifier by default.
+A stochastic-infection modifier sets it `true`, marking the point in the
+modifier tuple where the renewal expectation stops being an expectation.
+The incidence entering the first such modifier is the last value that still is
+one, and the incidence after it is a draw.
+
+# Arguments
+
+  - `mod`: the modifier.
+
+# Examples
+```jldoctest is_noise; output = false
+using ComposableTuringIDModels, Distributions
+import ComposableTuringIDModels: is_noise
+is_noise(SusceptibleDepletion(1000.0)), is_noise(InfectionNoise())
+nothing
+# output
+```
+
+## `observation_components`
 
 Every component of an observation chain, outermost first.
 
@@ -4258,7 +4498,6 @@ nothing
 
 ## `observation_error`
 
-
 The per-time-point observation-error distribution given an expected value and
 the sampled priors. Each error family implements its own method.
 
@@ -4273,13 +4512,13 @@ the sampled priors. Each error family implements its own method.
 # Examples
 ```jldoctest observation_error; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: observation_error
 observation_error(PoissonError(), 10.0)
 nothing
 # output
 ```
 
 ## `observation_lead_in`
-
 
 The number of leading time points an observation model consumes before it scores
 anything — the chain's **lead-in**.
@@ -4350,7 +4589,6 @@ nothing
 
 ## `observation_streams`
 
-
 The number of observation streams a data value holds for a model, or `nothing`
 when it holds a single series.
 
@@ -4395,7 +4633,6 @@ nothing
 
 ## `pairwise_gen_int`
 
-
 Fold per-pair generation intervals into a coupling operator.
 
 Returns the `strata × strata × lags` array a [`Renewal`](@ref)'s `mixing` takes,
@@ -4416,6 +4653,7 @@ Lags are indexed forwards, so `[:, :, 1]` is lag 1.
 # Examples
 ```jldoctest pairwise_gen_int; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: pairwise_gen_int
 K = [0.9 0.1; 0.05 0.95]
 size(pairwise_gen_int(K, [0.2, 0.3, 0.5]))
 nothing
@@ -4423,7 +4661,6 @@ nothing
 ```
 
 ## `path_prior`
-
 
 Widen a raw prior into a well-defined length-`n` PATH prior.
 
@@ -4442,13 +4679,13 @@ use this; use [`IID`](@ref) for `n` independent draws instead.
 # Examples
 ```jldoctest path_prior; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Intercept
 ComposableTuringIDModels.path_prior(Normal()) isa Intercept
 nothing
 # output
 ```
 
 ## `prior_order`
-
 
 The order (`p`/`q`/`d`) implied by a prior slot.
 
@@ -4470,7 +4707,6 @@ nothing
 
 ## `r_to_R`
 
-
 Reproduction number implied by an exponential growth rate `r` and discrete
 generation interval `w`: ``1 / \sum_i w_i e^{-r i}``.
 
@@ -4488,7 +4724,6 @@ nothing
 ```
 
 ## `renewal_recurrence`
-
 
 Build the ComposableRecurrences `Recurrence` for a renewal process from a
 generation interval, a resolved coupling and a tuple of resolved modifiers.
@@ -4514,7 +4749,6 @@ nothing
 
 ## `resolve_coupling`
 
-
 Resolve a renewal's `mixing` slot into the coupling passed to
 [`renewal_recurrence`](@ref).
 
@@ -4536,7 +4770,6 @@ nothing
 ```
 
 ## `resolve_modifiers`
-
 
 Resolve a tuple of renewal modifiers into a tuple of ComposableRecurrences
 modifiers before the scan.
@@ -4560,7 +4793,6 @@ nothing
 ```
 
 ## `rewrap`
-
 
 Rebuild a component around new wrapped models, returning a new component.
 
@@ -4607,7 +4839,6 @@ nothing
 
 ## `spectral_density`
 
-
 Spectral density ``S(\omega)`` of a [`HilbertSpaceGP`](@ref) covariance `kernel` at
 frequency `ω`, for marginal standard deviation `σ` and length scale `ℓ`.
 
@@ -4643,13 +4874,13 @@ method should assert the same.
 # Examples
 ```jldoctest spectral_density; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: spectral_density, SqExponentialKernel
 spectral_density(SqExponentialKernel(), [0.0, 1.0, 2.0], 1.0, 0.8)
 nothing
 # output
 ```
 
 ## `standardised_index`
-
 
 Standardise the integer index ``1:n`` to zero mean and unit standard deviation.
 
@@ -4673,13 +4904,13 @@ of a single point is zero.
 # Examples
 ```jldoctest standardised_index; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: standardised_index
 standardised_index(5)
 nothing
 # output
 ```
 
 ## `swap`
-
 
 Rebuild every component of a given type in an observation chain.
 
@@ -4725,8 +4956,34 @@ nothing
 # output
 ```
 
-## `wrapped_models`
+## `with_expected_infections`
 
+The infection model `model`, rebuilt to return its noise-free expectation as
+`exp_I_t` alongside its usual output.
+
+The seam [`RecordExpectedInfections`](@ref) reads through. An infection model
+implements a method here when it has a noise layer, so that the expectation is
+the value entering that layer rather than the drawn series. The default method
+returns the committed `I_t`, which is the honest answer for a model that draws
+no infections. A [`DirectInfections`](@ref) path, or a [`Renewal`](@ref) with
+no [`is_noise`](@ref) modifier, is its own expectation.
+
+# Arguments
+
+  - `model`: the infection model.
+  - `n`: the shape to generate, as [`as_turing_model`](@ref) takes it.
+
+# Examples
+```jldoctest with_expected_infections; output = false
+using ComposableTuringIDModels, Distributions
+inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+out = ComposableTuringIDModels.with_expected_infections(inf, 5)()
+out.exp_I_t == out.I_t
+nothing
+# output
+```
+
+## `wrapped_models`
 
 The observation models a component wraps directly, as a `Tuple`.
 

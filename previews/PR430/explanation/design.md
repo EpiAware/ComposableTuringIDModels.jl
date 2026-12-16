@@ -19,7 +19,7 @@ z ~ as_turing_submodel(inner_model, n)
 
 `as_turing_submodel` disables automatic variable prefixing by default, so parameter names stay flat. Pass `prefix = true` to namespace a slot.
 
-Every component speaks the same `as_turing_model` protocol, so components nest freely. An [`AR`](/lib/public#ComposableTuringIDModels.AR) process can carry a [`HierarchicalNormal`](@ref) error model, a [`DiffLatentModel`](/lib/public#ComposableTuringIDModels.DiffLatentModel) can wrap that `AR` to produce an ARIMA-style process, and that whole latent process can be folded into a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) model observed with a [`NegativeBinomialError`](/lib/public#ComposableTuringIDModels.NegativeBinomialError).
+Every component speaks the same `as_turing_model` protocol, so components nest freely. An [`AR`](/lib/public#ComposableTuringIDModels.AR) process can carry a [`HierarchicalNormal`](/lib/public#ComposableTuringIDModels.HierarchicalNormal) error model, a [`DiffLatentModel`](/lib/public#ComposableTuringIDModels.DiffLatentModel) can wrap that `AR` to produce an ARIMA-style process, and that whole latent process can be folded into a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) model observed with a [`NegativeBinomialError`](/lib/public#ComposableTuringIDModels.NegativeBinomialError).
 
 ## Parameter names, and prefixing where they clash
 
@@ -220,6 +220,28 @@ Renewal
 
 See [Renewal modifiers](/tutorials/renewal-modifiers#renewal-modifiers) for what each contributes to a fitted model.
 
+## Recording the noise-free expectation
+
+A stochastic infection process draws infections around an expectation. That expectation is a quantity to report rather than one to sample, so it is opt-in. Wrapping an infection model in a [`RecordExpectedInfections`](/lib/public#ComposableTuringIDModels.RecordExpectedInfections) tracks it as `exp_I_t`, next to [`RecordExpectedLatent`](/lib/public#ComposableTuringIDModels.RecordExpectedLatent) for a latent path and [`RecordExpectedObs`](/lib/public#ComposableTuringIDModels.RecordExpectedObs) for expected observations.
+
+```julia
+recording = RecordExpectedInfections(
+    Renewal(gen_int, SusceptibleDepletion(1000.0), InfectionNoise();
+        rt = RandomWalk()))
+as_turing_model(recording, 20)().exp_I_t[1:3]
+```
+
+```ansi
+3-element Vector{Float64}:
+ 0.43580053776396854
+ 0.19381395619421998
+ 0.08129263959854896
+```
+
+Where the incidence stops being an expectation is set by the `is_noise` trait on each modifier. The recorded value is the one entering the first modifier that draws, so under `(SusceptibleDepletion, InfectionNoise)` it is after depletion and before the draw. A model whose chain draws nothing commits its own expectation, so wrapping a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) or a plain [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) records `I_t` itself.
+
+Only the wrapper records the series, via `ComposableRecurrences.Trace()` on `Renewal` or step tracking on `StochasticRenewal`. An unwrapped model computes no expectation at all.
+
 ## The seeding window
 
 A renewal process needs infections before the modelled window starts. By default `initialisation` is a level at $t_0$, one value decaying backwards at the growth rate implied by $\mathcal R_1$. Wrapping a process in a [`SeedingPath`](/lib/public#ComposableTuringIDModels.SeedingPath) estimates that run-up instead, so the data inform its shape rather than $\mathcal R_1$ fixing it.
@@ -232,9 +254,9 @@ as_turing_model(seeding, 20)().I_seed
 
 ```ansi
 3-element Vector{Float64}:
- 45.70859278549622
- 46.7848987503584
- 49.46101554376264
+ 24.434747885983207
+ 24.440813969404882
+ 24.43922639919899
 ```
 
 The window is returned as `I_seed`, whether it was drawn or decayed, and is not part of `I_t`.
@@ -292,7 +314,7 @@ data_fits(delayed, y, length(y)), data_fits(delayed, vcat(y, y), length(y))
 (true, false)
 ```
 
-An [`IDProblem`](/lib/public#ComposableTuringIDModels.IDProblem) holds a model and its data together, so [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reads the observation count off the data rather than being told it. [`forecast`](/lib/public#ComposableTuringIDModels.forecast) extends the observations by the horizon and derives the rest.
+An [`IDProblem`](/lib/public#ComposableTuringIDModels.IDProblem) holds a model and its data together, so [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reads the observation count off the data rather than being told it. [`forecast`](@ref) extends the observations by the horizon and derives the rest.
 
 Length-preserving modifiers ([`Ascertainment`](/lib/public#ComposableTuringIDModels.Ascertainment), [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate), [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle), a [`Split`](/lib/public#ComposableTuringIDModels.Split)'s streams) consume nothing of their own, so the lead-in comes from the delays alone. A [`Split`](/lib/public#ComposableTuringIDModels.Split)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them. A stream with a shorter lead-in is then handed more expected values than `n`, which the report says as `up to`. Supply `n` for every stream and every one is scored, or supply the extra earlier values for that stream if you have them.
 
@@ -392,6 +414,6 @@ Several components derive a field from the others on construction. [`Ascertainme
 
 A rebuild from the stored fields then re-derives and lands back where it started. The same constructor gives a field set with `Accessors.@set` the component the derivation implies. Setting an ascertainment prior re-applies the prefixing, and setting a generation interval, a coupling operator or a modifier re-bakes the step. The package already relies on this for `path_prior`, which widens a bare `Distribution` in a path slot. The same reasoning covers every other derived field.
 
-A field that is not stored is better still. [`HierarchicalNormal`](@ref) adds its `mean` only when it is non-zero and makes that test where it is used, so no stored flag can disagree with `mean`.
+A field that is not stored is better still. [`HierarchicalNormal`](/lib/public#ComposableTuringIDModels.HierarchicalNormal) adds its `mean` only when it is non-zero and makes that test where it is used, so no stored flag can disagree with `mean`.
 
 A modifier defined outside the package inherits both functions as long as it holds what it wraps in its own field. One that holds it somewhere the field walk cannot see, such as inside a container, must define `wrapped_models` and `rewrap` for itself. One that derives a field needs only the two properties above. A constructor that cannot accept its own stored fields back is the thing to fix, not to work around.

@@ -23,6 +23,7 @@ Both corrections wrap the same composed renewal model as the [renewal tutorial](
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: define_y_t
 using ADTypes: AutoMooncake
 using CSV, DataFrames
 Random.seed!(20240625)
@@ -92,7 +93,7 @@ draw(data(tri_df) *
     axis = (xlabel = "Reference day", ylabel = "Reporting delay (days)"))
 ```
 
-![](ceihgcp.png){width=600px height=450px}
+![](dpwyvmp.png){width=600px height=450px}
 
 The same truncation reads as a shortfall in the tail when the observed-so-far row-sums are drawn against the eventual totals.
 
@@ -106,11 +107,11 @@ draw(data(comp_df) * mapping(:reference, :count, color = :series) *
      visual(Lines); axis = (xlabel = "Reference day", ylabel = "Cases"))
 ```
 
-![](rzwdzbx.png){width=600px height=450px}
+![](wrefhmr.png){width=600px height=450px}
 
 ## Three fits
 
-We fit the plain renewal model three ways with NUTS, drawing **two chains** with **1000 warmup** iterations each so the cross-chain $\hat R$ diagnostic is available, differentiating with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) (see [Automatic differentiation backend](/benchmarks/ad-comparison#ad-backends)). The naive fit treats the truncated totals as complete, and motivates the problem. [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) applies the marginal correction to the same observed-so-far totals. [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) applies the joint correction to the reporting triangle, built through the shared [`define_y_t`](/lib/public#ComposableTuringIDModels.define_y_t) hook.
+We fit the plain renewal model three ways with NUTS, drawing **two chains** with **1000 warmup** iterations each so the cross-chain $\hat R$ diagnostic is available, differentiating with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) (see [Automatic differentiation backend](/benchmarks/ad-comparison#ad-backends)). The naive fit treats the truncated totals as complete, and motivates the problem. [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) applies the marginal correction to the same observed-so-far totals. [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) applies the joint correction to the reporting triangle, built through the shared [`define_y_t`](@ref) hook.
 
 A fourth fit takes the plain model to the **complete** (untruncated) series, what the analyst would eventually see, as a reference.
 
@@ -169,9 +170,9 @@ complete_post, complete_chain = fits.complete
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.025
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.025
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 9 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 9 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
@@ -256,7 +257,7 @@ axislegend(ax3; position = :lt)
 fig
 ```
 
-![](dpwyvmp.png){width=780px height=820px}
+![](acisszl.png){width=780px height=820px}
 
 In the shaded recent window the naive $R_t$ (crimson) dips below the complete-data reference (black), while the two corrections lift the recent $R_t$ back up off that spurious decline. The nowcast panel shows the same story on the count scale, the corrections lifting the reconstructed eventual totals above the truncated observed-so-far towards the true eventual line. The posterior-predictive panel confirms the [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) fit reproduces the observed-so-far series it saw.
 
@@ -324,7 +325,7 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](wrefhmr.png){width=861px height=789px}
+![](ylipqep.png){width=861px height=789px}
 
 ## References
 1. S. Abbott, J. Hellewell, R. N. Thompson, K. Sherratt, H. P. Gibbs, N. I. Bosse, J. D. Munday, S. Meakin, E. L. Doughty, J. Y. Chun and others. _Estimating the time-varying reproduction number of SARS-CoV-2              using national and subnational case counts_. [Wellcome Open Research **5**, 112](https://doi.org/10.12688/wellcomeopenres.16006.2) (2020).

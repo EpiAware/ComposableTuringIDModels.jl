@@ -1,6 +1,6 @@
 # ComposableTuringIDModels.jl
 
-> _A toolkit for composable probabilistic infectious disease modelling in Julia._
+> _A toolkit for composable probabilistic infectious disease modelling in Julia._ > > **Early-stage software.** ComposableTuringIDModels is under active development and breaking changes should be expected.
 
 Base URL: https://composableturingidmodels.epiaware.org/previews/PR430/
 
@@ -10,11 +10,11 @@ Repository: https://github.com/EpiAware/ComposableTuringIDModels.jl. Load only t
 
 Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc ComposableTuringIDModels.<symbol>`.
 
-Public symbols (115): `AR`, `AbstractBroadcastRule`, `AbstractComposableModel`, `AbstractInfectionModel`, `AbstractMixingModel`, `AbstractObservationErrorModel`, `AbstractObservationModel`, `AbstractPriorModel`, `AbstractRenewalModifier`, `Aggregate`, `Ascertainment`, `BinomialError`, `BroadcastLatentModel`, `CatalystODEParams`, `CombineInfections`, `CombineLatentModels`, `ConcatLatentModels`, `DataRequirements`, `DiffLatentModel`, `DirectInfections`, `ExactGP`, `ExpGrowthRate`, `FixedIntercept`, `Gravity`, `HalfNormal`, `Hierarchy`, `HilbertSpaceGP`, `IDModel`, `IDProblem`, `IID`, `ImportedCases`, `InWindow`, `Intercept`, `LatentDelay`, `MA`, `Matern32Kernel`, `Matern52Kernel`, `MissingObservations`, `ModelShape`, `NegativeBinomialError`, `NegativeBinomialMeanClust`, `NormalError`, `Null`, `ODEProcess`, `PoissonError`, `PrefixLatentModel`, `PrefixObservationModel`, `R_to_r`, `RandomWalk`, `RecordExpectedLatent`, `RecordExpectedObs`, `Renewal`, `RepeatBlock`, `RepeatEach`, `Replicate`, `ReportTriangle`, `ReportingCDF`, `ReportingPMF`, `ReportingTriangle`, `RightTruncate`, `SEIRParams`, `SIRParams`, `SafeNegativeBinomial`, `SafePoisson`, `SeedingPath`, `Split`, `SqExponentialKernel`, `StrataMap`, `Stratify`, `StreamRequirement`, `SusceptibleDepletion`, `TransformLatentModel`, `TransformObservationModel`, `UncertainDelay`, `across_shape`, `arima`, `arma`, `as_turing_model`, `as_turing_submodel`, `ascertainment_dayofweek`, `assert_prior_length`, `at`, `broadcast_dayofweek`, `broadcast_n`, `broadcast_rule`, `broadcast_weekly`, `broadcast_window`, `data_fits`, `data_requirements`, `define_y_t`, `equal_dimensions`, `expected_Rt`, `forecast`, `generate_observation_error_priors`, `gravity`, `implements_infection_interface`, `implements_observation_interface`, `implements_prior_interface`, `infection_strata`, `observation_components`, `observation_error`, `observation_lead_in`, `observation_streams`, `pairwise_gen_int`, `path_prior`, `prior_order`, `r_to_R`, `renewal_recurrence`, `resolve_coupling`, `resolve_modifiers`, `rewrap`, `spectral_density`, `standardised_index`, `swap`, `wrapped_models`.
+Public symbols (120): `AR`, `AbstractBroadcastRule`, `AbstractComposableModel`, `AbstractInfectionModel`, `AbstractMixingModel`, `AbstractObservationErrorModel`, `AbstractObservationModel`, `AbstractPriorModel`, `AbstractRenewalModifier`, `Aggregate`, `Ascertainment`, `BinomialError`, `BroadcastLatentModel`, `CatalystODEParams`, `CombineInfections`, `CombineLatentModels`, `ConcatLatentModels`, `DataRequirements`, `DiffLatentModel`, `DirectInfections`, `ExactGP`, `ExpGrowthRate`, `FixedIntercept`, `Gravity`, `HalfNormal`, `HierarchicalNormal`, `Hierarchy`, `HilbertSpaceGP`, `IDModel`, `IDProblem`, `IID`, `ImportedCases`, `InWindow`, `InfectionNoise`, `Intercept`, `LatentDelay`, `LogNormalError`, `MA`, `MissingObservations`, `ModelShape`, `NegativeBinomialError`, `NegativeBinomialMeanClust`, `NormalError`, `Null`, `ODEProcess`, `ObservationError`, `PoissonError`, `PrefixLatentModel`, `PrefixObservationModel`, `R_to_r`, `RandomWalk`, `RecordExpectedInfections`, `RecordExpectedLatent`, `RecordExpectedObs`, `Renewal`, `RepeatBlock`, `RepeatEach`, `Replicate`, `ReportTriangle`, `ReportingCDF`, `ReportingPMF`, `ReportingTriangle`, `RightTruncate`, `SEIRParams`, `SIRParams`, `SafeNegativeBinomial`, `SafePoisson`, `SeedingPath`, `Split`, `StochasticRenewal`, `StrataMap`, `Stratify`, `StreamRequirement`, `SusceptibleDepletion`, `TransformLatentModel`, `TransformObservationModel`, `UncertainDelay`, `across_shape`, `arima`, `arma`, `as_turing_model`, `as_turing_submodel`, `ascertainment_dayofweek`, `assert_prior_length`, `at`, `broadcast_dayofweek`, `broadcast_n`, `broadcast_rule`, `broadcast_weekly`, `broadcast_window`, `data_fits`, `data_requirements`, `define_y_t`, `equal_dimensions`, `expected_Rt`, `forecast`, `generate_observation_error_priors`, `gravity`, `implements_infection_interface`, `implements_observation_interface`, `implements_prior_interface`, `infection_strata`, `is_noise`, `observation_components`, `observation_error`, `observation_lead_in`, `observation_streams`, `pairwise_gen_int`, `path_prior`, `prior_order`, `r_to_R`, `renewal_recurrence`, `resolve_coupling`, `resolve_modifiers`, `rewrap`, `spectral_density`, `standardised_index`, `swap`, `with_expected_infections`, `wrapped_models`.
 
 ## Overview
 
-- [Home](index.md): _A toolkit for composable probabilistic infectious disease modelling in Julia._
+- [Home](index.md): _A toolkit for composable probabilistic infectious disease modelling in Julia._ > > **Early-stage software.** ComposableTuringIDModels is under active development and breaking changes should be expected.
 - [Release notes](release-notes.md): Every release of this package is published as a GitHub release.
 
 ## Tutorials
@@ -30,7 +30,7 @@ Public symbols (115): `AR`, `AbstractBroadcastRule`, `AbstractComposableModel`, 
 - [Time-varying damping in an AR process](tutorials/time-varying-damping.md): Every parameter slot of a component takes a raw prior.
 - [Partial pooling across groups](tutorials/hierarchy-stacked.md): A multi-group epidemic is a panel, one shared infection process seen by several groups, each reporting it at its own level.
 - [Coupled patch models](tutorials/patch-models.md): A spatial or age-stratified epidemic runs several patches over one time axis.
-- [Renewal modifiers: depletion and importation](tutorials/renewal-modifiers.md): A [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) process can be extended by _modifiers_ that change how the next incidence is formed.
+- [Renewal modifiers](tutorials/renewal-modifiers.md): A [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) process can be extended by _modifiers_ that change how the next incidence is formed.
 
 ## How-to guides
 
@@ -50,7 +50,7 @@ Public symbols (115): `AR`, `AbstractBroadcastRule`, `AbstractComposableModel`, 
 ## Benchmarks
 
 - [Performance over time](benchmarks/over-time.md): How `ComposableTuringIDModels`'s benchmark suites have moved across recent revisions: an overall summary across the package first, then one section per suite.
-- [AD comparison](benchmarks/ad-comparison.md): _This tutorial is not yet available._
+- [AD comparison](benchmarks/ad-comparison.md): What each AD backend costs on ComposableTuringIDModels.jl's shared AD scenario set.
 
 ## Development
 
