@@ -28,7 +28,7 @@ ComposableTuringIDModels = "cbebd14a-101c-4997-a79f-d008ad7c07b2"
 [sources]
 # Temporary pins; drop when ConvolvedDistributions 0.5 and EpiAwareADTools 0.2.5 are registered.
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "c9b85732dc38f11a479b7b403c1cf5ff88fcfefb"}
-EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}
+EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "9a2e6599a24bf7dc8692a69ca504a6cae0efd30f"}
 ADFixtures = {path = "../ADFixtures"}
 ComposableTuringIDModels = {path = "../.."}
 EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "b8cde361a0abbb79e817c15e4a9069c3014689bd"}
