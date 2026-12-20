@@ -283,7 +283,8 @@ The posterior-predictive panel confirms the [`RightTruncate`](@ref) fit reproduc
 
 ## Shared parameters
 
-Neither correction touches the renewal process, so both recover the *same* shared parameters, the autoregressive damping ``\rho`` (`damp[1]`), the innovation scale ``\sigma`` (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
+Neither correction touches the renewal process, so both recover the *same* shared parameters.
+These are the autoregressive damping ``\rho`` (`damp[1]`), the innovation scale ``\sigma`` (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
 
 ```@example nowcast
 using MCMCChains
