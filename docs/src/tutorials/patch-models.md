@@ -11,6 +11,7 @@ So does [observing several streams](@ref tutorial-split), including the weight m
 
 ```@example patches
 using ComposableTuringIDModels, Distributions, Random, Statistics
+using ComposableTuringIDModels: RandomWalk, HalfNormal
 using CairoMakie
 Random.seed!(2026)
 
@@ -126,13 +127,13 @@ Patch 3 lifts furthest and patch 2 a little, in proportion to the column of `K` 
 
 ## Observing the patches
 
-[`Split`](@ref) observes each row of the infection matrix as its own stream.
+[`SplitObservations`](@ref) observes each row of the infection matrix as its own stream.
 One error model given without stream names is used for every patch, and each stream's parameters are namespaced by stream.
 
 ```@example patches
 Random.seed!(11)
 patches = IDModel(
-    coupled, Split(NegativeBinomialError(cluster_factor = HalfNormal(0.1))))
+    coupled, SplitObservations(NegativeBinomialError(cluster_factor = HalfNormal(0.1))))
 
 Ymiss = Matrix{Union{Missing, Float64}}(missing, n_strata, n_time)
 sim = as_turing_model(patches, Ymiss)()

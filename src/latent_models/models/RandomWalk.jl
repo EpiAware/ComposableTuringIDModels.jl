@@ -22,6 +22,7 @@ a bare `Distribution` is auto-wrapped in an [`Intercept`](@ref), giving a
 # Examples
 ```jldoctest RandomWalk; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 rw = RandomWalk()
 mdl = as_turing_model(rw, 10)
 rand(mdl)

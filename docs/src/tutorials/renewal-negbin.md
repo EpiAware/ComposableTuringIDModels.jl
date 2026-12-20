@@ -27,6 +27,7 @@ Strong autocorrelation in the reproduction number is encoded by a first damping 
 
 ```@example renewal
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: AR, HalfNormal
 using ComposableTuringIDModels: forecast
 using ADTypes: AutoMooncake
 Random.seed!(1234)
@@ -301,7 +302,7 @@ poisson_model = swap(
 ```
 
 [`swap`](@ref) walks the observation chain, replaces every component matching the predicate and rebuilds each wrapper around its replacement.
-See [Inspecting and updating an observation chain](@ref obs-traversal) for the general form, which also targets a single stream of a [`Split`](@ref).
+See [Inspecting and updating an observation chain](@ref obs-traversal) for the general form, which also targets a single stream of a [`SplitObservations`](@ref).
 
 ## References
 

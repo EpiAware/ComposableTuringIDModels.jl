@@ -1,5 +1,6 @@
 @testitem "widened slots accept Distribution / IID / vector / process" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AR, IID, RandomWalk, MA, Renewal
     using ComposableTuringIDModels: AbstractInfectionModel, AbstractPriorModel
     # innovation slots take a process (or IID for white noise)
     @test AR(; ϵ_t = IID(Normal())) isa AbstractPriorModel
@@ -25,6 +26,7 @@ end
 
 @testitem "IID / process dynamic slots build and sample" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: AR, IID, Renewal
     Random.seed!(11)
     # white-noise (iid) innovation via IID()
     @test rand(as_turing_model(AR(; ϵ_t = IID(Normal())), 8)) !== nothing
@@ -48,6 +50,7 @@ end
 
 @testitem "a mismatched vector prior on a dynamic slot errors clearly" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AR
     # a length-2 vector innovation cannot produce the n-1 = 7 innovations of a
     # length-8 AR (an IID() or a process would adapt to length n-1).
     ar = AR(; ϵ_t = [Normal(), Normal()])
@@ -56,6 +59,7 @@ end
 
 @testitem "manipulators accept an IID / process member" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: IID, RandomWalk
     Random.seed!(12)
     # an IID() member composes as iid draws alongside a process
     comb = CombineLatentModels([IID(Normal(2, 0.2)), RandomWalk()])

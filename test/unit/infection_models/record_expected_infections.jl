@@ -6,6 +6,7 @@
 
 @testitem "RecordExpectedInfections records a model that draws nothing" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, Renewal
     gen_int = [0.2, 0.3, 0.5]
     models = (
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
@@ -27,6 +28,7 @@ end
 
 @testitem "RecordExpectedInfections records the pre-noise incidence" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     gen_int = [0.2, 0.3, 0.5]
     noisy = (
         Renewal(
@@ -49,6 +51,7 @@ end
 
 @testitem "wrapping renames no sampled variable" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, Renewal
     using DynamicPPL: VarInfo
     gen_int = [0.2, 0.3, 0.5]
     models = (
@@ -72,6 +75,7 @@ end
 
 @testitem "a stratified renewal reports one expectation per stratum" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk
     model = Renewal(
         [0.2, 0.3, 0.5], SusceptibleDepletion(500.0);
         rt = Stratify(RandomWalk(), FixedIntercept(0.0)),
@@ -84,6 +88,7 @@ end
 
 @testitem "exp_I_t comes back from a chain" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(482)
     model = IDModel(
         RecordExpectedInfections(

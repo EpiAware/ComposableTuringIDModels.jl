@@ -331,6 +331,7 @@ end
 
 @testitem "a composed GP keeps its parameters unprefixed" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: VarInfo
     # `Renewal` threads its `rt` slot through the prefix-off submodel seam, so a
     # GP latent contributes flat `ℓ`, `σ` and weight names to the composed
@@ -363,6 +364,7 @@ end
 
 @testitem "a GP beside an error model's own scale needs a prefix" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: DebugUtils, VarInfo, @varname
     Random.seed!(268)
     # Pins both halves: bare fails `check_model`, prefixed passes.
@@ -435,6 +437,7 @@ end
 
 @testitem "HilbertSpaceGP composes into a renewal and recovers the latent" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, HalfNormal
     using DynamicPPL: InitFromPrior
     using Statistics: cor, mean
     Random.seed!(13)
@@ -619,6 +622,7 @@ end
 
 @testitem "ExactGP composes into a renewal and recovers the latent" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, HalfNormal
     using DynamicPPL: InitFromPrior
     using Statistics: cor, mean
     Random.seed!(15)

@@ -82,6 +82,7 @@ here `modifier_1.import_rates`:
 
 ```jldoctest ImportedCases; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal
 r = Renewal([0.2, 0.3, 0.5], ImportedCases(Normal(-1.0, 0.5));
     rt = FixedIntercept(0.0), initialisation = Normal())
 keys(rand(as_turing_model(r, 5)))

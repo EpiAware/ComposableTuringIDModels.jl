@@ -81,7 +81,7 @@ as_turing_model(model, args...; kwargs...)  # returns a DynamicPPL.Model
   Pass `false` as the standard on *every* submodel conversion to preserve the
   existing variable names/behaviour. The only exceptions are the components that
   deliberately prefix their streams (`PrefixLatentModel`, `PrefixObservationModel`,
-  the `Split` observation composition, the old `prefix_submodel` call sites) —
+  the `SplitObservations` observation composition, the old `prefix_submodel` call sites) —
   implement their prefixing explicitly via `DynamicPPL.prefix` / `to_submodel`'s
   prefix argument.
 

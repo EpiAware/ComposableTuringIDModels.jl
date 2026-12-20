@@ -81,6 +81,7 @@ One latent process: an ARIMA-style differenced AR.
 
 ```@example overview
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: AR
 latent = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
 ```
 

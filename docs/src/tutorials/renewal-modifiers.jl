@@ -14,6 +14,7 @@ The last two sections fit models carrying modifiers back to simulated data.
 """
 
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: Renewal, HalfNormal
 using CairoMakie
 using ADTypes: AutoMooncake
 using DynamicPPL: fix

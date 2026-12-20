@@ -19,6 +19,7 @@ no [`is_noise`](@ref) modifier, is its own expectation.
 # Examples
 ```jldoctest with_expected_infections; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
 out = ComposableTuringIDModels.with_expected_infections(inf, 5)()
 out.exp_I_t == out.I_t
@@ -54,6 +55,7 @@ A model used unwrapped computes no expectation at all.
 # Examples
 ```jldoctest RecordExpectedInfections; output = false
 using ComposableTuringIDModels, Distributions, Random
+using ComposableTuringIDModels: Renewal
 rec = RecordExpectedInfections(
     Renewal(
         [0.2, 0.3, 0.5], InfectionNoise(); rt = FixedIntercept(0.0),

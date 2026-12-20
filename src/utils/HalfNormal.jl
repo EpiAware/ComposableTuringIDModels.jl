@@ -13,6 +13,7 @@ so that ``\mathbb{E}[X] = \mu``.
 # Examples
 ```jldoctest HalfNormal; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: HalfNormal
 hn = HalfNormal(1.0)
 nothing
 # output

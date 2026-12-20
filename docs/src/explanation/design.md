@@ -44,6 +44,7 @@ Composed bare, both reach the top level of the same model and land on one variab
 
 ```@example prefixing
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal
 using DynamicPPL: DebugUtils, VarInfo
 
 renewal(rt) = Renewal(;
@@ -81,7 +82,7 @@ The Gaussian process's hyperparameters are now `gp.ℓ` and `gp.σ`, and the err
 A chain reads each by its own path, `chain[@varname(gp.σ)]`, and a value is pinned the same way with `fix(prefixed, (gp = (σ = 0.2,),))`.
 
 Components that compose several children of the same kind prefix them already, so nothing needs adding there.
-The [`CombineLatentModels`](@ref) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](@ref) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](@ref) namespaces the process it differences under `diff`, and [`Split`](@ref) prefixes each observation stream by its name.
+The [`CombineLatentModels`](@ref) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](@ref) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](@ref) namespaces the process it differences under `diff`, and [`SplitObservations`](@ref) prefixes each observation stream by its name.
 
 ## The latent is folded into the infection model
 
@@ -101,6 +102,7 @@ When they share almost everything, derive one from the other.
 
 ```@example design
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 base = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
@@ -131,11 +133,11 @@ higher_start = @set base.infection_model.Z.init = Normal(log(2.0), 0.1)
 higher_start.infection_model.Z.init
 ```
 
-A path also reaches one branch of a [`Split`](@ref), and everything wrapped around it comes through untouched, down to a [`LatentDelay`](@ref)'s stored pmf.
+A path also reaches one branch of a [`SplitObservations`](@ref), and everything wrapped around it comes through untouched, down to a [`LatentDelay`](@ref)'s stored pmf.
 
 ```@example design
 split_obs = LatentDelay(
-    Split((cases = PoissonError(), deaths = PoissonError())), [0.5, 0.3, 0.2])
+    SplitObservations((cases = PoissonError(), deaths = PoissonError())), [0.5, 0.3, 0.2])
 deaths_negbin = @set split_obs.model.streams.deaths = NegativeBinomialError()
 ```
 
@@ -266,8 +268,8 @@ data_fits(delayed, y, length(y)), data_fits(delayed, vcat(y, y), length(y))
 An [`IDProblem`](@ref) holds a model and its data together, so [`data_requirements`](@ref) reads the observation count off the data rather than being told it.
 The [`forecast`](@ref) function extends the observations by the horizon and derives the rest.
 
-Length-preserving modifiers ([`Ascertainment`](@ref), [`RightTruncate`](@ref), [`ReportTriangle`](@ref), a [`Split`](@ref)'s streams) consume nothing of their own, so the lead-in comes from the delays alone.
-A [`Split`](@ref)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them.
+Length-preserving modifiers ([`Ascertainment`](@ref), [`RightTruncate`](@ref), [`ReportTriangle`](@ref), a [`SplitObservations`](@ref)'s streams) consume nothing of their own, so the lead-in comes from the delays alone.
+A [`SplitObservations`](@ref)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them.
 A stream with a shorter lead-in is then handed more expected values than `n`, which the report says as `up to`.
 Supply `n` for every stream and every one is scored, or supply the extra earlier values for that stream if you have them.
 
@@ -285,7 +287,7 @@ Two components widen `I_t` to an `inf_strata x time` matrix, one row per stratum
   - [`CombineInfections`](@ref) draws **several distinct** infection processes independently and stacks them.
     This is the "different many" case, such as a region-level epidemic where each region's curve is genuinely its own process.
 
-On the observation side, [`Split`](@ref) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](@ref) `obs_strata x inf_strata` weight.
+On the observation side, [`SplitObservations`](@ref) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](@ref) `obs_strata x inf_strata` weight.
 One mechanism therefore covers every mapping cardinality.
 Here, `map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many.
 Build the infection side with [`Stratify`](@ref) and pass it straight to the plain `IDModel(infection_model, observation_model)` constructor.
@@ -300,7 +302,7 @@ Displaying one prints the whole tree.
 using ComposableTuringIDModels, Distributions
 obs = LatentDelay(
     Ascertainment(
-        Split((cases = PoissonError(), deaths = PoissonError())),
+        SplitObservations((cases = PoissonError(), deaths = PoissonError())),
         FixedIntercept(log(0.1))
     ),
     [0.5, 0.3, 0.2]
@@ -309,7 +311,7 @@ obs = LatentDelay(
 
 Reading a component out of that structure without knowing where it sits goes through a walk rather than a field path.
 The `ComposableTuringIDModels.wrapped_models` function reports what a single component wraps.
-The `ComposableTuringIDModels.observation_components` function is the walk built on it, giving every component of a chain outermost first, with a [`Split`](@ref)'s branches followed in stream order.
+The `ComposableTuringIDModels.observation_components` function is the walk built on it, giving every component of a chain outermost first, with a [`SplitObservations`](@ref)'s branches followed in stream order.
 Both are public but not exported, so they are reached through the module name.
 
 Locating a component is a `filter` over the walk.
@@ -321,7 +323,7 @@ only(delays).delay
 ```
 
 A quantity accumulated over a chain is a `sum` over the same walk.
-A quantity that does not accumulate reads the branching structure through `wrapped_models` instead, because a `Split`'s streams run in parallel off one expected series rather than nesting.
+A quantity that does not accumulate reads the branching structure through `wrapped_models` instead, because a `SplitObservations`'s streams run in parallel off one expected series rather than nesting.
 
 `ComposableTuringIDModels.rewrap` is the other direction, rebuilding the same wrapper around new wrapped models with everything else it holds carried across.
 The [`swap`](@ref) function is those two together, applied to every component matching a predicate.
@@ -332,7 +334,7 @@ swapped = swap(x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
 ```
 
 Neither is what you call to change one known component.
-That is `Accessors.@set` on its path, as in [Swap-in, swap-out](@ref swapping), and it reaches one stream of a [`Split`](@ref) the same way.
+That is `Accessors.@set` on its path, as in [Swap-in, swap-out](@ref swapping), and it reaches one stream of a [`SplitObservations`](@ref) the same way.
 
 ```@example traversal
 using Accessors

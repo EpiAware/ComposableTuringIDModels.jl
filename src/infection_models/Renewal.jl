@@ -133,6 +133,7 @@ A fixed generation interval:
 
 ```jldoctest Renewal; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal, RandomWalk
 renewal = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))

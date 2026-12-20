@@ -34,6 +34,7 @@ Composing `DiffLatentModel` over an `AR` gives an ARIMA-style latent process.
 # Examples
 ```jldoctest DiffLatentModel; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 diff = DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()])
 mdl = as_turing_model(diff, 10)
 rand(mdl)

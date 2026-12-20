@@ -35,7 +35,7 @@ as a submodel) and [`observation_error`](@ref) (the per-time-point distribution)
 
 Returns the uniform `(; y_t, expected)` tuple: `y_t` is the observed (or
 simulated) counts and `expected` is the pre-error series. Exposing `expected`
-lets a [`Split`](@ref) thread one stream's expectation into another.
+lets a [`SplitObservations`](@ref) thread one stream's expectation into another.
 """
 @model function as_turing_model(
         obs_model::AbstractObservationErrorModel, y_t, Y_t

@@ -25,6 +25,7 @@ coefficients are constant.
 # Examples
 ```jldoctest MA; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: MA
 ma = MA()
 mdl = as_turing_model(ma, 10)
 rand(mdl)

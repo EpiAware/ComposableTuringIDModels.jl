@@ -47,6 +47,7 @@ Wrap the model in a `Stratify` (or a `Replicate`) to give it one.
 # Examples
 ```jldoctest ModelShape_guard; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 try
     as_turing_model(RandomWalk(), (3, 10))
 catch e

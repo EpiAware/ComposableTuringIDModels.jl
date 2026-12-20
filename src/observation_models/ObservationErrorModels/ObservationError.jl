@@ -44,6 +44,7 @@ It is sampled under the name `σ`.
 # Examples
 ```jldoctest ObservationError; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: HalfNormal
 # A relative-noise gamma: 20% coefficient of variation about the expectation.
 oe = ObservationError(Gamma; sd = HalfNormal(0.2), relative = true)
 rand(as_turing_model(oe, missing, fill(100.0, 5)))

@@ -6,6 +6,7 @@
 
 @testitem "the uncoupled path is unchanged by adding a strata axis" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk, Stratify
     # The single most important guarantee in this file: a one-stratum
     # `Dims{2}` shape must reproduce a plain `Int`-shaped series exactly, so a
     # `Stratify`-driven model with no strata gain never changes existing
@@ -33,6 +34,8 @@ end
 
 @testitem "a stratified renewal runs one recursion per stratum" begin
     using ComposableTuringIDModels, Distributions, Random, Statistics
+    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, Hierarchy,
+        IID
     Random.seed!(702)
     gen_int = [0.2, 0.3, 0.5]
     n_strata, n_time = 3, 30
@@ -75,6 +78,8 @@ end
 
 @testitem "a Hierarchy-parameterised UncertainDelay pools across strata" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Hierarchy, Renewal, Stratify, RandomWalk,
+        IID
     Random.seed!(708)
     gen = UncertainDelay(
         LogNormal,
@@ -94,6 +99,7 @@ end
 
 @testitem "a constant-parameter UncertainDelay is shared by every stratum" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, IID
     Random.seed!(709)
     gen = UncertainDelay(
         LogNormal,
@@ -166,6 +172,7 @@ end
 
 @testitem "SusceptibleDepletion and ImportedCases together: order matters" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, Renewal
     Random.seed!(712)
     # Each modifier is tested alone at `Dims{2}`, and the two are tested
     # together at single-series (imported_cases.jl), but never both together
@@ -205,6 +212,7 @@ end
 
 @testitem "ImportedCases with a Stratify rate: one stream per stratum" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, Renewal, Hierarchy
     Random.seed!(711)
     gen_int = [0.2, 0.3, 0.5]
     n_strata, n_time = 2, 25
@@ -230,6 +238,7 @@ end
 
 @testitem "InfectionNoise on a stratified renewal, expectation before the draw" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, Replicate
     using DynamicPPL: DynamicPPL
 
     # Noise on a stratified renewal, with `SusceptibleDepletion` before it, so
@@ -301,6 +310,7 @@ end
 
 @testitem "stratified infection noise draws once per stratum" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, Replicate
 
     # Two strata identical in every input, so the deterministic half of the
     # step matches exactly and only the noise can separate them.
@@ -326,6 +336,7 @@ end
 
 @testitem "a shared ImportedCases rate lifts every stratum" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Replicate, Renewal
 
     # A bare `Distribution` rate is one constant shared across strata, which
     # the scan adds to a vector of incidences. The addition is broadcast, so a

@@ -3,6 +3,7 @@
 
 @testitem "ImportedCases struct carries the importation prior" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     # Constant unknown rate (Distribution)
     ic = ImportedCases(Normal(0.0, 0.1))
     @test ic.importation_rate isa Normal
@@ -23,6 +24,7 @@ end
 
 @testitem "ImportedCases composes into a Renewal" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal, RandomWalk
     ic = ImportedCases(Normal(0.0, 0.1))
     gen_int = [0.2, 0.3, 0.5]
     # Via the positional modifier constructor
@@ -44,6 +46,7 @@ end
 
 @testitem "ImportedCases with constant rate adds to incidence" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
     Random.seed!(1891)
     gen_int = [0.2, 0.3, 0.5]
@@ -72,6 +75,7 @@ end
 
 @testitem "ImportedCases draws a time-varying rate through the seam" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, Renewal
     Random.seed!(1892)
     gen_int = [0.2, 0.3, 0.5]
     # Time-varying importation via RandomWalk
@@ -93,6 +97,7 @@ end
 
 @testitem "ImportedCases samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(1893)
     gen_int = [0.2, 0.3, 0.5]
     # An unconstrained prior is fine: the modifier's transformation makes the
@@ -142,6 +147,7 @@ end
 
 @testitem "SusceptibleDepletion resolves to a floored Depletion" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using ComposableTuringIDModels: SusceptibleDepletion
     import ComposableRecurrences as CR
     using DynamicPPL: fix
@@ -172,6 +178,7 @@ end
 
 @testitem "the pre-scan seam takes any modifier, not just ImportedCases" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: Renewal, RandomWalk
     using ComposableTuringIDModels: AbstractRenewalModifier,
         SusceptibleDepletion, at
     import ComposableRecurrences as CR
@@ -226,6 +233,7 @@ end
 
 @testitem "several sampling modifiers compose without colliding" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(1894)
     gen_int = [0.2, 0.3, 0.5]
     # Two importation streams, each with its own prior: the seam namespaces
@@ -246,6 +254,7 @@ end
 
 @testitem "modifier order sets how importation composes with depletion" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
     using ComposableTuringIDModels: SusceptibleDepletion
     using DynamicPPL: fix
     gen_int = [0.2, 0.3, 0.5]
@@ -272,6 +281,7 @@ end
 
 @testitem "a negative unconstrained rate still imports" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
     gen_int = [0.2, 0.3, 0.5]
     logR = log(1.0)  # Rt = 1, no growth
@@ -308,6 +318,7 @@ end
 
 @testitem "ImportedCases bounds its slot to a prior" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     # The slot is `PriorLike`, so a wrong-role value fails at construction
     # rather than deep inside sampling.
     @test_throws MethodError ImportedCases(1.0)
@@ -319,6 +330,7 @@ end
 
 @testitem "a per-element importation prior gives a length-n rate" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
     Random.seed!(1898)
     n = 8
@@ -374,6 +386,7 @@ end
 
 @testitem "a modifier with no resolution fails with a clear error" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal, RandomWalk
     struct NoResolution <: ComposableTuringIDModels.AbstractRenewalModifier end
     model = Renewal(;
         generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
@@ -386,6 +399,7 @@ end
 
 @testitem "a renewal takes ComposableRecurrences modifiers as they are" begin
     using ComposableTuringIDModels, Distributions, ComposableRecurrences
+    using ComposableTuringIDModels: Renewal
     using ComposableTuringIDModels: SusceptibleDepletion, resolve_modifiers
     using DynamicPPL: fix
     const CR = ComposableRecurrences
@@ -424,6 +438,7 @@ end
 
 @testitem "a renewal takes a pure-step modifier defined outside the package" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
     using ComposableTuringIDModels: resolve_modifiers
     using DynamicPPL: fix
     import ComposableRecurrences as CR

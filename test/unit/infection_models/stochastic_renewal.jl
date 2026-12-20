@@ -91,6 +91,7 @@ end
 
 @testitem "StochasticRenewal centres on the renewal expectation" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
     using Statistics: mean
 
@@ -152,6 +153,7 @@ end
 
 @testitem "StochasticRenewal resolves an inferred generation interval" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
 
     gen = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
@@ -168,6 +170,7 @@ end
 
 @testitem "StochasticRenewal keeps a fixed overdispersion out of the chain" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: HalfNormal
 
     gen = [0.2, 0.3, 0.5]
     slots(noise) = string.(
@@ -196,6 +199,7 @@ end
 
 @testitem "StochasticRenewal runs one series" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
 
     sr = StochasticRenewal(
         [0.2, 0.3, 0.5]; rt = Stratify(RandomWalk(), Hierarchy())
@@ -205,6 +209,7 @@ end
 
 @testitem "StochasticRenewal scores and differentiates as a posterior" begin
     using ComposableTuringIDModels, Distributions, Random, ForwardDiff
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
 
@@ -257,6 +262,7 @@ end
 
 @testitem "the renewal summaries serve both renewal models" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal, RandomWalk, R_to_r, expected_Rt
 
     # `R_to_r` and `expected_Rt` read the generation interval off the model,
     # which the stochastic renewal carries exactly as the deterministic one
@@ -279,6 +285,7 @@ end
 
 @testitem "the shared setup keeps both renewal models' variable names" begin
     using ComposableTuringIDModels, Distributions, DynamicPPL, Random
+    using ComposableTuringIDModels: RandomWalk, Renewal, Stratify, Hierarchy
 
     # Both models draw their setup through one submodel with prefixing off, so
     # every name is the one it carries when the setup is written out inline.

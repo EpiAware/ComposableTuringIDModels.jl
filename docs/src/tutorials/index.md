@@ -39,7 +39,7 @@ A page covering more than one theme appears under each.
   - [Real-time nowcasting: correcting right-truncation](@ref tutorial-nowcast).
     The same renewal core fit to a right-truncated real-time snapshot, contrasting a naive fit (which shows the artefactual recent-``R_t`` down-turn) with a [`RightTruncate`](@ref)-corrected fit that removes it, again following real-time estimation practice [abbott2020estimating](@citep).
   - [Multiple observation streams: cases, deaths, and strata](@ref tutorial-split).
-    One renewal infection process observed through several named streams with a single [`Split`](@ref) construct.
+    One renewal infection process observed through several named streams with a single [`SplitObservations`](@ref) construct.
     It covers parallel streams (cases and deaths off shared infections), a cascade (deaths downstream of reported cases) and data-driven strata (one stream per age band).
     The design follows from the differing biases of surveillance streams [sherratt2021surveillance](@citep).
   - [An SIR compartmental model](@ref tutorial-sir).

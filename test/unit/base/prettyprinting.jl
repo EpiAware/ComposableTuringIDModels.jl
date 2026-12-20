@@ -4,6 +4,7 @@
 
 @testitem "show renders a composed model as a component tree" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal, RandomWalk
 
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(
@@ -33,6 +34,7 @@ end
 
 @testitem "show recurses through a vector of component children" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: Intercept
 
     # A manipulator holding a vector of latent models exercises the vector
@@ -65,10 +67,10 @@ end
     @test !occursin("{", out)
 end
 
-@testitem "show renders each Split stream on its own line" begin
+@testitem "show renders each SplitObservations stream on its own line" begin
     using ComposableTuringIDModels, Distributions
 
-    split = Split(
+    split = SplitObservations(
         (
             cases = LatentDelay(NegativeBinomialError(), [0.4, 0.3, 0.2, 0.1]),
             deaths = LatentDelay(PoissonError(), [0.1, 0.2, 0.3, 0.4]),
@@ -79,7 +81,7 @@ end
     # Each stream is a labelled branch on its own line, keyed by its name, and
     # the
     # inner model of each stream is recursed into beneath it.
-    @test startswith(out, "Split")
+    @test startswith(out, "SplitObservations")
     @test occursin("├─ cases: LatentDelay", out)
     @test occursin("└─ deaths: LatentDelay", out)
     @test occursin("model: NegativeBinomialError", out)
@@ -89,14 +91,15 @@ end
     @test !occursin("{", out)
 end
 
-@testitem "Split show composes with nesting in both directions" begin
+@testitem "SplitObservations show composes with nesting in both directions" begin
     using ComposableTuringIDModels, Distributions
 
-    # A Split nested inside a modifier, with a further submodel nested inside
+    # A SplitObservations nested inside a modifier, with a further submodel
+    # nested inside
     # one
     # of its streams: indentation must compose through both layers.
     model = LatentDelay(
-        Split(
+        SplitObservations(
             (
                 cases = PoissonError(),
                 deaths = LatentDelay(
@@ -109,9 +112,10 @@ end
     )
     out = sprint(show, MIME"text/plain"(), model)
 
-    # The Split sits under the outer modifier, and its streams are indented one
+    # The SplitObservations sits under the outer modifier, and its streams are
+    # indented one
     # level deeper again (three leading spaces of continuation prefix).
-    @test occursin("└─ model: Split", out)
+    @test occursin("└─ model: SplitObservations", out)
     @test occursin("   ├─ cases: PoissonError", out)
     @test occursin("   └─ deaths: LatentDelay", out)
     # The downstream stream keeps recursing, deeper still.
@@ -120,19 +124,20 @@ end
     @test !occursin("{", out)
 end
 
-@testitem "data-driven strata Split shows its template" begin
+@testitem "data-driven strata SplitObservations shows its template" begin
     using ComposableTuringIDModels, Distributions
 
-    split = Split(PoissonError())
+    split = SplitObservations(PoissonError())
     out = sprint(show, MIME"text/plain"(), split)
 
-    @test startswith(out, "Split")
+    @test startswith(out, "SplitObservations")
     @test occursin("└─ template: PoissonError", out)
     @test !occursin("{", out)
 end
 
 @testitem "compact 2-arg show prints only the component name" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
 
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),

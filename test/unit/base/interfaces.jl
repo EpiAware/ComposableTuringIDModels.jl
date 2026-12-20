@@ -28,6 +28,8 @@ end
 
 @testitem "latent models and latent manipulators are AbstractPriorModel" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: IID, RandomWalk, AR, MA, RepeatEach, arma,
+        arima
     using ComposableTuringIDModels: AbstractPriorModel, Intercept, Null
     # Concrete latent models.
     for m in (
@@ -58,6 +60,7 @@ end
 
 @testitem "infection models are AbstractInfectionModel; ODE params are latent" begin
     using ComposableTuringIDModels, Distributions, OrdinaryDiffEq
+    using ComposableTuringIDModels: RandomWalk, Renewal
     using ComposableTuringIDModels: AbstractInfectionModel, AbstractPriorModel
     gen_int = [0.2, 0.3, 0.5]
     for m in (
@@ -81,6 +84,7 @@ end
 
 @testitem "observation models and observation modifiers are AbstractObservationModel" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
     using ComposableTuringIDModels: AbstractObservationErrorModel,
         AbstractObservationModel
     for m in (PoissonError(), NegativeBinomialError())
@@ -97,13 +101,14 @@ end
     @test PrefixObservationModel(; model = PoissonError(), prefix = "P") isa
         AbstractObservationModel
     @test RecordExpectedObs(PoissonError()) isa AbstractObservationModel
-    @test Split((a = PoissonError(), b = PoissonError())) isa
+    @test SplitObservations((a = PoissonError(), b = PoissonError())) isa
         AbstractObservationModel
-    @test Split(PoissonError()) isa AbstractObservationModel
+    @test SplitObservations(PoissonError()) isa AbstractObservationModel
 end
 
 @testitem "role slots reject wrong-role components at construction" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     latent = RandomWalk()
     infection = DirectInfections(; Z = RandomWalk())
     obs = PoissonError()
@@ -131,6 +136,7 @@ end
 
 @testitem "reusable interface checkers confirm role conformance" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, AR, Renewal
     using ComposableTuringIDModels: implements_infection_interface,
         implements_observation_interface, implements_prior_interface
     using KernelFunctions: Matern52Kernel
@@ -191,6 +197,7 @@ end
 
 @testitem "behavioural conformance: each role's output has the expected shape" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(101)
     n = 12
     # Latent: length-n path.

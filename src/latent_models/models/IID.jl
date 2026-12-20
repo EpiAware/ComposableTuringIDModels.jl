@@ -11,6 +11,7 @@ draws from `ϵ_t`.
 # Examples
 ```jldoctest IID; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: IID
 model = IID(Normal(0, 1))
 mdl = as_turing_model(model, 10)
 rand(mdl)

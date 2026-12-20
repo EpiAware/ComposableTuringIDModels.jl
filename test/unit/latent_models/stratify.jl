@@ -5,6 +5,7 @@
 
 @testitem "Stratify constructs and wraps a bare Distribution slot" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
     using ComposableTuringIDModels: AbstractPriorModel, Intercept
     s = Stratify(RandomWalk(), Hierarchy())
     @test s isa Stratify
@@ -19,6 +20,7 @@ end
 
 @testitem "Stratify broadcasts shared and across via combine" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Stratify
     # Fully deterministic (no random draws), so the broadcast arithmetic is
     # checked exactly rather than statistically.
     default = Stratify(FixedIntercept(1.0), FixedIntercept(2.0))
@@ -32,6 +34,7 @@ end
 
 @testitem "across_shape: stratum count, or the full shape for Replicate" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: Hierarchy, Replicate, RandomWalk
     # `across_shape` is public but not exported, so it is imported by name.
     using ComposableTuringIDModels: across_shape
     @test across_shape(Hierarchy(), (4, 10)) == 4
@@ -41,6 +44,7 @@ end
 
 @testitem "a vector across is time-constant; Replicate varies over time" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, Replicate
     Random.seed!(601)
     # `Hierarchy` draws once per stratum (across_shape ⇒ n_strata), so the gap
     # between two strata's rows is the same at every time point.
@@ -60,6 +64,7 @@ end
 
 @testitem "across_shape is a third-party extension point" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: Replicate, RandomWalk, Stratify
     using ComposableTuringIDModels: across_shape, AbstractPriorModel
     Random.seed!(603)
     # A user-defined `across` model, added here rather than in the package:
@@ -90,6 +95,7 @@ end
 
 @testitem "a path model at a strata shape errors, naming Stratify" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, IID
     @test_throws "Stratify" as_turing_model(RandomWalk(), (3, 10))
     @test_throws "Stratify" as_turing_model(IID(Normal()), (2, 5))
 end

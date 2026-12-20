@@ -16,6 +16,7 @@
 
 using BenchmarkTools
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RandomWalk, Renewal, AR
 using Distributions
 using Random: MersenneTwister
 using Turing: NUTS, sample

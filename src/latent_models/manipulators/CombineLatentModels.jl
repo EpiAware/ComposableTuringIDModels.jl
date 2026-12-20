@@ -16,6 +16,7 @@ When a non-empty prefix is supplied for a component it is wrapped in a
 # Examples
 ```jldoctest CombineLatentModels; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: AR
 using ComposableTuringIDModels: Intercept
 combined = CombineLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))

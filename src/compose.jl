@@ -20,7 +20,7 @@ The returned generated quantities are `(; generated_y_t, expected_y_t, I_t, Z_t)
 with an `I_seed` for an infection model that exposes a seeding window (a
 [`Renewal`](@ref) does).
 `generated_y_t` is the observation model's sampled `y_t` (the observed-or-simulated
-series, or a `NamedTuple` of streams for a [`Split`](@ref)); `expected_y_t` is its
+series, or a `NamedTuple` of streams for a [`SplitObservations`](@ref)); `expected_y_t` is its
 pre-error `expected` series (the uniform observation return contract). `Z_t` is the
 infection model's internal latent draw (e.g. the (log) ``R_t`` path), kept
 accessible as a generated quantity, or `nothing` for infection models with no
@@ -44,6 +44,7 @@ needs before it is built.
 # Examples
 ```jldoctest IDModel; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
@@ -91,7 +92,7 @@ written back into the array that was handed over. Data reached through a
 only thing standing between it and the `y_t[i] ~ …` sugar's `setindex!!`.
 
 A partially- or fully-missing matrix (the strata data a data-driven
-[`Split`](@ref) reads shape from) and a scalar `missing` are returned
+[`SplitObservations`](@ref) reads shape from) and a scalar `missing` are returned
 unchanged, and so is an array whose element type is already concrete. A
 `Vector{Missing}` is returned unchanged too: it carries no value type to build
 a carrier from, and nothing can be written into it either (the sugar widens it
@@ -189,7 +190,7 @@ observation model states what it can of its own stratum count (see
 that count open. A plain vector, a `strata x time` matrix, or a `NamedTuple` of
 per-stream series gives the time length, and for stratified data the number of
 infection strata the observation model consumes. Three age strata observed as
-one hospitalisation stream is `Split(NegativeBinomialError(), [1.0 1.0 1.0])`,
+one hospitalisation stream is `SplitObservations(NegativeBinomialError(), [1.0 1.0 1.0])`,
 and a `1 x T` data matrix then builds a 3-stratum infection process.
 
 A scalar `missing` has no length to read, so simulating from the prior at a
@@ -199,11 +200,12 @@ over a blank series such as `Vector{Missing}(missing, n)`.
 # Examples
 ```jldoctest IDModel_shape; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
 model = IDModel(
     DirectInfections(;
         Z = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))),
         initialisation = Normal(log(50), 0.2)),
-    Split(PoissonError(), [1.0 1.0 1.0]))
+    SplitObservations(PoissonError(), [1.0 1.0 1.0]))
 # One observation stream, 12 time steps: the three infection strata come
 # from the weight matrix, not from the data.
 Ymiss = Matrix{Union{Missing, Float64}}(missing, 1, 12)
@@ -271,7 +273,7 @@ The number of infection strata an observation model consumes.
 The seam an observation model uses to say how many infection strata it
 consumes, given the number of observation streams in the data. The default
 passes the observation stream count straight through (a one-to-one mapping).
-[`Split`](@ref) with a weight `map` overrides it with the map's column count,
+[`SplitObservations`](@ref) with a weight `map` overrides it with the map's column count,
 so a many-to-one or many-to-many mapping can build the right-shaped infection
 process from the data alone.
 
@@ -284,12 +286,12 @@ process from the data alone.
 ```jldoctest infection_strata; output = false
 using ComposableTuringIDModels
 ComposableTuringIDModels.infection_strata(
-    Split(PoissonError(), [1.0 1.0 1.0]), 1)
+    SplitObservations(PoissonError(), [1.0 1.0 1.0]), 1)
 nothing
 # output
 ```
 """
 infection_strata(obs, n_obs_strata::Int) = n_obs_strata
-function infection_strata(s::Split, n_obs_strata::Int)
+function infection_strata(s::SplitObservations, n_obs_strata::Int)
     return s.map === nothing ? n_obs_strata : size(s.map, 2)
 end

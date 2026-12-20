@@ -1,9 +1,11 @@
-@testitem "Split composes several streams in parallel with name prefixes" begin
+@testitem "SplitObservations composes several streams in parallel with name prefixes" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: AbstractObservationModel,
         implements_observation_interface
     Random.seed!(80)
-    split = Split((cases = PoissonError(), deaths = NegativeBinomialError()))
+    split = SplitObservations(
+        (cases = PoissonError(), deaths = NegativeBinomialError())
+    )
     @test split isa AbstractObservationModel
     @test implements_observation_interface(split)
 
@@ -25,23 +27,23 @@
     @test out.expected.deaths == fill(10.0, 10)
 end
 
-@testitem "Split accepts a per-stream NamedTuple of expected series" begin
+@testitem "SplitObservations accepts a per-stream NamedTuple of expected series" begin
     using ComposableTuringIDModels, Random
     Random.seed!(81)
-    split = Split((cases = PoissonError(), deaths = PoissonError()))
+    split = SplitObservations((cases = PoissonError(), deaths = PoissonError()))
     Y = (cases = fill(5.0, 6), deaths = fill(50.0, 6))
     out = as_turing_model(split, (cases = missing, deaths = missing), Y)()
     @test out.expected.cases == fill(5.0, 6)
     @test out.expected.deaths == fill(50.0, 6)
 end
 
-@testitem "Split cascades a stream downstream by nesting after a shared delay" begin
+@testitem "SplitObservations cascades a stream downstream by nesting after a shared delay" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(82)
     # Share the case delay, then split: cases apply their error to the delayed
     # expectation and deaths sit DOWNSTREAM, delayed again and scaled ×0.1.
     cascade = LatentDelay(
-        Split(
+        SplitObservations(
             (
                 cases = PoissonError(),
                 deaths = LatentDelay(
@@ -65,21 +67,21 @@ end
     @test all(≈(10.0), out.expected.deaths)
 end
 
-@testitem "Placing Split high vs low chooses parallel vs cascade" begin
+@testitem "Placing SplitObservations high vs low chooses parallel vs cascade" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(83)
     # High (on infections): deaths fork off the raw input alongside a delayed
     # cases
     # stream — parallel. Low (under the case delay): deaths see the shortened
     # expectation — cascade. Only the placement differs.
-    high = Split(
+    high = SplitObservations(
         (
             cases = LatentDelay(PoissonError(), [0.5, 0.3, 0.2]),
             deaths = PoissonError(),
         )
     )
     low = LatentDelay(
-        Split((cases = PoissonError(), deaths = PoissonError())),
+        SplitObservations((cases = PoissonError(), deaths = PoissonError())),
         [0.5, 0.3, 0.2]
     )
 
@@ -96,13 +98,14 @@ end
 @testitem "Nesting Splits builds an arbitrary branch DAG" begin
     using ComposableTuringIDModels, Random
     Random.seed!(84)
-    # b and c both branch off a's delayed expectation by nesting a Split under
+    # b and c both branch off a's delayed expectation by nesting a
+    # SplitObservations under
     # a's
     # delay: a general DAG built purely by placement, no source wiring.
-    split = Split(
+    split = SplitObservations(
         (
             a = LatentDelay(
-                Split(
+                SplitObservations(
                     (
                         leaf = PoissonError(), b = PoissonError(),
                         c = PoissonError(),
@@ -119,12 +122,12 @@ end
     @test all(≈(30.0), out.expected.a.leaf)
 end
 
-@testitem "Split builds data-driven strata from a single template" begin
+@testitem "SplitObservations builds data-driven strata from a single template" begin
     using ComposableTuringIDModels, Random
     Random.seed!(85)
     # One template, replicated per data stream: the number and names of streams
     # come from the `y_t` data, not the struct.
-    template = Split(PoissonError())
+    template = SplitObservations(PoissonError())
     yt = (young = missing, old = missing)
     # A 2-strata × 6-time expected matrix: one stream per row (one-to-one).
     M = [10.0 10 10 10 10 10; 30.0 30 30 30 30 30]
@@ -149,7 +152,7 @@ end
 @testitem "StrataMap maps infection strata to observation streams (1:1, m:1, m:m)" begin
     using ComposableTuringIDModels, Random
     Random.seed!(86)
-    template = Split(PoissonError())
+    template = SplitObservations(PoissonError())
     # 2 infection strata over 6 days.
     M = [10.0 10 10 10 10 10; 30.0 30 30 30 30 30]
 
@@ -182,12 +185,12 @@ end
     @test_throws Exception StrataMap(M, [1.0 0.0 0.0])
 end
 
-@testitem "Split builds data-driven strata from a plain data matrix (grouped IDModel)" begin
+@testitem "SplitObservations builds data-driven strata from a plain data matrix (grouped IDModel)" begin
     using ComposableTuringIDModels, Random
     Random.seed!(451)
     # A grouped/panel `IDModel`'s data contract: rows are groups/streams,
     # columns are time — no NamedTuple needed to name the streams.
-    template = Split(PoissonError())
+    template = SplitObservations(PoissonError())
     y = Matrix{Union{Missing, Float64}}(missing, 3, 5)
     M = [10.0 10 10 10 10; 20.0 20 20 20 20; 30.0 30 30 30 30]
     sm = as_turing_model(template, y, M)
@@ -204,12 +207,13 @@ end
     @test_throws Exception as_turing_model(template, y_wrong, M)()
 end
 
-@testitem "a strata Split with a weight map simulates with no data" begin
+@testitem "a strata SplitObservations with a weight map simulates with no data" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     Random.seed!(453)
     # The map's rows are the streams, so a simulation names them the way a
     # data matrix with that many rows would, without needing the matrix.
-    mapped = Split(PoissonError(), [1.0 1.0 1.0])
+    mapped = SplitObservations(PoissonError(), [1.0 1.0 1.0])
     out = as_turing_model(mapped, missing, fill(10.0, 3, 5))()
     @test keys(out.y_t) == (:group1,)
     @test length(out.y_t.group1) == 5
@@ -232,12 +236,13 @@ end
 
     # A strata template with no map still has nothing to name its streams by.
     @test_throws Exception as_turing_model(
-        Split(PoissonError()), missing, fill(10.0, 3, 5)
+        SplitObservations(PoissonError()), missing, fill(10.0, 3, 5)
     )()
 end
 
-@testitem "CombineInfections composes with Split for a many-to-many mapping" begin
+@testitem "CombineInfections composes with SplitObservations for a many-to-many mapping" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(452)
     # Two distinct infection processes ("different many"), mapped onto three
     # observation streams (their own two plus a combined total) by a weight
@@ -250,7 +255,7 @@ end
     )
     inf = CombineInfections([north, south], ["north", "south"])
     W = [1.0 0.0; 0.0 1.0; 1.0 1.0]   # north, south, and their sum
-    model = IDModel(inf, Split(PoissonError(), W))
+    model = IDModel(inf, SplitObservations(PoissonError(), W))
     out = as_turing_model(
         model, (north = missing, south = missing, total = missing), 10
     )()
@@ -261,13 +266,14 @@ end
     @test e.total ≈ e.north .+ e.south
 end
 
-@testitem "Split(template, map) projects infection strata inside a composed model" begin
+@testitem "SplitObservations(template, map) projects infection strata inside a composed model" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(89)
     # The weight map lives in the observation model, so the strata come from the
     # composed infection process at run time (not a hand-built matrix).
     W = reshape([0.7, 0.3, 1.0], 3, 1)          # young, old, and their total
-    weighted = Split(PoissonError(), W)
+    weighted = SplitObservations(PoissonError(), W)
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
         weighted
@@ -283,10 +289,10 @@ end
     @test e.total ≈ e.young .+ e.old
 end
 
-@testitem "Split simulate-then-condition round-trips" begin
+@testitem "SplitObservations simulate-then-condition round-trips" begin
     using ComposableTuringIDModels, Random
     Random.seed!(87)
-    split = Split((cases = PoissonError(), deaths = PoissonError()))
+    split = SplitObservations((cases = PoissonError(), deaths = PoissonError()))
     sim = as_turing_model(
         split, (cases = missing, deaths = missing), fill(15.0, 7)
     )().y_t
@@ -298,14 +304,15 @@ end
     @test cond.deaths == sim.deaths
 end
 
-@testitem "Split composes with a renewal model and samples under NUTS" tags = [:sample] begin
+@testitem "SplitObservations composes with a renewal model and samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(88)
     gen_int = [0.2, 0.3, 0.5]
     n = 25
 
     # Parallel cases + deaths off one shared renewal infection trajectory.
-    obs = Split(
+    obs = SplitObservations(
         (
             cases = LatentDelay(
                 NegativeBinomialError(),
@@ -344,8 +351,9 @@ end
     @test size(chain, 1) == 5
 end
 
-@testitem "Split cascade composes with a renewal model and samples under NUTS" tags = [:sample] begin
+@testitem "SplitObservations cascade composes with a renewal model and samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(90)
     gen_int = [0.2, 0.3, 0.5]
     n = 25
@@ -353,7 +361,7 @@ end
     # Cascade: deaths downstream of the delayed expected cases (placement, no
     # flag).
     cascade = LatentDelay(
-        Split(
+        SplitObservations(
             (
                 cases = NegativeBinomialError(),
                 deaths = LatentDelay(
@@ -383,14 +391,15 @@ end
     @test size(chain, 1) == 5
 end
 
-@testitem "Split strata composes with a renewal model and samples under NUTS" tags = [:sample] begin
+@testitem "SplitObservations strata composes with a renewal model and samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(91)
     gen_int = [0.2, 0.3, 0.5]
     n = 25
 
     # Strata: one full stream per band off the shared renewal infections.
-    strata = Split(
+    strata = SplitObservations(
         (
             young = LatentDelay(
                 Ascertainment(

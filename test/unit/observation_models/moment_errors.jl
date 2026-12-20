@@ -4,6 +4,7 @@
 
 @testitem "ObservationError parameterises a family by its moments" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: HalfNormal
     using ComposableTuringIDModels: observation_error
 
     # Absolute spread: the sampled `σ` is the standard deviation.
@@ -31,6 +32,7 @@ end
 
 @testitem "ObservationError samples its spread through the one seam" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: HalfNormal
     using DynamicPPL: @varname
 
     oe = ObservationError(LogNormal; sd = HalfNormal(0.2), relative = true)
@@ -61,6 +63,7 @@ end
 
 @testitem "LogNormalError is relative noise about the expected value" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: HalfNormal
     using ComposableTuringIDModels: observation_error
 
     lne = LogNormalError()
@@ -94,6 +97,7 @@ end
 
 @testitem "NormalError keeps its interface and gains the guard" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: HalfNormal
     using ComposableTuringIDModels: observation_error
 
     # Unchanged to a caller: same field, same prior name, same distribution.

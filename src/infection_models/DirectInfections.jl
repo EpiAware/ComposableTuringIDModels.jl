@@ -40,6 +40,7 @@ mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest DirectInfections; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
 mdl = as_turing_model(inf, 10)
 rand(mdl)

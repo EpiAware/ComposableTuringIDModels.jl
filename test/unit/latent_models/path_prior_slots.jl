@@ -7,6 +7,7 @@
 
 @testitem "PATH slots widen identically on every construction path" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, MA, AR, Stratify
     using ComposableTuringIDModels: Intercept
     using ComposableTuringIDModels: path_prior
 
@@ -81,6 +82,7 @@ end
 
 @testitem "rebuilding a latent model from its stored fields is a fixed point" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, Stratify
     using Accessors: @set
 
     d = Normal(0, 0.05)
@@ -113,6 +115,7 @@ end
 
 @testitem "the role guard survives moving widening into the constructor" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, MA, AR, Stratify
     # The widening happens before `new`, so the slot's `PriorLike` bound still
     # rejects a wrong-role component at construction rather than at sampling.
     @test_throws TypeError RandomWalk(PoissonError(), Normal())

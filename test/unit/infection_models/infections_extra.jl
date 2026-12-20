@@ -1,5 +1,6 @@
 @testitem "ExpGrowthRate generates a growth-rate path and maps it to infections" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(41)
     egr = ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal())
     out = as_turing_model(egr, 20)()
@@ -10,6 +11,7 @@ end
 
 @testitem "ExpGrowthRate at Dims{2}, with a Replicate rt: independent paths" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Replicate, RandomWalk
     Random.seed!(410)
     # `ExpGrowthRate`'s own docstring shows a stratified example, but it is
     # never actually built at `(n_strata, n_time)` in the tests, so the
@@ -29,6 +31,7 @@ end
 
 @testitem "Renewal generates an Rt path and maps it to infections" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(42)
     gen_int = [0.2, 0.3, 0.5]
     renewal = Renewal(
@@ -44,6 +47,7 @@ end
 
 @testitem "fixed generation_time (vector / distribution) stores a pmf" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(420)
     # A pmf vector and a continuous distribution both store a fixed interval
     # (the inferred path stores a prior model instead).
@@ -67,6 +71,7 @@ end
 
 @testitem "uncertain generation_time infers the interval per draw" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(44)
     gen = UncertainDelay(
         LogNormal,
@@ -91,6 +96,7 @@ end
 
 @testitem "R_to_r/expected_Rt reject an inferred generation interval" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal, RandomWalk, R_to_r, expected_Rt
     # A deterministic summary needs one fixed interval; an inferred interval
     # varies per draw, so both throw a clear error rather than a MethodError.
     gen = UncertainDelay(
@@ -114,6 +120,7 @@ end
 
 @testitem "uncertain generation_time differentiates (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI
@@ -144,6 +151,7 @@ end
 
 @testitem "infection models fix their latent to a deterministic path" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
     Random.seed!(421)
     gen_int = [0.2, 0.3, 0.5]
@@ -165,6 +173,7 @@ end
 
 @testitem "growth-rate / reproduction-number conversions round-trip" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: R_to_r, r_to_R
     w = [0.2, 0.3, 0.5]
     r = R_to_r(1.5, w)
     @test r_to_R(r, w) ≈ 1.5 rtol = 1.0e-3
@@ -174,6 +183,7 @@ end
 
 @testitem "composed Renewal model runs a short NUTS sample" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(43)
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(

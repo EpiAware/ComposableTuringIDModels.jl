@@ -15,6 +15,8 @@ using DifferentiationInterface: DifferentiationInterface
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RandomWalk, AR, arima, MA, arma, Hierarchy, IID,
+    Renewal, HalfNormal, Aggregate, Stratify, Replicate, Gravity
 using ComposableTuringIDModels: Intercept, pairwise_gen_int
 using KernelFunctions: Matern52Kernel
 using Distributions
@@ -304,7 +306,8 @@ function _models()
         RecordExpectedObs(PoissonError())
     )
     # `PrefixLatentModel` / `PrefixObservationModel` as standalone wrappers,
-    # rather than the prefixing `Split` and the prior seam do inline.
+    # rather than the prefixing `SplitObservations` and the prior seam do
+    # inline.
     prefixmods = IDModel(
         DirectInfections(;
             Z = PrefixLatentModel(; model = RandomWalk(), prefix = "zpre"),
@@ -333,7 +336,8 @@ function _models()
         ).y_t
     )
 
-    # `Split` observation composition: a renewal model observed through two
+    # `SplitObservations` observation composition: a renewal model observed
+    # through two
     # streams, with `deaths` cascaded downstream of `cases` by sharing the case
     # delay and splitting after it. Exercises the per-stream prefixing and the
     # expected-series threading gradient path.
@@ -343,7 +347,7 @@ function _models()
             initialisation = Normal()
         ),
         LatentDelay(
-            Split(
+            SplitObservations(
                 (
                     cases = NegativeBinomialError(),
                     deaths = LatentDelay(
@@ -379,11 +383,11 @@ function _models()
     )
     sir = IDModel(sir_process, TransformObservationModel(PoissonError()))
 
-    # --- CombineInfections into a weighted Split
+    # --- CombineInfections into a weighted SplitObservations
     # --------------------------------
     # Two separate infection processes stacked into one `strata x time` series,
     # then aggregated many-to-one through a weight map (the `StrataMap`
-    # projection `Split` builds from it).
+    # projection `SplitObservations` builds from it).
     north = DirectInfections(;
         Z = RandomWalk(), initialisation = Normal(log(30.0), 0.2)
     )
@@ -392,7 +396,7 @@ function _models()
     )
     combine_strata = IDModel(
         CombineInfections([north, south], ["north", "south"]),
-        Split((total = NegativeBinomialError(),), [1.0 1.0])
+        SplitObservations((total = NegativeBinomialError(),), [1.0 1.0])
     )
 
     # --- SusceptibleDepletion on its own
@@ -639,9 +643,9 @@ function _models()
             "BinomialError ascertainment posterior",
             as_turing_model(binom_obs, (y = y_binom, N = N_b), Ybase_b),
         ),
-        # unified Split observation composition
+        # unified SplitObservations observation composition
         (
-            "Renewal+Split cascade posterior",
+            "Renewal+SplitObservations cascade posterior",
             as_turing_model(split, y_split, n),
         ),
         # coupled / stratified 'patch' models (the patch-models tutorial)
@@ -672,9 +676,9 @@ function _models()
             "SIR ODEProcess+Poisson posterior",
             as_turing_model(sir, y_sir, 8),
         ),
-        # CombineInfections + matrix-weight Split/StrataMap
+        # CombineInfections + matrix-weight SplitObservations/StrataMap
         (
-            "CombineInfections+Split many-to-one posterior",
+            "CombineInfections+SplitObservations many-to-one posterior",
             as_turing_model(combine_strata, y_combine, 10),
         ),
         # SusceptibleDepletion alone

@@ -29,6 +29,7 @@ Differencing makes the level a random walk rather than mean-reverting, which sui
 
 ```@example delays
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: arma, HalfNormal
 using ADTypes: AutoMooncake
 Random.seed!(20240601)
 

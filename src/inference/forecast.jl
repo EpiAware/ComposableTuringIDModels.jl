@@ -62,11 +62,12 @@ that generically and errors rather than returning a mis-calibrated forecast.
     A [`BinomialError`](@ref) reads `(y = successes, N = trials)`, and future
     trial counts are data the model cannot invent, so
     `future = (N = trials_over_the_horizon,)` supplies them.
-    A [`Split`](@ref) of such streams is keyed by stream and then by field.
+    A [`SplitObservations`](@ref) of such streams is keyed by stream and then by field.
 
 # Examples
 ```jldoctest forecast; output = false
 using ComposableTuringIDModels, Distributions, Turing, Random
+using ComposableTuringIDModels: RandomWalk
 using ComposableTuringIDModels: forecast
 Random.seed!(1)
 model = IDModel(
@@ -122,7 +123,8 @@ _finite_expected(x::Real) =
     isnan(x) ? zero(x) : clamp(x, zero(x), oftype(x, _EXPECTED_CAP))
 
 # A wholly unobserved series shaped like `y`.
-# The stream names of a `NamedTuple` are what tells a data-driven `Split` which
+# The stream names of a `NamedTuple` are what tells a data-driven
+# `SplitObservations` which
 # streams to build, so they are preserved.
 _blank_series(::AbstractVector, n_time) = Vector{Missing}(missing, n_time)
 function _blank_series(y::AbstractMatrix, n_time)
@@ -137,7 +139,7 @@ _blank_series(y::NamedTuple, n_time) = map(v -> _blank_series(v, n_time), y)
 # The counts are blanked like any series, but the other fields are data the
 # model cannot invent, so the user supplies their values over the horizon
 # through `future`, keyed by field for a single stream or by stream and then
-# field for a `Split`.
+# field for a `SplitObservations`.
 function _forecast_series(model::IDModel, y, n_time, horizon, future)
     y isa NamedTuple || return _blank_series(y, n_time + horizon)
     requirements = data_requirements(model.observation_model, y, n_time)

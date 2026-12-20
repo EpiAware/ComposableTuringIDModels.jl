@@ -20,6 +20,7 @@ length-`n` broadcasted series. Each rule implements its own method.
 # Examples
 ```jldoctest broadcast_n; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RepeatEach, RepeatBlock
 using ComposableTuringIDModels: broadcast_n
 broadcast_n(RepeatEach(), 10, 7), broadcast_n(RepeatBlock(), 10, 7)
 nothing
@@ -42,6 +43,7 @@ Expand an inner latent series to length `n` under an
 # Examples
 ```jldoctest broadcast_rule; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RepeatEach
 using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatEach(), [1, 2], 5, 2)
 nothing
@@ -64,6 +66,7 @@ The inner model is generated over the length the rule requires
 # Examples
 ```jldoctest BroadcastLatentModel; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RandomWalk, RepeatEach
 each = BroadcastLatentModel(RandomWalk(), 7, RepeatEach())
 rand(as_turing_model(each, 10))
 nothing

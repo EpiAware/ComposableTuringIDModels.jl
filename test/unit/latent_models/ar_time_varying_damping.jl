@@ -1,5 +1,6 @@
 @testitem "AR(1) threads a per-step coefficient through the recursion" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AR, IID
     using DynamicPPL: fix, @varname
     z1 = 0.5
     ρ = [0.6, -0.3, 0.9, 0.1]
@@ -30,6 +31,7 @@ end
 
 @testitem "AR damp slot: Distribution ⇒ constant, process ⇒ time-varying" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AR, RandomWalk
     # A process-valued damping prior makes an order-1 AR genuinely time-varying
     # (a per-step coefficient path), while staying order 1.
     tvar = AR(; damp = RandomWalk())
@@ -52,6 +54,7 @@ end
 
 @testitem "AR constant damp stays a scalar RV (no length-n allocation)" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AR, RandomWalk
     Random.seed!(3)
     # The whole point of the scalar path: a Distribution damp is ONE scalar RV,
     # so the number of damping parameters does NOT grow with the series length.
@@ -72,6 +75,7 @@ end
 
 @testitem "AR(damp = RandomWalk()) composes as a latent in the stack" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, AR, RandomWalk
     Random.seed!(2)
     # It returns a numeric path, so it drops into a bare-vector latent slot such
     # as
@@ -89,6 +93,7 @@ end
 
 @testitem "AR(damp = RandomWalk()) differentiates under ForwardDiff" begin
     using ComposableTuringIDModels, Turing
+    using ComposableTuringIDModels: AR, RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI
@@ -103,6 +108,7 @@ end
 
 @testitem "AR(damp = RandomWalk()) recovers a time-varying damping path" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
+    using ComposableTuringIDModels: AR, RandomWalk
     using Turing: to_submodel
     Random.seed!(80)
     # a genuine ρ_t ramp crossing zero, driving one observed series
@@ -136,6 +142,7 @@ end
 
 @testitem "AR rejects a series shorter than its order" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AR, RandomWalk
     # `n` must leave at least one step after the order-p initial conditions.
     @test_throws ArgumentError as_turing_model(AR(; damp = RandomWalk()), 1)()
 end

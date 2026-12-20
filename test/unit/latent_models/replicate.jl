@@ -4,6 +4,7 @@
 
 @testitem "Replicate constructs and wraps a bare Distribution" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Replicate, RandomWalk
     using ComposableTuringIDModels: AbstractPriorModel, Intercept
     rep = Replicate(RandomWalk())
     @test rep isa Replicate
@@ -15,6 +16,7 @@ end
 
 @testitem "Replicate returns a strata x time matrix" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Replicate, RandomWalk
     Random.seed!(603)
     rep = Replicate(RandomWalk())
     out = as_turing_model(rep, (4, 12))()
@@ -24,6 +26,7 @@ end
 
 @testitem "each stratum's variables are prefixed by its index" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Replicate, RandomWalk
     rep = Replicate(RandomWalk())
     mdl = as_turing_model(rep, (3, 8))
     names = string.(collect(keys(rand(mdl))))
@@ -34,6 +37,7 @@ end
 
 @testitem "Replicate draws every stratum independently" begin
     using ComposableTuringIDModels, Distributions, Random, Statistics
+    using ComposableTuringIDModels: Replicate, RandomWalk
     Random.seed!(604)
     rep = Replicate(RandomWalk())
     reps, n_time = 400, 8
@@ -47,6 +51,7 @@ end
 
 @testitem "Replicate in Stratify's across slot overrides across_shape" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Replicate
     using ComposableTuringIDModels: across_shape
     Random.seed!(605)
     strat = Stratify(RandomWalk(), Replicate(RandomWalk()))

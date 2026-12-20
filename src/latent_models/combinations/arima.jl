@@ -19,6 +19,7 @@ differencing initial conditions. See [`DiffLatentModel`](@ref).
 # Examples
 ```jldoctest arima; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: arima
 model = arima()
 rand(as_turing_model(model, 10))
 nothing

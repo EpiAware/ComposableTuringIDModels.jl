@@ -44,6 +44,7 @@ on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest ExpGrowthRate; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 egr = ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal())
 rand(as_turing_model(egr, 10))
 nothing

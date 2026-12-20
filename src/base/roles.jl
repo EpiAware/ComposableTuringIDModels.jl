@@ -57,7 +57,7 @@ generation interval; the others take a `transformation` directly.
 `(n_strata, n_time)`, which is `size(I_t)` — one renewal recursion per stratum,
 each with its own seed. [`CombineInfections`](@ref) keeps the plain `Int` (its
 stratum count is fixed by how many models it holds) and returns an
-`n_strata x n_time` matrix. Any of these compose with [`Split`](@ref) /
+`n_strata x n_time` matrix. Any of these compose with [`SplitObservations`](@ref) /
 [`StrataMap`](@ref) on the observation side for the full range of
 infection↔observation mapping cardinalities.
 """
