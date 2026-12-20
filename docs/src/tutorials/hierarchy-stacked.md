@@ -4,7 +4,7 @@ A multi-group epidemic is a panel, one shared infection process seen by several 
 The [`Stratify`](@ref) expresses this panel directly.
 A shared process is drawn once over time, and a per-group deviation is drawn once over the group axis.
 The two combine into one `groups × time` latent matrix.
-The [`Split`](@ref) then observes every group through the same observation model, namespaced by group.
+The [`SplitObservations`](@ref) then observes every group through the same observation model, namespaced by group.
 See the [Composable design](@ref) page for how the two compose.
 
 This page drives a per-group reporting level with a [`Hierarchy`](@ref) inside a [`Stratify`](@ref).
@@ -20,6 +20,7 @@ Those per-group levels are partially pooled with a [`Hierarchy`](@ref), supplied
 
 ```@example hier
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
+using ComposableTuringIDModels: Hierarchy, IID, Stratify, RandomWalk
 using Turing: returned
 Random.seed!(77)
 
@@ -27,7 +28,7 @@ hierarchy = Hierarchy(; mean = Normal(0.0, 0.5), across = IID(Normal(0.0, 0.5)))
 model = IDModel(
     DirectInfections(; Z = Stratify(RandomWalk(), hierarchy),
         initialisation = Normal(log(50.0), 0.2)),
-    Split(PoissonError()))
+    SplitObservations(PoissonError()))
 ```
 
 The grouping dimension is **not** a field of any component.
@@ -35,7 +36,7 @@ Passing `as_turing_model(model, Y)` reads `n_groups` and `n_time` from the shape
 The `n_groups` function goes to the [`Hierarchy`](@ref) through `Stratify`'s `across` slot, and `n_time` to the shared random walk, the same way a series length is passed to `as_turing_model(latent, n)`.
 
 The group prior carries its own innovations (the [`IID`](@ref) `across` process samples an `ϵ_t`), which under the prefix-off submodel convention would collide with the infection [`RandomWalk`](@ref)'s own `ϵ_t`.
-The [`Stratify`](@ref) prefixes its `across` slot automatically so the two never collide, and [`Split`](@ref) prefixes each group's observation with `group<g>`.
+The [`Stratify`](@ref) prefixes its `across` slot automatically so the two never collide, and [`SplitObservations`](@ref) prefixes each group's observation with `group<g>`.
 The `Stratify`'s `combine` argument maps a group's level and the shared path onto that group's row of the latent matrix.
 By default this is additive, ``Z_{g,t} = \text{shared}_t + \ell_g``.
 Swap `combine` for a different mapping the way [`Ascertainment`](@ref) swaps its `transform`.

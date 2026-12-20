@@ -60,6 +60,7 @@ implement `as_turing_model`, which keeps the public surface honest.
 
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 turing_model = as_turing_model(RandomWalk(), 10)
 rand(turing_model)
 nothing

@@ -45,6 +45,7 @@ end
 
 @testitem "expected_Rt matches the explicit generation-interval sum" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: expected_Rt
     using LinearAlgebra: dot
     g = [0.1, 0.2, 0.3, 0.25, 0.15]
     infections = collect(range(10.0, 80.0; length = 30)) .+ sin.(1:30)

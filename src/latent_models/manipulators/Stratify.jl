@@ -55,6 +55,7 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 # Examples
 ```jldoctest Stratify; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
 # A shared random walk in R_t-space with partially pooled per-stratum
 # deviations; the strata count (3) arrives through the shape, not a field.
 strat = Stratify(RandomWalk(), Hierarchy())
@@ -113,6 +114,7 @@ method here.
 # Examples
 ```jldoctest across_shape; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Hierarchy
 ComposableTuringIDModels.across_shape(Hierarchy(), (3, 20))
 nothing
 # output

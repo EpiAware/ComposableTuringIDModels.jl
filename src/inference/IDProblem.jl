@@ -43,6 +43,7 @@ Printing an `IDProblem` shows the component tree and a summary of the data.
 # Examples
 ```jldoctest IDProblem; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
@@ -179,7 +180,8 @@ function _data_summary(y::AbstractMatrix)
     )
 end
 
-# A `NamedTuple` is a stream per entry for a `Split`, and a field per entry for
+# A `NamedTuple` is a stream per entry for a `SplitObservations`, and a field
+# per entry for
 # a model that reads more than the counts (a `BinomialError` takes `(y, N)`), so
 # the summary names the entries without claiming which.
 # `data_requirements` is what distinguishes them.

@@ -1,5 +1,6 @@
 @testitem "wrapped_models reports what each component wraps" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
     using ComposableTuringIDModels: wrapped_models
 
     # An error model consumes the expected series itself, so it wraps nothing.
@@ -17,17 +18,19 @@
     @test wrapped_models(RightTruncate(inner, [0.5, 1.0])) == (inner,)
     @test wrapped_models(ReportTriangle(inner, [0.6, 0.4])) == (inner,)
 
-    # A `Split` branches rather than nests: every stream is wrapped at once.
+    # A `SplitObservations` branches rather than nests: every stream is wrapped
+    # at once.
     cases = PoissonError()
     deaths = NegativeBinomialError()
-    @test wrapped_models(Split((cases = cases, deaths = deaths))) ==
+    @test wrapped_models(SplitObservations((cases = cases, deaths = deaths))) ==
         (cases, deaths)
     # A strata template is one model replicated across data-named streams.
-    @test wrapped_models(Split(cases, [1.0 1.0])) == (cases,)
+    @test wrapped_models(SplitObservations(cases, [1.0 1.0])) == (cases,)
 end
 
 @testitem "observation_components walks a chain and its branches" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: AbstractObservationErrorModel
     using ComposableTuringIDModels: observation_components
 
@@ -52,7 +55,7 @@ end
     @test lead_in == 2
 
     # Branches are followed, each stream in order.
-    split = Split(
+    split = SplitObservations(
         (
             cases = LatentDelay(PoissonError(), [0.5, 0.5]),
             deaths = LatentDelay(NegativeBinomialError(), [0.2, 0.3, 0.5]),
@@ -72,6 +75,7 @@ end
 
 @testitem "rewrap rebuilds a component around new wrapped models" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
     using ComposableTuringIDModels: wrapped_models, rewrap
 
     replacement = NegativeBinomialError()
@@ -97,8 +101,8 @@ end
     @test ag2.aggregation == ag.aggregation
     @test ag2.present == ag.present
 
-    # A `Split` keeps its stream names and weight map.
-    split = Split(
+    # A `SplitObservations` keeps its stream names and weight map.
+    split = SplitObservations(
         (cases = PoissonError(), deaths = PoissonError()), [1.0; 1.0;;]
     )
     split2 = rewrap(split, (replacement, replacement))
@@ -109,6 +113,7 @@ end
 
 @testitem "every observation component rebuilds to itself" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
     using ComposableTuringIDModels: AbstractComposableModel
     using ComposableTuringIDModels: wrapped_models, rewrap,
         observation_components
@@ -149,8 +154,8 @@ end
         PrefixObservationModel(err, "a"),
         RightTruncate(err, [0.5, 1.0]),
         ReportTriangle(err, [0.6, 0.4]),
-        Split((cases = err, deaths = NegativeBinomialError())),
-        Split(err, [1.0 1.0]),
+        SplitObservations((cases = err, deaths = NegativeBinomialError())),
+        SplitObservations(err, [1.0 1.0]),
     ]
     for w in wrappers
         @test same(rewrap(w, wrapped_models(w)), w)
@@ -173,7 +178,7 @@ end
 
     obs = LatentDelay(
         Ascertainment(
-            Split(
+            SplitObservations(
                 (
                     cases = PoissonError(),
                     deaths = LatentDelay(PoissonError(), [0.2, 0.8]),
@@ -200,19 +205,20 @@ end
     @test count(x -> x isa PoissonError, observation_components(obs)) == 2
 end
 
-@testitem "swap targets a single stream of a Split, not every one" begin
+@testitem "swap targets a single stream of a SplitObservations, not every one" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: AbstractObservationErrorModel
     using ComposableTuringIDModels: swap, wrapped_models, rewrap,
         observation_components
 
     obs = LatentDelay(
-        Split((cases = PoissonError(), deaths = PoissonError())),
+        SplitObservations((cases = PoissonError(), deaths = PoissonError())),
         [0.5, 0.3, 0.2]
     )
 
     # `swap` with a predicate replaces every matching component. Address ONE
-    # stream instead through `wrapped_models`/`rewrap`: the `Split` holds both
+    # stream instead through `wrapped_models`/`rewrap`: the `SplitObservations`
+    # holds both
     # streams, so rewrite its streams first (by position, in `wrapped_models`
     # order — a 0-field struct like `PoissonError` has no identity to match),
     # then put the updated split back into the same wrapper.
@@ -239,6 +245,7 @@ end
 
 @testitem "swap reaches an IDModel's chain and leaves its infections alone" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: swap, observation_components
 
     # An `IDModel` delegates to its observation model, so the composed and bare
@@ -246,7 +253,7 @@ end
     # by identity rather than rebuilt.
     infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     obs = LatentDelay(
-        Split((cases = PoissonError(), deaths = PoissonError())),
+        SplitObservations((cases = PoissonError(), deaths = PoissonError())),
         [0.5, 0.3, 0.2]
     )
     to_negbin = x -> x isa PoissonError ? NegativeBinomialError() : x
@@ -277,8 +284,9 @@ end
     @test_throws ArgumentError rewrap(ld, (PoissonError(), PoissonError()))
     @test_throws ArgumentError rewrap(ld, ())
 
-    # A `Split` wraps one model per stream, so its arity is the stream count.
-    split = Split((cases = PoissonError(), deaths = PoissonError()))
+    # A `SplitObservations` wraps one model per stream, so its arity is the
+    # stream count.
+    split = SplitObservations((cases = PoissonError(), deaths = PoissonError()))
     @test length(wrapped_models(split)) == 2
     @test_throws ArgumentError rewrap(split, (NegativeBinomialError(),))
 

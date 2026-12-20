@@ -1,5 +1,6 @@
 @testitem "continuous distributions discretise into valid PMFs (CensoredDistributions)" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
     # Renewal and LatentDelay discretise a continuous distribution into a PMF
     # via
     # ComposableRecurrences.delay_masses (internal `_discretised_pmf`).
@@ -78,6 +79,7 @@ end
 
 @testitem "expected_Rt inverts the renewal relationship" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: expected_Rt
     gen_int = [0.2, 0.3, 0.5]
     rt = expected_Rt(gen_int, [100.0, 200, 300, 400, 500])
     @test length(rt) == 2
@@ -86,6 +88,7 @@ end
 
 @testitem "r_to_R is the reciprocal of the discounted interval" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: r_to_R
     gen_int = [0.2, 0.3, 0.5]
     for r in (-0.2, 0.0, 0.1, 0.5)
         @test r_to_R(r, gen_int) ≈ 1 / sum(gen_int .* exp.(-r .* (1:3)))

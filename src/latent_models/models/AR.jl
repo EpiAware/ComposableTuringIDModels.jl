@@ -50,6 +50,7 @@ time-varying higher-order AR is not yet supported.
 # Examples
 ```jldoctest AR; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: AR
 ar = AR()
 mdl = as_turing_model(ar, 10)
 rand(mdl)

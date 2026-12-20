@@ -13,6 +13,7 @@ end
 
 @testitem "shape-transparent manipulators pass through a (strata, time) shape" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
     # `TransformLatentModel`, `PrefixLatentModel`, `RecordExpectedLatent` and
     # `CombineLatentModels` all wrap whatever their inner model returns, so
     # each has its own `as_turing_model(m, n::Dims{2})` method delegating to
@@ -41,6 +42,7 @@ end
 
 @testitem "latent modifiers accept a Distribution / IID / process member" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RepeatEach, IID, RandomWalk
     using ComposableTuringIDModels: Intercept, broadcast_rule
     Random.seed!(310)
     n = 5
@@ -91,6 +93,7 @@ end
 
 @testitem "CombineLatentModels sums components" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AR
     using ComposableTuringIDModels: Intercept
     Random.seed!(33)
     combined = CombineLatentModels([Intercept(Normal(2, 0.2)), AR()])
@@ -101,6 +104,7 @@ end
 
 @testitem "ConcatLatentModels concatenates segments" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AR
     using ComposableTuringIDModels: Intercept
     Random.seed!(34)
     combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR()])
@@ -131,6 +135,7 @@ end
 
 @testitem "ConcatLatentModels builds and runs with >=3 segments" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AR, RandomWalk
     using ComposableTuringIDModels: Intercept
     Random.seed!(340)
     # Exercises the default equal_dimensions on a partition with a non-trivial
@@ -146,6 +151,7 @@ end
 
 @testitem "MA convolves innovations in correct lag order" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: MA, IID
     using DynamicPPL: fix
     # MA(2): Z_t = ϵ_t + θ1 ϵ_{t-1} + θ2 ϵ_{t-2}; the first q outputs are the
     # raw
@@ -165,6 +171,7 @@ end
 
 @testitem "AR applies damping in correct lag order" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AR, IID
     using DynamicPPL: fix
     # ρ[i] multiplies the lag-i term. With ρ = [ρ1, ρ2], init [Z1, Z2] and
     # zero innovations: Z3 = ρ1 Z2 + ρ2 Z1, Z4 = ρ1 Z3 + ρ2 Z2, …
@@ -185,6 +192,7 @@ end
 
 @testitem "broadcasting expands a shorter process to length n" begin
     using ComposableTuringIDModels, Random
+    using ComposableTuringIDModels: RandomWalk, RepeatEach, RepeatBlock
     using ComposableTuringIDModels: broadcast_rule
     Random.seed!(35)
     each = BroadcastLatentModel(RandomWalk(), 7, RepeatEach())
@@ -200,6 +208,7 @@ end
 
 @testitem "arma and arima build composable latent processes" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: arma, arima
     Random.seed!(36)
     @test length(as_turing_model(arma(), 10)()) == 10
     @test length(as_turing_model(arima(), 10)()) == 10

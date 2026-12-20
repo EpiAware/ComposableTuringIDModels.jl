@@ -7,6 +7,7 @@ Broadcast rule that repeats the latent process at each position within a period
 # Examples
 ```jldoctest RepeatEach; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RepeatEach
 using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatEach(), [1, 2], 10, 2)
 nothing
@@ -32,6 +33,7 @@ Broadcast rule that repeats the latent process in blocks of length `period`
 # Examples
 ```jldoctest RepeatBlock; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RepeatBlock
 using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatBlock(), [1, 2, 3, 4, 5], 10, 2)
 nothing
@@ -60,6 +62,7 @@ outside the window and its own dynamics run only across it.
 # Examples
 ```jldoctest InWindow; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: InWindow
 using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(InWindow(2:3), [1.0, 2.0], 5, 1)
 nothing

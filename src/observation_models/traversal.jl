@@ -10,7 +10,7 @@ The observation models a component wraps directly, as a `Tuple`.
 This is the seam an observation chain is traversed through. A component that
 consumes the expected series itself — any [`AbstractObservationErrorModel`](@ref)
 — wraps nothing and returns `()`. A modifier wraps one model and returns it in a
-one-element tuple. A [`Split`](@ref) branches rather than nests, so it returns
+one-element tuple. A [`SplitObservations`](@ref) branches rather than nests, so it returns
 every stream at once, in stream order.
 
 ## The contract for a new modifier
@@ -73,11 +73,12 @@ end
 # a future error family holding one must not be mistaken for a wrapper.
 wrapped_models(::AbstractObservationErrorModel) = ()
 
-# A `Split`'s streams run in parallel off one expected series, so all of them
+# A `SplitObservations`'s streams run in parallel off one expected series, so
+# all of them
 # are wrapped at once.
 # In the data-driven strata mode `streams` is one template, so one wrapped
 # model.
-function wrapped_models(model::Split)
+function wrapped_models(model::SplitObservations)
     model.streams isa NamedTuple || return (model.streams,)
     return values(model.streams)
 end
@@ -87,7 +88,7 @@ Every component of an observation chain, outermost first.
 
 Returns a `Vector` holding `model` itself, then the models it wraps, depth first
 and in order — so a nesting of modifiers comes back in the order the expected
-series passes through them, and a [`Split`](@ref) is followed by each of its
+series passes through them, and a [`SplitObservations`](@ref) is followed by each of its
 streams in turn.
 
 This is what replaces reaching into a chain by field path. Locating a component
@@ -99,7 +100,7 @@ delays = filter(x -> x isa LatentDelay, observation_components(obs))
 
 and a quantity accumulated over a chain is a `sum` over it. A quantity that does
 *not* simply accumulate reads the branching structure through
-[`wrapped_models`](@ref) instead: a [`Split`](@ref)'s streams run in parallel off
+[`wrapped_models`](@ref) instead: a [`SplitObservations`](@ref)'s streams run in parallel off
 one expected series, so what each consumes is a property of the stream rather
 than of the chain as a whole.
 
@@ -141,7 +142,7 @@ Rebuild a component around new wrapped models, returning a new component.
 The inverse of [`wrapped_models`](@ref): `rewrap(model, wrapped_models(model))`
 reproduces `model`, and passing different models in puts the same wrapper back
 around them. Everything else the component holds — a delay PMF, an ascertainment
-prior, a [`Split`](@ref)'s stream names and weight map — is carried across
+prior, a [`SplitObservations`](@ref)'s stream names and weight map — is carried across
 unchanged.
 
 Updating a whole chain is this plus [`wrapped_models`](@ref), via
@@ -152,7 +153,7 @@ Updating a whole chain is this plus [`wrapped_models`](@ref), via
 The default replaces the component's observation-model fields, in declaration
 order, with `models` and rebuilds through `ConstructionBase.constructorof`. A
 component that holds what it wraps somewhere the field walk cannot see it (a
-[`Split`](@ref)'s `NamedTuple` of streams) must define its own `rewrap`,
+[`SplitObservations`](@ref)'s `NamedTuple` of streams) must define its own `rewrap`,
 alongside its [`wrapped_models`](@ref).
 
 A component that transforms or derives a field at construction needs no `rewrap`
@@ -214,15 +215,16 @@ function _substitute_observations(values::Tuple, models::Tuple)
     )
 end
 
-# A `Split` holds its streams in a `NamedTuple` rather than in fields of its
+# A `SplitObservations` holds its streams in a `NamedTuple` rather than in
+# fields of its
 # own, so the replacements go back under the same names.
 # The stream names and the weight map are the split's own state and are carried
 # across.
-function rewrap(model::Split, models::Tuple)
+function rewrap(model::SplitObservations, models::Tuple)
     _check_rewrap_arity(model, models)
     model.streams isa NamedTuple ||
-        return Split(only(models), model.names, model.map)
-    return Split(
+        return SplitObservations(only(models), model.names, model.map)
+    return SplitObservations(
         NamedTuple{keys(model.streams)}(models), model.names, model.map
     )
 end
@@ -240,7 +242,7 @@ swap(x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
 ```
 
 Everything a wrapper holds beyond its inner model — a delay PMF, an
-ascertainment prior, a [`Split`](@ref)'s stream names and weight map — is the
+ascertainment prior, a [`SplitObservations`](@ref)'s stream names and weight map — is the
 `rewrap` contract's to carry across, so it survives the swap. The original
 chain is left untouched.
 
@@ -264,7 +266,7 @@ inner = rewrap(obs, (NegativeBinomialError(), Base.tail(wrapped)...))
 ```jldoctest swap; output = false
 using ComposableTuringIDModels
 obs = LatentDelay(
-    Split((cases = PoissonError(), deaths = PoissonError())),
+    SplitObservations((cases = PoissonError(), deaths = PoissonError())),
     [0.5, 0.3, 0.2])
 ComposableTuringIDModels.swap(
     x -> x isa PoissonError ? NegativeBinomialError() : x, obs)

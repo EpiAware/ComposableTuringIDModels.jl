@@ -15,6 +15,7 @@ The damping coefficient of an autoregressive process is the worked example here,
 
 ```@example tvdamp
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
+using ComposableTuringIDModels: AR
 using Mooncake
 using ADTypes: AutoMooncake
 Random.seed!(80)

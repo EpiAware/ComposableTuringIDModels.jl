@@ -33,6 +33,7 @@ Compose a model: an ARIMA-style latent process (a differenced AR) folded into a 
 
 ```julia
 using ComposableTuringIDModels, Distributions, Turing
+using ComposableTuringIDModels: AR
 model = IDModel(
     DirectInfections(;
         Z = DiffLatentModel(; model = AR(), init = [Normal(), Normal()]),

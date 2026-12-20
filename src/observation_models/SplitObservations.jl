@@ -1,8 +1,9 @@
-# Each stream sees the expected series arriving at the point where `Split` sits
+# Each stream sees the expected series arriving at the point where
+# `SplitObservations` sits
 # in the pipeline, so placement alone gives parallel streams or a cascade.
 
 @doc raw"""
-A strata mapping supplied as the expected series to a [`Split`](@ref): project a
+A strata mapping supplied as the expected series to a [`SplitObservations`](@ref): project a
 **multi-stratum** expected series onto observation streams through a (possibly
 weighted) linear map.
 
@@ -100,12 +101,12 @@ function _split_expected(Y_t::StrataMap, names)
 end
 
 @doc raw"""
-Split one expected series into several named observation streams — the single
+SplitObservations one expected series into several named observation streams — the single
 observation-composition construct for **parallel**, **cascade**, and
 **data-driven strata** composition.
 
 Each stream is a full [`AbstractObservationModel`](@ref) (a bare error family or
-a delay / ascertainment / truncation pipeline). `Split` feeds every stream the
+a delay / ascertainment / truncation pipeline). `SplitObservations` feeds every stream the
 expected series arriving at the point where it sits in the pipeline and
 automatically prefixes each stream's sampled variables with its name (via
 `DynamicPPL.prefix`), so no manual prefix layer is needed. The uniform
@@ -114,17 +115,17 @@ series so streams can thread on one another.
 
 ## Composition by placement
 
-`Split` is itself an observation model consuming an expected series, so *where*
+`SplitObservations` is itself an observation model consuming an expected series, so *where*
 it sits chooses the composition:
 
   - **Parallel** — placed high, on infections: every stream observes the same
     ``I_t`` (cases and deaths each a delayed, ascertained fraction of the *same*
-    infections). `IDModel(inf, Split((cases = …, deaths = …)))`.
+    infections). `IDModel(inf, SplitObservations((cases = …, deaths = …)))`.
   - **Cascade** — placed low, inside a stream's pipeline: the shared upstream
-    layers run first and `Split` branches on their expected output, so a later
+    layers run first and `SplitObservations` branches on their expected output, so a later
     stream is observed *downstream* of an earlier one. For deaths as a delayed
     fraction of the *expected reported cases*, share the case delay then split:
-    `LatentDelay(Split((cases = leaf, deaths = pipeline)), case_delay)`.
+    `LatentDelay(SplitObservations((cases = leaf, deaths = pipeline)), case_delay)`.
   - **Data-driven strata** — built from a single **template** model (or a set
     of named streams) plus a weight `map`: the infection→observation
     cardinality is entirely down to `map`, covering the same range of
@@ -139,7 +140,7 @@ counts is out of scope.
 
 `y_t` is a NamedTuple of observed series keyed by stream name (or `missing` to
 simulate). The return value is `(; y_t, expected)`, each a NamedTuple of
-per-stream series. When `Split` is nested inside another modifier the incoming
+per-stream series. When `SplitObservations` is nested inside another modifier the incoming
 `missing` reaches it as a shared placeholder; the explicit stream names let it
 still fan out.
 
@@ -164,33 +165,33 @@ shorter-lead-in stream are unobserved run-in, not a length to pad away.
 
 ## Constructors
 
-  - `Split(streams::NamedTuple)` — explicit named streams, one-to-one with the
+  - `SplitObservations(streams::NamedTuple)` — explicit named streams, one-to-one with the
     incoming expected series.
-  - `Split(streams::NamedTuple, map::AbstractMatrix)` — explicit named streams
+  - `SplitObservations(streams::NamedTuple, map::AbstractMatrix)` — explicit named streams
     fed by an `obs_strata × inf_strata` weight `map`, so named streams can
     still express a many-to-one, many-to-many, or finer/coarser mapping.
-  - `Split(template::AbstractObservationModel)` — a data-driven strata split
+  - `SplitObservations(template::AbstractObservationModel)` — a data-driven strata split
     replicating the template once per `y_t` entry.
-  - `Split(template::AbstractObservationModel, map::AbstractMatrix)` — a strata
+  - `SplitObservations(template::AbstractObservationModel, map::AbstractMatrix)` — a strata
     split that projects the incoming expected series (an `inf_strata × time`
     matrix, or a single vector treated as one infection stratum) onto the
     observation streams through the `obs_strata × inf_strata` weight `map`. This
     is the composed-model form of a [`StrataMap`](@ref): the strata come from the
-    infection process at run time, so `IDModel(infection, Split(template, map))`
+    infection process at run time, so `IDModel(infection, SplitObservations(template, map))`
     maps infections onto streams end-to-end.
 
 # Examples
-```jldoctest Split; output = false
+```jldoctest SplitObservations; output = false
 using ComposableTuringIDModels, Distributions
 # Parallel: cases and deaths, each a delayed fraction of the SAME infections.
-parallel = Split((
+parallel = SplitObservations((
     cases = LatentDelay(NegativeBinomialError(), [0.4, 0.3, 0.2, 0.1]),
     deaths = LatentDelay(NegativeBinomialError(), [0.1, 0.2, 0.3, 0.4])))
 rand(as_turing_model(parallel, (cases = missing, deaths = missing), fill(100.0, 12)))
 
 # Cascade: share the case delay, then split so deaths sit downstream of cases.
 cascade = LatentDelay(
-    Split((
+    SplitObservations((
         cases = PoissonError(),
         deaths = LatentDelay(
             Ascertainment(PoissonError(), FixedIntercept(log(0.1))),
@@ -200,7 +201,7 @@ rand(as_turing_model(cascade, (cases = missing, deaths = missing), fill(100.0, 1
 
 # Many-to-one: three age strata of infections observed as one hospitalisation
 # stream, via a single aggregation row.
-hospitalisations = Split((hosp = NegativeBinomialError(),), [1.0 1.0 1.0])
+hospitalisations = SplitObservations((hosp = NegativeBinomialError(),), [1.0 1.0 1.0])
 I_t = [10.0 10.0 10.0; 20.0 20.0 20.0; 5.0 5.0 5.0]   # 3 strata, 3 time steps
 rand(as_turing_model(hospitalisations, (hosp = missing,), I_t))
 nothing
@@ -214,7 +215,7 @@ nothing
   - `map`: an `obs_strata × inf_strata` weight matrix projecting infection strata
     onto streams, or `nothing` when the incoming expected series is used directly.
 """
-struct Split{S, N, W} <: AbstractObservationModel
+struct SplitObservations{S, N, W} <: AbstractObservationModel
     "Per-stream observation models (NamedTuple) or a single strata template."
     streams::S
     "The stream names, or `nothing` in the data-driven strata mode."
@@ -223,18 +224,18 @@ struct Split{S, N, W} <: AbstractObservationModel
     map::W
 end
 
-function Split(streams::NamedTuple)
+function SplitObservations(streams::NamedTuple)
     !isempty(streams) || throw(
-        ArgumentError("A Split needs at least one stream")
+        ArgumentError("A SplitObservations needs at least one stream")
     )
-    return Split(streams, collect(string.(keys(streams))), nothing)
+    return SplitObservations(streams, collect(string.(keys(streams))), nothing)
 end
 
 # Named streams fed by a weight map: the map's row count must match the
 # number of named streams, one row per stream.
-function Split(streams::NamedTuple, map::AbstractMatrix)
+function SplitObservations(streams::NamedTuple, map::AbstractMatrix)
     !isempty(streams) || throw(
-        ArgumentError("A Split needs at least one stream")
+        ArgumentError("A SplitObservations needs at least one stream")
     )
     size(map, 1) == length(streams) || throw(
         DimensionMismatch(
@@ -242,16 +243,20 @@ function Split(streams::NamedTuple, map::AbstractMatrix)
                 "are $(length(streams)) streams"
         )
     )
-    return Split(streams, collect(string.(keys(streams))), map)
+    return SplitObservations(streams, collect(string.(keys(streams))), map)
 end
 
 # Data-driven strata: a single template replicated per data stream.
-Split(template::AbstractObservationModel) = Split(template, nothing, nothing)
+SplitObservations(
+    template::AbstractObservationModel
+) = SplitObservations(template, nothing, nothing)
 
 # Strata with a weight map: project the incoming infection strata (matrix or a
 # single-stratum vector) onto the streams through `map` inside a composed model.
-function Split(template::AbstractObservationModel, map::AbstractMatrix)
-    return Split(template, nothing, map)
+function SplitObservations(
+        template::AbstractObservationModel, map::AbstractMatrix
+    )
+    return SplitObservations(template, nothing, map)
 end
 
 # The generic field walk skips the `streams` NamedTuple, which is neither an
@@ -259,7 +264,7 @@ end
 # here.
 # In the data-driven strata mode `streams` is a single template, shown as one
 # child.
-function _component_children(m::Split)
+function _component_children(m::SplitObservations)
     m.streams isa NamedTuple ||
         return Tuple{String, AbstractComposableModel}[("template", m.streams)]
     return Tuple{String, AbstractComposableModel}[
@@ -271,7 +276,7 @@ end
 # Ordered stream names, fixed for explicit streams.
 # Otherwise the `y_t` keys for a `NamedTuple`, or `"group1", "group2", …` for a
 # plain data matrix whose rows are streams.
-function _split_names(m::Split, y_t)
+function _split_names(m::SplitObservations, y_t)
     m.names === nothing || return m.names
     y_t isa NamedTuple && return collect(string.(keys(y_t)))
     y_t isa AbstractMatrix && return "group" .* string.(1:size(y_t, 1))
@@ -280,8 +285,9 @@ function _split_names(m::Split, y_t)
     m.map === nothing || return "group" .* string.(1:size(m.map, 1))
     throw(
         ArgumentError(
-            "A strata Split needs a NamedTuple or AbstractMatrix `y_t`, or a " *
-                "weight `map` on the Split itself, to name its streams."
+            "A strata SplitObservations needs a NamedTuple or " *
+                "AbstractMatrix `y_t`, or a weight `map` on the " *
+                "SplitObservations itself, to name its streams."
         )
     )
 end
@@ -289,7 +295,7 @@ end
 # With a stored weight `map` the incoming series is the infection strata
 # projected through it.
 # Otherwise the incoming series is used directly.
-function _split_expected(m::Split, Y_t, names)
+function _split_expected(m::SplitObservations, Y_t, names)
     m.map === nothing && return _split_expected(Y_t, names)
     strata = Y_t isa AbstractMatrix ? Y_t : permutedims(collect(Y_t))
     return _split_expected(StrataMap(strata, m.map), names)
@@ -298,7 +304,7 @@ end
 # The named branch is a `Tuple` rather than a `Vector`, because
 # differently-typed streams infer a packed `Union` eltype Enzyme's type analysis
 # rejects.
-function _split_models(m::Split, names)
+function _split_models(m::SplitObservations, names)
     if m.streams isa NamedTuple
         return Tuple(m.streams[Symbol(nm)] for nm in names)
     end
@@ -352,7 +358,9 @@ for N in 1:_MAX_NAMED_STREAMS
     ]
     ys = [:($(Symbol(:res, i)).y_t) for i in 1:N]
     exps = [:($(Symbol(:res, i)).expected) for i in 1:N]
-    @eval @model function _split_named(m::Split, y_t, Y_t, ::Val{$N})
+    @eval @model function _split_named(
+            m::SplitObservations, y_t, Y_t, ::Val{$N}
+        )
         names = _split_names(m, y_t)
         ks = keys(m.streams)
         models = values(m.streams)
@@ -371,12 +379,12 @@ end
 # is what Enzyme's reverse mode accepts for them.
 # The stream count and the stream types are part of the `NamedTuple` type, so
 # the choice is made by dispatch.
-as_turing_model(m::Split, y_t, Y_t) = _split_loop(m, y_t, Y_t)
-function as_turing_model(m::Split{<:NamedTuple}, y_t, Y_t)
+as_turing_model(m::SplitObservations, y_t, Y_t) = _split_loop(m, y_t, Y_t)
+function as_turing_model(m::SplitObservations{<:NamedTuple}, y_t, Y_t)
     return _split_named(m, y_t, Y_t, Val(length(m.streams)))
 end
 function as_turing_model(
-        m::Split{<:NamedTuple{K, <:Tuple{X, Vararg{X}}}}, y_t, Y_t
+        m::SplitObservations{<:NamedTuple{K, <:Tuple{X, Vararg{X}}}}, y_t, Y_t
     ) where {K, X}
     return _split_loop(m, y_t, Y_t)
 end
@@ -393,13 +401,13 @@ function _named_y(names, ks, y_t)
     return _per_stream(y_t isa NamedTuple ? y_t : split, ks)
 end
 
-function _named_expected(m::Split, names, ks, Y_t)
+function _named_expected(m::SplitObservations, names, ks, Y_t)
     split = _split_expected(m, Y_t, names)
     by_key = Y_t isa NamedTuple && m.map === nothing
     return _per_stream(by_key ? Y_t : split, ks)
 end
 
-@model function _split_loop(m::Split, y_t, Y_t)
+@model function _split_loop(m::SplitObservations, y_t, Y_t)
     names = _split_names(m, y_t)
     models = _split_models(m, names)
     expected_in = _split_expected(m, Y_t, names)

@@ -5,8 +5,8 @@ The same infections surface as reported cases, hospital admissions, deaths, and 
 These streams share one underlying infection process but differ in their reporting delay, ascertainment, and noise [sherratt2021surveillance](@citep).
 Fitting them jointly, one infection trajectory and several observation streams, propagates uncertainty correctly and lets a sparse stream (deaths) borrow strength from a dense one (cases).
 
-This tutorial uses one construct, [`Split`](@ref), for every multi-stream shape.
-The `Split` observes the expected series arriving at the point where it sits in the pipeline through several named streams, so *where you place it* chooses the composition.
+This tutorial uses one construct, [`SplitObservations`](@ref), for every multi-stream shape.
+The `SplitObservations` observes the expected series arriving at the point where it sits in the pipeline through several named streams, so *where you place it* chooses the composition.
 
   - **Parallel**, placed high on infections.
     Every stream observes the *same* ``I_t``, cases and deaths each a delayed, ascertained fraction of ``I_t``.
@@ -14,20 +14,20 @@ The `Split` observes the expected series arriving at the point where it sits in 
     A later stream is observed *downstream* of an earlier one, deaths as a delayed fraction of the *expected reported cases*.
   - **Strata**, one stream per data-defined group such as an age band.
 
-## How `Split` threads streams
+## How `SplitObservations` threads streams
 
 Every observation model in the package returns the uniform pair `(; y_t, expected)`, the sampled observations `y_t` and the pre-error `expected` series the error was scored against.
-Exposing `expected` is what lets `Split` do all three shapes with one mechanism.
-The `Split` feeds each stream the `expected` series reaching it, and because `Split` is itself an observation model a shared modifier can run *before* it.
-Here, `Split((cases = …, deaths = …))` on its own splits infections (parallel).
-Here, `LatentDelay(Split((cases = …, deaths = …)), pmf)` applies a common delay first and then splits, so a stream nested inside another stream's pipeline sits downstream of it (cascade).
+Exposing `expected` is what lets `SplitObservations` do all three shapes with one mechanism.
+The `SplitObservations` feeds each stream the `expected` series reaching it, and because `SplitObservations` is itself an observation model a shared modifier can run *before* it.
+Here, `SplitObservations((cases = …, deaths = …))` on its own splits infections (parallel).
+Here, `LatentDelay(SplitObservations((cases = …, deaths = …)), pmf)` applies a common delay first and then splits, so a stream nested inside another stream's pipeline sits downstream of it (cascade).
 
 !!! note "The threaded quantity is the expected, not the realised, series"
     A downstream stream reads its upstream stream's **expected** (pre-error) series, never its realised, sampled counts.
     So a cascade threads the *mean* reported cases into deaths, not a noisy draw.
     The case where an observation depends on another stream's *realised* observation is not covered here and is out of scope for now.
 
-`Split` also prefixes each stream's sampled variables with the stream name automatically, so the streams stay distinct without any manual prefix layer.
+`SplitObservations` also prefixes each stream's sampled variables with the stream name automatically, so the streams stay distinct without any manual prefix layer.
 
 ## Parallel: cases and deaths from shared infections
 
@@ -38,6 +38,7 @@ Each stream is a full observation model, so its ascertainment can be a fixed fra
 
 ```@example split
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: AR, HalfNormal, Renewal
 using ComposableTuringIDModels: Intercept
 using ADTypes: AutoMooncake
 using Accessors
@@ -58,7 +59,7 @@ cases = LatentDelay(
 deaths = @set cases.model.latent_model = Intercept(Normal(log(0.015), 0.25))  # ~1.5% IFR
 deaths = @set deaths.delay = LogNormal(2.8, 0.4)    # long infection→death delay
 
-parallel = Split((cases = cases, deaths = deaths))
+parallel = SplitObservations((cases = cases, deaths = deaths))
 ```
 
 A multi-stream model is assembled exactly like a single-stream one.
@@ -95,7 +96,7 @@ chain = sample(
 nothing # hide
 ```
 
-The two streams keep their own overdispersion parameters, prefixed by `Split` as `cases.cluster_factor` and `deaths.cluster_factor`, while sharing the one infection trajectory.
+The two streams keep their own overdispersion parameters, prefixed by `SplitObservations` as `cases.cluster_factor` and `deaths.cluster_factor`, while sharing the one infection trajectory.
 The deaths stream's estimated IFR intercept (`deaths.Ascertainment.intercept`) is recovered alongside them.
 The dense case stream pins the shared ``R_t`` process.
 The sparse death stream is observed jointly rather than fit in isolation.
@@ -147,7 +148,7 @@ function predictive_bands(pred, n, vn)
 end
 ```
 
-`Split` prefixes each stream's `y_t`, so `predictive_bands` reads `cases.y_t[i]` and `deaths.y_t[i]` off the `predict` chain, the prefixed equivalent of the bare `y_t[i]` the [renewal tutorial](@ref tutorial-renewal) reads from a single-stream model.
+`SplitObservations` prefixes each stream's `y_t`, so `predictive_bands` reads `cases.y_t[i]` and `deaths.y_t[i]` off the `predict` chain, the prefixed equivalent of the bare `y_t[i]` the [renewal tutorial](@ref tutorial-renewal) reads from a single-stream model.
 
 ```@example split
 missmodel = as_turing_model(model, (cases = missing, deaths = missing), n)
@@ -187,12 +188,12 @@ Its band is visibly wider, but it moves with the same underlying trajectory rath
 
 In the parallel model, cases and deaths both branch off infections, so a reporting artefact in the case series (a weekend dip, an ascertainment change) does *not* touch deaths.
 Sometimes we want the opposite, deaths modelled as a delayed fraction of the *reported cases*, so whatever is reflected in cases propagates into deaths.
-That is a cascade ``I_t \to \text{cases} \to \text{deaths}``, and it is the same [`Split`](@ref) placed *lower* in the stack.
+That is a cascade ``I_t \to \text{cases} \to \text{deaths}``, and it is the same [`SplitObservations`](@ref) placed *lower* in the stack.
 Share the infection→case-report delay, then split.
 
 ```@example split
 cascade = LatentDelay(                                   # infection→case delay
-    Split((
+    SplitObservations((
         cases = NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
         deaths = LatentDelay(                            # case→death delay
             Ascertainment(NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
@@ -218,7 +219,7 @@ A stratified stream, one observation series per age band, region, or variant, is
 Each band is a full observation model, so its delay and ascertainment can differ, and its parameters are namespaced by the band name.
 
 ```@example split
-strata_obs = Split((
+strata_obs = SplitObservations((
     young = LatentDelay(
         Ascertainment(NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
             FixedIntercept(log(0.7))), LogNormal(1.5, 0.4)),
@@ -232,8 +233,8 @@ map(s -> sum(skipmissing(s)), strata_sim)                # totals per band
 ```
 
 The streams above each observe the *same* infections.
-When the streams instead draw on a **weighted mix** of infections, one band, another band, and a summed total, the same `Split` carries an `observation-strata × infection-strata` weight matrix, and a single **template** model is replicated once per data stream.
-Here, `Split(template, W)` projects the infection series reaching it through `W`, so it composes inside an `IDModel` like any other observation model.
+When the streams instead draw on a **weighted mix** of infections, one band, another band, and a summed total, the same `SplitObservations` carries an `observation-strata × infection-strata` weight matrix, and a single **template** model is replicated once per data stream.
+Here, `SplitObservations(template, W)` projects the infection series reaching it through `W`, so it composes inside an `IDModel` like any other observation model.
 The infections come from the modelled process, not a hand-built series.
 One weight matrix covers the one-to-one (an identity map), many-to-one (an aggregation row summing infection strata into one stream), and many-to-many (a general matrix) infection → observation cases.
 
@@ -241,7 +242,7 @@ Here the renewal process supplies one infection stratum, and `W` maps it onto a 
 
 ```@example split
 W = reshape([0.7, 0.3, 1.0], 3, 1)                  # young, old, and their total
-weighted = Split(LatentDelay(PoissonError(), LogNormal(1.6, 0.5)), W)
+weighted = SplitObservations(LatentDelay(PoissonError(), LogNormal(1.6, 0.5)), W)
 weighted_model = IDModel(renewal, weighted)
 age = as_turing_model(
     weighted_model, (young = missing, old = missing, total = missing), n)()
@@ -253,7 +254,7 @@ The aggregate `total` stream sees the summed expected infections of both bands, 
 Simulating checks that the forward map runs.
 It does not check that a many-to-one `W` is actually **recoverable** from data.
 Fitting `weighted_model` to its own simulated streams answers that.
-The fit conditions on `young`, `old`, and the aggregate `total` together, exactly as [`Split`](@ref) conditions on any other named streams.
+The fit conditions on `young`, `old`, and the aggregate `total` together, exactly as [`SplitObservations`](@ref) conditions on any other named streams.
 
 ```@example split
 weighted_data = (young = age.generated_y_t.young, old = age.generated_y_t.old,
@@ -305,7 +306,7 @@ The `young` function and `old` need no independent signal of their own, and `tot
 
 Here the single renewal process supplied one infection stratum, broadcast through `W`.
 When the strata are genuinely **separate infection processes**, several distinct regions each with its own latent, swap the single infection model for [`CombineInfections`](@ref).
-It draws each process independently and stacks the results into the same `infection-strata × time` matrix `Split`/`StrataMap` already expect, so `IDModel(CombineInfections([...]), Split(template, W))` maps several distinct infection processes onto streams end-to-end.
+It draws each process independently and stacks the results into the same `infection-strata × time` matrix `SplitObservations`/`StrataMap` already expect, so `IDModel(CombineInfections([...]), SplitObservations(template, W))` maps several distinct infection processes onto streams end-to-end.
 For one process carried across a strata axis instead, with partially pooled per-stratum deviations, see [`Stratify`](@ref) and [Partial pooling across groups](@ref tutorial-hierarchy).
 It also composes with [`Renewal`](@ref)'s `mixing` slot, see [Coupled patch models](@ref tutorial-patches).
 

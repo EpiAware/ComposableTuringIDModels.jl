@@ -28,9 +28,9 @@ the series length ([`Ascertainment`](@ref), [`RightTruncate`](@ref),
 [`PrefixObservationModel`](@ref), [`RecordExpectedObs`](@ref)) passes its inner
 model's lead-in through unchanged.
 
-## Split streams
+## SplitObservations streams
 
-[`Split`](@ref) runs its streams in parallel off one expected series, so their
+[`SplitObservations`](@ref) runs its streams in parallel off one expected series, so their
 lead-ins do not add up. Streams that consume the same amount report that shared
 lead-in as a single number. Streams that consume different amounts (a short
 infection→report delay beside a long infection→death one) have no single answer,
@@ -63,7 +63,7 @@ nothing
 Streams with different delays report one lead-in each:
 
 ```jldoctest observation_lead_in; output = false
-streams = Split((
+streams = SplitObservations((
     cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
     deaths = LatentDelay(PoissonError(), fill(1 / 20, 20))))
 observation_lead_in(streams)
@@ -77,7 +77,8 @@ function observation_lead_in end
 # consumes the expected series itself.
 # Read through the traversal seam, so a new length-preserving modifier needs no
 # accessor of its own.
-# A `Split` is not a link in a chain, so every walk below gives it its own
+# A `SplitObservations` is not a link in a chain, so every walk below gives it
+# its own
 # method.
 _wrapped_model(model::AbstractObservationModel) = _single_wrapped(
     wrapped_models(model)
@@ -95,7 +96,8 @@ function observation_lead_in(model::AbstractObservationModel)
 end
 
 # Add a component's own lead-in to the one it wraps.
-# The wrapped side is a plain count until a `Split` with unequal streams reports
+# The wrapped side is a plain count until a `SplitObservations` with unequal
+# streams reports
 # one per stream, after which the surrounding chain's lead-in is added to every
 # stream.
 _add_lead_in(a::Int, b::Int) = a + b
@@ -132,12 +134,13 @@ function _delay_lead_in(spec)
     )
 end
 
-# A `Split`'s streams are parallel branches of one expected series, so they
+# A `SplitObservations`'s streams are parallel branches of one expected series,
+# so they
 # share a lead-in rather than accumulating one.
 # Streams that consume the same amount report it once.
 # Streams that consume different amounts report one lead-in each, because no
 # single number describes them all.
-function observation_lead_in(model::Split)
+function observation_lead_in(model::SplitObservations)
     model.streams isa NamedTuple || return observation_lead_in(model.streams)
     lead_ins = map(observation_lead_in, model.streams)
     return allequal(values(lead_ins)) ? first(values(lead_ins)) : lead_ins
@@ -155,7 +158,8 @@ end
 observation_lead_in(::Aggregate) = 0
 
 # The lead-in the infection series has to cover.
-# A `Split`'s streams consume theirs in parallel, so the series must be long
+# A `SplitObservations`'s streams consume theirs in parallel, so the series must
+# be long
 # enough for the deepest of them.
 _series_lead_in(model) = _max_lead_in(observation_lead_in(model))
 
@@ -175,12 +179,15 @@ _observation_chain(model::AbstractObservationModel) = model
 _stream_models(m::AbstractObservationModel) = _stream_models(_wrapped_model(m))
 
 # The walk reached the component that consumes the expected series without
-# meeting a `Split`, so there is one stream and nothing to key a report by.
+# meeting a `SplitObservations`, so there is one stream and nothing to key a
+# report by.
 _stream_models(::Nothing) = nothing
 
 # A strata template is one model replicated across streams the data names, so
 # there are no per-stream models to key a report by either.
-_stream_models(m::Split) = m.streams isa NamedTuple ? m.streams : nothing
+_stream_models(
+    m::SplitObservations
+) = m.streams isa NamedTuple ? m.streams : nothing
 
 @doc raw"""
 What a single observation stream requires of the data supplied for it.
@@ -192,7 +199,7 @@ What a single observation stream requires of the data supplied for it.
     time points, or reference days for a [`ReportTriangle`](@ref). This is the
     `n` the model was asked for.
   - `n_max`: the most this stream can score. It exceeds `n_required` only for a
-    [`Split`](@ref) stream whose chain consumes a shorter lead-in than its
+    [`SplitObservations`](@ref) stream whose chain consumes a shorter lead-in than its
     neighbours: one series serves every stream, so it is long enough for the
     deepest, and a shallower stream is handed extra leading expected values it
     can score if earlier data happens to exist.
@@ -369,9 +376,10 @@ that builds its own prompts from them.
 # Examples
 ```jldoctest data_requirements; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
-    Split((
+    SplitObservations((
         cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
         deaths = LatentDelay(NegativeBinomialError(), fill(1 / 20, 20)))))
 data_requirements(model, 100)
@@ -387,7 +395,8 @@ function data_requirements(model, y_t, n::ModelShape)
     return _requirements(model, y_t, _n_time(n), _n_strata(n))
 end
 
-# A `Split`'s streams are each one series over time: `_stream` has already taken
+# A `SplitObservations`'s streams are each one series over time: `_stream` has
+# already taken
 # the stream axis off the data, so a stream's length is never a strata-major
 # count and is compared against `n_max` as it stands.
 function _requirements(model, y_t, n::Int, strata::Int = 1)
@@ -492,7 +501,7 @@ _declared_strata(::Nothing) = nothing
 # A strata template fixes nothing, because its streams arrive with the data.
 # The map's rows are its observation streams, and every path goes through
 # `infection_strata` so the streams-to-strata rule stays in one place.
-function _declared_strata(m::Split)
+function _declared_strata(m::SplitObservations)
     m.map === nothing || return infection_strata(m, size(m.map, 1))
     m.streams isa NamedTuple || return nothing
     return infection_strata(m, length(m.streams))
@@ -550,7 +559,7 @@ end
 _wrapped_streams(::Nothing, y_t) = _stream_axis_size(y_t)
 _wrapped_streams(inner, y_t) = observation_streams(inner, y_t)
 
-observation_streams(::Split, y_t) = _stream_axis_size(y_t)
+observation_streams(::SplitObservations, y_t) = _stream_axis_size(y_t)
 
 # A reporting triangle's axes are reference days and reporting delays, so its
 # matrix names no streams however it is supplied.
@@ -577,7 +586,8 @@ _obs_data_shape(obs, y_t, time_steps) = _shape_from_strata(
     _resolved_strata(obs, y_t), time_steps
 )
 
-# Split across two methods rather than branched inside one, so `_obs_data_shape`
+# SplitObservations across two methods rather than branched inside one, so
+# `_obs_data_shape`
 # returns a concrete type in a `@model` body instead of a union.
 _shape_from_strata(::Nothing, time_steps) = time_steps
 _shape_from_strata(strata::Int, time_steps) = (strata, time_steps)

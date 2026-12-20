@@ -84,6 +84,7 @@ end
 
 @testitem "an off-diagonal mixing matrix moves incidence between strata" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Stratify, Renewal
     using LinearAlgebra: I
     gen_int = [0.2, 0.3, 0.5]
     n_strata, n_time = 2, 25
@@ -116,6 +117,7 @@ end
 
 @testitem "gravity builds an asymmetric matrix from pop and distance" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: gravity
     pop = [1.0e6, 2.0e5]
     dist = [0.0 1.0; 1.0 0.0]
     K = gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
@@ -133,6 +135,7 @@ end
 
 @testitem "gravity rows sum to one and are scale free" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: gravity
     # Close enough that coupling is material against `within`.
     dist = [0.0 1.0; 1.0 0.0]
     K = gravity([1.0e6, 2.0e5], dist)
@@ -147,6 +150,7 @@ end
 
 @testitem "gravity within controls the own-stratum share" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: gravity
     dist = [0.0 1.0; 1.0 0.0]
     @test gravity([1.0e6, 2.0e5], dist; within = 10.0)[1, 1] >
         gravity([1.0e6, 2.0e5], dist; within = 1.0)[1, 1]
@@ -158,6 +162,7 @@ end
 
 @testitem "a drawn Gravity returns a row-normalised operator" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Gravity
     pop = [1.0e6, 2.0e5, 5.0e5]
     dist = [0.0 50.0 30.0; 50.0 0.0 20.0; 30.0 20.0 0.0]
     K = as_turing_model(Gravity(pop, dist), (3, 5))(MersenneTwister(1))
@@ -166,6 +171,7 @@ end
 
 @testitem "gravity rejects a dist matrix that doesn't match pop" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: gravity
     @test_throws DimensionMismatch gravity(
         [1.0e6, 2.0e5, 3.0e5], [0.0 1.0; 1.0 0.0]
     )
@@ -173,6 +179,7 @@ end
 
 @testitem "a drawn Gravity mixing samples its exponents" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Gravity
     using LinearAlgebra: diag
     pop = [1.0e6, 2.0e5, 5.0e5]
     dist = [0.0 50.0 80.0; 50.0 0.0 30.0; 80.0 30.0 0.0]
@@ -188,6 +195,7 @@ end
 
 @testitem "fixing Gravity's exponents matches the plain gravity matrix" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: gravity, Gravity
     pop = [1.0e6, 2.0e5]
     dist = [0.0 40.0; 40.0 0.0]
     fixed_K = gravity(pop, dist; α = 0.5, β = 0.8, γ = 1.5)
@@ -201,6 +209,8 @@ end
 
 @testitem "a Renewal with a Gravity mixing resolves through the seam" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Gravity, Renewal, Stratify, RandomWalk,
+        Hierarchy, IID
     Random.seed!(706)
     pop = [1.0e6, 2.0e5]
     dist = [0.0 40.0; 40.0 0.0]
@@ -222,6 +232,7 @@ end
 
 @testitem "a Gravity mixing's inferred exponent is named under mixing" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Gravity, Renewal, Stratify, RandomWalk
     using DynamicPPL: @varname
     Random.seed!(707)
     pop = [1.0e6, 2.0e5]
@@ -250,6 +261,7 @@ end
 
 @testitem "a pairwise mixing array must match the interval's lags" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk
     using ComposableTuringIDModels: pairwise_gen_int
     model = Renewal(;
         generation_time = [0.2, 0.3, 0.5],
@@ -286,6 +298,8 @@ end
 
 @testitem "pairwise_gen_int plugs into a Renewal's mixing slot" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID,
+        Renewal
     using ComposableTuringIDModels: pairwise_gen_int
     using LinearAlgebra: I
     # `pairwise_gen_int` is only unit-tested as a bare function elsewhere; a

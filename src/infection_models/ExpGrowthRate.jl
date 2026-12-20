@@ -44,6 +44,7 @@ on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest ExpGrowthRate; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 egr = ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal())
 rand(as_turing_model(egr, 10))
 nothing
@@ -53,6 +54,7 @@ nothing
 Stratified, each stratum an independent growth-rate path:
 
 ```jldoctest ExpGrowthRate; output = false
+using ComposableTuringIDModels: Replicate, RandomWalk
 strat = ExpGrowthRate(; rt = Replicate(RandomWalk()), initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
 nothing

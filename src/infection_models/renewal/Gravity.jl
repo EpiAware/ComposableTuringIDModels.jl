@@ -42,6 +42,7 @@ row factor divides out and ``\alpha`` cancels.
 # Examples
 ```jldoctest gravity; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: gravity
 pop = [1.0e6, 2.0e5]
 dist = [0.0 50.0; 50.0 0.0]
 gravity(pop, dist; α = 0.0, β = 1.0, γ = 2.0)
@@ -91,6 +92,7 @@ so they cannot drift.
 # Examples
 ```jldoctest Gravity; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Gravity
 pop = [1.0e6, 2.0e5]
 dist = [0.0 50.0; 50.0 0.0]
 g = Gravity(pop, dist; α = Normal(0, 0.5), β = Normal(0, 0.5),

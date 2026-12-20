@@ -1,5 +1,6 @@
 @testitem "an identity rebuild returns the same component" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
     using Accessors: Accessors
 
     # A wrapper whose constructor derives a field is rebuilt by re-deriving it
@@ -19,8 +20,8 @@
         PrefixObservationModel(err, "a"),
         RightTruncate(err, [0.5, 1.0]),
         ReportTriangle(err, [0.6, 0.4]),
-        Split((cases = err, deaths = NegativeBinomialError())),
-        Split(err, [1.0 1.0]),
+        SplitObservations((cases = err, deaths = NegativeBinomialError())),
+        SplitObservations(err, [1.0 1.0]),
     ]
     for w in wrappers
         rebuilt = Accessors.modify(identity, w, Accessors.Properties())
@@ -33,6 +34,7 @@ end
 
 @testitem "swapping a component leaves the rest of a wrapper alone" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
     using Accessors: Accessors, @set
 
     # `Ascertainment` stores its prior already wrapped in a `PrefixLatentModel`,
@@ -60,6 +62,7 @@ end
 
 @testitem "a rebuilt chain generates the same expected series" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using Accessors: Accessors
 
     # The consequence a type check stands in for: a corrupted rebuild draws a
@@ -85,6 +88,7 @@ end
 
 @testitem "a chain derived with @set samples the same variables" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: HalfNormal, RandomWalk
     using ComposableTuringIDModels: Intercept
     using Accessors: @set
     using DynamicPPL: VarInfo

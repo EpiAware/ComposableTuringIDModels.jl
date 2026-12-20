@@ -1,5 +1,6 @@
 @testitem "IDProblem pairs a model with its data and needs no length" begin
     using ComposableTuringIDModels, Distributions, Random, Accessors
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(71)
     model = IDModel(
@@ -29,10 +30,11 @@ end
 
 @testitem "IDProblem refuses streams that disagree at construction" begin
     using ComposableTuringIDModels, Distributions, Accessors
+    using ComposableTuringIDModels: RandomWalk
     infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     # Two streams over one infection stratum, so the observation count is read
     # off `cases` and `deaths` can genuinely contradict it.
-    obs = Split(
+    obs = SplitObservations(
         (cases = PoissonError(), deaths = PoissonError()),
         reshape([1.0, 1.0], 2, 1)
     )
@@ -67,6 +69,7 @@ end
 
 @testitem "a blank series is a problem awaiting its observations" begin
     using ComposableTuringIDModels, Distributions, Accessors, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(73)
     model = IDModel(
@@ -105,6 +108,7 @@ end
 
 @testitem "IDProblem refuses a bare length in place of its data" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
         PoissonError()
@@ -118,6 +122,7 @@ end
 
 @testitem "IDProblem prints its component tree and a data summary" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, Stratify, IID
     infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     model = IDModel(infection, PoissonError())
     render(x) = sprint(show, MIME"text/plain"(), x)
@@ -143,10 +148,13 @@ end
     @test occursin("└─ data: 30 observations, 1 missing", gappy)
 
     # A `NamedTuple` names its entries without claiming they are streams: they
-    # are for a `Split`, but a `BinomialError` reads `(y, N)` as one stream's
+    # are for a `SplitObservations`, but a `BinomialError` reads `(y, N)` as one
+    # stream's
     # fields.
     split = IDModel(
-        infection, Split((cases = PoissonError(), deaths = PoissonError()))
+        infection, SplitObservations(
+            (cases = PoissonError(), deaths = PoissonError())
+        )
     )
     streams = render(
         IDProblem(split, (cases = fill(5, 30), deaths = fill(1, 30)))
@@ -199,6 +207,7 @@ end
 
 @testitem "IDProblem reports its own data requirements" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, Stratify, IID
     infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     obs = LatentDelay(PoissonError(), fill(1 / 5, 5))       # lead-in 4
 
@@ -221,7 +230,7 @@ end
     @test data_requirements(IDProblem(stratified, fill(10, 2, 30))).n == 30
 end
 
-@testitem "_obs_data_shape resolves stratified shapes from data or Split" begin
+@testitem "_obs_data_shape resolves stratified shapes from data or SplitObservations" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: _obs_data_shape
     # The two-argument `as_turing_model`, `IDProblem` and `forecast` share this
@@ -230,14 +239,17 @@ end
     plain = PoissonError()
     Y = fill(5.0, 2, 10)
     @test _obs_data_shape(plain, Y, 10) == (2, 10)   # AbstractMatrix y_t
-    mapped = Split(PoissonError(), [1.0 1.0 1.0])    # 1 stream, 3 inf strata
+    mapped = SplitObservations(
+        PoissonError(), [1.0 1.0 1.0]
+    )    # 1 stream, 3 inf strata
     @test _obs_data_shape(mapped, fill(5.0, 1, 10), 10) == (3, 10)
 
-    named = Split((a = PoissonError(), b = PoissonError()))
+    named = SplitObservations((a = PoissonError(), b = PoissonError()))
     y_nt = (a = fill(5.0, 10), b = fill(3.0, 10))
     @test _obs_data_shape(named, y_nt, 10) == (2, 10)   # NamedTuple y_t
 
-    # A `Split` that fixes its own stratum count resolves the same shape with
+    # A `SplitObservations` that fixes its own stratum count resolves the same
+    # shape with
     # or without data.
     @test _obs_data_shape(plain, missing, 10) == 10
     # A blank series carries a length but no stream axis, so it reaches the
@@ -250,7 +262,7 @@ end
     # A strata template takes its stream names from the data, so with
     # `y_t = missing` there is nothing to read a stratum count from and the
     # shape falls back to a single series.
-    strata_template = Split(PoissonError())
+    strata_template = SplitObservations(PoissonError())
     @test _obs_data_shape(strata_template, missing, 10) == 10
     @test _obs_data_shape(strata_template, y_nt, 10) == (2, 10)
 end
@@ -289,12 +301,15 @@ end
         _obs_data_shape(plain, fill(5, 2, 10), 10)
 end
 
-@testitem "a nested Split's weight map fixes the stratum count" begin
+@testitem "a nested SplitObservations's weight map fixes the stratum count" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: _obs_data_shape
     # The map states the model's stratum count, so a modifier wrapped round the
-    # `Split` does not hide it and the count holds with no data to read.
-    nested = LatentDelay(Split(PoissonError(), [1.0 1.0 1.0]), [0.5, 0.3, 0.2])
+    # `SplitObservations` does not hide it and the count holds with no data to
+    # read.
+    nested = LatentDelay(
+        SplitObservations(PoissonError(), [1.0 1.0 1.0]), [0.5, 0.3, 0.2]
+    )
     @test _obs_data_shape(nested, fill(5.0, 1, 10), 10) == (3, 10)
     @test _obs_data_shape(nested, missing, 10) == (3, 10)
 end
@@ -312,11 +327,13 @@ end
         (tri, [10 5 2; 12 6 3; 14 7 4]),
         (tri, missing),
         (
-            LatentDelay(Split(PoissonError(), [1.0 1.0 1.0]), [0.5, 0.5]),
+            LatentDelay(
+                SplitObservations(PoissonError(), [1.0 1.0 1.0]), [0.5, 0.5]
+            ),
             fill(5.0, 1, 12),
         ),
         (
-            Split((a = PoissonError(), b = PoissonError())),
+            SplitObservations((a = PoissonError(), b = PoissonError())),
             (a = fill(5.0, 12), b = fill(5.0, 12)),
         ),
     ]
@@ -331,6 +348,7 @@ end
 
 @testitem "IDProblem builds a single-series model for a BinomialError" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(246)
     # `(y, N)` is one stream's counts and its trials, so the infection process
@@ -350,6 +368,7 @@ end
 
 @testitem "IDProblem builds one series for a reporting triangle either way" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: define_y_t
     using DynamicPPL: VarInfo
     Random.seed!(2460)
@@ -374,30 +393,38 @@ end
     @test length(from_carrier().Z_t) == 4
 end
 
-@testitem "IDProblem resolves a stratified infection process via Split" begin
+@testitem "IDProblem resolves a stratified infection process via SplitObservations" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     Random.seed!(710)
     T = 12
-    # A Split with a weight map fixes the infection-stratum count at the
+    # A SplitObservations with a weight map fixes the infection-stratum count at
+    # the
     # map's column count, regardless of the (1-stream) data.
     infection = DirectInfections(;
         Z = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))),
         initialisation = Normal(log(20), 0.2)
     )
     Y = Matrix{Union{Missing, Float64}}(missing, 1, T)
-    mapped = IDModel(infection, Split(PoissonError(), [1.0 1.0 1.0]))
+    mapped = IDModel(
+        infection, SplitObservations(PoissonError(), [1.0 1.0 1.0])
+    )
     problem_map = IDProblem(mapped, Y)
     @test size(as_turing_model(problem_map)().I_t) == (3, T)
 
-    # A Split with named streams over a blank series builds one stratum per
+    # A SplitObservations with named streams over a blank series builds one
+    # stratum per
     # name, reading the length off the series.
-    named = IDModel(infection, Split((a = PoissonError(), b = PoissonError())))
+    named = IDModel(
+        infection, SplitObservations((a = PoissonError(), b = PoissonError()))
+    )
     problem_named = IDProblem(named, Vector{Missing}(missing, T))
     @test size(as_turing_model(problem_named)().I_t) == (2, T)
 end
 
 @testitem "forecast rejects a non-positive horizon" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: forecast
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
@@ -408,6 +435,7 @@ end
 
 @testitem "forecast extends a RandomWalk model over the horizon" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(101)
     model = IDModel(
@@ -467,6 +495,7 @@ end
 
 @testitem "forecast works through an IDProblem and an AR latent" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: AR
     using ComposableTuringIDModels: forecast
     Random.seed!(102)
     T, h = 18, 5
@@ -487,6 +516,7 @@ end
 
 @testitem "forecast extends a stratified model given a matrix y" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, IID
     using ComposableTuringIDModels: forecast
     Random.seed!(105)
     model = IDModel(
@@ -522,6 +552,7 @@ end
 
 @testitem "forecast extends a stratified model given a NamedTuple y" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, IID
     using ComposableTuringIDModels: forecast
     Random.seed!(106)
     model = IDModel(
@@ -529,7 +560,7 @@ end
             Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
             initialisation = IID(Normal(log(20.0), 0.3))
         ),
-        Split((a = PoissonError(), b = PoissonError()))
+        SplitObservations((a = PoissonError(), b = PoissonError()))
     )
     T, h = 12, 4
     y = as_turing_model(
@@ -547,6 +578,7 @@ end
 
 @testitem "forecast extends a renewal with an inferred generation interval" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(103)
     # An INFERRED generation interval (its distribution parameters carry priors)
@@ -577,6 +609,7 @@ end
     :sample,
 ] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(104)
     # A `:=` quantity such as a recorded `exp_I_t` is stored as a parameter but
@@ -603,6 +636,7 @@ end
     :sample,
 ] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk, Renewal
     using ComposableTuringIDModels: forecast
     Random.seed!(2024)
     # An un-damped `DiffLatentModel(RandomWalk())` on `log R_t` is
@@ -627,6 +661,7 @@ end
 
 @testitem "forecast generates its horizon from the posterior" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(104)
     model = IDModel(
@@ -655,6 +690,7 @@ end
 
 @testitem "the two-argument form reads a reporting triangle and a binomial's shape" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(374)
     # The three-argument form has the caller state the shape, so only the routes
@@ -682,6 +718,7 @@ end
 
 @testitem "forecast of a BinomialError takes the horizon's trials from `future`" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(273)
     T = 10
@@ -716,6 +753,7 @@ end
 
 @testitem "forecast draws the prior tail without sampling the observations" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(403)
     T = 12

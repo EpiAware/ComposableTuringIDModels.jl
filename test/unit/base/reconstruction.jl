@@ -4,6 +4,9 @@
 
 @testitem "every component rebuilds to itself and takes a set field" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, HalfNormal, IID, AR, MA,
+        Hierarchy, Stratify, Replicate, RepeatEach, RepeatBlock, Gravity,
+        Renewal, Aggregate
     using ComposableTuringIDModels: Intercept, Null, broadcast_rule
     using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
     using ComposableTuringIDModels: equal_dimensions
@@ -391,7 +394,9 @@
             (:model, :transform), (err, exp), (err2, log1p),
         ),
         (
-            "Split", (s, m) -> Split(s, m), (:streams, :map),
+            "SplitObservations", (s, m) -> SplitObservations(s, m), (
+                :streams, :map,
+            ),
             (err, [1.0 1.0]), (err2, [0.5 0.5]),
         ),
         (
@@ -489,7 +494,8 @@ end
             :RecordExpectedInfections, :RecordExpectedLatent,
             :RecordExpectedObs, :Renewal, :Replicate, :ReportTriangle,
             :ReportingCDF, :ReportingPMF, :RightTruncate, :SEIRParams,
-            :SIRParams, :SeedingPath, :Split, :StochasticRenewal, :Stratify,
+            :SIRParams, :SeedingPath, :SplitObservations, :StochasticRenewal,
+            :Stratify,
             :TransformLatentModel, :TransformObservationModel, :UncertainDelay,
         ]
     )

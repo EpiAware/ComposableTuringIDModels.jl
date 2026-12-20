@@ -1,5 +1,6 @@
 @testitem "composed model: prior simulation and generated quantities" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(21)
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
@@ -74,7 +75,8 @@ end
     @test ismissing(y_abstract[2])
 
     # A `NamedTuple` of data streams (e.g. `BinomialError`'s `(y, N)`, or a
-    # `Split` observation's per-stream series) is narrowed field-wise.
+    # `SplitObservations` observation's per-stream series) is narrowed
+    # field-wise.
     nt = (y = Vector{Union{Missing, Int}}([4, 5]), N = [10, 10])
     narrowed_nt = concrete_observations(nt)
     @test eltype(narrowed_nt.y) == Int
@@ -88,7 +90,8 @@ end
     y_concrete = [1, 2, 3]
     @test concrete_observations(y_concrete) === y_concrete
 
-    # A partially-missing MATRIX (the data-driven `Split` strata shape) is left
+    # A partially-missing MATRIX (the data-driven `SplitObservations` strata
+    # shape) is left
     # unchanged: only vectors are split into a `MissingObservations` carrier.
     y_mat_gap = Matrix{Union{Missing, Int}}([1 2; missing 4])
     @test concrete_observations(y_mat_gap) === y_mat_gap
@@ -107,6 +110,7 @@ end
 
 @testitem "composed model: as_turing_model narrows y_t automatically" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: DynamicPPL, logjoint
     Random.seed!(24)
     model = IDModel(
@@ -128,6 +132,7 @@ end
 
 @testitem "composed model: fix and condition" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: fix, condition
     Random.seed!(22)
     model = IDModel(
@@ -150,6 +155,7 @@ end
 
 @testitem "composed model: short NUTS sample runs" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(23)
     model = IDModel(
         DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
@@ -162,15 +168,17 @@ end
     @test chn !== nothing
 end
 
-# --- the Stratify + Split panel replacement -------------------------------
+# --- the Stratify + SplitObservations panel replacement
+# -------------------------------
 #
 # A grouped/panel model is a shared `R_t` with partially pooled per-group
 # deviations (`Stratify` + `Hierarchy`) observed as a data-driven strata
-# `Split`, resolved from the data alone via the two-argument
+# `SplitObservations`, resolved from the data alone via the two-argument
 # `as_turing_model(model, Y)`.
 
-@testitem "Stratify + Split simulates a panel, grouping dim from the data" begin
+@testitem "Stratify + SplitObservations simulates a panel, grouping dim from the data" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     Random.seed!(451)
     model = IDModel(
         DirectInfections(;
@@ -179,7 +187,7 @@ end
             ),
             initialisation = Normal(log(50.0), 0.2)
         ),
-        Split(PoissonError())
+        SplitObservations(PoissonError())
     )
     for (n_time, n_groups) in ((24, 4), (12, 6))
         Ymiss = Matrix{Union{Missing, Float64}}(missing, n_groups, n_time)
@@ -191,8 +199,9 @@ end
     end
 end
 
-@testitem "Stratify + Split: variable names are namespaced per group" begin
+@testitem "Stratify + SplitObservations: variable names are namespaced per group" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
@@ -200,7 +209,7 @@ end
             ),
             initialisation = Normal()
         ),
-        Split(PoissonError())
+        SplitObservations(PoissonError())
     )
     Ymiss = Matrix{Union{Missing, Float64}}(missing, 3, 8)
     mdl = as_turing_model(model, Ymiss)
@@ -209,8 +218,9 @@ end
     @test any(startswith(n, "group2.") for n in names)
 end
 
-@testitem "Stratify + Split panel samples under NUTS" tags = [:sample] begin
+@testitem "Stratify + SplitObservations panel samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     Random.seed!(388)
     model = IDModel(
         DirectInfections(;
@@ -222,7 +232,7 @@ end
             ),
             initialisation = Normal(log(50.0), 0.2)
         ),
-        Split(PoissonError())
+        SplitObservations(PoissonError())
     )
 
     n_time, n_groups = 16, 5
@@ -247,6 +257,7 @@ end
 
 @testitem "every latent × error-model pairing keeps its names apart" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, AR, MA, IID, Renewal
     using ComposableTuringIDModels: Intercept
     using DynamicPPL: DebugUtils
     # Pins that only the Gaussian processes collide, and only on `σ`.

@@ -40,6 +40,7 @@ mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest DirectInfections; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
 mdl = as_turing_model(inf, 10)
 rand(mdl)
@@ -50,6 +51,7 @@ nothing
 Stratified, sharing a random walk with partially pooled per-stratum deviations:
 
 ```jldoctest DirectInfections; output = false
+using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
 strat = DirectInfections(; Z = Stratify(RandomWalk(), Hierarchy()),
     initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)

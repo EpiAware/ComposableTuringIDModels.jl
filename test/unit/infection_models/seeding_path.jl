@@ -3,6 +3,7 @@
 
 @testitem "the default seeding window decays a level and is returned as I_seed" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal, R_to_r
     using DynamicPPL: fix
     gen_int = [0.2, 0.3, 0.5]
     renewal = Renewal(;
@@ -19,6 +20,7 @@ end
 
 @testitem "a SeedingPath initialisation is used as the seeding window itself" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
     using LinearAlgebra: dot
     gen_int = [0.2, 0.3, 0.5]
     # Every component is deterministic, so the window and the first scanned
@@ -37,6 +39,7 @@ end
 
 @testitem "a SeedingPath is drawn at the window length, not at length 1" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(263)
     gen_int = [0.1, 0.2, 0.3, 0.4]
     seeded = Renewal(;
@@ -53,6 +56,7 @@ end
 
 @testitem "a stratified SeedingPath gives one seeding window per stratum" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, Hierarchy
     Random.seed!(264)
     gen_int = [0.2, 0.3, 0.5]
     seeded = Renewal(;
@@ -68,6 +72,7 @@ end
 
 @testitem "a SeedingPath composes with a renewal modifier" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
     gen_int = [0.2, 0.3, 0.5]
     # The modifier's substate is built from the drawn window, so susceptible
     # depletion starts from a pool matching the seeded incidence.
@@ -88,6 +93,7 @@ end
 
 @testitem "IDModel exposes the renewal seeding window" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(265)
     model = IDModel(
         Renewal(;
@@ -112,6 +118,7 @@ end
 
 @testitem "SeedingPath is rejected outside a renewal initialisation slot" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: Intercept
     sp = SeedingPath(RandomWalk())
     @test_throws "only" as_turing_model(sp, 5)
@@ -132,6 +139,7 @@ end
 
 @testitem "a SeedingPath sizes itself to an inferred generation interval" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(266)
     gen = UncertainDelay(
         LogNormal,

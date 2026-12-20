@@ -77,6 +77,7 @@ end
 
 @testitem "Renewal holds its modifiers in order" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: Renewal, RandomWalk
     gen_int = [0.2, 0.3, 0.5]
     plain = Renewal(gen_int; rt = RandomWalk())
     depleting = Renewal(
@@ -90,6 +91,7 @@ end
 
 @testitem "Renewal susceptible depletion bends incidence below the no-depletion path" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
     using Random
     Random.seed!(48)
@@ -116,6 +118,7 @@ end
 
 @testitem "Renewal with susceptible depletion samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(482)
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(
@@ -133,6 +136,7 @@ end
 
 @testitem "Renewal combines a continuous generation time with a modifier" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal, RandomWalk
     # A continuous generation time discretised by the constructor, carrying a
     # modifier: the two compose in either constructor form.
     renewal = Renewal(
@@ -161,6 +165,7 @@ end
 
 @testitem "Renewal composes a modifier onto an inferred generation interval" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
     gen = UncertainDelay(
         LogNormal,
@@ -190,6 +195,7 @@ end
 
 @testitem "the modifiers keyword rejects a value that is not a modifier" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
     gen_int = [0.2, 0.3, 0.5]
     # The positional form is constrained by its signature; the keyword form has
     # to say so itself rather than failing inside the modifier seam.
@@ -211,6 +217,7 @@ end
 
 @testitem "Renewal widens its rt slot on both construction paths" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using ComposableTuringIDModels: Intercept
     using ComposableTuringIDModels: path_prior
     Random.seed!(344)
@@ -240,6 +247,7 @@ end
 
 @testitem "the scan's expectation stops at the first modifier that draws" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: r_to_R, Renewal, IID
     using DynamicPPL: fix
     import ComposableRecurrences as CR
     import ComposableTuringIDModels: is_noise, with_expected_infections, r_to_R
@@ -288,6 +296,7 @@ end
 
 @testitem "a step with nothing drawing commits its own expectation" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     import ComposableTuringIDModels: with_expected_infections
     gen_int = [0.2, 0.3, 0.5]
     for mods in ((), (SusceptibleDepletion(1.0e4),))

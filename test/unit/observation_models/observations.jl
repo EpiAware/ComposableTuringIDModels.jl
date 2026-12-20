@@ -121,7 +121,8 @@ end
     Random.seed!(306)
 
     be = BinomialError()
-    # An expected series longer than the data: what a `Split` branch with a
+    # An expected series longer than the data: what a `SplitObservations` branch
+    # with a
     # shorter lead-in than its neighbours produces. The trials are data, so
     # they are right-aligned exactly like the successes and may be given at
     # the length of either series.
@@ -174,6 +175,7 @@ end
 
 @testitem "NamedTuple data marginalises blanks, not the caller's array" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(64)
 
@@ -447,6 +449,7 @@ end
 
 @testitem "a gap in fitted data is marginalised out, not sampled" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: MissingObservations
     using DynamicPPL: DynamicPPL, VarInfo, logjoint
     Random.seed!(45)
@@ -496,6 +499,7 @@ end
 
 @testitem "NUTS samples a discrete stream with gaps" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(46)
     # A count observation has no bijector to link, so a sampled gap would make
     # this model unsamplable by NUTS. Marginalising the gaps out leaves only
@@ -518,6 +522,7 @@ end
 
 @testitem "a gap is filled predictively after fitting, not during" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(47)
     model = IDModel(

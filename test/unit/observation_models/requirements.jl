@@ -16,6 +16,7 @@ end
 
 @testitem "observation_lead_in walks every observation nesting shape" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate, RandomWalk
 
     pmf = fill(1 / 5, 5)                       # lead-in 4
     delayed = LatentDelay(PoissonError(), pmf)
@@ -44,17 +45,20 @@ end
     @test observation_lead_in(Aggregate(PoissonError(), weekly)) == 0
     @test observation_lead_in(Aggregate(delayed, weekly)) == 0
 
-    # Streams of a Split run in parallel: the shared lead-in, not their sum.
-    split = Split((cases = delayed, deaths = LatentDelay(PoissonError(), pmf)))
+    # Streams of a SplitObservations run in parallel: the shared lead-in, not
+    # their sum.
+    split = SplitObservations(
+        (cases = delayed, deaths = LatentDelay(PoissonError(), pmf))
+    )
     @test observation_lead_in(split) == 4
-    # A Split placed under a delay adds that delay's lead-in.
+    # A SplitObservations placed under a delay adds that delay's lead-in.
     @test observation_lead_in(LatentDelay(split, fill(1 / 3, 3))) == 4 + 2
-    # A strata-template Split reports its template's lead-in.
-    @test observation_lead_in(Split(delayed, [1.0 1.0])) == 4
+    # A strata-template SplitObservations reports its template's lead-in.
+    @test observation_lead_in(SplitObservations(delayed, [1.0 1.0])) == 4
 
     # Streams that consume different amounts report one lead-in each, and a
     # surrounding delay adds to every stream.
-    mismatched = Split(
+    mismatched = SplitObservations(
         (
             cases = delayed, deaths = LatentDelay(
                 PoissonError(), fill(1 / 9, 9)
@@ -109,6 +113,7 @@ end
 
 @testitem "observation_lead_in covers uncertain and time-varying delays" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(1064)
 
     # An `UncertainDelay` has a fixed horizon, so its pmf length is known
@@ -161,6 +166,7 @@ end
 
 @testitem "as_turing_model covers a chain's lead-in itself" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     using DynamicPPL: VarInfo, logjoint
     Random.seed!(1066)
 
@@ -205,6 +211,7 @@ end
 
 @testitem "a stratified model grows along its time axis only" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     Random.seed!(1069)
 
     # Two infection strata feeding one observation stream through a weight map,
@@ -217,7 +224,9 @@ end
             ),
             initialisation = Normal(log(50), 0.2)
         ),
-        Split(LatentDelay(PoissonError(), fill(1 / 5, 5)), [1.0 1.0])
+        SplitObservations(
+            LatentDelay(PoissonError(), fill(1 / 5, 5)), [1.0 1.0]
+        )
     )
     @test observation_lead_in(model) == 4
     Y = Matrix{Union{Missing, Float64}}(missing, 1, 20)
@@ -228,6 +237,7 @@ end
 
 @testitem "a stratified stream counts a flat series on its time axis" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, Replicate, RandomWalk
     using DynamicPPL: Model
     Random.seed!(1070)
 
@@ -261,6 +271,7 @@ end
 
 @testitem "as_turing_model rejects an over-long series" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
 
     obs = LatentDelay(PoissonError(), fill(1 / 15, 15))
     model = IDModel(
@@ -289,6 +300,7 @@ end
 
 @testitem "data_requirements reports what a model needs" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
 
     obs = LatentDelay(
         LatentDelay(PoissonError(), fill(1 / 15, 15)), fill(1 / 30, 30)
@@ -384,12 +396,12 @@ end
     @test !data_fits(delayed, fill(2, n - 4, 3), n)
 end
 
-@testitem "data_requirements reports a Split stream by stream" begin
+@testitem "data_requirements reports a SplitObservations stream by stream" begin
     using ComposableTuringIDModels, Distributions, Random
     Random.seed!(1067)
 
     n = 40
-    streams = Split(
+    streams = SplitObservations(
         (
             cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
             deaths = LatentDelay(PoissonError(), fill(1 / 20, 20)),
@@ -427,7 +439,9 @@ end
 
     # A stream taking `(; y, N)` data is read by its own contract, not unpacked
     # as if `N` were another stream.
-    mixed = Split((cases = PoissonError(), positivity = BinomialError()))
+    mixed = SplitObservations(
+        (cases = PoissonError(), positivity = BinomialError())
+    )
     cover = data_requirements(
         mixed, (cases = fill(10, n), positivity = (y = fill(3, n), N = 50)), n
     )
@@ -439,6 +453,7 @@ end
 
 @testitem "data_requirements counts an Aggregate's scored windows" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
 
     n = 28
     weekly = Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
@@ -478,8 +493,9 @@ end
 
 @testitem "a requirements report prints what to supply" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
 
-    streams = Split(
+    streams = SplitObservations(
         (
             cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
             deaths = BinomialError(),
@@ -506,6 +522,7 @@ end
 
 @testitem "forecast needs nothing said about the lead-in" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(1068)
 
@@ -535,8 +552,9 @@ end
     @test size(pfc, 1) == 20
 end
 
-@testitem "a Split of unequal lead-ins scores both streams in full" begin
+@testitem "a SplitObservations of unequal lead-ins scores both streams in full" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     using DynamicPPL: VarInfo, logjoint
     Random.seed!(1070)
 
@@ -545,7 +563,7 @@ end
     # than it has data. Right-aligning in both directions leaves that head
     # unobserved and scores every observation of both streams.
     n = 30
-    streams = Split(
+    streams = SplitObservations(
         (
             cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
             deaths = LatentDelay(PoissonError(), fill(1 / 20, 20)),
@@ -582,6 +600,7 @@ end
 
 @testitem "a requirements report prints compactly and flags a misfit" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate, RandomWalk
 
     weekly = Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
 
@@ -638,6 +657,7 @@ end
 
 @testitem "observation_streams reads a data value's stream axis" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: observation_streams
     # The default reads the value's own axes.
     @test observation_streams(PoissonError(), fill(5.0, 2, 10)) == 2
@@ -665,10 +685,11 @@ end
         binom, (y = fill(5, 2, 10), N = fill(20, 2, 10))
     ) == 2
 
-    # A `Split` slices the value before any stream sees it, so its outer axis is
+    # A `SplitObservations` slices the value before any stream sees it, so its
+    # outer axis is
     # streams whatever a stream then reads.
     @test observation_streams(
-        Split(tri), (a = [10 5 2], b = [12 6 3])
+        SplitObservations(tri), (a = [10 5 2], b = [12 6 3])
     ) == 2
 
     # An IDModel and an IDProblem delegate to their observation model.
@@ -679,8 +700,9 @@ end
     @test observation_streams(problem, fill(5.0, 3, 10)) == 3
 end
 
-@testitem "a Split's per-stream length is not divided by the stratum count" begin
+@testitem "a SplitObservations's per-stream length is not divided by the stratum count" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Stratify, RandomWalk, IID
     # Each stream is already one series over time, so the stratum count comes
     # from the number of streams and must not divide what was supplied.
     infection = DirectInfections(;
@@ -689,7 +711,7 @@ end
     )
     y = (a = fill(5, 30), b = fill(1, 30))
     two_streams = IDModel(
-        infection, Split((a = PoissonError(), b = PoissonError()))
+        infection, SplitObservations((a = PoissonError(), b = PoissonError()))
     )
     supplied = [
         s.n_supplied for s in data_requirements(
@@ -699,7 +721,7 @@ end
     @test supplied == [30, 30]
     # A weight map collapsing the streams onto one stratum reports the same.
     collapsed = IDModel(
-        infection, Split(
+        infection, SplitObservations(
             (a = PoissonError(), b = PoissonError()), reshape([1.0, 1.0], 2, 1)
         )
     )

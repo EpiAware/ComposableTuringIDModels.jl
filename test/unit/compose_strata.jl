@@ -1,28 +1,34 @@
-# End-to-end coverage of `Split`'s weight-matrix mapping through a composed
+# End-to-end coverage of `SplitObservations`'s weight-matrix mapping through a
+# composed
 # `IDModel`, for every infection <-> observation cardinality, and the
 # two-argument `as_turing_model(model, Y)` shape resolution that reads the
 # infection strata count from the observation model and the data alone.
 
-@testitem "infection_strata reads a weighted Split's map column count" begin
+@testitem "infection_strata reads a weighted SplitObservations's map column count" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: infection_strata
     @test infection_strata(PoissonError(), 4) == 4
-    @test infection_strata(Split(PoissonError()), 4) == 4
-    @test infection_strata(Split(PoissonError(), [1.0 1.0 1.0]), 1) == 3
+    @test infection_strata(SplitObservations(PoissonError()), 4) == 4
+    @test infection_strata(
+        SplitObservations(PoissonError(), [1.0 1.0 1.0]), 1
+    ) == 3
 end
 
-@testitem "Split(streams::NamedTuple, map) checks the row count" begin
+@testitem "SplitObservations(streams::NamedTuple, map) checks the row count" begin
     using ComposableTuringIDModels, Distributions
-    ok = Split((a = PoissonError(), b = PoissonError()), [1.0 0.0; 0.0 1.0])
-    @test ok isa Split
+    ok = SplitObservations(
+        (a = PoissonError(), b = PoissonError()), [1.0 0.0; 0.0 1.0]
+    )
+    @test ok isa SplitObservations
     @test ok.map == [1.0 0.0; 0.0 1.0]
-    @test_throws DimensionMismatch Split(
+    @test_throws DimensionMismatch SplitObservations(
         (a = PoissonError(), b = PoissonError()), [1.0 0.0 0.0]
     )
 end
 
 @testitem "IDModel one-to-one: strata resolved from the data alone" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     Random.seed!(801)
     model = IDModel(
         DirectInfections(;
@@ -31,7 +37,7 @@ end
             ),
             initialisation = Normal(log(50), 0.2)
         ),
-        Split(PoissonError())
+        SplitObservations(PoissonError())
     )
     Ymiss = Matrix{Union{Missing, Float64}}(missing, 3, 12)
     sim = as_turing_model(model, Ymiss)()
@@ -44,6 +50,7 @@ end
 
 @testitem "IDModel many-to-one: three strata aggregate into one stream" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     Random.seed!(802)
     model = IDModel(
         DirectInfections(;
@@ -52,7 +59,7 @@ end
             ),
             initialisation = Normal(log(30), 0.2)
         ),
-        Split(NegativeBinomialError(), [1.0 1.0 1.0])
+        SplitObservations(NegativeBinomialError(), [1.0 1.0 1.0])
     )
     Ymiss = Matrix{Union{Missing, Float64}}(missing, 1, 14)   # 1 obs stream
     sim = as_turing_model(model, Ymiss)()
@@ -63,6 +70,7 @@ end
 
 @testitem "IDModel many-to-many: a weight matrix maps strata onto streams" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
     Random.seed!(803)
     W = [1.0 0.0; 0.0 1.0; 1.0 1.0]   # stratum 1, stratum 2, and their sum
     model = IDModel(
@@ -72,7 +80,7 @@ end
             ),
             initialisation = Normal(log(40), 0.2)
         ),
-        Split(
+        SplitObservations(
             (
                 a = PoissonError(), b = PoissonError(),
                 total = PoissonError(),
@@ -91,6 +99,7 @@ end
 
 @testitem "IDModel finer than infections: one stratum into two streams" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Stratify, RandomWalk
     Random.seed!(804)
     W = reshape([0.7, 0.3], 2, 1)   # young, old fractions of one stratum
     model = IDModel(
@@ -98,7 +107,7 @@ end
             Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
             initialisation = Normal(log(50), 0.2)
         ),
-        Split((young = PoissonError(), old = PoissonError()), W)
+        SplitObservations((young = PoissonError(), old = PoissonError()), W)
     )
     Ymiss = Matrix{Union{Missing, Float64}}(missing, 2, 12)
     sim = as_turing_model(model, Ymiss)()
@@ -110,6 +119,7 @@ end
 
 @testitem "two-argument as_turing_model reads the shape from any data form" begin
     using ComposableTuringIDModels, Distributions, DynamicPPL, Random
+    using ComposableTuringIDModels: RandomWalk, Stratify, IID
     Random.seed!(806)
     infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
 
@@ -129,7 +139,7 @@ end
             Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
             initialisation = IID(Normal(log(20), 0.2))
         ),
-        Split((a = PoissonError(), b = PoissonError()))
+        SplitObservations((a = PoissonError(), b = PoissonError()))
     )
     sim = as_turing_model(split, (a = fill(5, 12), b = fill(3, 12)))()
     @test size(sim.I_t) == (2, 12)

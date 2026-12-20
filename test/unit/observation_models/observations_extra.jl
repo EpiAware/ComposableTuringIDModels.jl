@@ -15,6 +15,7 @@ end
 
 @testitem "Ascertainment accepts a prior model (constant vs time-varying)" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: AbstractPriorModel
     Random.seed!(53)
     # A bare Distribution is wrapped in an `Intercept`, giving a single constant
@@ -62,6 +63,7 @@ end
 
 @testitem "Aggregate sums expected observations over windows" begin
     using ComposableTuringIDModels, Random
+    using ComposableTuringIDModels: Aggregate
     Random.seed!(52)
     agg = Aggregate(PoissonError(), [0, 0, 0, 0, 7, 0, 0])
     res = as_turing_model(agg, missing, fill(1.0, 28))()
@@ -71,13 +73,15 @@ end
     @test count(!=(0), out) == 4
     # `Aggregate` also threads through the uniform contract: its `expected` is
     # the
-    # scattered per-window expected means (so it can feed a `Split` stream).
+    # scattered per-window expected means (so it can feed a `SplitObservations`
+    # stream).
     @test length(res.expected) == 28
     @test count(!=(0), res.expected) == 4
 end
 
 @testitem "Aggregate clips a window reaching back before the first value" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: Aggregate
     Y = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
     # The window ending on day 2 is four days wide, so it reaches back before
     # day 1 and sums only the two values it covers.
@@ -101,6 +105,7 @@ end
 
 @testitem "Aggregate sums gapped and overlapping windows" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: Aggregate
     Y = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
     # Two-day windows ending on days 2 and 6 leave days 3 and 4 unreported.
     gaps = as_turing_model(
@@ -267,6 +272,7 @@ end
 
 @testitem "RightTruncate composes with a renewal model end-to-end" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(63)
     gen_int = [0.2, 0.3, 0.5]
     n = 25
@@ -288,8 +294,8 @@ end
     # reproducing the conditioned observations as a generated quantity.
     @test as_turing_model(model, y, n)().generated_y_t == y
 
-    # It also composes as a single-stream Split.
-    stk = Split(
+    # It also composes as a single-stream SplitObservations.
+    stk = SplitObservations(
         (
             reported = RightTruncate(
                 PoissonError(),
@@ -507,6 +513,7 @@ end
 
 @testitem "ReportTriangle composes with the renewal infection process" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     Random.seed!(75)
     gen_int = [0.2, 0.3, 0.5]
     renewal = Renewal(
@@ -529,8 +536,9 @@ end
     cond = as_turing_model(model, sim.generated_y_t, 15)()
     @test cond.generated_y_t isa ReportingTriangle
 
-    # A triangle stream composes alongside a plain-vector stream under Split.
-    stk = Split(
+    # A triangle stream composes alongside a plain-vector stream under
+    # SplitObservations.
+    stk = SplitObservations(
         (
             tri = ReportTriangle(PoissonError(), [0.6, 0.25, 0.15]),
             cases = PoissonError(),
@@ -698,6 +706,7 @@ end
 
 @testitem "UncertainDelay with a process parameter is time-varying" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: _delay_timevarying, AbstractPriorModel
     Random.seed!(81)
     # A LogNormal delay whose meanlog is a RandomWalk (time-varying location)
@@ -750,6 +759,7 @@ end
 
 @testitem "time-varying delay differentiates (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI
@@ -786,6 +796,7 @@ end
 
 @testitem "forecast extends a time-varying (process-param) delay" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(83)
     # A time-varying delay adds a latent (RandomWalk) stream for its meanlog.
@@ -812,6 +823,7 @@ end
 
 @testitem "A delay nested in an Aggregate right-aligns on windows" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Aggregate, RandomWalk
     Random.seed!(292)
     # Weekly reporting over 28 days: the present windows end on days 7, 14, 21
     # and 28. A spike on the last day of each window makes the window totals
@@ -865,6 +877,7 @@ end
 
 @testitem "An aggregation window covering no expected values is not scored" begin
     using ComposableTuringIDModels, DynamicPPL, Random
+    using ComposableTuringIDModels: Aggregate
     Random.seed!(308)
     # Weekly reporting over 28 days with the delay OUTSIDE the aggregation, so
     # it is measured in time points. An 8-entry PMF consumes the first seven
@@ -932,6 +945,7 @@ end
 
 @testitem "Aggregate fits a partially-missing series" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Aggregate, RandomWalk
     using ComposableTuringIDModels: concrete_observations
     using DynamicPPL: VarInfo
     Random.seed!(326)
@@ -962,6 +976,7 @@ end
 
 @testitem "An aggregation window with no data is not scored" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
     using ComposableTuringIDModels: concrete_observations, MissingObservations
     using DynamicPPL: VarInfo, logjoint
     # Weekly reporting over 28 days with the window ending on day 14 unmeasured.
@@ -1001,6 +1016,7 @@ end
 
 @testitem "LatentDelay delays each stratum of a stratified series separately" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Stratify, RandomWalk, IID
     # A `strata x time` matrix keeps its strata: the delay acts along time, so
     # the tail of one stratum never convolves into the head of the next.
     ld = LatentDelay(PoissonError(), [0.5, 0.3, 0.2])
@@ -1014,14 +1030,17 @@ end
     # A vector is unchanged.
     vec_out = as_turing_model(ld, missing, fill(10.0, 12))()
     @test size(vec_out.expected) == (10,)
-    # A delay composed over a Split of streams builds end to end on a
+    # A delay composed over a SplitObservations of streams builds end to end on
+    # a
     # stratified model.
     infection = DirectInfections(;
         Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
         initialisation = IID(Normal(log(20), 0.2))
     )
     obs = LatentDelay(
-        Split((a = PoissonError(), b = PoissonError())), [0.5, 0.3, 0.2]
+        SplitObservations(
+            (a = PoissonError(), b = PoissonError())
+        ), [0.5, 0.3, 0.2]
     )
     model = IDModel(infection, obs)
     y = (a = fill(5, 30), b = fill(1, 30))

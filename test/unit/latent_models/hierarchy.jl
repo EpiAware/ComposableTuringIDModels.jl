@@ -7,6 +7,7 @@
 
 @testitem "Hierarchy constructs and is an AbstractPriorModel" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Hierarchy, IID
     using ComposableTuringIDModels: AbstractPriorModel
     h = Hierarchy(Normal(), IID(Normal(0.0, 1.0)))
     @test h isa Hierarchy
@@ -25,6 +26,7 @@ end
 
 @testitem "Hierarchy returns a numeric length-n_groups path" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Hierarchy, IID
     Random.seed!(381)
     h = Hierarchy(Normal(), IID(Normal(0.0, 1.0)))
     # n_groups is NOT stored on the struct; it is read at build time.
@@ -38,6 +40,7 @@ end
 
 @testitem "iid-Normal across recovers classic (exchangeable) partial pooling" begin
     using ComposableTuringIDModels, Distributions, Random, Statistics
+    using ComposableTuringIDModels: Hierarchy, IID
     Random.seed!(383)
     # Zero shared mean so the group values are the (exchangeable) deviations.
     h = Hierarchy(Dirac(0.0), IID(Normal(0.0, 1.0)))
@@ -53,6 +56,7 @@ end
 
 @testitem "RandomWalk across gives correlated neighbouring group effects" begin
     using ComposableTuringIDModels, Distributions, Random, Statistics
+    using ComposableTuringIDModels: Hierarchy, RandomWalk, IID
     Random.seed!(384)
     h_rw = Hierarchy(Dirac(0.0), RandomWalk())
     h_iid = Hierarchy(Dirac(0.0), IID(Normal(0.0, 1.0)))
@@ -70,6 +74,7 @@ end
 
 @testitem "Hierarchy conforms to the latent interface and composes numerically" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Hierarchy, IID
     using ComposableTuringIDModels: implements_infection_interface,
         implements_observation_interface
     using ComposableTuringIDModels: implements_prior_interface
@@ -88,6 +93,7 @@ end
 
 @testitem "Hierarchy drives a per-group quantity in a stacked composed model" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
+    using ComposableTuringIDModels: RandomWalk, Hierarchy, IID
     using Turing: to_submodel, returned
     Random.seed!(388)
     # A FULL composed model (IDModel: infection + observation) whose per-group
@@ -153,6 +159,7 @@ end
 
 @testitem "a partially-pooled model samples under NUTS (ForwardDiff)" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: Hierarchy, IID
     using DynamicPPL: to_submodel
     Random.seed!(386)
     # Each group has its own partially-pooled level mapped to Poisson counts.

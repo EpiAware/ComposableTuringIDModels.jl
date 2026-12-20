@@ -1,5 +1,6 @@
 @testitem "InWindow places a series on its window and zeroes the rest" begin
     using ComposableTuringIDModels
+    using ComposableTuringIDModels: InWindow
     using ComposableTuringIDModels: broadcast_n, broadcast_rule
     @test broadcast_n(InWindow(20:30), 40, 1) == 11
     @test broadcast_rule(
@@ -23,6 +24,7 @@ end
 
 @testitem "broadcast_window confines an effect to its window" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, IID
     base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
     win = 20:30
     outside = setdiff(1:40, win)
@@ -55,6 +57,7 @@ end
 
 @testitem "broadcast_window accepts a window touching either end" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, IID
     base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
     # This is where a segment-partitioning composition cannot go, because the
     # segment on the untouched side has length zero.
@@ -72,6 +75,7 @@ end
 
 @testitem "a windowed process is generated over the window only" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, IID
     # A process member varies within the window and draws its own parameters
     # under the prefix, sized by the window rather than by the series.
     inner = RandomWalk(; init = Normal(), ϵ_t = IID(Normal(0, 0.1)))
@@ -90,6 +94,7 @@ end
 
 @testitem "broadcast_window shows its window in the model tree" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     tree = sprint(
         show, MIME"text/plain"(), broadcast_window(Normal(1, 0.2), 20:30)
     )
@@ -102,6 +107,7 @@ end
 
 @testitem "the from-scratch composition matches broadcast_window" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, IID
     using ComposableTuringIDModels: Intercept
     # An index-reading transform summed on by `CombineLatentModels` is the
     # route the helper replaces, and the docs still show it. For a constant
@@ -144,6 +150,7 @@ end
 
 @testitem "a windowed effect multiplies under an exp transform" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, IID
     # `CombineLatentModels` sums, so a multiplicative window is the same
     # composition in log space. The documented form is asserted here rather
     # than left as a claim on the page.

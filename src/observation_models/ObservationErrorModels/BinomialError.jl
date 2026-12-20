@@ -39,11 +39,11 @@ way the observed successes are, so it can be given with one entry per
 observation or one per expected value. Both put the same trials on the same
 time points; only the unused head differs. `N` must be long enough to cover
 every scored time point (the overlap of the two series). This matters for a
-[`Split`](@ref) branch whose lead-in is shorter than its neighbours': it gets
+[`SplitObservations`](@ref) branch whose lead-in is shorter than its neighbours': it gets
 more expected values than the caller has observations, and its `N` does not
 have to be padded to match.
 
-This follows the same `NamedTuple`-data pattern as a [`Split`](@ref) stream: the
+This follows the same `NamedTuple`-data pattern as a [`SplitObservations`](@ref) stream: the
 shared [`define_y_t`](@ref) hook unpacks the `y` field that every error model
 scores, and `BinomialError` additionally reads the `N` field it needs.
 

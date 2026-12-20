@@ -36,6 +36,7 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 # Examples
 ```jldoctest Replicate; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Replicate, RandomWalk
 # 3 fully independent random-walk paths over a 20-step time axis; the strata
 # count arrives through the shape, not a field.
 rep = Replicate(RandomWalk())

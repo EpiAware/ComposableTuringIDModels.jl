@@ -100,6 +100,7 @@ end
 
 @testitem "InfectionNoise samples one standard normal per time point" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk, HalfNormal
 
     r = Renewal(
         [0.2, 0.3, 0.5], InfectionNoise();
@@ -123,6 +124,7 @@ end
 
 @testitem "InfectionNoise makes a renewal's infections stochastic" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
 
     gen = [0.2, 0.3, 0.5]
     fixed = Renewal(
@@ -144,6 +146,7 @@ end
 
 @testitem "the two parameterisations draw the same noise" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
     using Statistics: mean, std
 
@@ -189,6 +192,7 @@ end
 
 @testitem "InfectionNoise composes with the other modifiers" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: fix
 
     gen = [0.2, 0.3, 0.5]
@@ -244,6 +248,7 @@ end
 
 @testitem "the noisy renewal scores and differentiates as a posterior" begin
     using ComposableTuringIDModels, Distributions, Random, ForwardDiff
+    using ComposableTuringIDModels: Renewal, RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
 
@@ -267,6 +272,7 @@ end
 
 @testitem "an epidemic-scale expectation draws, rather than going quiet" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal
     import ComposableTuringIDModels: _noise_sd, _soft_upper
 
     # The soft cap is smooth, and smoothness costs it an absolute offset.

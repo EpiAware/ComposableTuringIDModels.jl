@@ -14,6 +14,7 @@ This package is **ported and adapted** from the open-source, Apache-2.0 licensed
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
@@ -79,30 +80,22 @@ export as_turing_model, as_turing_submodel
 
 # --- utilities and distributions ---
 # Censoring comes from CensoredDistributions.jl and is not re-exported here.
-export HalfNormal, SafePoisson, SafeNegativeBinomial,
-    NegativeBinomialMeanClust
+export SafePoisson, SafeNegativeBinomial, NegativeBinomialMeanClust
 
 # --- latent models ---
-export IID, HierarchicalNormal, RandomWalk, AR, MA, FixedIntercept,
-    DiffLatentModel, HilbertSpaceGP, ExactGP
+export HierarchicalNormal, FixedIntercept, DiffLatentModel, HilbertSpaceGP,
+    ExactGP
 
 # --- latent modifiers / manipulators / combinations / broadcasting ---
 export TransformLatentModel, PrefixLatentModel, RecordExpectedLatent,
     CombineLatentModels, ConcatLatentModels, BroadcastLatentModel,
-    RepeatEach, RepeatBlock, InWindow,
-    broadcast_dayofweek, broadcast_weekly, broadcast_window,
-    arma, arima, Hierarchy,
-    Stratify, Replicate
+    broadcast_dayofweek, broadcast_weekly, broadcast_window
 
 # --- infection models ---
-export DirectInfections, ExpGrowthRate, Renewal, StochasticRenewal,
-    SeedingPath, SusceptibleDepletion, ImportedCases,
-    InfectionNoise, RecordExpectedInfections,
-    R_to_r, r_to_R, expected_Rt
+export DirectInfections, ExpGrowthRate, StochasticRenewal, SeedingPath,
+    SusceptibleDepletion, ImportedCases, InfectionNoise,
+    RecordExpectedInfections
 export CombineInfections
-
-# --- coupling between strata ---
-export Gravity, gravity
 
 # --- ODE compartmental models ---
 export SIRParams, SEIRParams, ODEProcess, CatalystODEParams
@@ -112,12 +105,12 @@ export PoissonError, NegativeBinomialError, NormalError, LogNormalError,
     ObservationError, BinomialError, LatentDelay, UncertainDelay
 
 # --- observation modifiers / manipulators ---
-export Ascertainment, ascertainment_dayofweek, Aggregate, RightTruncate,
-    ReportingCDF, ReportTriangle, ReportingTriangle, ReportingPMF,
-    PrefixObservationModel, RecordExpectedObs, TransformObservationModel
+export Ascertainment, ascertainment_dayofweek, RightTruncate, ReportingCDF,
+    ReportTriangle, ReportingTriangle, ReportingPMF, PrefixObservationModel,
+    RecordExpectedObs, TransformObservationModel
 
 # --- observation composition ---
-export Split, StrataMap
+export SplitObservations, StrataMap
 
 # --- observation diagnostics ---
 # What data a model needs, and how much of the series its delays consume.
@@ -129,6 +122,11 @@ export IDModel
 # --- inference orchestration ---
 export IDProblem
 
+# --- public, not exported ---
+# Generic component names (`AR`, `Renewal`, `Gravity` and so on) are public so a
+# `using` call does not claim them.
+# Import the ones you need, for example `using ComposableTuringIDModels: AR`.
+
 # --- extension points ---
 # Names a component author implements against but rarely calls.
 # Public but not exported, so they are documented and supported without crowding
@@ -137,7 +135,11 @@ export IDProblem
 # against, helpers that sit under the exported constructors, and names that
 # collide with common packages (`Null`, `Intercept`, `forecast`, and the
 # `KernelFunctions` kernels the Gaussian processes accept).
-public AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
+public HalfNormal, IID, RandomWalk, AR, MA, Hierarchy,
+    Stratify, Replicate, Renewal, Gravity, gravity, Aggregate,
+    InWindow, RepeatEach, RepeatBlock, arma, arima, R_to_r,
+    r_to_R, expected_Rt,
+    AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
     AbstractObservationModel, AbstractObservationErrorModel,
     AbstractMixingModel,
     implements_prior_interface, implements_infection_interface,
@@ -235,7 +237,7 @@ include("observation_models/modifiers/ReportTriangle.jl")
 include("observation_models/modifiers/PrefixObservationModel.jl")
 include("observation_models/modifiers/RecordExpectedObs.jl")
 include("observation_models/modifiers/TransformObservationModel.jl")
-include("observation_models/Split.jl")
+include("observation_models/SplitObservations.jl")
 
 # --- composition ---
 include("compose.jl")

@@ -1,6 +1,7 @@
 # Stack several infection processes into one `infection-strata × time` `I_t`
 # matrix.
-# `Split` and `StrataMap` carry the observation-side mapping from that matrix
+# `SplitObservations` and `StrataMap` carry the observation-side mapping from
+# that matrix
 # onto observation streams.
 
 @doc raw"""
@@ -11,13 +12,13 @@ Each model in `models` is drawn **independently** over the same series length
 a different pathogen variant), each with its own internal latent. Stratum `k`
 is row `k` of the returned `I_t`, the same `inf_strata x time` orientation
 [`StrataMap`](@ref) uses, so `CombineInfections` composes directly with
-[`Split`](@ref) on the observation side: `IDModel(CombineInfections(models),
-Split(template, W))` maps several distinct infection processes onto
+[`SplitObservations`](@ref) on the observation side: `IDModel(CombineInfections(models),
+SplitObservations(template, W))` maps several distinct infection processes onto
 observation streams through a weight matrix `W`, covering many-to-one (a
 single aggregation row) and many-to-many (a general `W`).
 
 Each sub-model is **deliberately prefixed** by its `names` entry before being
-sampled as a submodel (like [`Split`](@ref)): two independent infection
+sampled as a submodel (like [`SplitObservations`](@ref)): two independent infection
 processes would otherwise collide on variable names (e.g. two [`RandomWalk`](@ref)s
 both naming their innovation `ϵ_t`), so this is one of the components that
 prefixes on purpose rather than following the package's flat, prefix-off
@@ -38,6 +39,7 @@ models](@ref case-study-patches) for the couplable case.
 # Examples
 ```jldoctest CombineInfections; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 north = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
 south = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2))
 model = CombineInfections([north, south], ["north", "south"])

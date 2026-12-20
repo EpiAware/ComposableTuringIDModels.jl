@@ -1,5 +1,6 @@
 @testitem "AbstractPriorModel role: latent-as-prior, not bare distributions" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, AR
     using ComposableTuringIDModels: AbstractPriorModel,
         implements_prior_interface
     # Latent models satisfy the prior contract, so they are prior models.
@@ -13,6 +14,7 @@ end
 
 @testitem "as_turing_submodel composes a component or a raw prior" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk, IID
     Random.seed!(100)
     # The seam threads a component or a raw prior through a submodel.
     @model function use_prior(prior, n)
@@ -29,6 +31,7 @@ end
 
 @testitem "as_turing_submodel prefix kwarg namespaces inner variables" begin
     using ComposableTuringIDModels, Turing
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     # prefix = true names the inner variables under the slot's LHS name, so a
     # RandomWalk's `init`/`ϵ_t` become `z.init...`/`z.ϵ_t...`.
@@ -51,6 +54,7 @@ end
 
 @testitem "as_turing_model over a Distribution draws a single scalar" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: IID
     Random.seed!(101)
     # The single seam draws a bare Distribution as ONE scalar RV (a constant, no
     # length-n allocation); `n` is ignored.
@@ -81,6 +85,7 @@ end
 
 @testitem "vector damp/θ prior ⇒ independent per-lag AR/MA coefficients" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: AR, MA
     Random.seed!(204)
     # Two identical per-lag priors draw two INDEPENDENT coefficients — a vector
     # prior is not a single shared coefficient repeated across lags.
@@ -107,6 +112,7 @@ end
 
 @testitem "bare latent-model-as-prior threads under a linked log-density" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: AR, RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     Random.seed!(180)
@@ -131,6 +137,7 @@ end
 
 @testitem "order inference: single distribution ⇒ 1, vector ⇒ length" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk, AR, MA
     using ComposableTuringIDModels: prior_order
     # A single distribution (or richer prior) implies order 1, a vector fixes it
     # to the vector length.
@@ -156,6 +163,7 @@ end
 
 @testitem "raw priors are stored unwrapped in component fields" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: HalfNormal, AR, RandomWalk, MA
     using ComposableTuringIDModels: AbstractPriorModel, Intercept
     # Scalar prior slots hold the bare distribution (drawn with a native tilde).
     @test NormalError(truncated(Normal(0, 1), 0, Inf)).std isa Distribution
@@ -186,6 +194,8 @@ end
 
 @testitem "bare Distribution in a PATH slot auto-wraps as a constant Intercept" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, AR, MA, Renewal, IID,
+        RepeatEach, Hierarchy
     using ComposableTuringIDModels: Intercept, broadcast_rule
     Random.seed!(210)
     # A length-`n` PATH slot (an innovation `ϵ_t`, or a latent `Z` / `rt`) given
@@ -251,6 +261,7 @@ end
 
 @testitem "component-author widening helpers are public, not exported" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     # `public` (documented API, not brought into scope by `using`): a custom
     # component's constructor/recursion reaches these under the module name.
     for name in (:at, :path_prior, :prior_order, :assert_prior_length)
@@ -278,6 +289,7 @@ end
 
 @testitem "priors compose as submodels (distribution and latent)" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(103)
     # A RandomWalk used directly as a (time-varying) prior returns a length-n
     # path.

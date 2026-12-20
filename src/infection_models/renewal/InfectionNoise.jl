@@ -229,6 +229,7 @@ the location and scale applied against ``\iota_t`` inside the step.
 # Examples
 ```jldoctest InfectionNoiseModifier; output = false
 using ComposableTuringIDModels, Distributions, Random
+using ComposableTuringIDModels: Renewal
 r = Renewal(
     [0.2, 0.3, 0.5], InfectionNoise();
     rt = FixedIntercept(0.0), initialisation = Normal(log(500.0), 0.0)

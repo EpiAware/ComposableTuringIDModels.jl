@@ -6,6 +6,7 @@
 
 @testitem "wired params: Distribution ⇒ scalar, process ⇒ length-n path" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, MA
     Random.seed!(1)
     # count the RVs a slot draws under its own namespace prefix
     nkeys(m, pre) = count(k -> startswith(string(k), pre), keys(rand(m)))
@@ -55,6 +56,7 @@ end
 
 @testitem "wired params: process prior yields a length-n path" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk, MA
     Random.seed!(2)
     # HierarchicalNormal with a (positive) time-varying scale returns length n
     tv_scale = TransformLatentModel(RandomWalk(), x -> exp.(x))
@@ -67,6 +69,7 @@ end
 
 @testitem "time-varying observation-error params differentiate (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI
@@ -105,6 +108,7 @@ end
 
 @testitem "time-varying latent params differentiate (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: RandomWalk, MA
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI

@@ -37,6 +37,7 @@ Both corrections wrap the same composed renewal model as the [renewal tutorial](
 
 ```@example nowcast
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: AR, HalfNormal, Renewal
 using ComposableTuringIDModels: define_y_t
 using ADTypes: AutoMooncake
 using CSV, DataFrames
@@ -73,7 +74,7 @@ Dmax = length(pmf) - 1
 nothing # hide
 ```
 
-Split each reference day's eventual total across delays with a multinomial draw, then keep only the cells reported by ``\text{now} = n`` (``t + d \le n``).
+SplitObservations each reference day's eventual total across delays with a multinomial draw, then keep only the cells reported by ``\text{now} = n`` (``t + d \le n``).
 The observed-so-far total per reference day is the row-sum of the reported cells, the marginal the CDF-scaling correction sees.
 
 ```@example nowcast

@@ -51,6 +51,7 @@ cross-group relationship through the prior interface.
 # Examples
 ```jldoctest Hierarchy; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Hierarchy, IID
 # Partially pool a per-group level across 3 groups with classic (exchangeable)
 # pooling; n_groups is supplied at build time.
 h = Hierarchy(; across = IID(Normal(0.0, 1.0)))

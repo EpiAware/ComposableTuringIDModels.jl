@@ -18,6 +18,7 @@ A non-positive or non-finite `R₀` has no growth rate and gives `NaN`.
 # Examples
 ```jldoctest R_to_r; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: R_to_r
 R_to_r(1.5, [0.2, 0.3, 0.5])
 nothing
 # output
@@ -71,6 +72,7 @@ R_t = \frac{I_t}{\sum_{i=1}^{n} I_{t-i} g_i}
 # Examples
 ```jldoctest expected_Rt; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: expected_Rt
 expected_Rt([0.2, 0.3, 0.5], [100.0, 200, 300, 400, 500])
 nothing
 # output
@@ -104,6 +106,7 @@ generation interval `w`: ``1 / \sum_i w_i e^{-r i}``.
 # Examples
 ```jldoctest r_to_R; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: r_to_R
 r_to_R(0.1, [0.2, 0.3, 0.5])
 nothing
 # output

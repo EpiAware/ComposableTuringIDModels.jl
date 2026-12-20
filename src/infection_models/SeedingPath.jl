@@ -32,6 +32,7 @@ transformation, is `SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))`.
 # Examples
 ```jldoctest SeedingPath; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal, RandomWalk
 renewal = Renewal(;
     generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))

@@ -30,7 +30,7 @@ variable names flat. Two kinds of call site pass `prefix = true`:
     left-hand name namespaces the whole prior submodel and a process-valued prior
     can never collide with the host's own variables;
   - the **deliberately-prefixing** components ([`PrefixLatentModel`](@ref),
-    [`Split`](@ref)), which stream their children under an explicit name.
+    [`SplitObservations`](@ref)), which stream their children under an explicit name.
 
 # Arguments
 

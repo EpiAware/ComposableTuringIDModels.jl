@@ -1,5 +1,6 @@
 @testitem "latent components generate length-n paths" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: IID, RandomWalk, AR, MA
     using ComposableTuringIDModels: Intercept, Null
     Random.seed!(1)
     n = 12
@@ -16,6 +17,7 @@ end
 
 @testitem "AR and MA respect their order via priors" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AR, MA
     Random.seed!(2)
     ar2 = AR(;
         damp = [
@@ -39,16 +41,18 @@ end
 
 @testitem "DiffLatentModel composes an ARIMA-style latent process" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: AR
     Random.seed!(3)
-    arima = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
-    @test arima.d == 2
-    path = as_turing_model(arima, 20)()
+    arima_model = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
+    @test arima_model.d == 2
+    path = as_turing_model(arima_model, 20)()
     @test length(path) == 20
     @test all(isfinite, path)
 end
 
 @testitem "rand from a latent model namespaces prior variables" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarName
     Random.seed!(4)
     draw = rand(as_turing_model(RandomWalk(), 10))
@@ -63,6 +67,7 @@ end
 
 @testitem "latent components name their parameters generically" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AR, RandomWalk, Hierarchy
     using DynamicPPL: VarInfo, DebugUtils
     # A parameter is named for what it is, not for the component that draws
     # it, so the same quantity reads the same way whichever process supplies
@@ -109,6 +114,7 @@ end
 
 @testitem "DiffLatentModel namespaces its inner process under `diff`" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: AR, RandomWalk, arima, Renewal
     using DynamicPPL: VarInfo, DebugUtils, fix
     # The bare names belong to `DiffLatentModel` itself and the prefixed ones
     # to the process it differences, so an inner parameter reads as a

@@ -4,6 +4,7 @@
 
 @testitem "CombineInfections constructs and is an AbstractInfectionModel" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: AbstractInfectionModel
     a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     b = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
@@ -18,6 +19,7 @@ end
 
 @testitem "CombineInfections requires at least one model and matching names" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     @test_throws ArgumentError CombineInfections(typeof(a)[])
     @test_throws DimensionMismatch CombineInfections([a], ["x", "y"])
@@ -25,6 +27,7 @@ end
 
 @testitem "CombineInfections stacks independent infection curves" begin
     using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: RandomWalk
     Random.seed!(901)
     a = DirectInfections(
         ; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2)
@@ -47,6 +50,7 @@ end
 
 @testitem "CombineInfections prefixes each model so variables never collide" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarName
     a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     b = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
@@ -60,6 +64,7 @@ end
 
 @testitem "CombineInfections conforms to as_turing_model and prints as a tree" begin
     using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: implements_infection_interface
     a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
     b = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
