@@ -36,8 +36,8 @@ ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
 
 [sources]
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "b24f486b6285c3c3f5e9656a2b6e478fb396b7f9"}
-CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "440145395f5eaf46718ee23eeeda31156e12a286"}
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "16b5e65f65f72495c45ef1c0318c9b1c0a9db114"}
+CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "83943ff01d5d826a6d6f40854882eb0f3898687d"}
 
 [compat]
 Catalyst = "16, 17.0"
