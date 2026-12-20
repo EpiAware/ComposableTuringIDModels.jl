@@ -62,7 +62,7 @@ DebugUtils.check_model(bare; error_on_failure = false)
 `sample` runs `check_model` first and refuses to run a model that fails it.
 
 The fix is a prefix applied where the conflict is, rather than a longer name everywhere.
-[`PrefixLatentModel`](@ref) wraps a latent process so its variables are namespaced, and [`PrefixObservationModel`](@ref) does the same for an observation model.
+The [`PrefixLatentModel`](@ref) wraps a latent process so its variables are namespaced, and [`PrefixObservationModel`](@ref) does the same for an observation model.
 
 ```@example prefixing
 prefixed = as_turing_model(
@@ -81,7 +81,7 @@ The Gaussian process's hyperparameters are now `gp.ℓ` and `gp.σ`, and the err
 A chain reads each by its own path, `chain[@varname(gp.σ)]`, and a value is pinned the same way with `fix(prefixed, (gp = (σ = 0.2,),))`.
 
 Components that compose several children of the same kind prefix them already, so nothing needs adding there.
-[`CombineLatentModels`](@ref) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](@ref) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](@ref) namespaces the process it differences under `diff`, and [`Split`](@ref) prefixes each observation stream by its name.
+The [`CombineLatentModels`](@ref) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](@ref) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](@ref) namespaces the process it differences under `diff`, and [`Split`](@ref) prefixes each observation stream by its name.
 
 ## The latent is folded into the infection model
 
@@ -140,8 +140,8 @@ deaths_negbin = @set split_obs.model.streams.deaths = NegativeBinomialError()
 ```
 
 Both tools rest on a seam a component *author* implements rather than one a user calls.
-`swap` walks a chain with `ComposableTuringIDModels.wrapped_models` and rebuilds it with `ComposableTuringIDModels.rewrap`.
-`@set` goes through `ConstructionBase.constructorof`, which a component whose public constructor derives a field defines for itself.
+The `swap` function walks a chain with `ComposableTuringIDModels.wrapped_models` and rebuilds it with `ComposableTuringIDModels.rewrap`.
+The `@set` macro goes through `ConstructionBase.constructorof`, which a component whose public constructor derives a field defines for itself.
 [Inspecting and updating an observation chain](@ref obs-traversal) covers the walk and both seams.
 
 ## Composing recurrences
@@ -165,8 +165,8 @@ depleting = Renewal(gen_int, SusceptibleDepletion(1000.0); rt = RandomWalk())
 
 A scan is a deterministic function, so a modifier that needs *sampled* parameters, an importation rate say, draws them before the scan runs.
 That is the modifier's `as_turing_model(mod, n)` method, which samples through the same [`as_turing_submodel`](@ref) seam as everything else and returns the ComposableRecurrences modifier the recurrence applies.
-A modifier that samples nothing returns its ComposableRecurrences form directly, so the renewal resolves its whole modifier tuple through one call and nothing in the renewal model tests what a modifier is.
-[`ImportedCases`](@ref) is the worked example, and modifiers apply in the order given.
+A modifier that samples nothing returns its ComposableRecurrences form directly, so the renewal resolves its whole modifier tuple with one call and nothing in the renewal model tests what a modifier is.
+The [`ImportedCases`](@ref) is the worked example, and modifiers apply in the order given.
 
 ```@example design
 seeded = Renewal(gen_int, SusceptibleDepletion(1000.0),
@@ -242,7 +242,7 @@ That is not always the length of the infection series behind it.
 Every [`LatentDelay`](@ref) in an observation chain convolves the expected series with a delay PMF and returns a series shorter by `length(pmf) - 1`.
 
 The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and hands the observation model exactly `n` expected values, so every observation is scored.
-[`observation_lead_in`](@ref) reads the number off an assembled model, and [`data_requirements`](@ref) reports what a caller must supply:
+The [`observation_lead_in`](@ref) function reads the number off an assembled model, and [`data_requirements`](@ref) reports what a caller must supply:
 
 ```@example design
 delayed = LatentDelay(
@@ -264,7 +264,7 @@ data_fits(delayed, y, length(y)), data_fits(delayed, vcat(y, y), length(y))
 ```
 
 An [`IDProblem`](@ref) holds a model and its data together, so [`data_requirements`](@ref) reads the observation count off the data rather than being told it.
-[`forecast`](@ref) extends the observations by the horizon and derives the rest.
+The [`forecast`](@ref) function extends the observations by the horizon and derives the rest.
 
 Length-preserving modifiers ([`Ascertainment`](@ref), [`RightTruncate`](@ref), [`ReportTriangle`](@ref), a [`Split`](@ref)'s streams) consume nothing of their own, so the lead-in comes from the delays alone.
 A [`Split`](@ref)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them.
@@ -287,7 +287,7 @@ Two components widen `I_t` to an `inf_strata x time` matrix, one row per stratum
 
 On the observation side, [`Split`](@ref) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](@ref) `obs_strata x inf_strata` weight.
 One mechanism therefore covers every mapping cardinality.
-`map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many.
+Here, `map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many.
 Build the infection side with [`Stratify`](@ref) and pass it straight to the plain `IDModel(infection_model, observation_model)` constructor.
 See [Partial pooling across groups](@ref tutorial-hierarchy) and [Multiple observation streams](@ref tutorial-split) for worked examples.
 
@@ -308,8 +308,8 @@ obs = LatentDelay(
 ```
 
 Reading a component out of that structure without knowing where it sits goes through a walk rather than a field path.
-`ComposableTuringIDModels.wrapped_models` reports what a single component wraps.
-`ComposableTuringIDModels.observation_components` is the walk built on it, giving every component of a chain outermost first, with a [`Split`](@ref)'s branches followed in stream order.
+The `ComposableTuringIDModels.wrapped_models` function reports what a single component wraps.
+The `ComposableTuringIDModels.observation_components` function is the walk built on it, giving every component of a chain outermost first, with a [`Split`](@ref)'s branches followed in stream order.
 Both are public but not exported, so they are reached through the module name.
 
 Locating a component is a `filter` over the walk.
@@ -324,7 +324,7 @@ A quantity accumulated over a chain is a `sum` over the same walk.
 A quantity that does not accumulate reads the branching structure through `wrapped_models` instead, because a `Split`'s streams run in parallel off one expected series rather than nesting.
 
 `ComposableTuringIDModels.rewrap` is the other direction, rebuilding the same wrapper around new wrapped models with everything else it holds carried across.
-[`swap`](@ref) is those two together, applied to every component matching a predicate.
+The [`swap`](@ref) function is those two together, applied to every component matching a predicate.
 
 ```@example traversal
 using ComposableTuringIDModels: swap
@@ -340,7 +340,7 @@ one_swapped = @set obs.model.model.streams.deaths = NegativeBinomialError()
 ```
 
 Several components derive a field from the others on construction.
-[`Ascertainment`](@ref) stores its prior already wrapped in a [`PrefixLatentModel`](@ref), [`Aggregate`](@ref) derives its presence mask from its window lengths, and [`Renewal`](@ref) bakes its accumulation step from the generation interval, the coupling operator and the modifiers.
+The [`Ascertainment`](@ref) stores its prior already wrapped in a [`PrefixLatentModel`](@ref), [`Aggregate`](@ref) derives its presence mask from its window lengths, and [`Renewal`](@ref) bakes its accumulation step from the generation interval, the coupling operator and the modifiers.
 None of them declares a `ConstructionBase.constructorof`.
 Two properties make that unnecessary.
 
@@ -354,7 +354,7 @@ The package already relies on this for `path_prior`, which widens a bare `Distri
 The same reasoning covers every other derived field.
 
 A field that is not stored is better still.
-[`HierarchicalNormal`](@ref) adds its `mean` only when it is non-zero and makes that test where it is used, so no stored flag can disagree with `mean`.
+The [`HierarchicalNormal`](@ref) adds its `mean` only when it is non-zero and makes that test where it is used, so no stored flag can disagree with `mean`.
 
 A modifier defined outside the package inherits both functions as long as it holds what it wraps in its own field.
 One that holds it somewhere the field walk cannot see, such as inside a container, must define `wrapped_models` and `rewrap` for itself.

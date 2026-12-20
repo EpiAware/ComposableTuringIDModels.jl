@@ -1,7 +1,7 @@
 # [Time-varying damping in an AR process](@id tutorial-tvdamp)
 
 Every parameter slot of a component takes a raw prior.
-Which *kind* of prior you put in the slot decides whether the parameter is **constant** or **time-varying**, through one mechanism any component can use.
+Which *kind* of prior you put in the slot decides whether the parameter is **constant** or **time-varying**, by one mechanism any component can use.
 
   - A bare `Distribution` gives a **constant** parameter, one scalar draw shared across the series with no length-`n` allocation.
   - A **process**, a latent model such as a [`RandomWalk`](@ref), gives a **time-varying** parameter, a whole path with one value per step.
@@ -45,7 +45,7 @@ Built with `as_turing_model(m, n)` it returns the numeric length-`n` path, as ev
 as_turing_model(tv, 8)()
 ```
 
-It returns a plain path, so it drops straight into any latent slot.
+It returns a plain path, so it drops directly into any latent slot.
 Here that is the ``r_t`` process of a [`Renewal`](@ref) inside a composed [`IDModel`](@ref).
 
 ```@example tvdamp
@@ -58,7 +58,7 @@ as_turing_model(nested, missing, 12)().generated_y_t
 ```
 
 We simulate one series whose true damping ramps from strong positive persistence through zero to mild anti-persistence, then recover it.
-A single series informs each ``\rho_t`` through one transition, so recovery leans on the smoothness of the [`RandomWalk`](@ref) damping prior.
+A single series informs each ``\rho_t`` by one transition, so recovery leans on the smoothness of the [`RandomWalk`](@ref) damping prior.
 A panel of series sharing one ``\rho_t`` draw would sharpen it further.
 
 ```@example tvdamp

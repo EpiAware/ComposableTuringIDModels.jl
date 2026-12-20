@@ -1,18 +1,15 @@
-# PACKAGE-OWNED — scaffold writes this once and never overwrites it.
-# The isolated AD environment (Enzyme, Mooncake, etc. are not main-test deps).
-# Add/trim AD backends to match the package's `ADFixtures` registry and the
-# backends its `test/ad/scenarios.jl` exercises.
 [deps]
-ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
-EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 ADFixtures = "a039981f-f823-4177-b744-be8de6cdc156"
 ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
+ComposableTuringIDModels = "cbebd14a-101c-4997-a79f-d008ad7c07b2"
+ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
 DifferentiationInterfaceTest = "a82114a7-5aa3-49a8-9643-716bb13727a3"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 DynamicPPL = "366bfd00-2699-11ea-058f-f148b4cae6d8"
-EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
+EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
@@ -23,15 +20,13 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
-ComposableTuringIDModels = "cbebd14a-101c-4997-a79f-d008ad7c07b2"
 
 [sources]
-# Temporary pins; drop when ConvolvedDistributions 0.5 and EpiAwareADTools 0.2.5 are registered.
-ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "c9b85732dc38f11a479b7b403c1cf5ff88fcfefb"}
-EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "9a2e6599a24bf7dc8692a69ca504a6cae0efd30f"}
 ADFixtures = {path = "../ADFixtures"}
 ComposableTuringIDModels = {path = "../.."}
-EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "b8cde361a0abbb79e817c15e4a9069c3014689bd"}
+ConvolvedDistributions = {rev = "c058b7de78689d1b4b2947c2cf2faa7f3a9ad455", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "337ecaa1fbef73ecea0d9457cf72721d301d603e", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+EpiAwarePackageTools = {rev = "8239f3dac187e81d4af5e2372b773ef996be437d", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
 [compat]
 ADTypes = "1.23.0"

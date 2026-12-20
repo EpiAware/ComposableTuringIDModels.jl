@@ -1,7 +1,7 @@
 # [Renewal model with negative-binomial reporting](@id tutorial-renewal)
 
 The renewal equation expresses new infections as a function of past infections weighted by the generation interval, scaled by a time-varying reproduction number ``R_t`` [cori2013new](@citep).
-[mishra2020derivation](@citet) showed that this construction follows from an age-dependent branching process and pairs with a negative-binomial observation model to give a Bayesian hierarchical model for reported case counts.
+Work by [mishra2020derivation](@citet) showed that this construction follows from an age-dependent branching process and pairs with a negative-binomial observation model to give a Bayesian hierarchical model for reported case counts.
 
 This tutorial builds that model from two composed parts and fits it to the test-confirmed COVID-19 cases from South Korea that [mishra2020derivation](@citet) analysed.
 The parts are a [`Renewal`](@ref) infection process carrying an autoregressive latent process for ``\log R_t``, and a [`NegativeBinomialError`](@ref) observation model.
@@ -39,9 +39,9 @@ latent = AR(
 ```
 
 The infection process needs a discrete generation interval.
-[`Renewal`](@ref) takes a continuous distribution and discretises it with double interval censoring [charniga2024best](@citep), using [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl).
+The [`Renewal`](@ref) takes a continuous distribution and discretises it with double interval censoring [charniga2024best](@citep), using [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl).
 Following [mishra2020derivation](@citet) we use a ``\mathrm{Gamma}(6.5, 0.62)`` serial interval as a proxy for the generation interval.
-[`Renewal`](@ref) is the only infection model that carries a generation interval, because it is the only one that uses one.
+The [`Renewal`](@ref) is the only infection model that carries a generation interval, because it is the only one that uses one.
 It couples that interval to the latent ``\log R_t`` process in its `rt` slot and a prior for the initial infections.
 
 ```@example renewal
@@ -144,7 +144,7 @@ nothing # hide
 Sampling returns a chain whose parameter names are flat.
 Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `damp` and `std` below belong to the AR process folded into the renewal model.
 A few components deliberately prefix their children, and two components that would otherwise use the same name are separated by wrapping one in `PrefixLatentModel` or `PrefixObservationModel`.
-`sample` returns a [FlexiChains](https://github.com/penelopeysm/FlexiChains.jl) chain, which `summarystats` summarises directly.
+The `sample` function returns a [FlexiChains](https://github.com/penelopeysm/FlexiChains.jl) chain, which `summarystats` summarises directly.
 
 ```@example renewal
 using MCMCChains
@@ -175,7 +175,7 @@ The autoregressive damping ``\rho`` (`damp`), the cluster factor and the initial
 ## Posterior trajectories
 
 The reproduction number ``R_t = \exp(Z_t)`` is a *generated quantity* rather than a sampled parameter.
-`returned` re-runs the fitted model over the chain to recover the latent ``Z_t`` and infection ``I_t`` trajectories per draw.
+The `returned` function re-runs the fitted model over the chain to recover the latent ``Z_t`` and infection ``I_t`` trajectories per draw.
 The reported counts ``y_t`` are scored element-wise, so their posterior *predictive* distribution comes from `predict` on the same model with the observations set to `missing`.
 
 A couple of small helpers reduce the per-draw trajectories to credible bands and draw a median line with 50% and 95% ribbons.

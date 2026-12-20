@@ -5,9 +5,9 @@ A case with reference day ``t`` is only counted after a reporting delay, so on d
 Fitting a renewal model to this *right-truncated* tail without correction produces the familiar artefact of real-time estimation, an apparent late down-turn in ``R_t`` that is really the not-yet-reported counts [abbott2020estimating](@citep).
 
 This package corrects right-truncation two ways, and this tutorial fits and compares both on the same simulated data.
-[`RightTruncate`](@ref) is the **marginal** correction.
+The [`RightTruncate`](@ref) is the **marginal** correction.
 It keeps only each reference day's observed-so-far *total* and scales the expected count by the reporting-delay CDF, the EpiNow2-style CDF-scaling nowcast.
-[`ReportTriangle`](@ref) is the **joint** correction.
+The [`ReportTriangle`](@ref) is the **joint** correction.
 It keeps the full reference-day × reporting-delay triangle and scores it cell by cell, the epinowcast-style nowcast.
 The two share one reporting-delay kernel, so the triangle's observed row-sums are exactly the observed-so-far totals the marginal correction conditions on.
 Both leave the renewal infection process and its latent ``R_t`` untouched.
@@ -57,7 +57,7 @@ nothing # hide
 ## Simulate a reporting triangle
 
 We take the fully-reported Italy confirmed-case series as the *eventual* totals, split each day's total across reporting delays with the delay PMF, then mask the cells not yet reported at ``\text{now} = n``.
-[`ReportingPMF`](@ref) discretises the reporting delay with the same [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl) path the rest of the package uses.
+The [`ReportingPMF`](@ref) discretises the reporting delay with the same [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl) path the rest of the package uses.
 
 ```@example nowcast
 datapath = joinpath(pkgdir(ComposableTuringIDModels),
@@ -124,8 +124,8 @@ draw(data(comp_df) * mapping(:reference, :count, color = :series) *
 
 We fit the plain renewal model three ways with NUTS, drawing **two chains** with **1000 warmup** iterations each so the cross-chain ``\hat R`` diagnostic is available, differentiating with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) (see [Automatic differentiation backend](@ref ad-backends)).
 The naive fit treats the truncated totals as complete, and motivates the problem.
-[`RightTruncate`](@ref) applies the marginal correction to the same observed-so-far totals.
-[`ReportTriangle`](@ref) applies the joint correction to the reporting triangle, built through the shared [`define_y_t`](@ref) hook.
+The [`RightTruncate`](@ref) applies the marginal correction to the same observed-so-far totals.
+The [`ReportTriangle`](@ref) applies the joint correction to the reporting triangle, built through the shared [`define_y_t`](@ref) hook.
 
 A fourth fit takes the plain model to the **complete** (untruncated) series, what the analyst would eventually see, as a reference.
 
