@@ -18,7 +18,7 @@ using ComposableTuringIDModels
 using ComposableTuringIDModels: RandomWalk, AR, arima, MA, arma, Hierarchy, IID,
     Renewal, HalfNormal, Aggregate, Stratify, Replicate, Gravity
 using ComposableTuringIDModels: Intercept, pairwise_gen_int
-using KernelFunctions: Matern52Kernel
+using ComposableTuringIDModels: Matern52Kernel
 using Distributions
 using Random: Random, MersenneTwister
 using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, link, getlogjoint

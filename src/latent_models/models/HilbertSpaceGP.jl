@@ -1,6 +1,5 @@
-# KernelFunctions.jl defines the kernels but not the spectral densities the
-# Hilbert-space approximation needs, so this file adds a `spectral_density`
-# method for each.
+# The Hilbert-space approximation needs the spectral density of each kernel,
+# so this file defines a `spectral_density` method for each.
 # A new kernel plugs in by adding `spectral_density(::MyKernel, ω, σ, ℓ)` and
 # needs no other change.
 
@@ -8,8 +7,7 @@
 Spectral density ``S(\omega)`` of a [`HilbertSpaceGP`](@ref) covariance `kernel` at
 frequency `ω`, for marginal standard deviation `σ` and length scale `ℓ`.
 
-The kernels are [KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/)
-types. A kernel enters the Hilbert-space approximation only through this spectral
+The kernels are the package's own types. A kernel enters the Hilbert-space approximation only through this spectral
 density — the Fourier transform of the stationary covariance — so switching kernel
 just reweights the shared basis by ``\sqrt{S(\sqrt{\lambda_j})}``. Adding a new
 kernel means adding a `spectral_density` method; nothing else changes.
@@ -116,14 +114,12 @@ on the interval ``[-L, L]`` are
 \qquad \sqrt{\lambda_j} = \frac{\pi j}{2 L},
 ```
 
-and ``S`` is the spectral density of the chosen covariance `kernel`. Kernels are
-[KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/)
-types, so the model reuses the ecosystem-standard kernels rather than defining its
-own: `SqExponentialKernel` (the default) gives very smooth paths, while
+and ``S`` is the spectral density of the chosen covariance `kernel`. The kernels are
+`SqExponentialKernel` (the default) gives very smooth paths, while
 `Matern32Kernel` / `Matern52Kernel` give progressively rougher ones. Only the
 [`spectral_density`](@ref) changes between kernels; the basis is shared. The
 Gaussian-process case study checks the basis against the Gram matrix
-[AbstractGPs.jl](https://juliagaussianprocesses.github.io/AbstractGPs.jl/) builds
+[`kernel_matrix`](@ref) builds
 from the same kernel, and compares this model against [`ExactGP`](@ref).
 
 Only ``\ell``, ``\sigma`` and the ``m`` weights ``\beta`` are sampled; the basis
@@ -193,7 +189,7 @@ rejects it.
   - `m`: number of basis functions.
   - `c`: boundary factor; the GP is approximated on ``[-L, L]`` with
     ``L = c S``.
-  - `kernel`: the covariance kernel, a KernelFunctions.jl `Kernel` (default
+  - `kernel`: the covariance kernel, a `Kernel` (default
     `SqExponentialKernel()`).
 
 ## Sampled variables
@@ -257,7 +253,7 @@ struct HilbertSpaceGP{
     m::Int
     "Boundary factor: the GP is approximated on ``[-L, L]`` with ``L = c S``."
     c::Float64
-    "Covariance kernel, a KernelFunctions.jl `Kernel`."
+    "Covariance kernel, a `Kernel`."
     kernel::K
 
     function HilbertSpaceGP(

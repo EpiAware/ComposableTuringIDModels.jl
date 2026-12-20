@@ -51,12 +51,6 @@ using OrdinaryDiffEq: SciMLBase, ODEProblem, ODEFunction, solve, remake,
     AutoVern7, Rodas5P
 using Random: AbstractRNG, randexp, default_rng
 
-# KernelFunctions.jl supplies the covariance kernel types.
-# The package adds only the 1-D spectral densities the Hilbert-space
-# approximation needs.
-using KernelFunctions: Kernel, SqExponentialKernel, Matern32Kernel,
-    Matern52Kernel, with_lengthscale, kernelmatrix
-
 # `ReportTriangle` accepts reports as a long-form table of rows.
 using Tables: rowtable
 
@@ -134,8 +128,9 @@ export IDProblem
 # Abstract supertypes and interface checks a component author implements
 # against, helpers that sit under the exported constructors, and names that
 # collide with common packages (`Null`, `Intercept`, `forecast`, and the
-# `KernelFunctions` kernels the Gaussian processes accept).
-public HalfNormal, IID, RandomWalk, AR, MA, Hierarchy,
+# kernels the Gaussian processes accept).
+public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
+    kernel_matrix, HalfNormal, IID, RandomWalk, AR, MA, Hierarchy,
     Stratify, Replicate, Renewal, Gravity, gravity, Aggregate,
     InWindow, RepeatEach, RepeatBlock, arma, arima, R_to_r,
     r_to_R, expected_Rt,
@@ -180,6 +175,7 @@ include("latent_models/models/HierarchicalNormal.jl")
 include("latent_models/models/RandomWalk.jl")
 include("latent_models/models/AR.jl")
 include("latent_models/models/MA.jl")
+include("latent_models/kernels.jl")
 include("latent_models/models/HilbertSpaceGP.jl")
 include("latent_models/models/ExactGP.jl")
 include("latent_models/models/Intercept.jl")
