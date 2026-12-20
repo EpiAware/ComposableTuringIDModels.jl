@@ -180,11 +180,11 @@ end
 end
 
 @testitem "Enzyme reverse sampling smoke" tags = [:ad, :smoke, :enzyme, :enzyme_reverse] setup = [SamplingSmoke] begin
-    test_sampling_smoke("Enzyme reverse")
+    test_sampling_smoke("Enzyme reverse (runtime activity)")
 end
 
 @testitem "Enzyme forward sampling smoke" tags = [:ad, :smoke, :enzyme, :enzyme_forward] setup = [SamplingSmoke] begin
-    test_sampling_smoke("Enzyme forward")
+    test_sampling_smoke("Enzyme forward (runtime activity)")
 end
 
 @testitem "Mooncake reverse sampling smoke" tags = [:ad, :smoke, :mooncake, :mooncake_reverse] setup = [SamplingSmoke] begin

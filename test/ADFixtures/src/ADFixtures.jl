@@ -697,12 +697,16 @@ The AD gradient scenarios — each a `DIT.Scenario{:gradient, :out}` over a real
 package log-density (a latent process prior log-joint, or a composed
 `IDModel` posterior conditioned on simulated data). When
 `with_reference = true` each scenario carries its ForwardDiff reference gradient
-in `res1`. `category` is accepted for the harness's group selector; all
-scenarios are in the single `:marginal` group here.
+in `res1`. `category` selects a group: `:marginal` is every scenario,
+`:strict` the ones strict Enzyme differentiates and `:dynamicppl` the rest.
 """
 function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
+    category in (:marginal, :strict, :dynamicppl) || throw(
+        ArgumentError("unknown scenario category $category")
+    )
     out = DIT.Scenario{:gradient, :out}[]
     for (i, (name, model)) in enumerate(_models())
+        _in_category(name, category) || continue
         f, θ0, _ = _logdensity(model; seed = i)
         ref = with_reference ?
             DifferentiationInterface.gradient(f, AutoForwardDiff(), θ0) :
@@ -713,6 +717,39 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
     end
     return out
+end
+
+# Scenarios that pass Enzyme in strict mode, forward and reverse.
+# Every other scenario is a DynamicPPL model that holds a vector of priors in
+# its arguments and returns a freshly allocated array, which strict Enzyme
+# rejects with `EnzymeRuntimeActivityError`.
+# The `"... (runtime activity)"` backends use the shared exception in
+# EpiAwareADTools for those, and the reproduction is on the strict-Enzyme issue
+# (https://github.com/EpiAware/ComposableTuringIDModels.jl/issues/491).
+const _STRICT_ENZYME_SCENARIOS = Set(
+    [
+        "RandomWalk latent logjoint",
+        "AR latent logjoint",
+        "HierarchicalNormal latent logjoint",
+        "BroadcastLatentModel day-of-week latent logjoint",
+        "BroadcastLatentModel weekly latent logjoint",
+        "Hierarchy latent logjoint",
+        "AR latent-model-as-prior latent logjoint",
+        "DirectInfections+Poisson posterior",
+        "ExpGrowthRate+Poisson posterior",
+        "DirectInfections+Aggregate posterior",
+        "DirectInfections+TransformObservation posterior",
+        "DirectInfections+RecordExpected posterior",
+        "BinomialError ascertainment posterior",
+        "Stratify latent logjoint",
+        "Replicate latent logjoint",
+    ]
+)
+
+function _in_category(name, category::Symbol)
+    category === :marginal && return true
+    strict = name in _STRICT_ENZYME_SCENARIOS
+    return category === :strict ? strict : !strict
 end
 
 # Models the sampling smoke test drives, named as in `_models()`. Every extra
@@ -795,6 +832,14 @@ function backends()
         (name = "Mooncake forward", backend = _mooncake_forward()),
         (name = "Enzyme reverse", backend = _enzyme()),
         (name = "Enzyme forward", backend = _enzyme_forward()),
+        (
+            name = "Enzyme reverse (runtime activity)",
+            backend = _enzyme_runtime_activity(:Reverse),
+        ),
+        (
+            name = "Enzyme forward (runtime activity)",
+            backend = _enzyme_runtime_activity(:Forward),
+        ),
     ]
 end
 
@@ -849,7 +894,7 @@ function _enzyme()
     # derivative data, and without it Enzyme raises `EnzymeMutabilityException`
     # ("argument cannot be proven readonly") on every DynamicPPL log-density.
     return ADTypes.AutoEnzyme(;
-        mode = Enzyme.set_runtime_activity(Enzyme.Reverse),
+        mode = Enzyme.Reverse,
         function_annotation = Enzyme.Const
     )
 end
@@ -867,7 +912,32 @@ function _enzyme_forward()
     # Same `function_annotation = Enzyme.Const` rationale as `_enzyme()`,
     # forward mode.
     return ADTypes.AutoEnzyme(;
-        mode = Enzyme.set_runtime_activity(Enzyme.Forward),
+        mode = Enzyme.Forward,
+        function_annotation = Enzyme.Const
+    )
+end
+
+# The shared exception for DynamicPPL models, from EpiAwareADTools.
+function _enzyme_runtime_activity(direction::Symbol)
+    ADTypes = Base.require(
+        Base.PkgId(
+            Base.UUID("47edcb42-4c32-4615-8424-f2b9edc5f35b"), "ADTypes"
+        )
+    )
+    Enzyme = Base.require(
+        Base.PkgId(
+            Base.UUID("7da242da-08ed-463a-9acd-ee780be4f1d9"), "Enzyme"
+        )
+    )
+    ADTools = Base.require(
+        Base.PkgId(
+            Base.UUID("908e2895-a690-4874-a954-ca006cb9734d"),
+            "EpiAwareADTools"
+        )
+    )
+    mode = getfield(Enzyme, direction)
+    return ADTypes.AutoEnzyme(;
+        mode = ADTools.dynamicppl_runtime_activity(mode),
         function_annotation = Enzyme.Const
     )
 end

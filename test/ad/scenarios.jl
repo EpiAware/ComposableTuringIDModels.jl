@@ -18,12 +18,24 @@ end
     test_working_backend("ReverseDiff (tape)")
 end
 
-@testitem "Enzyme reverse gradients (marginal)" tags = [:ad, :enzyme, :enzyme_reverse] setup = [ADHelpers] begin
-    test_working_backend("Enzyme reverse")
+@testitem "Enzyme reverse gradients (strict)" tags = [:ad, :enzyme, :enzyme_reverse] setup = [ADHelpers] begin
+    test_working_backend("Enzyme reverse"; category = :strict)
 end
 
-@testitem "Enzyme forward gradients (marginal)" tags = [:ad, :enzyme, :enzyme_forward] setup = [ADHelpers] begin
-    test_working_backend("Enzyme forward")
+@testitem "Enzyme reverse gradients (runtime activity)" tags = [:ad, :enzyme, :enzyme_reverse] setup = [ADHelpers] begin
+    test_working_backend(
+        "Enzyme reverse (runtime activity)"; category = :dynamicppl
+    )
+end
+
+@testitem "Enzyme forward gradients (strict)" tags = [:ad, :enzyme, :enzyme_forward] setup = [ADHelpers] begin
+    test_working_backend("Enzyme forward"; category = :strict)
+end
+
+@testitem "Enzyme forward gradients (runtime activity)" tags = [:ad, :enzyme, :enzyme_forward] setup = [ADHelpers] begin
+    test_working_backend(
+        "Enzyme forward (runtime activity)"; category = :dynamicppl
+    )
 end
 
 @testitem "Mooncake reverse gradients (marginal)" tags = [:ad, :mooncake, :mooncake_reverse] setup = [ADHelpers] begin
