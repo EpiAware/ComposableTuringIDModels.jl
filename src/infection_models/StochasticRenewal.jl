@@ -137,7 +137,7 @@ end
 function _commit_step(state, drawn, n_lags::Int)
     raw = vec(state)
     T = promote_type(eltype(raw), typeof(drawn))
-    next = T.(raw)
+    next = T[T(x) for x in raw]
     next[n_lags] = drawn
     return CR.State(state, next)
 end
