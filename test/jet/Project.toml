@@ -13,7 +13,7 @@ ComposableRecurrences = {rev = "b24f486b6285c3c3f5e9656a2b6e478fb396b7f9", url =
 ComposableTuringIDModels = {path = "../.."}
 ConvolvedDistributions = {rev = "ed3383cc98b91a8202e4f06fc4e012af143e13c9", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "337ecaa1fbef73ecea0d9457cf72721d301d603e", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
-EpiAwarePackageTools = {rev = "372ab210ff45586e04709d30a5a3f1d2aa839c70", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+EpiAwarePackageTools = {rev = "66a68015e07cba306a79783f9f1dc6d21d399ae7", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
 [compat]
 CensoredDistributions = "0.3"
