@@ -51,5 +51,7 @@ end
 @testitem "AD extensions load" tags = [:ad, :ad_extensions] begin
     using EpiAwarePackageTools
     using ComposableTuringIDModels
-    EpiAwarePackageTools.test_extensions_load(ComposableTuringIDModels)
+    EpiAwarePackageTools.test_extensions_load(
+        ComposableTuringIDModels
+    )
 end
