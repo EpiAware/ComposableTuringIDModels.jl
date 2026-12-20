@@ -50,7 +50,6 @@ md"""
 """
 
 using ComposableTuringIDModels
-using ComposableTuringIDModels: AR
 using ADFixtures
 import DifferentiationInterfaceTest as DIT
 ## DIT 0.11 dropped its Chairmarks dependency; `benchmark_differentiation`
@@ -99,6 +98,13 @@ end
 
 backend_entries = ADFixtures.backends()
 scenario_list = ADFixtures.scenarios();
+## A package can keep the page cheap by benchmarking a subset: an optional
+## `ADFixtures.benchmark_scenario_names()` returns the scenario names to keep,
+## and the managed page itself stays unedited.
+if isdefined(ADFixtures, :benchmark_scenario_names)
+    keep_names = Set(String.(ADFixtures.benchmark_scenario_names()))
+    scenario_list = filter(s -> s.name in keep_names, scenario_list)
+end;
 
 md"""
 ```@raw html
