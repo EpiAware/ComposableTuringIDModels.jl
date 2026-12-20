@@ -51,6 +51,7 @@ nothing
 Stratified, sharing a random walk with partially pooled per-stratum deviations:
 
 ```jldoctest DirectInfections; output = false
+using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
 strat = DirectInfections(; Z = Stratify(RandomWalk(), Hierarchy()),
     initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)

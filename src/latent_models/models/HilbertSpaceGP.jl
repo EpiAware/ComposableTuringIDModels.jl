@@ -230,6 +230,7 @@ nothing
 Composed with an error model that owns a `σ` of its own, prefixed so the two
 scales stay apart:
 ```jldoctest HilbertSpaceGP; output = false
+using ComposableTuringIDModels: Renewal
 using DynamicPPL: VarInfo
 composed = IDModel(
     Renewal(;

@@ -145,6 +145,7 @@ An inferred generation interval — an uncertain discretised distribution used a
 the generation interval, whose `LogNormal` parameters carry priors:
 
 ```jldoctest Renewal; output = false
+using ComposableTuringIDModels: Renewal, RandomWalk
 gen = UncertainDelay(
     LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0)
 renewal = Renewal(; generation_time = gen, rt = RandomWalk(),
@@ -163,6 +164,7 @@ A continuous generation time discretised by the constructor, carrying a
 modifier:
 
 ```jldoctest Renewal; output = false
+using ComposableTuringIDModels: Renewal, RandomWalk
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
     D_gen = 15.0, rt = RandomWalk(), initialisation = Normal(log(50), 0.2))
 length(discretised.gen_int)
@@ -174,6 +176,7 @@ An estimated seeding window rather than a decaying one, through
 [`SeedingPath`](@ref):
 
 ```jldoctest Renewal; output = false
+using ComposableTuringIDModels: Renewal, RandomWalk
 seeded = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
 as_turing_model(seeded, 20)().I_seed
@@ -186,6 +189,7 @@ A stratified renewal: one recursion per stratum, sharing a random walk in
 (`mixing` defaults to `I`):
 
 ```jldoctest Renewal; output = false
+using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, Hierarchy
 strat = Renewal(; generation_time = [0.2, 0.3, 0.5],
     rt = Stratify(RandomWalk(), Hierarchy()), initialisation = Normal())
 size(as_turing_model(strat, (3, 20))().I_t)

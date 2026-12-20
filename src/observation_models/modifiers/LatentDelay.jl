@@ -203,6 +203,7 @@ A time-varying delay: the `LogNormal` meanlog is a `RandomWalk` (it drifts with
 time) while the sdlog carries a constant prior:
 
 ```jldoctest UncertainDelay; output = false
+using ComposableTuringIDModels: RandomWalk
 tv = UncertainDelay(
     LogNormal, [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0)
 tv_obs = LatentDelay(NegativeBinomialError(), tv)

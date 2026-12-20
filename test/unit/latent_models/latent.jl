@@ -41,11 +41,11 @@ end
 
 @testitem "DiffLatentModel composes an ARIMA-style latent process" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: arima, AR
+    using ComposableTuringIDModels: AR
     Random.seed!(3)
-    arima = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
-    @test arima.d == 2
-    path = as_turing_model(arima, 20)()
+    arima_model = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
+    @test arima_model.d == 2
+    path = as_turing_model(arima_model, 20)()
     @test length(path) == 20
     @test all(isfinite, path)
 end
