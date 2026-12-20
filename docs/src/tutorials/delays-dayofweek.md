@@ -241,7 +241,7 @@ The dotted line on both panels marks where the reports begin.
 Nothing is observed on the lead-in days themselves.
 They are estimated from the reports they feed into through the two convolutions, so the band is at its widest there and narrows once the data starts.
 
-The weekly ``R_t`` is piecewise-constant by construction, stepping down through one as the first wave turns over.
+The weekly ``R_t`` is piecewise-constant by construction, stepping down past one as the first wave turns over.
 The posterior-predictive band tracks all 42 observed Italian reports, the layered observation model having absorbed the reporting pattern rather than the infection signal.
 
 ## A time-varying reporting pattern

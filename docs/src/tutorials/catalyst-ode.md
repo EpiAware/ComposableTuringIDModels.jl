@@ -56,7 +56,7 @@ Catalyst reads off the species and rate parameters we then attach priors to.
 Loading `Catalyst` activates the extension that backs [`CatalystODEParams`](@ref), though the type itself is a normal, exported `ComposableTuringIDModels` component.
 We hand it the network, a solver time span, and a prior per species and per rate, as symbolic-handle ⇒ spec pairs.
 A spec is either a `Distribution` (sampled, and named after its symbol in the chain, `β`, `γ`) or a plain number (a fixed value, not sampled, here the empty recovered class `R(0)`).
-The `(u0, p)` sampling contract is the same as the hand-coded parameter models, so it drops straight into an [`ODEProcess`](@ref).
+The `(u0, p)` sampling contract is the same as the hand-coded parameter models, so it drops directly into an [`ODEProcess`](@ref).
 
 We fit the classic influenza outbreak in an English boarding school [chatzilena2019contemporary](@citep), taking the children confined to bed each day as a proxy for the infectious compartment.
 
@@ -81,7 +81,7 @@ nothing # hide
 
 Catalyst **sorts** the species and parameters when it builds the problem, so the internal layout is generally not the order you wrote the network in.
 We never rely on that order.
-[`CatalystODEParams`](@ref) samples into **symbolic** `symbol => value` maps that `remake` places by name, and the `sol2infs` link indexes the solution **symbolically** with the network's own handle, so it pulls the infectious compartment out by identity rather than by a hard-coded position.
+The [`CatalystODEParams`](@ref) samples into **symbolic** `symbol => value` maps that `remake` places by name, and the `sol2infs` link indexes the solution **symbolically** with the network's own handle, so it pulls the infectious compartment out by identity rather than by a hard-coded position.
 
 ```@example catalyst
 sir_process = ODEProcess(
@@ -146,7 +146,7 @@ Both rates collapse from broad priors onto tight, correlated posteriors.
 ## Posterior trajectories
 
 A compartmental model has no time-varying ``R_t``, so the infection signal is the infectious proportion ``I(t)`` solved from the ODE.
-`returned` re-runs the fitted model over the chain to recover ``I_t`` per draw.
+The `returned` function re-runs the fitted model over the chain to recover ``I_t`` per draw.
 The posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`.
 Two small helpers reduce the per-draw trajectories to credible bands.
 

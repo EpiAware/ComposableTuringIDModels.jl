@@ -39,7 +39,9 @@ A page covering more than one theme appears under each.
   - [Real-time nowcasting: correcting right-truncation](@ref tutorial-nowcast).
     The same renewal core fit to a right-truncated real-time snapshot, contrasting a naive fit (which shows the artefactual recent-``R_t`` down-turn) with a [`RightTruncate`](@ref)-corrected fit that removes it, again following real-time estimation practice [abbott2020estimating](@citep).
   - [Multiple observation streams: cases, deaths, and strata](@ref tutorial-split).
-    One renewal infection process observed through several named streams with a single [`Split`](@ref) construct, covering parallel streams (cases and deaths off shared infections), a cascade (deaths downstream of reported cases, achieved by placing the split lower in the pipeline), and data-driven strata (one stream per age band), motivated by the differing biases of surveillance streams [sherratt2021surveillance](@citep).
+    One renewal infection process observed through several named streams with a single [`Split`](@ref) construct.
+    It covers parallel streams (cases and deaths off shared infections), a cascade (deaths downstream of reported cases) and data-driven strata (one stream per age band).
+    The design follows from the differing biases of surveillance streams [sherratt2021surveillance](@citep).
   - [An SIR compartmental model](@ref tutorial-sir).
     An alternative infection process where dynamics come from an ordinary differential equation solved by the SciML stack [rackauckas2017differentialequations](@citep), following the Bayesian compartmental-inference example of [chatzilena2019contemporary](@citet).
   - [Declarative compartmental models with Catalyst](@ref tutorial-catalyst).

@@ -81,7 +81,7 @@ Swap `across` for `IID` to pool nothing, or `FixedIntercept(0.0)` to collapse th
 
 A shared `R_t` is still not coupling.
 Each patch's incidence so far depends only on its own history.
-[`Renewal`](@ref)'s `mixing` slot changes that.
+The [`Renewal`](@ref)'s `mixing` slot changes that.
 Every step convolves each patch's own incidence history with the generation interval, and `K` then redistributes the resulting pressures across patches.
 
 ```math
@@ -209,8 +209,8 @@ Where the truth sits inside the band the process is recovered at this signal-to-
 ## Other couplings
 
 `K` above was a matrix written down by hand.
-[`Gravity`](@ref) builds one instead from population sizes and pairwise distances, with the three exponents drawn rather than fixed.
-[`gravity`](@ref) is the same calculation as a function, so the shape a set of exponents implies can be seen without fitting anything.
+The [`Gravity`](@ref) builds one instead from population sizes and pairwise distances, with the three exponents drawn rather than fixed.
+The [`gravity`](@ref) function is the same calculation as a function, so the shape a set of exponents implies can be seen without fitting anything.
 
 ```@example patches
 pop = [1.0e5, 5.0e4, 2.0e5]
@@ -232,7 +232,7 @@ fig_grav
 ```
 
 A larger distance exponent concentrates each patch's force on itself.
-`gravity` works in units of the mean population and returns rows summing to one, so `K` says only where a patch's force comes from and `R_t` carries its size.
+The `gravity` function works in units of the mean population and returns rows summing to one, so `K` says only where a patch's force comes from and `R_t` carries its size.
 Without that split the two are confounded, since any overall scale on `K` does what scaling `R_t` does.
 
 Handing the model rather than the matrix draws the exponents alongside everything else.
@@ -249,11 +249,11 @@ patch_lines(sim_grav.I_t; ylabel = "Iₜ",
 ```
 
 The exponents are namespaced under `mixing` in the chain, so a fixed and an inferred coupling differ there and nowhere else.
-`within` sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable.
+The `within` function sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable.
 Three patches give only three off-diagonal entries to learn from, and the two population exponents trade off against each other over that little data, so a real application needs more patches or one exponent held fixed.
 
 Infections can also arrive from outside the modelled system altogether.
-[`ImportedCases`](@ref) with a stratified rate covers that.
+The [`ImportedCases`](@ref) with a stratified rate covers that.
 The rate is drawn before the scan, never depletes a susceptible pool, and comes from no patch's own transmission chain.
 
 ```@example patches

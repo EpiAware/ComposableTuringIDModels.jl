@@ -2,7 +2,7 @@
 
 The renewal equation is one way to generate infections, but it is not the only one.
 Mechanistic compartmental models describe transmission with a system of ordinary differential equations (ODEs).
-[chatzilena2019contemporary](@citet) showed how to embed such an ODE in a Bayesian model and infer its parameters, using a classic influenza outbreak in an English boarding school as their example.
+Work by [chatzilena2019contemporary](@citet) showed how to embed such an ODE in a Bayesian model and infer its parameters, using a classic influenza outbreak in an English boarding school as their example.
 
 This tutorial swaps the renewal infection process for an [`ODEProcess`](@ref) built from [`SIRParams`](@ref), keeping the same composable observation machinery.
 Infections come from solving the SIR equations with the [SciML](https://sciml.ai) stack [rackauckas2017differentialequations](@citep) rather than from a bespoke solver.
@@ -88,7 +88,7 @@ nothing # hide
 
 A compartmental model needs no time-varying latent ``R_t`` process, because the dynamics are fully determined by the ODE parameters.
 The [`ODEProcess`](@ref) carries no latent process at all, and its `Z_t` generated quantity is `nothing`.
-[`IDModel`](@ref) assembles the infection and observation parts exactly as in the renewal examples.
+The [`IDModel`](@ref) assembles the infection and observation parts exactly as in the renewal examples.
 
 ```@example sir
 model = IDModel(sir_process, observation)
@@ -148,7 +148,7 @@ All three parameters collapse from broad priors onto tight, correlated posterior
 ## Posterior trajectories
 
 A compartmental model has no time-varying ``R_t``, so the infection signal is the infectious proportion ``I(t)`` solved from the ODE.
-`returned` re-runs the fitted model over the chain to recover ``I_t`` per draw.
+The `returned` function re-runs the fitted model over the chain to recover ``I_t`` per draw.
 The posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`.
 Two small helpers reduce the per-draw trajectories to credible bands.
 
@@ -209,7 +209,7 @@ The mechanistic infectious-proportion curve peaks mid-outbreak, and the posterio
 
 The deterministic model assumes the SIR equations describe the data exactly up to Poisson counting noise.
 Real outbreaks rarely oblige, because the compartmental model is an approximation and reporting intensity drifts over time.
-[chatzilena2019contemporary](@citet) therefore also consider a stochastic variant in which a latent autoregressive process on the log scale modulates the expected counts, absorbing variation the mechanistic part cannot explain.
+Work by [chatzilena2019contemporary](@citet) therefore also consider a stochastic variant in which a latent autoregressive process on the log scale modulates the expected counts, absorbing variation the mechanistic part cannot explain.
 
 ```math
 \begin{aligned}
@@ -252,7 +252,7 @@ nothing # hide
 
 The SIR parameters keep their flat names (`β`, `γ`, `I₀`).
 The ascertainment process contributes its own block, prefixed `Ascertainment.` because modifiers that introduce a named sub-process prefix their variables to keep them distinct.
-`summarystats` shows both blocks, including the ascertainment innovation scale ``\sigma`` (`Ascertainment.std`), which quantifies how much observation-level noise the latent process absorbed.
+The `summarystats` function shows both blocks, including the ascertainment innovation scale ``\sigma`` (`Ascertainment.std`), which quantifies how much observation-level noise the latent process absorbed.
 
 ```@example sir
 summarystats(stochastic_chain)

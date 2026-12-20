@@ -6,7 +6,7 @@ These streams share one underlying infection process but differ in their reporti
 Fitting them jointly, one infection trajectory and several observation streams, propagates uncertainty correctly and lets a sparse stream (deaths) borrow strength from a dense one (cases).
 
 This tutorial uses one construct, [`Split`](@ref), for every multi-stream shape.
-`Split` observes the expected series arriving at the point where it sits in the pipeline through several named streams, so *where you place it* chooses the composition.
+The `Split` observes the expected series arriving at the point where it sits in the pipeline through several named streams, so *where you place it* chooses the composition.
 
   - **Parallel**, placed high on infections.
     Every stream observes the *same* ``I_t``, cases and deaths each a delayed, ascertained fraction of ``I_t``.
@@ -18,9 +18,9 @@ This tutorial uses one construct, [`Split`](@ref), for every multi-stream shape.
 
 Every observation model in the package returns the uniform pair `(; y_t, expected)`, the sampled observations `y_t` and the pre-error `expected` series the error was scored against.
 Exposing `expected` is what lets `Split` do all three shapes with one mechanism.
-`Split` feeds each stream the `expected` series reaching it, and because `Split` is itself an observation model a shared modifier can run *before* it.
-`Split((cases = …, deaths = …))` on its own splits infections (parallel).
-`LatentDelay(Split((cases = …, deaths = …)), pmf)` applies a common delay first and then splits, so a stream nested inside another stream's pipeline sits downstream of it (cascade).
+The `Split` feeds each stream the `expected` series reaching it, and because `Split` is itself an observation model a shared modifier can run *before* it.
+Here, `Split((cases = …, deaths = …))` on its own splits infections (parallel).
+Here, `LatentDelay(Split((cases = …, deaths = …)), pmf)` applies a common delay first and then splits, so a stream nested inside another stream's pipeline sits downstream of it (cascade).
 
 !!! note "The threaded quantity is the expected, not the realised, series"
     A downstream stream reads its upstream stream's **expected** (pre-error) series, never its realised, sampled counts.
@@ -108,7 +108,7 @@ summarystats(chain)
 Summary statistics confirm the parameters converged, but they do not show whether the fit actually tracks the two simulated series.
 Posterior-predictive draws from the same fitted chain, plotted against the simulated counts, close that loop.
 The helpers below turn a `time × draws` matrix into 50% and 95% credible bands and draw a median line with ribbons.
-`predictive_bands` walks a named stream's per-index sampled `y_t`, filling any index a stream's delay leaves unscored with `missing`.
+The `predictive_bands` function walks a named stream's per-index sampled `y_t`, filling any index a stream's delay leaves unscored with `missing`.
 
 ```@setup split
 using CairoMakie, Statistics
@@ -214,7 +214,7 @@ cas = as_turing_model(cascade_model, (cases = missing, deaths = missing), n)()
 
 ## Strata: one stream per age band
 
-A stratified stream, one observation series per age band, region, or variant, is again the same construct, here composed with the renewal infection process and observed through one named stream per band.
+A stratified stream, one observation series per age band, region, or variant, is again the same construct, here composed with the renewal infection process and observed by one named stream per band.
 Each band is a full observation model, so its delay and ascertainment can differ, and its parameters are namespaced by the band name.
 
 ```@example split
@@ -233,7 +233,7 @@ map(s -> sum(skipmissing(s)), strata_sim)                # totals per band
 
 The streams above each observe the *same* infections.
 When the streams instead draw on a **weighted mix** of infections, one band, another band, and a summed total, the same `Split` carries an `observation-strata × infection-strata` weight matrix, and a single **template** model is replicated once per data stream.
-`Split(template, W)` projects the infection series reaching it through `W`, so it composes inside an `IDModel` like any other observation model.
+Here, `Split(template, W)` projects the infection series reaching it through `W`, so it composes inside an `IDModel` like any other observation model.
 The infections come from the modelled process, not a hand-built series.
 One weight matrix covers the one-to-one (an identity map), many-to-one (an aggregation row summing infection strata into one stream), and many-to-many (a general matrix) infection → observation cases.
 
@@ -266,7 +266,7 @@ nothing # hide
 ```
 
 `young`, `old`, and `total` are not three independent counts.
-`total` is exactly `young + old`, so all three read the same one-stratum ``R_t`` path through fixed, unequal weights rather than each pinning it independently.
+The `total` function is exactly `young + old`, so all three read the same one-stratum ``R_t`` path through fixed, unequal weights rather than each pinning it independently.
 That collinearity makes the ``\epsilon_t`` innovations mix more slowly than the two-stream parallel fit above.
 
 ```@example split
@@ -301,7 +301,7 @@ fig2
 
 Despite the slower mixing, the 95% band covers the simulated counts on almost every day for all three streams, so the many-to-one map is recovered.
 A single shared ``R_t`` path, read through three collinear weighted views of it, is enough to pin that path.
-`young` and `old` need no independent signal of their own, and `total` still lands on its simulated series because `W` ties it to the same shared path.
+The `young` function and `old` need no independent signal of their own, and `total` still lands on its simulated series because `W` ties it to the same shared path.
 
 Here the single renewal process supplied one infection stratum, broadcast through `W`.
 When the strata are genuinely **separate infection processes**, several distinct regions each with its own latent, swap the single infection model for [`CombineInfections`](@ref).

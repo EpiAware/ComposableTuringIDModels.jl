@@ -114,7 +114,7 @@ Z_true = sim.Z_t
     Rt_range = round.(extrema(exp.(Z_true)), digits = 2))
 ```
 
-The simulated ``R_t`` starts near two, dips, peaks again around day 40 and falls through one near day 50, so the epidemic grows, turns over and declines.
+The simulated ``R_t`` starts near two, dips, peaks again around day 40 and falls below one near day 50, so the epidemic grows, turns over and declines.
 
 ```@example gp
 using CairoMakie
