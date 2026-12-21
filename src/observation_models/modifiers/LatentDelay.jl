@@ -325,7 +325,7 @@ keeps every pmf the same length.
     # every draw keeps its own concrete type.
     # No parameter is fixed, so even a constant one is a prefixed `param<i>`
     # submodel.
-    params_t ~ to_submodel(_draw_each(u.params, n, :param), false)
+    params_t ~ to_submodel(_draw_each(u.params, n, Val(:param)), false)
     return map(1:n) do t
         # `_at_all` reads each element at a static position, because indexing a
         # heterogeneous tuple with a runtime `i` would return a `Union` that

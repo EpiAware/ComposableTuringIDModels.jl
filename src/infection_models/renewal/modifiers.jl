@@ -202,5 +202,5 @@ nothing
 ```
 """
 function resolve_modifiers(mods::Tuple, n)
-    return _draw_each(mods, n, :modifier_, _draws_nothing, _fixed_modifier)
+    return _draw_each(mods, n, Val(:modifier_), _draws_nothing, _fixed_modifier)
 end
