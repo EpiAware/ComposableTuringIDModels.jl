@@ -2,7 +2,7 @@
 
 In real time the most recent days of a surveillance series are **incomplete**. A case with reference day $t$ is only counted after a reporting delay, so on day $\text{now}$ we have seen a fraction of the cases that will eventually be attributed to recent days. Fitting a renewal model to this _right-truncated_ tail without correction produces the familiar artefact of real-time estimation, an apparent late down-turn in $R_t$ that is really the not-yet-reported counts [[3](/reference/references#abbott2020estimating)].
 
-This package corrects right-truncation two ways, and this tutorial fits and compares both on the same simulated data. [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) is the **marginal** correction. It keeps only each reference day's observed-so-far _total_ and scales the expected count by the reporting-delay CDF, the EpiNow2-style CDF-scaling nowcast. [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) is the **joint** correction. It keeps the full reference-day × reporting-delay triangle and scores it cell by cell, the epinowcast-style nowcast. The two share one reporting-delay kernel, so the triangle's observed row-sums are exactly the observed-so-far totals the marginal correction conditions on. Both leave the renewal infection process and its latent $R_t$ untouched. Both keep the model's $Y_t$ as the eventual total, so the nowcast is $Y_t$ read back out.
+This package corrects right-truncation two ways, and this tutorial fits and compares both on the same simulated data. The [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) is the **marginal** correction. It keeps only each reference day's observed-so-far _total_ and scales the expected count by the reporting-delay CDF, the EpiNow2-style CDF-scaling nowcast. The [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) is the **joint** correction. It keeps the full reference-day × reporting-delay triangle and scores it cell by cell, the epinowcast-style nowcast. The two share one reporting-delay kernel, so the triangle's observed row-sums are exactly the observed-so-far totals the marginal correction conditions on. Both leave the renewal infection process and its latent $R_t$ untouched. Both keep the model's $Y_t$ as the eventual total, so the nowcast is $Y_t$ read back out.
 
 ## The two corrections
 
@@ -23,6 +23,7 @@ Both corrections wrap the same composed renewal model as the [renewal tutorial](
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: AR, HalfNormal, Renewal
 using ComposableTuringIDModels: define_y_t
 using ADTypes: AutoMooncake
 using CSV, DataFrames
@@ -41,7 +42,7 @@ error = NegativeBinomialError(cluster_factor = HalfNormal(0.1))
 
 ## Simulate a reporting triangle
 
-We take the fully-reported Italy confirmed-case series as the _eventual_ totals, split each day's total across reporting delays with the delay PMF, then mask the cells not yet reported at $\text{now} = n$. [`ReportingPMF`](/lib/public#ComposableTuringIDModels.ReportingPMF) discretises the reporting delay with the same [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl) path the rest of the package uses.
+We take the fully-reported Italy confirmed-case series as the _eventual_ totals, split each day's total across reporting delays with the delay PMF, then mask the cells not yet reported at $\text{now} = n$. The [`ReportingPMF`](/lib/public#ComposableTuringIDModels.ReportingPMF) discretises the reporting delay with the same [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl) path the rest of the package uses.
 
 ```julia
 datapath = joinpath(pkgdir(ComposableTuringIDModels),
@@ -56,7 +57,7 @@ pmf = delay_pmf.pmf                            # delays 0 … Dmax
 Dmax = length(pmf) - 1
 ```
 
-Split each reference day's eventual total across delays with a multinomial draw, then keep only the cells reported by $\text{now} = n$ ($t + d \le n$). The observed-so-far total per reference day is the row-sum of the reported cells, the marginal the CDF-scaling correction sees.
+SplitObservations each reference day's eventual total across delays with a multinomial draw, then keep only the cells reported by $\text{now} = n$ ($t + d \le n$). The observed-so-far total per reference day is the row-sum of the reported cells, the marginal the CDF-scaling correction sees.
 
 ```julia
 full_triangle = reduce(vcat,
@@ -111,7 +112,7 @@ draw(data(comp_df) * mapping(:reference, :count, color = :series) *
 
 ## Three fits
 
-We fit the plain renewal model three ways with NUTS, drawing **two chains** with **1000 warmup** iterations each so the cross-chain $\hat R$ diagnostic is available, differentiating with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) (see [Automatic differentiation backend](/benchmarks/ad-comparison#ad-backends)). The naive fit treats the truncated totals as complete, and motivates the problem. [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) applies the marginal correction to the same observed-so-far totals. [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) applies the joint correction to the reporting triangle, built through the shared [`define_y_t`](@ref) hook.
+We fit the plain renewal model three ways with NUTS, drawing **two chains** with **1000 warmup** iterations each so the cross-chain $\hat R$ diagnostic is available, differentiating with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) (see [Automatic differentiation backend](/benchmarks/ad-comparison#ad-backends)). The naive fit treats the truncated totals as complete, and motivates the problem. The [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) applies the marginal correction to the same observed-so-far totals. The [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) applies the joint correction to the reporting triangle, built through the shared [`define_y_t`](/lib/public#ComposableTuringIDModels.define_y_t) hook.
 
 A fourth fit takes the plain model to the **complete** (untruncated) series, what the analyst would eventually see, as a reference.
 
@@ -162,33 +163,31 @@ complete_post, complete_chain = fits.complete
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.00625
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.025
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 9 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 9 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.00625
+[36m[1m└ [22m[39m  ϵ = 0.0125
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 3 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.00625
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.00625
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 35 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 35 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
 ## Recent Rt
@@ -208,7 +207,7 @@ map(fit -> recent_Rt(fit.post, fit.chain), fits)
 ```
 
 ```ansi
-(naive = 0.3, right_truncate = 0.9, report_triangle = 0.89, complete = 0.92)
+(naive = 0.3, right_truncate = 0.9, report_triangle = 0.88, complete = 0.91)
 ```
 
 ## Posterior prediction, nowcast, and Rt
@@ -263,7 +262,7 @@ In the shaded recent window the naive $R_t$ (crimson) dips below the complete-da
 
 ## Shared parameters
 
-Neither correction touches the renewal process, so both recover the _same_ shared parameters, the autoregressive damping $\rho$ (`damp[1]`), the innovation scale $\sigma$ (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
+Neither correction touches the renewal process, so both recover the _same_ shared parameters. These are the autoregressive damping $\rho$ (`damp[1]`), the innovation scale $\sigma$ (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
 
 ```julia
 using MCMCChains
@@ -288,25 +287,25 @@ summarystats(tri_chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       0.0832   0.2790     1.0195  -0.3823  0.0868   0.5865          [90m│[39m
-[90m│[39m  damp          0.7804   0.0367     1.0749  0.7138   0.7838   0.8373          [90m│[39m
-[90m│[39m  ρ             0.7804   0.0367     1.0749  0.7138   0.7838   0.8373          [90m│[39m
-[90m│[39m  std           0.3373   0.0388     1.4210  0.2771   0.3381   0.3997          [90m│[39m
-[90m│[39m  ϵ_t[1]        2.8336   0.6971  …  1.0462  1.7176   2.8112   4.0530          [90m│[39m
-[90m│[39m  ϵ_t[2]        0.0145   0.5572     1.0462  -0.8964  0.0041   0.9035          [90m│[39m
-[90m│[39m  ϵ_t[3]        1.1959   0.4604     1.0452  0.4211   1.2080   1.9897          [90m│[39m
-[90m│[39m  ϵ_t[4]        -0.3497  0.3746     1.0191  -0.9345  -0.3474  0.2532          [90m│[39m
-[90m│[39m  ϵ_t[5]        -0.3789  0.3959     1.0064  -0.9718  -0.3992  0.3369          [90m│[39m
+[90m│[39m  init[1]       0.1224   0.2791     1.0223  -0.3838  0.1292   0.5964          [90m│[39m
+[90m│[39m  damp          0.7936   0.0557     1.3176  0.7183   0.7827   0.9163          [90m│[39m
+[90m│[39m  ρ             0.7936   0.0557     1.3176  0.7183   0.7827   0.9163          [90m│[39m
+[90m│[39m  std           0.3271   0.0293     1.1832  0.2759   0.3301   0.3703          [90m│[39m
+[90m│[39m  ϵ_t[1]        2.9008   0.7406  …  1.0548  1.6569   2.9120   4.1262          [90m│[39m
+[90m│[39m  ϵ_t[2]        -0.0714  0.5810     1.0742  -1.0314  -0.0972  0.8526          [90m│[39m
+[90m│[39m  ϵ_t[3]        1.2136   0.4928     1.0463  0.4065   1.2062   2.0732          [90m│[39m
+[90m│[39m  ϵ_t[4]        -0.4169  0.4510     1.0508  -1.1432  -0.4024  0.2772          [90m│[39m
+[90m│[39m  ϵ_t[5]        -0.3702  0.4011     0.9993  -0.9900  -0.3751  0.2467          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[38]       -0.8250  0.1195     1.1960  -1.0560  -0.8059  -0.6523         [90m│[39m
-[90m│[39m  ϵ_t[39]       -0.0191  0.0861     1.0802  -0.1677  -0.0164  0.1126          [90m│[39m
-[90m│[39m  ϵ_t[40]       0.5119   0.1153     1.0698  0.3462   0.4929   0.7443          [90m│[39m
-[90m│[39m  ϵ_t[41]       -0.0990  0.1187  …  1.0523  -0.2948  -0.1006  0.0901          [90m│[39m
-[90m│[39m  ϵ_t[42]       -0.1330  0.1557     1.0401  -0.3882  -0.1341  0.1203          [90m│[39m
-[90m│[39m  ϵ_t[43]       0.0174   0.4043     1.0382  -0.6545  0.0315   0.6185          [90m│[39m
-[90m│[39m  ϵ_t[44]       -0.0793  1.0350     1.0085  -1.6523  -0.0503  1.4956          [90m│[39m
-[90m│[39m  init_incide…  2.9501   0.2254     1.0372  2.6036   2.9492   3.3284          [90m│[39m
-[90m│[39m  cluster_fac…  0.0095   0.0062  …  1.0266  0.0009   0.0089   0.0206          [90m│[39m
+[90m│[39m  ϵ_t[38]       -0.8462  0.1033     1.0892  -1.0492  -0.8372  -0.6989         [90m│[39m
+[90m│[39m  ϵ_t[39]       -0.0106  0.1076     1.2819  -0.1834  -0.0145  0.1613          [90m│[39m
+[90m│[39m  ϵ_t[40]       0.5393   0.1019     1.0398  0.3975   0.5246   0.7460          [90m│[39m
+[90m│[39m  ϵ_t[41]       -0.0927  0.1277  …  1.0376  -0.3008  -0.0922  0.1052          [90m│[39m
+[90m│[39m  ϵ_t[42]       -0.1377  0.1784     1.0115  -0.4310  -0.1432  0.1521          [90m│[39m
+[90m│[39m  ϵ_t[43]       0.0007   0.4207     1.0348  -0.6907  0.0139   0.6371          [90m│[39m
+[90m│[39m  ϵ_t[44]       -0.2211  1.0463     1.0244  -1.9228  -0.2567  1.3634          [90m│[39m
+[90m│[39m  init_incide…  2.9434   0.2557     1.0794  2.5045   2.9430   3.3431          [90m│[39m
+[90m│[39m  cluster_fac…  0.0083   0.0064  …  1.0812  0.0004   0.0075   0.0203          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 

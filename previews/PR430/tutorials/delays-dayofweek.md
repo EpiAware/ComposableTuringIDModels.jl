@@ -21,6 +21,8 @@ The latent process is an ARIMA(2,1,1), an [`AR`](/lib/public#ComposableTuringIDM
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: RandomWalk, Renewal
+using ComposableTuringIDModels: arma, HalfNormal
 using ADTypes: AutoMooncake
 Random.seed!(20240601)
 
@@ -245,25 +247,25 @@ summarystats(chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       0.1816   0.5657     2.0015  -0.9982  0.1026   0.9332          [90m│[39m
-[90m│[39m  diff.init[1]  0.7382   0.6535     1.9805  -0.0884  0.7768   1.7472          [90m│[39m
-[90m│[39m  diff.init[2]  -0.3888  0.5368     2.2435  -1.8346  -0.3327  0.2181          [90m│[39m
-[90m│[39m  diff.damp[1]  0.4308   0.2322     1.8437  0.0295   0.5609   0.7058          [90m│[39m
-[90m│[39m  diff.damp[2]  0.2897   0.1842  …  2.2330  0.0640   0.3002   0.5551          [90m│[39m
-[90m│[39m  diff.θ        0.4047   0.3529     2.2171  -0.1703  0.6230   0.7517          [90m│[39m
-[90m│[39m  diff.std      0.1566   0.0517     1.3988  0.0980   0.1450   0.2579          [90m│[39m
-[90m│[39m  diff.ϵ_t[1]   -0.5725  0.6463     1.7736  -1.7978  -0.1308  0.0006          [90m│[39m
-[90m│[39m  diff.ϵ_t[2]   -0.5224  0.4589     1.5970  -1.4280  -0.4150  0.0695          [90m│[39m
+[90m│[39m  init[1]       0.1828   0.5665     1.9998  -0.9982  0.1024   0.9325          [90m│[39m
+[90m│[39m  diff.init[1]  0.7379   0.6537     1.9804  -0.0899  0.7770   1.7472          [90m│[39m
+[90m│[39m  diff.init[2]  -0.3898  0.5359     2.2414  -1.8346  -0.3256  0.2125          [90m│[39m
+[90m│[39m  diff.damp[1]  0.4322   0.2301     1.8386  0.0342   0.5610   0.7058          [90m│[39m
+[90m│[39m  diff.damp[2]  0.2895   0.1843  …  2.2346  0.0634   0.2997   0.5551          [90m│[39m
+[90m│[39m  diff.θ        0.4041   0.3532     2.2186  -0.1697  0.6234   0.7517          [90m│[39m
+[90m│[39m  diff.std      0.1569   0.0516     1.4001  0.0980   0.1455   0.2576          [90m│[39m
+[90m│[39m  diff.ϵ_t[1]   -0.5746  0.6467     1.7689  -1.7842  -0.1308  0.0006          [90m│[39m
+[90m│[39m  diff.ϵ_t[2]   -0.5167  0.4622     1.5439  -1.4449  -0.4150  0.0781          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  DayofWeek.s…  0.2962   0.1919     2.2134  0.0552   0.3160   0.6038          [90m│[39m
-[90m│[39m  DayofWeek.ϵ…  -0.9659  0.9480     1.7523  -1.8291  -1.6801  0.8091          [90m│[39m
-[90m│[39m  DayofWeek.ϵ…  -0.4423  1.3455     1.8685  -1.7682  -1.5203  1.7382          [90m│[39m
-[90m│[39m  DayofWeek.ϵ…  0.3661   0.5390  …  1.5334  -0.3103  0.2147   1.4485          [90m│[39m
-[90m│[39m  DayofWeek.ϵ…  0.8784   1.0113     1.9898  -0.8865  1.6563   1.8450          [90m│[39m
-[90m│[39m  DayofWeek.ϵ…  0.3426   1.5439     1.9844  -1.9874  1.0354   1.9435          [90m│[39m
-[90m│[39m  DayofWeek.ϵ…  0.3119   0.8383     1.9951  -1.1641  0.7669   1.1266          [90m│[39m
-[90m│[39m  DayofWeek.ϵ…  0.5755   0.4965     1.4289  -0.2829  0.5580   1.4864          [90m│[39m
-[90m│[39m  cluster_fac…  0.6750   0.7139  …  2.2323  0.1603   0.3850   1.8793          [90m│[39m
+[90m│[39m  DayofWeek.s…  0.2960   0.1921     2.2149  0.0545   0.3160   0.6038          [90m│[39m
+[90m│[39m  DayofWeek.ϵ…  -0.9650  0.9498     1.7549  -1.8291  -1.6801  0.7748          [90m│[39m
+[90m│[39m  DayofWeek.ϵ…  -0.4434  1.3438     1.8689  -1.7682  -1.5203  1.7285          [90m│[39m
+[90m│[39m  DayofWeek.ϵ…  0.3618   0.5410  …  1.4902  -0.3288  0.2115   1.4438          [90m│[39m
+[90m│[39m  DayofWeek.ϵ…  0.8781   1.0124     1.9915  -0.8735  1.6563   1.8450          [90m│[39m
+[90m│[39m  DayofWeek.ϵ…  0.3400   1.5462     1.9830  -1.9969  1.0379   1.9435          [90m│[39m
+[90m│[39m  DayofWeek.ϵ…  0.3077   0.8405     1.9933  -1.1863  0.7635   1.1266          [90m│[39m
+[90m│[39m  DayofWeek.ϵ…  0.5724   0.5037     1.4333  -0.2861  0.5565   1.5014          [90m│[39m
+[90m│[39m  cluster_fac…  0.6750   0.7139  …  2.2323  0.1613   0.3845   1.8793          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -325,7 +327,7 @@ fig
 
 Both panels are drawn on one calendar, numbered so that day 1 is the first Italian report. The $R_t$ panel runs to the left of day 1 as well, over the lead-in the two delays consume. The dotted line on both panels marks where the reports begin. Nothing is observed on the lead-in days themselves. They are estimated from the reports they feed into through the two convolutions, so the band is at its widest there and narrows once the data starts.
 
-The weekly $R_t$ is piecewise-constant by construction, stepping down through one as the first wave turns over. The posterior-predictive band tracks all 42 observed Italian reports, the layered observation model having absorbed the reporting pattern rather than the infection signal.
+The weekly $R_t$ is piecewise-constant by construction, stepping down past one as the first wave turns over. The posterior-predictive band tracks all 42 observed Italian reports, the layered observation model having absorbed the reporting pattern rather than the infection signal.
 
 ## A time-varying reporting pattern
 

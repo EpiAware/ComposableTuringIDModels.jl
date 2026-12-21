@@ -1,6 +1,6 @@
 # An SIR compartmental model
 
-The renewal equation is one way to generate infections, but it is not the only one. Mechanistic compartmental models describe transmission with a system of ordinary differential equations (ODEs). [Chatzilena _et al._ [6]](/reference/references#chatzilena2019contemporary) showed how to embed such an ODE in a Bayesian model and infer its parameters, using a classic influenza outbreak in an English boarding school as their example.
+The renewal equation is one way to generate infections, but it is not the only one. Mechanistic compartmental models describe transmission with a system of ordinary differential equations (ODEs). Work by [Chatzilena _et al._ [6]](/reference/references#chatzilena2019contemporary) showed how to embed such an ODE in a Bayesian model and infer its parameters, using a classic influenza outbreak in an English boarding school as their example.
 
 This tutorial swaps the renewal infection process for an [`ODEProcess`](/lib/public#ComposableTuringIDModels.ODEProcess) built from [`SIRParams`](/lib/public#ComposableTuringIDModels.SIRParams), keeping the same composable observation machinery. Infections come from solving the SIR equations with the [SciML](https://sciml.ai) stack [[5](/reference/references#rackauckas2017differentialequations)] rather than from a bespoke solver.
 
@@ -23,6 +23,7 @@ $S$, $I$, $R$ are population proportions. $\beta$ is the transmission rate, $\ga
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, LogExpFunctions
+using ComposableTuringIDModels: AR, HalfNormal
 using ADTypes: AutoForwardDiff
 using CSV, DataFrames
 Random.seed!(1978)
@@ -71,7 +72,7 @@ The ODE returns the infected proportion $I(t)$. We scale it to counts with the p
 observation = TransformObservationModel(PoissonError(), x -> softplus.(N .* x))
 ```
 
-A compartmental model needs no time-varying latent $R_t$ process, because the dynamics are fully determined by the ODE parameters. The [`ODEProcess`](/lib/public#ComposableTuringIDModels.ODEProcess) carries no latent process at all, and its `Z_t` generated quantity is `nothing`. [`IDModel`](/lib/public#ComposableTuringIDModels.IDModel) assembles the infection and observation parts exactly as in the renewal examples.
+A compartmental model needs no time-varying latent $R_t$ process, because the dynamics are fully determined by the ODE parameters. The [`ODEProcess`](/lib/public#ComposableTuringIDModels.ODEProcess) carries no latent process at all, and its `Z_t` generated quantity is `nothing`. The [`IDModel`](/lib/public#ComposableTuringIDModels.IDModel) assembles the infection and observation parts exactly as in the renewal examples.
 
 ```julia
 model = IDModel(sir_process, observation)
@@ -125,9 +126,9 @@ summarystats(chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param  mean    std     mcse    …  rhat    q5      q50     q95               [90m│[39m
-[90m│[39m  β      1.8646  0.0577  0.0059     1.0451  1.7784  1.8609  1.9683            [90m│[39m
-[90m│[39m  γ      0.4792  0.0118  0.0006     1.0104  0.4603  0.4787  0.4993            [90m│[39m
-[90m│[39m  I₀     0.0006  0.0001  0.0000     1.0239  0.0003  0.0006  0.0008            [90m│[39m
+[90m│[39m  β      1.8673  0.0556  0.0056     1.0309  1.7796  1.8644  1.9573            [90m│[39m
+[90m│[39m  γ      0.4781  0.0110  0.0006     1.0353  0.4607  0.4782  0.4971            [90m│[39m
+[90m│[39m  I₀     0.0006  0.0001  0.0000     1.0097  0.0004  0.0005  0.0008            [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -143,7 +144,7 @@ R0 = β ./ γ
 ```
 
 ```ansi
-(β = 1.8645572024883499, γ = 0.4791543179774736, R0 = 3.8934567088356467)
+(β = 1.867324717832803, γ = 0.4780890014471898, R0 = 3.9075796869031696)
 ```
 
 ## Prior versus posterior
@@ -160,13 +161,13 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](qcfbgot.png){width=699px height=629px}
+![](kxjnhsx.png){width=699px height=629px}
 
 All three parameters collapse from broad priors onto tight, correlated posteriors. $\beta$ and $\gamma$ trade off along the $R_0 = \beta/\gamma$ ridge that the 14 days of data constrain.
 
 ## Posterior trajectories
 
-A compartmental model has no time-varying $R_t$, so the infection signal is the infectious proportion $I(t)$ solved from the ODE. `returned` re-runs the fitted model over the chain to recover $I_t$ per draw. The posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`. Two small helpers reduce the per-draw trajectories to credible bands.
+A compartmental model has no time-varying $R_t$, so the infection signal is the infectious proportion $I(t)$ solved from the ODE. The `returned` function re-runs the fitted model over the chain to recover $I_t$ per draw. The posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`. Two small helpers reduce the per-draw trajectories to credible bands.
 
 ```julia
 gens = vec(returned(posterior, chain))
@@ -186,13 +187,13 @@ axislegend(ax2; position = :rt)
 fig
 ```
 
-![](kxjnhsx.png){width=760px height=620px}
+![](bjicafh.png){width=760px height=620px}
 
 The mechanistic infectious-proportion curve peaks mid-outbreak, and the posterior-predictive in-bed counts bracket the observed epidemic curve.
 
 ## Adding a stochastic ascertainment process
 
-The deterministic model assumes the SIR equations describe the data exactly up to Poisson counting noise. Real outbreaks rarely oblige, because the compartmental model is an approximation and reporting intensity drifts over time. [Chatzilena _et al._ [6]](/reference/references#chatzilena2019contemporary) therefore also consider a stochastic variant in which a latent autoregressive process on the log scale modulates the expected counts, absorbing variation the mechanistic part cannot explain.
+The deterministic model assumes the SIR equations describe the data exactly up to Poisson counting noise. Real outbreaks rarely oblige, because the compartmental model is an approximation and reporting intensity drifts over time. Work by [Chatzilena _et al._ [6]](/reference/references#chatzilena2019contemporary) therefore also consider a stochastic variant in which a latent autoregressive process on the log scale modulates the expected counts, absorbing variation the mechanistic part cannot explain.
 
 $$\begin{aligned}
 \kappa_t &= \rho\, \kappa_{t-1} + \epsilon_t, & \epsilon_t &\sim \mathrm{Normal}(0, \sigma), \\
@@ -245,7 +246,7 @@ stochastic_chain = sample(
 [36m[1m└ [22m[39m  ϵ = 0.0015625
 ```
 
-The SIR parameters keep their flat names (`β`, `γ`, `I₀`). The ascertainment process contributes its own block, prefixed `Ascertainment.` because modifiers that introduce a named sub-process prefix their variables to keep them distinct. `summarystats` shows both blocks, including the ascertainment innovation scale $\sigma$ (`Ascertainment.std`), which quantifies how much observation-level noise the latent process absorbed.
+The SIR parameters keep their flat names (`β`, `γ`, `I₀`). The ascertainment process contributes its own block, prefixed `Ascertainment.` because modifiers that introduce a named sub-process prefix their variables to keep them distinct. The `summarystats` function shows both blocks, including the ascertainment innovation scale $\sigma$ (`Ascertainment.std`), which quantifies how much observation-level noise the latent process absorbed.
 
 ```julia
 summarystats(stochastic_chain)
@@ -271,26 +272,26 @@ summarystats(stochastic_chain)
 [90m│[39m           step_size, nom_step_size, logprior, loglikelihood, logjoint        [90m│[39m
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
-[90m│[39m  param         mean     std      …  rhat    q5       q50      q95            [90m│[39m
-[90m│[39m  β             20.9013  20.2090     1.8307  1.7964   11.7809  52.2945        [90m│[39m
-[90m│[39m  γ             0.4086   0.0780      1.8277  0.3132   0.4172   0.5047         [90m│[39m
-[90m│[39m  I₀            0.0170   0.0197      1.8307  0.0004   0.0041   0.0537         [90m│[39m
-[90m│[39m  Ascertainme…  -0.0003  0.0010      1.0481  -0.0019  -0.0004  0.0013         [90m│[39m
-[90m│[39m  Ascertainme…  0.0060   0.0041   …  1.1342  0.0004   0.0054   0.0132         [90m│[39m
-[90m│[39m  Ascertainme…  0.0060   0.0041      1.1342  0.0004   0.0054   0.0132         [90m│[39m
-[90m│[39m  Ascertainme…  0.1907   0.1451      1.8259  0.0209   0.1992   0.3542         [90m│[39m
-[90m│[39m  Ascertainme…  -3.8736  3.9132      1.8343  -8.3670  -4.6323  1.1806         [90m│[39m
-[90m│[39m  Ascertainme…  -2.6775  3.0620      1.8292  -6.1870  -3.2796  1.4922         [90m│[39m
-[90m│[39m  ⋮                               ⋱                                           [90m│[39m
-[90m│[39m  Ascertainme…  1.5215   1.6614      1.8369  -1.2487  2.2542   3.3498         [90m│[39m
-[90m│[39m  Ascertainme…  1.5710   1.9633      1.8325  -1.2180  1.9853   3.9275         [90m│[39m
-[90m│[39m  Ascertainme…  2.5181   1.7372      1.8398  -0.1513  3.0520   4.6005         [90m│[39m
-[90m│[39m  Ascertainme…  2.8595   1.7325   …  1.8679  0.1224   3.3372   4.9811         [90m│[39m
-[90m│[39m  Ascertainme…  2.5386   1.7353      1.8432  -0.2027  3.0664   4.7830         [90m│[39m
-[90m│[39m  Ascertainme…  1.6713   1.6433      1.8483  -1.2065  2.0590   3.8301         [90m│[39m
-[90m│[39m  Ascertainme…  0.5879   1.1504      1.7218  -1.2116  0.7263   2.3848         [90m│[39m
-[90m│[39m  Ascertainme…  -0.0251  0.9540      1.2023  -1.8391  0.1435   1.3265         [90m│[39m
-[90m│[39m  Ascertainme…  -0.6316  0.9097   …  1.0548  -2.0463  -0.6299  0.9527         [90m│[39m
+[90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
+[90m│[39m  β             1.8646   0.0595     1.0052  1.7759   1.8614   1.9661          [90m│[39m
+[90m│[39m  γ             0.4863   0.0136     1.0153  0.4637   0.4862   0.5096          [90m│[39m
+[90m│[39m  I₀            0.0006   0.0002     1.0045  0.0003   0.0006   0.0008          [90m│[39m
+[90m│[39m  Ascertainme…  -0.0001  0.0010     1.0035  -0.0017  -0.0001  0.0016          [90m│[39m
+[90m│[39m  Ascertainme…  0.0048   0.0039  …  1.0592  0.0004   0.0038   0.0121          [90m│[39m
+[90m│[39m  Ascertainme…  0.0048   0.0039     1.0592  0.0004   0.0038   0.0121          [90m│[39m
+[90m│[39m  Ascertainme…  0.0482   0.0243     1.0601  0.0089   0.0490   0.0897          [90m│[39m
+[90m│[39m  Ascertainme…  0.0815   0.9244     1.0343  -1.2624  0.0714   1.7675          [90m│[39m
+[90m│[39m  Ascertainme…  0.1751   1.1136     1.0388  -1.7734  0.1330   2.0167          [90m│[39m
+[90m│[39m  ⋮                              ⋱                                            [90m│[39m
+[90m│[39m  Ascertainme…  0.2501   0.9027     1.0587  -1.3384  0.2101   1.7811          [90m│[39m
+[90m│[39m  Ascertainme…  -0.4152  0.8546     1.0449  -1.8707  -0.4591  1.1611          [90m│[39m
+[90m│[39m  Ascertainme…  0.5866   0.8656     1.0342  -0.9069  0.5662   1.8638          [90m│[39m
+[90m│[39m  Ascertainme…  1.2471   1.0274  …  1.1340  -0.4446  1.2795   2.9851          [90m│[39m
+[90m│[39m  Ascertainme…  0.9296   1.0216     1.1192  -0.9006  1.0477   2.4525          [90m│[39m
+[90m│[39m  Ascertainme…  0.1938   0.8851     1.0470  -1.0908  0.1259   1.7282          [90m│[39m
+[90m│[39m  Ascertainme…  -0.5471  0.9414     1.0110  -2.1204  -0.6022  0.9908          [90m│[39m
+[90m│[39m  Ascertainme…  -0.7160  1.1385     1.0108  -2.5527  -0.6327  1.1168          [90m│[39m
+[90m│[39m  Ascertainme…  -0.8547  1.0416  …  1.2193  -2.3920  -0.9138  0.9600          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -304,7 +305,7 @@ asc_std = vec(stochastic_chain[@varname(Ascertainment.std)])
 ```
 
 ```ansi
-(R0 = 62.14512059721867, ascertainment_sigma = 0.19065457985502682)
+(R0 = 3.837392463541627, ascertainment_sigma = 0.048159223260790515)
 ```
 
 Because the deterministic model is the $\kappa_t = 0$ special case, the two fits are directly comparable on this real outbreak.
@@ -314,7 +315,7 @@ Because the deterministic model is the $\kappa_t = 0$ special case, the two fits
 ```
 
 ```ansi
-(deterministic_R0 = 3.8934567088356467, stochastic_R0 = 62.14512059721867)
+(deterministic_R0 = 3.9075796869031696, stochastic_R0 = 3.837392463541627)
 ```
 
 The SIR model is an approximation to the real transmission dynamics, so here the stochastic ascertainment process soaks up systematic departures from the SIR mean. That guards the mechanistic $R_0$ against bias, the reason [Chatzilena _et al._ [6]](/reference/references#chatzilena2019contemporary) introduce it.

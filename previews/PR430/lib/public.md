@@ -15,6 +15,7 @@ This package is **ported and adapted** from the open-source, Apache-2.0 licensed
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
@@ -60,6 +61,7 @@ time-varying higher-order AR is not yet supported.
 # Examples
 ```jldoctest AR; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: AR
 ar = AR()
 mdl = as_turing_model(ar, 10)
 rand(mdl)
@@ -122,7 +124,7 @@ generation interval; the others take a `transformation` directly.
 `(n_strata, n_time)`, which is `size(I_t)` — one renewal recursion per stratum,
 each with its own seed. [`CombineInfections`](@ref) keeps the plain `Int` (its
 stratum count is fixed by how many models it holds) and returns an
-`n_strata x n_time` matrix. Any of these compose with [`Split`](@ref) /
+`n_strata x n_time` matrix. Any of these compose with [`SplitObservations`](@ref) /
 [`StrataMap`](@ref) on the observation side for the full range of
 infection↔observation mapping cardinalities.
 
@@ -282,6 +284,7 @@ window the delay only partially uncovers still has values to sum and is kept.
 # Examples
 ```jldoctest Aggregate; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Aggregate
 obs = Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
 mdl = as_turing_model(obs, missing, fill(10.0, 14))
 rand(mdl)
@@ -389,11 +392,11 @@ way the observed successes are, so it can be given with one entry per
 observation or one per expected value. Both put the same trials on the same
 time points; only the unused head differs. `N` must be long enough to cover
 every scored time point (the overlap of the two series). This matters for a
-[`Split`](@ref) branch whose lead-in is shorter than its neighbours': it gets
+[`SplitObservations`](@ref) branch whose lead-in is shorter than its neighbours': it gets
 more expected values than the caller has observations, and its `N` does not
 have to be padded to match.
 
-This follows the same `NamedTuple`-data pattern as a [`Split`](@ref) stream: the
+This follows the same `NamedTuple`-data pattern as a [`SplitObservations`](@ref) stream: the
 shared [`define_y_t`](@ref) hook unpacks the `y` field that every error model
 scores, and `BinomialError` additionally reads the `N` field it needs.
 
@@ -423,6 +426,7 @@ The inner model is generated over the length the rule requires
 # Examples
 ```jldoctest BroadcastLatentModel; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RandomWalk, RepeatEach
 each = BroadcastLatentModel(RandomWalk(), 7, RepeatEach())
 rand(as_turing_model(each, 10))
 nothing
@@ -517,13 +521,13 @@ Each model in `models` is drawn **independently** over the same series length
 a different pathogen variant), each with its own internal latent. Stratum `k`
 is row `k` of the returned `I_t`, the same `inf_strata x time` orientation
 [`StrataMap`](@ref) uses, so `CombineInfections` composes directly with
-[`Split`](@ref) on the observation side: `IDModel(CombineInfections(models),
-Split(template, W))` maps several distinct infection processes onto
+[`SplitObservations`](@ref) on the observation side: `IDModel(CombineInfections(models),
+SplitObservations(template, W))` maps several distinct infection processes onto
 observation streams through a weight matrix `W`, covering many-to-one (a
 single aggregation row) and many-to-many (a general `W`).
 
 Each sub-model is **deliberately prefixed** by its `names` entry before being
-sampled as a submodel (like [`Split`](@ref)): two independent infection
+sampled as a submodel (like [`SplitObservations`](@ref)): two independent infection
 processes would otherwise collide on variable names (e.g. two [`RandomWalk`](@ref)s
 both naming their innovation `ϵ_t`), so this is one of the components that
 prefixes on purpose rather than following the package's flat, prefix-off
@@ -533,7 +537,7 @@ default.
 `models` holds, not by a shape argument, and each model runs its own
 independent scan, so there is no shared incidence window for a `mixing`
 operator to couple. See [`Renewal`](@ref)'s `mixing` slot and [Coupled patch
-models](@ref case-study-patches) for the couplable case.
+models](@ref tutorial-patches) for the couplable case.
 
 ## Fields
 
@@ -544,6 +548,7 @@ models](@ref case-study-patches) for the couplable case.
 # Examples
 ```jldoctest CombineInfections; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 north = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
 south = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2))
 model = CombineInfections([north, south], ["north", "south"])
@@ -570,6 +575,7 @@ When a non-empty prefix is supplied for a component it is wrapped in a
 # Examples
 ```jldoctest CombineLatentModels; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: AR
 using ComposableTuringIDModels: Intercept
 combined = CombineLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))
@@ -598,6 +604,7 @@ and the segments are concatenated.
 # Examples
 ```jldoctest ConcatLatentModels; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: AR
 using ComposableTuringIDModels: Intercept
 combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR()])
 rand(as_turing_model(combined, 10))
@@ -661,6 +668,7 @@ Composing `DiffLatentModel` over an `AR` gives an ARIMA-style latent process.
 # Examples
 ```jldoctest DiffLatentModel; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 diff = DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()])
 mdl = as_turing_model(diff, 10)
 rand(mdl)
@@ -718,6 +726,7 @@ mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest DirectInfections; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
 mdl = as_turing_model(inf, 10)
 rand(mdl)
@@ -728,6 +737,7 @@ nothing
 Stratified, sharing a random walk with partially pooled per-stratum deviations:
 
 ```jldoctest DirectInfections; output = false
+using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
 strat = DirectInfections(; Z = Stratify(RandomWalk(), Hierarchy()),
     initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
@@ -770,11 +780,8 @@ cost. That is the price of exactness, and the reason the Hilbert-space
 approximation exists; this model is the accuracy reference to compare it against,
 best suited to short series.
 
-Kernels are [KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/)
-types (`SqExponentialKernel`, `Matern32Kernel`, `Matern52Kernel`, ...) — the same
-kernels [`HilbertSpaceGP`](@ref) uses, and the ones
-[AbstractGPs.jl](https://juliagaussianprocesses.github.io/AbstractGPs.jl/) builds
-exact GPs from. The kernel sees the standardised index
+Kernels are the package's own types (`SqExponentialKernel`, `Matern32Kernel`,
+`Matern52Kernel`), the same kernels [`HilbertSpaceGP`](@ref) uses. The kernel sees the standardised index
 [`standardised_index`](@ref), exactly as in [`HilbertSpaceGP`](@ref), so the
 length scale ``\ell`` is scale-free and means the same thing for both models.
 That grid depends only on `n`, so — again as in [`HilbertSpaceGP`](@ref) —
@@ -789,7 +796,7 @@ per-evaluation work.
     ``\ell \le 0``. Checked at construction.
   - `marginal_std`: prior for the marginal standard deviation ``\sigma``; it
     must put no mass below zero. Checked at construction.
-  - `kernel`: the covariance kernel, a KernelFunctions.jl `Kernel` (default
+  - `kernel`: the covariance kernel, a `Kernel` (default
     `SqExponentialKernel()`).
   - `jitter`: relative diagonal nugget ``\tau`` for a stable Cholesky factor
     (default `1e-6`); the amount added is ``\tau\sigma^2``.
@@ -828,6 +835,7 @@ nothing
 Composed with an error model that owns a `σ` of its own, prefixed so the two
 scales stay apart:
 ```jldoctest ExactGP; output = false
+using ComposableTuringIDModels: Renewal
 using DynamicPPL: VarInfo
 composed = IDModel(
     Renewal(;
@@ -883,6 +891,7 @@ on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest ExpGrowthRate; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 egr = ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal())
 rand(as_turing_model(egr, 10))
 nothing
@@ -892,6 +901,7 @@ nothing
 Stratified, each stratum an independent growth-rate path:
 
 ```jldoctest ExpGrowthRate; output = false
+using ComposableTuringIDModels: Replicate, RandomWalk
 strat = ExpGrowthRate(; rt = Replicate(RandomWalk()), initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
 nothing
@@ -932,6 +942,7 @@ so they cannot drift.
 # Examples
 ```jldoctest Gravity; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Gravity
 pop = [1.0e6, 2.0e5]
 dist = [0.0 50.0; 50.0 0.0]
 g = Gravity(pop, dist; α = Normal(0, 0.5), β = Normal(0, 0.5),
@@ -955,6 +966,7 @@ so that ``\mathbb{E}[X] = \mu``.
 # Examples
 ```jldoctest HalfNormal; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: HalfNormal
 hn = HalfNormal(1.0)
 nothing
 # output
@@ -1039,6 +1051,7 @@ cross-group relationship through the prior interface.
 # Examples
 ```jldoctest Hierarchy; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Hierarchy, IID
 # Partially pool a per-group level across 3 groups with classic (exchangeable)
 # pooling; n_groups is supplied at build time.
 h = Hierarchy(; across = IID(Normal(0.0, 1.0)))
@@ -1071,14 +1084,12 @@ on the interval ``[-L, L]`` are
 \qquad \sqrt{\lambda_j} = \frac{\pi j}{2 L},
 ```
 
-and ``S`` is the spectral density of the chosen covariance `kernel`. Kernels are
-[KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/)
-types, so the model reuses the ecosystem-standard kernels rather than defining its
-own: `SqExponentialKernel` (the default) gives very smooth paths, while
+and ``S`` is the spectral density of the chosen covariance `kernel`. The kernels are
+`SqExponentialKernel` (the default) gives very smooth paths, while
 `Matern32Kernel` / `Matern52Kernel` give progressively rougher ones. Only the
 [`spectral_density`](@ref) changes between kernels; the basis is shared. The
 Gaussian-process case study checks the basis against the Gram matrix
-[AbstractGPs.jl](https://juliagaussianprocesses.github.io/AbstractGPs.jl/) builds
+[`kernel_matrix`](@ref) builds
 from the same kernel, and compares this model against [`ExactGP`](@ref).
 
 Only ``\ell``, ``\sigma`` and the ``m`` weights ``\beta`` are sampled; the basis
@@ -1148,7 +1159,7 @@ rejects it.
   - `m`: number of basis functions.
   - `c`: boundary factor; the GP is approximated on ``[-L, L]`` with
     ``L = c S``.
-  - `kernel`: the covariance kernel, a KernelFunctions.jl `Kernel` (default
+  - `kernel`: the covariance kernel, a `Kernel` (default
     `SqExponentialKernel()`).
 
 ## Sampled variables
@@ -1185,6 +1196,7 @@ nothing
 Composed with an error model that owns a `σ` of its own, prefixed so the two
 scales stay apart:
 ```jldoctest HilbertSpaceGP; output = false
+using ComposableTuringIDModels: Renewal
 using DynamicPPL: VarInfo
 composed = IDModel(
     Renewal(;
@@ -1219,7 +1231,7 @@ The returned generated quantities are `(; generated_y_t, expected_y_t, I_t, Z_t)
 with an `I_seed` for an infection model that exposes a seeding window (a
 [`Renewal`](@ref) does).
 `generated_y_t` is the observation model's sampled `y_t` (the observed-or-simulated
-series, or a `NamedTuple` of streams for a [`Split`](@ref)); `expected_y_t` is its
+series, or a `NamedTuple` of streams for a [`SplitObservations`](@ref)); `expected_y_t` is its
 pre-error `expected` series (the uniform observation return contract). `Z_t` is the
 infection model's internal latent draw (e.g. the (log) ``R_t`` path), kept
 accessible as a generated quantity, or `nothing` for infection models with no
@@ -1243,6 +1255,7 @@ needs before it is built.
 # Examples
 ```jldoctest IDModel; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
@@ -1295,6 +1308,7 @@ Printing an `IDProblem` shows the component tree and a summary of the data.
 # Examples
 ```jldoctest IDProblem; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
@@ -1326,6 +1340,7 @@ draws from `ϵ_t`.
 # Examples
 ```jldoctest IID; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: IID
 model = IID(Normal(0, 1))
 mdl = as_turing_model(model, 10)
 rand(mdl)
@@ -1408,6 +1423,7 @@ here `modifier_1.import_rates`:
 
 ```jldoctest ImportedCases; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal
 r = Renewal([0.2, 0.3, 0.5], ImportedCases(Normal(-1.0, 0.5));
     rt = FixedIntercept(0.0), initialisation = Normal())
 keys(rand(as_turing_model(r, 5)))
@@ -1431,6 +1447,7 @@ outside the window and its own dynamics run only across it.
 # Examples
 ```jldoctest InWindow; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: InWindow
 using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(InWindow(2:3), [1.0, 2.0], 5, 1)
 nothing
@@ -1527,6 +1544,11 @@ rand(mdl)
 nothing
 # output
 ```
+
+## `Kernel`
+
+Abstract supertype of the stationary covariance kernels used by
+[`ExactGP`](@ref) and [`HilbertSpaceGP`](@ref).
 
 ## `LatentDelay`
 
@@ -1680,12 +1702,23 @@ coefficients are constant.
 # Examples
 ```jldoctest MA; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: MA
 ma = MA()
 mdl = as_turing_model(ma, 10)
 rand(mdl)
 nothing
 # output
 ```
+
+## `Matern32Kernel`
+
+Matérn-3/2 kernel, ``k(r) = (1 + \sqrt{3} r) \exp(-\sqrt{3} r)`` for the
+scaled distance ``r = |x - y| / \ell``.
+
+## `Matern52Kernel`
+
+Matérn-5/2 kernel, ``k(r) = (1 + \sqrt{5} r + 5 r^2 / 3) \exp(-\sqrt{5} r)``
+for the scaled distance ``r = |x - y| / \ell``.
 
 ## `MissingObservations`
 
@@ -1912,6 +1945,7 @@ It is sampled under the name `σ`.
 # Examples
 ```jldoctest ObservationError; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: HalfNormal
 # A relative-noise gamma: 20% coefficient of variation about the expectation.
 oe = ObservationError(Gamma; sd = HalfNormal(0.2), relative = true)
 rand(as_turing_model(oe, missing, fill(100.0, 5)))
@@ -2016,6 +2050,7 @@ A non-positive or non-finite `R₀` has no growth rate and gives `NaN`.
 # Examples
 ```jldoctest R_to_r; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: R_to_r
 R_to_r(1.5, [0.2, 0.3, 0.5])
 nothing
 # output
@@ -2044,6 +2079,7 @@ a bare `Distribution` is auto-wrapped in an [`Intercept`](@ref), giving a
 # Examples
 ```jldoctest RandomWalk; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 rw = RandomWalk()
 mdl = as_turing_model(rw, 10)
 rand(mdl)
@@ -2073,6 +2109,7 @@ A model used unwrapped computes no expectation at all.
 # Examples
 ```jldoctest RecordExpectedInfections; output = false
 using ComposableTuringIDModels, Distributions, Random
+using ComposableTuringIDModels: Renewal
 rec = RecordExpectedInfections(
     Renewal(
         [0.2, 0.3, 0.5], InfectionNoise(); rt = FixedIntercept(0.0),
@@ -2275,6 +2312,7 @@ A fixed generation interval:
 
 ```jldoctest Renewal; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal, RandomWalk
 renewal = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
@@ -2286,6 +2324,7 @@ An inferred generation interval — an uncertain discretised distribution used a
 the generation interval, whose `LogNormal` parameters carry priors:
 
 ```jldoctest Renewal; output = false
+using ComposableTuringIDModels: Renewal, RandomWalk
 gen = UncertainDelay(
     LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0)
 renewal = Renewal(; generation_time = gen, rt = RandomWalk(),
@@ -2304,6 +2343,7 @@ A continuous generation time discretised by the constructor, carrying a
 modifier:
 
 ```jldoctest Renewal; output = false
+using ComposableTuringIDModels: Renewal, RandomWalk
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
     D_gen = 15.0, rt = RandomWalk(), initialisation = Normal(log(50), 0.2))
 length(discretised.gen_int)
@@ -2315,6 +2355,7 @@ An estimated seeding window rather than a decaying one, through
 [`SeedingPath`](@ref):
 
 ```jldoctest Renewal; output = false
+using ComposableTuringIDModels: Renewal, RandomWalk
 seeded = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
 as_turing_model(seeded, 20)().I_seed
@@ -2327,6 +2368,7 @@ A stratified renewal: one recursion per stratum, sharing a random walk in
 (`mixing` defaults to `I`):
 
 ```jldoctest Renewal; output = false
+using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, Hierarchy
 strat = Renewal(; generation_time = [0.2, 0.3, 0.5],
     rt = Stratify(RandomWalk(), Hierarchy()), initialisation = Normal())
 size(as_turing_model(strat, (3, 20))().I_t)
@@ -2342,6 +2384,7 @@ Broadcast rule that repeats the latent process in blocks of length `period`
 # Examples
 ```jldoctest RepeatBlock; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RepeatBlock
 using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatBlock(), [1, 2, 3, 4, 5], 10, 2)
 nothing
@@ -2356,6 +2399,7 @@ Broadcast rule that repeats the latent process at each position within a period
 # Examples
 ```jldoctest RepeatEach; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RepeatEach
 using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatEach(), [1, 2], 10, 2)
 nothing
@@ -2398,6 +2442,7 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 # Examples
 ```jldoctest Replicate; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Replicate, RandomWalk
 # 3 fully independent random-walk paths over a 20-step time axis; the strata
 # count arrives through the shape, not a field.
 rep = Replicate(RandomWalk())
@@ -2862,6 +2907,7 @@ transformation, is `SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))`.
 # Examples
 ```jldoctest SeedingPath; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal, RandomWalk
 renewal = Renewal(;
     generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
     initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
@@ -2870,14 +2916,14 @@ nothing
 # output
 ```
 
-## `Split`
+## `SplitObservations`
 
-Split one expected series into several named observation streams — the single
+SplitObservations one expected series into several named observation streams — the single
 observation-composition construct for **parallel**, **cascade**, and
 **data-driven strata** composition.
 
 Each stream is a full [`AbstractObservationModel`](@ref) (a bare error family or
-a delay / ascertainment / truncation pipeline). `Split` feeds every stream the
+a delay / ascertainment / truncation pipeline). `SplitObservations` feeds every stream the
 expected series arriving at the point where it sits in the pipeline and
 automatically prefixes each stream's sampled variables with its name (via
 `DynamicPPL.prefix`), so no manual prefix layer is needed. The uniform
@@ -2886,17 +2932,17 @@ series so streams can thread on one another.
 
 ## Composition by placement
 
-`Split` is itself an observation model consuming an expected series, so *where*
+`SplitObservations` is itself an observation model consuming an expected series, so *where*
 it sits chooses the composition:
 
   - **Parallel** — placed high, on infections: every stream observes the same
     ``I_t`` (cases and deaths each a delayed, ascertained fraction of the *same*
-    infections). `IDModel(inf, Split((cases = …, deaths = …)))`.
+    infections). `IDModel(inf, SplitObservations((cases = …, deaths = …)))`.
   - **Cascade** — placed low, inside a stream's pipeline: the shared upstream
-    layers run first and `Split` branches on their expected output, so a later
+    layers run first and `SplitObservations` branches on their expected output, so a later
     stream is observed *downstream* of an earlier one. For deaths as a delayed
     fraction of the *expected reported cases*, share the case delay then split:
-    `LatentDelay(Split((cases = leaf, deaths = pipeline)), case_delay)`.
+    `LatentDelay(SplitObservations((cases = leaf, deaths = pipeline)), case_delay)`.
   - **Data-driven strata** — built from a single **template** model (or a set
     of named streams) plus a weight `map`: the infection→observation
     cardinality is entirely down to `map`, covering the same range of
@@ -2911,7 +2957,7 @@ counts is out of scope.
 
 `y_t` is a NamedTuple of observed series keyed by stream name (or `missing` to
 simulate). The return value is `(; y_t, expected)`, each a NamedTuple of
-per-stream series. When `Split` is nested inside another modifier the incoming
+per-stream series. When `SplitObservations` is nested inside another modifier the incoming
 `missing` reaches it as a shared placeholder; the explicit stream names let it
 still fan out.
 
@@ -2936,33 +2982,33 @@ shorter-lead-in stream are unobserved run-in, not a length to pad away.
 
 ## Constructors
 
-  - `Split(streams::NamedTuple)` — explicit named streams, one-to-one with the
+  - `SplitObservations(streams::NamedTuple)` — explicit named streams, one-to-one with the
     incoming expected series.
-  - `Split(streams::NamedTuple, map::AbstractMatrix)` — explicit named streams
+  - `SplitObservations(streams::NamedTuple, map::AbstractMatrix)` — explicit named streams
     fed by an `obs_strata × inf_strata` weight `map`, so named streams can
     still express a many-to-one, many-to-many, or finer/coarser mapping.
-  - `Split(template::AbstractObservationModel)` — a data-driven strata split
+  - `SplitObservations(template::AbstractObservationModel)` — a data-driven strata split
     replicating the template once per `y_t` entry.
-  - `Split(template::AbstractObservationModel, map::AbstractMatrix)` — a strata
+  - `SplitObservations(template::AbstractObservationModel, map::AbstractMatrix)` — a strata
     split that projects the incoming expected series (an `inf_strata × time`
     matrix, or a single vector treated as one infection stratum) onto the
     observation streams through the `obs_strata × inf_strata` weight `map`. This
     is the composed-model form of a [`StrataMap`](@ref): the strata come from the
-    infection process at run time, so `IDModel(infection, Split(template, map))`
+    infection process at run time, so `IDModel(infection, SplitObservations(template, map))`
     maps infections onto streams end-to-end.
 
 # Examples
-```jldoctest Split; output = false
+```jldoctest SplitObservations; output = false
 using ComposableTuringIDModels, Distributions
 # Parallel: cases and deaths, each a delayed fraction of the SAME infections.
-parallel = Split((
+parallel = SplitObservations((
     cases = LatentDelay(NegativeBinomialError(), [0.4, 0.3, 0.2, 0.1]),
     deaths = LatentDelay(NegativeBinomialError(), [0.1, 0.2, 0.3, 0.4])))
 rand(as_turing_model(parallel, (cases = missing, deaths = missing), fill(100.0, 12)))
 
 # Cascade: share the case delay, then split so deaths sit downstream of cases.
 cascade = LatentDelay(
-    Split((
+    SplitObservations((
         cases = PoissonError(),
         deaths = LatentDelay(
             Ascertainment(PoissonError(), FixedIntercept(log(0.1))),
@@ -2972,7 +3018,7 @@ rand(as_turing_model(cascade, (cases = missing, deaths = missing), fill(100.0, 1
 
 # Many-to-one: three age strata of infections observed as one hospitalisation
 # stream, via a single aggregation row.
-hospitalisations = Split((hosp = NegativeBinomialError(),), [1.0 1.0 1.0])
+hospitalisations = SplitObservations((hosp = NegativeBinomialError(),), [1.0 1.0 1.0])
 I_t = [10.0 10.0 10.0; 20.0 20.0 20.0; 5.0 5.0 5.0]   # 3 strata, 3 time steps
 rand(as_turing_model(hospitalisations, (hosp = missing,), I_t))
 nothing
@@ -2985,6 +3031,11 @@ nothing
   - `names`: the stream names, or `nothing` in strata mode (names come from data).
   - `map`: an `obs_strata × inf_strata` weight matrix projecting infection strata
     onto streams, or `nothing` when the incoming expected series is used directly.
+
+## `SqExponentialKernel`
+
+Squared-exponential kernel, ``k(r) = \exp(-r^2 / 2)`` for the scaled distance
+``r = |x - y| / \ell``.
 
 ## `StochasticRenewal`
 
@@ -3059,7 +3110,7 @@ nothing
 
 ## `StrataMap`
 
-A strata mapping supplied as the expected series to a [`Split`](@ref): project a
+A strata mapping supplied as the expected series to a [`SplitObservations`](@ref): project a
 **multi-stratum** expected series onto observation streams through a (possibly
 weighted) linear map.
 
@@ -3149,6 +3200,7 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 # Examples
 ```jldoctest Stratify; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
 # A shared random walk in R_t-space with partially pooled per-stratum
 # deviations; the strata count (3) arrives through the shape, not a field.
 strat = Stratify(RandomWalk(), Hierarchy())
@@ -3168,7 +3220,7 @@ What a single observation stream requires of the data supplied for it.
     time points, or reference days for a [`ReportTriangle`](@ref). This is the
     `n` the model was asked for.
   - `n_max`: the most this stream can score. It exceeds `n_required` only for a
-    [`Split`](@ref) stream whose chain consumes a shorter lead-in than its
+    [`SplitObservations`](@ref) stream whose chain consumes a shorter lead-in than its
     neighbours: one series serves every stream, so it is long enough for the
     deepest, and a shallower stream is handed extra leading expected values it
     can score if earlier data happens to exist.
@@ -3344,6 +3396,7 @@ A time-varying delay: the `LogNormal` meanlog is a `RandomWalk` (it drifts with
 time) while the sdlog carries a constant prior:
 
 ```jldoctest UncertainDelay; output = false
+using ComposableTuringIDModels: RandomWalk
 tv = UncertainDelay(
     LogNormal, [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0)
 tv_obs = LatentDelay(NegativeBinomialError(), tv)
@@ -3372,6 +3425,7 @@ method here.
 # Examples
 ```jldoctest across_shape; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Hierarchy
 ComposableTuringIDModels.across_shape(Hierarchy(), (3, 20))
 nothing
 # output
@@ -3397,6 +3451,7 @@ differencing initial conditions. See [`DiffLatentModel`](@ref).
 # Examples
 ```jldoctest arima; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: arima
 model = arima()
 rand(as_turing_model(model, 10))
 nothing
@@ -3425,6 +3480,7 @@ Build an ARMA(p, q) latent process: an [`AR`](@ref) whose innovation model is an
 # Examples
 ```jldoctest arma; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: arma
 model = arma(; θ = [truncated(Normal(0.0, 0.02), -1, 1)],
     damp = [truncated(Normal(0.0, 0.02), 0, 1)])
 rand(as_turing_model(model, 10))
@@ -3472,6 +3528,7 @@ implement `as_turing_model`, which keeps the public surface honest.
 
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 turing_model = as_turing_model(RandomWalk(), 10)
 rand(turing_model)
 nothing
@@ -3491,6 +3548,7 @@ Wrap the model in a `Stratify` (or a `Replicate`) to give it one.
 # Examples
 ```jldoctest ModelShape_guard; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 try
     as_turing_model(RandomWalk(), (3, 10))
 catch e
@@ -3615,6 +3673,7 @@ the location and scale applied against ``\iota_t`` inside the step.
 # Examples
 ```jldoctest InfectionNoiseModifier; output = false
 using ComposableTuringIDModels, Distributions, Random
+using ComposableTuringIDModels: Renewal
 r = Renewal(
     [0.2, 0.3, 0.5], InfectionNoise();
     rt = FixedIntercept(0.0), initialisation = Normal(log(500.0), 0.0)
@@ -3643,7 +3702,7 @@ as a submodel) and [`observation_error`](@ref) (the per-time-point distribution)
 
 Returns the uniform `(; y_t, expected)` tuple: `y_t` is the observed (or
 simulated) counts and `expected` is the pre-error series. Exposing `expected`
-lets a [`Split`](@ref) thread one stream's expectation into another.
+lets a [`SplitObservations`](@ref) thread one stream's expectation into another.
 
 Sample a **constant-parameter** [`UncertainDelay`](@ref) over an axis,
 returning the same pmf at every point.
@@ -3676,7 +3735,7 @@ observation model states what it can of its own stratum count (see
 that count open. A plain vector, a `strata x time` matrix, or a `NamedTuple` of
 per-stream series gives the time length, and for stratified data the number of
 infection strata the observation model consumes. Three age strata observed as
-one hospitalisation stream is `Split(NegativeBinomialError(), [1.0 1.0 1.0])`,
+one hospitalisation stream is `SplitObservations(NegativeBinomialError(), [1.0 1.0 1.0])`,
 and a `1 x T` data matrix then builds a 3-stratum infection process.
 
 A scalar `missing` has no length to read, so simulating from the prior at a
@@ -3686,11 +3745,12 @@ over a blank series such as `Vector{Missing}(missing, n)`.
 # Examples
 ```jldoctest IDModel_shape; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
 model = IDModel(
     DirectInfections(;
         Z = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))),
         initialisation = Normal(log(50), 0.2)),
-    Split(PoissonError(), [1.0 1.0 1.0]))
+    SplitObservations(PoissonError(), [1.0 1.0 1.0]))
 # One observation stream, 12 time steps: the three infection strata come
 # from the weight matrix, not from the data.
 Ymiss = Matrix{Union{Missing, Float64}}(missing, 1, 12)
@@ -3745,7 +3805,7 @@ variable names flat. Two kinds of call site pass `prefix = true`:
     left-hand name namespaces the whole prior submodel and a process-valued prior
     can never collide with the host's own variables;
   - the **deliberately-prefixing** components ([`PrefixLatentModel`](@ref),
-    [`Split`](@ref)), which stream their children under an explicit name.
+    [`SplitObservations`](@ref)), which stream their children under an explicit name.
 
 # Arguments
 
@@ -3871,6 +3931,7 @@ inner model repeated across a 7-day period.
 # Examples
 ```jldoctest broadcast_dayofweek; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RandomWalk
 broadcast_dayofweek(RandomWalk())
 nothing
 # output
@@ -3890,6 +3951,7 @@ length-`n` broadcasted series. Each rule implements its own method.
 # Examples
 ```jldoctest broadcast_n; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RepeatEach, RepeatBlock
 using ComposableTuringIDModels: broadcast_n
 broadcast_n(RepeatEach(), 10, 7), broadcast_n(RepeatBlock(), 10, 7)
 nothing
@@ -3911,6 +3973,7 @@ Expand an inner latent series to length `n` under an
 # Examples
 ```jldoctest broadcast_rule; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RepeatEach
 using ComposableTuringIDModels: broadcast_rule
 broadcast_rule(RepeatEach(), [1, 2], 5, 2)
 nothing
@@ -3928,6 +3991,7 @@ Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
 # Examples
 ```jldoctest broadcast_weekly; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RandomWalk
 broadcast_weekly(RandomWalk())
 nothing
 # output
@@ -3954,6 +4018,7 @@ Windows touching either end of the series are ordinary cases here.
 # Examples
 ```jldoctest broadcast_window; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk, IID
 base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
 windowed = CombineLatentModels([base, broadcast_window(Normal(1, 0.2), 20:30)])
 rand(as_turing_model(windowed, 40))
@@ -4042,9 +4107,10 @@ that builds its own prompts from them.
 # Examples
 ```jldoctest data_requirements; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 model = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
-    Split((
+    SplitObservations((
         cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
         deaths = LatentDelay(NegativeBinomialError(), fill(1 / 20, 20)))))
 data_requirements(model, 100)
@@ -4169,6 +4235,7 @@ R_t = \frac{I_t}{\sum_{i=1}^{n} I_{t-i} g_i}
 # Examples
 ```jldoctest expected_Rt; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: expected_Rt
 expected_Rt([0.2, 0.3, 0.5], [100.0, 200, 300, 400, 500])
 nothing
 # output
@@ -4236,11 +4303,12 @@ that generically and errors rather than returning a mis-calibrated forecast.
     A [`BinomialError`](@ref) reads `(y = successes, N = trials)`, and future
     trial counts are data the model cannot invent, so
     `future = (N = trials_over_the_horizon,)` supplies them.
-    A [`Split`](@ref) of such streams is keyed by stream and then by field.
+    A [`SplitObservations`](@ref) of such streams is keyed by stream and then by field.
 
 # Examples
 ```jldoctest forecast; output = false
 using ComposableTuringIDModels, Distributions, Turing, Random
+using ComposableTuringIDModels: RandomWalk
 using ComposableTuringIDModels: forecast
 Random.seed!(1)
 model = IDModel(
@@ -4323,6 +4391,7 @@ row factor divides out and ``\alpha`` cancels.
 # Examples
 ```jldoctest gravity; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: gravity
 pop = [1.0e6, 2.0e5]
 dist = [0.0 50.0; 50.0 0.0]
 gravity(pop, dist; α = 0.0, β = 1.0, γ = 2.0)
@@ -4352,6 +4421,7 @@ passes only a series length `n` (no external latent path).
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 using ComposableTuringIDModels: implements_infection_interface
 implements_infection_interface(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()))
@@ -4405,6 +4475,7 @@ through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: RandomWalk
 using ComposableTuringIDModels: implements_prior_interface
 implements_prior_interface(RandomWalk())
 nothing
@@ -4418,7 +4489,7 @@ The number of infection strata an observation model consumes.
 The seam an observation model uses to say how many infection strata it
 consumes, given the number of observation streams in the data. The default
 passes the observation stream count straight through (a one-to-one mapping).
-[`Split`](@ref) with a weight `map` overrides it with the map's column count,
+[`SplitObservations`](@ref) with a weight `map` overrides it with the map's column count,
 so a many-to-one or many-to-many mapping can build the right-shaped infection
 process from the data alone.
 
@@ -4431,7 +4502,7 @@ process from the data alone.
 ```jldoctest infection_strata; output = false
 using ComposableTuringIDModels
 ComposableTuringIDModels.infection_strata(
-    Split(PoissonError(), [1.0 1.0 1.0]), 1)
+    SplitObservations(PoissonError(), [1.0 1.0 1.0]), 1)
 nothing
 # output
 ```
@@ -4459,13 +4530,34 @@ nothing
 # output
 ```
 
+## `kernel_matrix`
+
+Gram matrix of `kernel` with length scale `ℓ` over the inputs `x`, with unit
+marginal variance.
+
+# Arguments
+
+  - `kernel`: a [`Kernel`](@ref), such as `Matern32Kernel()`.
+  - `x`: the input locations, a vector of reals.
+  - `ℓ`: the length scale.
+
+# Examples
+
+```jldoctest kernel_matrix; output = false
+using ComposableTuringIDModels: kernel_matrix, SqExponentialKernel
+K = kernel_matrix(SqExponentialKernel(), [0.0, 0.5, 1.0], 0.7)
+size(K)
+# output
+(3, 3)
+```
+
 ## `observation_components`
 
 Every component of an observation chain, outermost first.
 
 Returns a `Vector` holding `model` itself, then the models it wraps, depth first
 and in order — so a nesting of modifiers comes back in the order the expected
-series passes through them, and a [`Split`](@ref) is followed by each of its
+series passes through them, and a [`SplitObservations`](@ref) is followed by each of its
 streams in turn.
 
 This is what replaces reaching into a chain by field path. Locating a component
@@ -4477,7 +4569,7 @@ delays = filter(x -> x isa LatentDelay, observation_components(obs))
 
 and a quantity accumulated over a chain is a `sum` over it. A quantity that does
 *not* simply accumulate reads the branching structure through
-[`wrapped_models`](@ref) instead: a [`Split`](@ref)'s streams run in parallel off
+[`wrapped_models`](@ref) instead: a [`SplitObservations`](@ref)'s streams run in parallel off
 one expected series, so what each consumes is a property of the stream rather
 than of the chain as a whole.
 
@@ -4544,9 +4636,9 @@ the series length ([`Ascertainment`](@ref), [`RightTruncate`](@ref),
 [`PrefixObservationModel`](@ref), [`RecordExpectedObs`](@ref)) passes its inner
 model's lead-in through unchanged.
 
-## Split streams
+## SplitObservations streams
 
-[`Split`](@ref) runs its streams in parallel off one expected series, so their
+[`SplitObservations`](@ref) runs its streams in parallel off one expected series, so their
 lead-ins do not add up. Streams that consume the same amount report that shared
 lead-in as a single number. Streams that consume different amounts (a short
 infection→report delay beside a long infection→death one) have no single answer,
@@ -4579,7 +4671,7 @@ nothing
 Streams with different delays report one lead-in each:
 
 ```jldoctest observation_lead_in; output = false
-streams = Split((
+streams = SplitObservations((
     cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
     deaths = LatentDelay(PoissonError(), fill(1 / 20, 20))))
 observation_lead_in(streams)
@@ -4718,6 +4810,7 @@ generation interval `w`: ``1 / \sum_i w_i e^{-r i}``.
 # Examples
 ```jldoctest r_to_R; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: r_to_R
 r_to_R(0.1, [0.2, 0.3, 0.5])
 nothing
 # output
@@ -4799,7 +4892,7 @@ Rebuild a component around new wrapped models, returning a new component.
 The inverse of [`wrapped_models`](@ref): `rewrap(model, wrapped_models(model))`
 reproduces `model`, and passing different models in puts the same wrapper back
 around them. Everything else the component holds — a delay PMF, an ascertainment
-prior, a [`Split`](@ref)'s stream names and weight map — is carried across
+prior, a [`SplitObservations`](@ref)'s stream names and weight map — is carried across
 unchanged.
 
 Updating a whole chain is this plus [`wrapped_models`](@ref), via
@@ -4810,7 +4903,7 @@ Updating a whole chain is this plus [`wrapped_models`](@ref), via
 The default replaces the component's observation-model fields, in declaration
 order, with `models` and rebuilds through `ConstructionBase.constructorof`. A
 component that holds what it wraps somewhere the field walk cannot see it (a
-[`Split`](@ref)'s `NamedTuple` of streams) must define its own `rewrap`,
+[`SplitObservations`](@ref)'s `NamedTuple` of streams) must define its own `rewrap`,
 alongside its [`wrapped_models`](@ref).
 
 A component that transforms or derives a field at construction needs no `rewrap`
@@ -4842,8 +4935,7 @@ nothing
 Spectral density ``S(\omega)`` of a [`HilbertSpaceGP`](@ref) covariance `kernel` at
 frequency `ω`, for marginal standard deviation `σ` and length scale `ℓ`.
 
-The kernels are [KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/)
-types. A kernel enters the Hilbert-space approximation only through this spectral
+The kernels are the package's own types. A kernel enters the Hilbert-space approximation only through this spectral
 density — the Fourier transform of the stationary covariance — so switching kernel
 just reweights the shared basis by ``\sqrt{S(\sqrt{\lambda_j})}``. Adding a new
 kernel means adding a `spectral_density` method; nothing else changes.
@@ -4924,7 +5016,7 @@ swap(x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
 ```
 
 Everything a wrapper holds beyond its inner model — a delay PMF, an
-ascertainment prior, a [`Split`](@ref)'s stream names and weight map — is the
+ascertainment prior, a [`SplitObservations`](@ref)'s stream names and weight map — is the
 `rewrap` contract's to carry across, so it survives the swap. The original
 chain is left untouched.
 
@@ -4948,7 +5040,7 @@ inner = rewrap(obs, (NegativeBinomialError(), Base.tail(wrapped)...))
 ```jldoctest swap; output = false
 using ComposableTuringIDModels
 obs = LatentDelay(
-    Split((cases = PoissonError(), deaths = PoissonError())),
+    SplitObservations((cases = PoissonError(), deaths = PoissonError())),
     [0.5, 0.3, 0.2])
 ComposableTuringIDModels.swap(
     x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
@@ -4976,6 +5068,7 @@ no [`is_noise`](@ref) modifier, is its own expectation.
 # Examples
 ```jldoctest with_expected_infections; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: RandomWalk
 inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
 out = ComposableTuringIDModels.with_expected_infections(inf, 5)()
 out.exp_I_t == out.I_t
@@ -4990,7 +5083,7 @@ The observation models a component wraps directly, as a `Tuple`.
 This is the seam an observation chain is traversed through. A component that
 consumes the expected series itself — any [`AbstractObservationErrorModel`](@ref)
 — wraps nothing and returns `()`. A modifier wraps one model and returns it in a
-one-element tuple. A [`Split`](@ref) branches rather than nests, so it returns
+one-element tuple. A [`SplitObservations`](@ref) branches rather than nests, so it returns
 every stream at once, in stream order.
 
 ## The contract for a new modifier

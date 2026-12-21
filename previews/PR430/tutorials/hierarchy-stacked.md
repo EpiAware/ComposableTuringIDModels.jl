@@ -1,15 +1,16 @@
 # Partial pooling across groups in a composed model
 
-A multi-group epidemic is a panel, one shared infection process seen by several groups, each reporting it at its own level. [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) expresses this panel directly. A shared process is drawn once over time, and a per-group deviation is drawn once over the group axis. The two combine into one `groups × time` latent matrix. [`Split`](/lib/public#ComposableTuringIDModels.Split) then observes every group through the same observation model, namespaced by group. See the [Composable design](/explanation/design#Composable-design) page for how the two compose.
+A multi-group epidemic is a panel, one shared infection process seen by several groups, each reporting it at its own level. The [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) expresses this panel directly. A shared process is drawn once over time, and a per-group deviation is drawn once over the group axis. The two combine into one `groups × time` latent matrix. The [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) then observes every group through the same observation model, namespaced by group. See the [Composable design](/explanation/design#Composable-design) page for how the two compose.
 
 This page drives a per-group reporting level with a [`Hierarchy`](/lib/public#ComposableTuringIDModels.Hierarchy) inside a [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify). It simulates from that model and fits it end-to-end under NUTS, recovering the per-group levels. The group dimension threads from the data and the group prior is namespaced by the component, so the panel composes with no hand-orchestration.
 
 ## The composed model
 
-The shared epidemic is a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) process carrying a [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk) latent, observed with a [`PoissonError`](/lib/public#ComposableTuringIDModels.PoissonError). [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) puts a per-group level on that latent. Every group shares the same random walk, offset by its own log-level $\ell_g$, so each group's infection curve is the shared curve scaled by $e^{\ell_g}$. Those per-group levels are partially pooled with a [`Hierarchy`](/lib/public#ComposableTuringIDModels.Hierarchy), supplied as `Stratify`'s `across` slot.
+The shared epidemic is a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) process carrying a [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk) latent, observed with a [`PoissonError`](/lib/public#ComposableTuringIDModels.PoissonError). The [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) puts a per-group level on that latent. Every group shares the same random walk, offset by its own log-level $\ell_g$, so each group's infection curve is the shared curve scaled by $e^{\ell_g}$. Those per-group levels are partially pooled with a [`Hierarchy`](/lib/public#ComposableTuringIDModels.Hierarchy), supplied as `Stratify`'s `across` slot.
 
 ```julia
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
+using ComposableTuringIDModels: Hierarchy, IID, Stratify, RandomWalk
 using Turing: returned
 Random.seed!(77)
 
@@ -17,7 +18,7 @@ hierarchy = Hierarchy(; mean = Normal(0.0, 0.5), across = IID(Normal(0.0, 0.5)))
 model = IDModel(
     DirectInfections(; Z = Stratify(RandomWalk(), hierarchy),
         initialisation = Normal(log(50.0), 0.2)),
-    Split(PoissonError()))
+    SplitObservations(PoissonError()))
 ```
 
 ```ansi
@@ -28,13 +29,13 @@ IDModel
 │     │  └─ ϵ_t: HierarchicalNormal
 │     └─ across: Hierarchy
 │        └─ across: IID
-└─ observation: Split
+└─ observation: SplitObservations
    └─ template: PoissonError
 ```
 
-The grouping dimension is **not** a field of any component. Passing `as_turing_model(model, Y)` reads `n_groups` and `n_time` from the shape of the data matrix `Y`, where rows are groups and columns are time. `n_groups` goes to the [`Hierarchy`](/lib/public#ComposableTuringIDModels.Hierarchy) through `Stratify`'s `across` slot, and `n_time` to the shared random walk, the same way a series length is passed to `as_turing_model(latent, n)`.
+The grouping dimension is **not** a field of any component. Passing `as_turing_model(model, Y)` reads `n_groups` and `n_time` from the shape of the data matrix `Y`, where rows are groups and columns are time. The `n_groups` function goes to the [`Hierarchy`](/lib/public#ComposableTuringIDModels.Hierarchy) through `Stratify`'s `across` slot, and `n_time` to the shared random walk, the same way a series length is passed to `as_turing_model(latent, n)`.
 
-The group prior carries its own innovations (the [`IID`](/lib/public#ComposableTuringIDModels.IID) `across` process samples an `ϵ_t`), which under the prefix-off submodel convention would collide with the infection [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk)'s own `ϵ_t`. [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) prefixes its `across` slot automatically so the two never collide, and [`Split`](/lib/public#ComposableTuringIDModels.Split) prefixes each group's observation with `group<g>`. `Stratify`'s `combine` argument maps a group's level and the shared path onto that group's row of the latent matrix. By default this is additive, $Z_{g,t} = \text{shared}_t + \ell_g$. Swap `combine` for a different mapping the way [`Ascertainment`](/lib/public#ComposableTuringIDModels.Ascertainment) swaps its `transform`.
+The group prior carries its own innovations (the [`IID`](/lib/public#ComposableTuringIDModels.IID) `across` process samples an `ϵ_t`), which under the prefix-off submodel convention would collide with the infection [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk)'s own `ϵ_t`. The [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) prefixes its `across` slot automatically so the two never collide, and [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) prefixes each group's observation with `group<g>`. The `Stratify`'s `combine` argument maps a group's level and the shared path onto that group's row of the latent matrix. By default this is additive, $Z_{g,t} = \text{shared}_t + \ell_g$. Swap `combine` for a different mapping the way [`Ascertainment`](/lib/public#ComposableTuringIDModels.Ascertainment) swaps its `transform`.
 
 ## Simulate
 
@@ -91,7 +92,7 @@ post_mean = vec(mean(level_draws; dims = 2))
 ```
 
 ```ansi
-(true_levels = [0.18, -0.23, 0.48, -0.14, -1.09, 0.8, -0.27, 0.26], posterior_means = [0.19, -0.16, 0.49, -0.11, -1.13, 0.79, -0.33, 0.25], correlation = 0.998)
+(true_levels = [0.18, -0.23, 0.48, -0.14, -1.09, 0.8, -0.27, 0.26], posterior_means = [0.2, -0.16, 0.49, -0.11, -1.14, 0.8, -0.33, 0.25], correlation = 0.998)
 ```
 
 The posterior per-group levels line up with the simulated truth.
@@ -113,7 +114,7 @@ scatter!(ax, true_levels, md; color = :seagreen, markersize = 12)
 fig
 ```
 
-![](bjicafh.png){width=620px height=460px}
+![](qcfbgot.png){width=620px height=460px}
 
 Each group's credible interval covers the $y = x$ line, so the partially pooled per-group levels are recovered inside a full composed panel. Swapping `across = RandomWalk()` in the [`Hierarchy`](/lib/public#ComposableTuringIDModels.Hierarchy) would instead pool _neighbouring_ groups (correlated ordered strata). Swapping `Stratify`'s `across` slot for a bare [`IID`](/lib/public#ComposableTuringIDModels.IID) or a `Distribution` would drop the shared level for independent per-group levels, each with no other change.
 

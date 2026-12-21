@@ -6,6 +6,7 @@ Everything else is held fixed. The generation interval, the reproduction number,
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: Renewal, HalfNormal
 using CairoMakie
 using ADTypes: AutoMooncake
 using DynamicPPL: fix

@@ -45,7 +45,7 @@ Catalyst reads off the species and rate parameters we then attach priors to.
 
 ## Building the parameter component
 
-Loading `Catalyst` activates the extension that backs [`CatalystODEParams`](/lib/public#ComposableTuringIDModels.CatalystODEParams), though the type itself is a normal, exported `ComposableTuringIDModels` component. We hand it the network, a solver time span, and a prior per species and per rate, as symbolic-handle ⇒ spec pairs. A spec is either a `Distribution` (sampled, and named after its symbol in the chain, `β`, `γ`) or a plain number (a fixed value, not sampled, here the empty recovered class `R(0)`). The `(u0, p)` sampling contract is the same as the hand-coded parameter models, so it drops straight into an [`ODEProcess`](/lib/public#ComposableTuringIDModels.ODEProcess).
+Loading `Catalyst` activates the extension that backs [`CatalystODEParams`](/lib/public#ComposableTuringIDModels.CatalystODEParams), though the type itself is a normal, exported `ComposableTuringIDModels` component. We hand it the network, a solver time span, and a prior per species and per rate, as symbolic-handle ⇒ spec pairs. A spec is either a `Distribution` (sampled, and named after its symbol in the chain, `β`, `γ`) or a plain number (a fixed value, not sampled, here the empty recovered class `R(0)`). The `(u0, p)` sampling contract is the same as the hand-coded parameter models, so it drops directly into an [`ODEProcess`](/lib/public#ComposableTuringIDModels.ODEProcess).
 
 We fit the classic influenza outbreak in an English boarding school [[6](/reference/references#chatzilena2019contemporary)], taking the children confined to bed each day as a proxy for the infectious compartment.
 
@@ -67,7 +67,7 @@ sir_params = CatalystODEParams(sir;
 
 ### A note on species ordering
 
-Catalyst **sorts** the species and parameters when it builds the problem, so the internal layout is generally not the order you wrote the network in. We never rely on that order. [`CatalystODEParams`](/lib/public#ComposableTuringIDModels.CatalystODEParams) samples into **symbolic** `symbol => value` maps that `remake` places by name, and the `sol2infs` link indexes the solution **symbolically** with the network's own handle, so it pulls the infectious compartment out by identity rather than by a hard-coded position.
+Catalyst **sorts** the species and parameters when it builds the problem, so the internal layout is generally not the order you wrote the network in. We never rely on that order. The [`CatalystODEParams`](/lib/public#ComposableTuringIDModels.CatalystODEParams) samples into **symbolic** `symbol => value` maps that `remake` places by name, and the `sol2infs` link indexes the solution **symbolically** with the network's own handle, so it pulls the infectious compartment out by identity rather than by a hard-coded position.
 
 ```julia
 sir_process = ODEProcess(
@@ -113,7 +113,7 @@ using Statistics
 ```
 
 ```ansi
-(β = 1.8901255756568942, γ = 0.47483981048025453, R0 = 3.982289427115054)
+(β = 1.886533871550989, γ = 0.4752768342023141, R0 = 3.97127621318494)
 ```
 
 ## Prior versus posterior
@@ -136,7 +136,7 @@ Both rates collapse from broad priors onto tight, correlated posteriors. $\beta$
 
 ## Posterior trajectories
 
-A compartmental model has no time-varying $R_t$, so the infection signal is the infectious proportion $I(t)$ solved from the ODE. `returned` re-runs the fitted model over the chain to recover $I_t$ per draw. The posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`. Two small helpers reduce the per-draw trajectories to credible bands.
+A compartmental model has no time-varying $R_t$, so the infection signal is the infectious proportion $I(t)$ solved from the ODE. The `returned` function re-runs the fitted model over the chain to recover $I_t$ per draw. The posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`. Two small helpers reduce the per-draw trajectories to credible bands.
 
 ```julia
 gens = vec(returned(posterior, chain))
@@ -209,7 +209,7 @@ seir_chain = sample(
 ```
 
 ```ansi
-(β = 3.8882264101181527, α = 1.0548242264375831, γ = 0.4887136126895371, R0 = 7.959527985118808)
+(β = 3.8716799665250106, α = 1.0569211022662355, γ = 0.48939400024692403, R0 = 7.915259131642491)
 ```
 
 Adding a fourth compartment, a vaccinated class, or a second strain is a matter of writing a different reaction network and passing it to the same type, and the vector field and Jacobian follow automatically. The Catalyst extension trades a one-off symbolic-compilation cost and a heavier dependency tree for declarative, model-agnostic dynamics.

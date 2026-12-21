@@ -6,6 +6,8 @@ Partial pooling across groups has [its own tutorial](/tutorials/hierarchy-stacke
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Statistics
+using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, Renewal, Gravity, gravity
+using ComposableTuringIDModels: RandomWalk, HalfNormal
 using CairoMakie
 Random.seed!(2026)
 
@@ -73,7 +75,7 @@ The three paths now move together and differ by a per-patch offset. Swap `across
 
 ## Coupling the patches
 
-A shared `R_t` is still not coupling. Each patch's incidence so far depends only on its own history. [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal)'s `mixing` slot changes that. Every step convolves each patch's own incidence history with the generation interval, and `K` then redistributes the resulting pressures across patches.
+A shared `R_t` is still not coupling. Each patch's incidence so far depends only on its own history. The [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal)'s `mixing` slot changes that. Every step convolves each patch's own incidence history with the generation interval, and `K` then redistributes the resulting pressures across patches.
 
 $$\Lambda_{g,t} = \mathcal R_{g,t} \sum_h K_{gh} \sum_i g_i I_{h,t-i}$$
 
@@ -112,12 +114,12 @@ Patch 1 sits on the line because it receives nothing. Patch 3 lifts furthest and
 
 ## Observing the patches
 
-[`Split`](/lib/public#ComposableTuringIDModels.Split) observes each row of the infection matrix as its own stream. One error model given without stream names is used for every patch, and each stream's parameters are namespaced by stream.
+[`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) observes each row of the infection matrix as its own stream. One error model given without stream names is used for every patch, and each stream's parameters are namespaced by stream.
 
 ```julia
 Random.seed!(11)
 patches = IDModel(
-    coupled, Split(NegativeBinomialError(cluster_factor = HalfNormal(0.1))))
+    coupled, SplitObservations(NegativeBinomialError(cluster_factor = HalfNormal(0.1))))
 
 Ymiss = Matrix{Union{Missing, Float64}}(missing, n_strata, n_time)
 sim = as_turing_model(patches, Ymiss)()
@@ -157,12 +159,14 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.003125
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.003125
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 9 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 9 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 5 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 14 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
@@ -202,7 +206,7 @@ Read the dashed line against the band. Where the truth sits inside the band the 
 
 ## Other couplings
 
-`K` above was a matrix written down by hand. [`Gravity`](/lib/public#ComposableTuringIDModels.Gravity) builds one instead from population sizes and pairwise distances, with the three exponents drawn rather than fixed. [`gravity`](/lib/public#ComposableTuringIDModels.gravity) is the same calculation as a function, so the shape a set of exponents implies can be seen without fitting anything.
+`K` above was a matrix written down by hand. The [`Gravity`](/lib/public#ComposableTuringIDModels.Gravity) builds one instead from population sizes and pairwise distances, with the three exponents drawn rather than fixed. The [`gravity`](/lib/public#ComposableTuringIDModels.gravity) function is the same calculation as a function, so the shape a set of exponents implies can be seen without fitting anything.
 
 ```julia
 pop = [1.0e5, 5.0e4, 2.0e5]
@@ -225,7 +229,7 @@ fig_grav
 
 ![](longhvi.png){width=760px height=280px}
 
-A larger distance exponent concentrates each patch's force on itself. `gravity` works in units of the mean population and returns rows summing to one, so `K` says only where a patch's force comes from and `R_t` carries its size. Without that split the two are confounded, since any overall scale on `K` does what scaling `R_t` does.
+A larger distance exponent concentrates each patch's force on itself. The `gravity` function works in units of the mean population and returns rows summing to one, so `K` says only where a patch's force comes from and `R_t` carries its size. Without that split the two are confounded, since any overall scale on `K` does what scaling `R_t` does.
 
 Handing the model rather than the matrix draws the exponents alongside everything else.
 
@@ -242,9 +246,9 @@ patch_lines(sim_grav.I_t; ylabel = "Iₜ",
 
 ![](qvoxine.png){width=720px height=300px}
 
-The exponents are namespaced under `mixing` in the chain, so a fixed and an inferred coupling differ there and nowhere else. `within` sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable. Three patches give only three off-diagonal entries to learn from, and the two population exponents trade off against each other over that little data, so a real application needs more patches or one exponent held fixed.
+The exponents are namespaced under `mixing` in the chain, so a fixed and an inferred coupling differ there and nowhere else. The `within` function sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable. Three patches give only three off-diagonal entries to learn from, and the two population exponents trade off against each other over that little data, so a real application needs more patches or one exponent held fixed.
 
-Infections can also arrive from outside the modelled system altogether. [`ImportedCases`](/lib/public#ComposableTuringIDModels.ImportedCases) with a stratified rate covers that. The rate is drawn before the scan, never depletes a susceptible pool, and comes from no patch's own transmission chain.
+Infections can also arrive from outside the modelled system altogether. The [`ImportedCases`](/lib/public#ComposableTuringIDModels.ImportedCases) with a stratified rate covers that. The rate is drawn before the scan, never depletes a susceptible pool, and comes from no patch's own transmission chain.
 
 ```julia
 Random.seed!(11)

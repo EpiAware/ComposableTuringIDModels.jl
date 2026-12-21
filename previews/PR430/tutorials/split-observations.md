@@ -2,29 +2,30 @@
 
 Real-time surveillance rarely watches an epidemic through a single lens. The same infections surface as reported cases, hospital admissions, deaths, and often each of these split by age, region, or variant. These streams share one underlying infection process but differ in their reporting delay, ascertainment, and noise [[4](/reference/references#sherratt2021surveillance)]. Fitting them jointly, one infection trajectory and several observation streams, propagates uncertainty correctly and lets a sparse stream (deaths) borrow strength from a dense one (cases).
 
-This tutorial uses one construct, [`Split`](/lib/public#ComposableTuringIDModels.Split), for every multi-stream shape. `Split` observes the expected series arriving at the point where it sits in the pipeline through several named streams, so _where you place it_ chooses the composition.
+This tutorial uses one construct, [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations), for every multi-stream shape. The `SplitObservations` observes the expected series arriving at the point where it sits in the pipeline through several named streams, so _where you place it_ chooses the composition.
 - **Parallel**, placed high on infections. Every stream observes the _same_ $I_t$, cases and deaths each a delayed, ascertained fraction of $I_t$.
 
 - **Cascade**, placed low after a shared layer. A later stream is observed _downstream_ of an earlier one, deaths as a delayed fraction of the _expected reported cases_.
 
 - **Strata**, one stream per data-defined group such as an age band.
 
-## How `Split` threads streams
+## How `SplitObservations` threads streams
 
-Every observation model in the package returns the uniform pair `(; y_t, expected)`, the sampled observations `y_t` and the pre-error `expected` series the error was scored against. Exposing `expected` is what lets `Split` do all three shapes with one mechanism. `Split` feeds each stream the `expected` series reaching it, and because `Split` is itself an observation model a shared modifier can run _before_ it. `Split((cases = …, deaths = …))` on its own splits infections (parallel). `LatentDelay(Split((cases = …, deaths = …)), pmf)` applies a common delay first and then splits, so a stream nested inside another stream's pipeline sits downstream of it (cascade).
+Every observation model in the package returns the uniform pair `(; y_t, expected)`, the sampled observations `y_t` and the pre-error `expected` series the error was scored against. Exposing `expected` is what lets `SplitObservations` do all three shapes with one mechanism. The `SplitObservations` feeds each stream the `expected` series reaching it, and because `SplitObservations` is itself an observation model a shared modifier can run _before_ it. Here, `SplitObservations((cases = …, deaths = …))` on its own splits infections (parallel). Here, `LatentDelay(SplitObservations((cases = …, deaths = …)), pmf)` applies a common delay first and then splits, so a stream nested inside another stream's pipeline sits downstream of it (cascade).
 
 >
 > A downstream stream reads its upstream stream's **expected** (pre-error) series, never its realised, sampled counts. So a cascade threads the _mean_ reported cases into deaths, not a noisy draw. The case where an observation depends on another stream's _realised_ observation is not covered here and is out of scope for now.
 >
 
-`Split` also prefixes each stream's sampled variables with the stream name automatically, so the streams stay distinct without any manual prefix layer.
+`SplitObservations` also prefixes each stream's sampled variables with the stream name automatically, so the streams stay distinct without any manual prefix layer.
 
 ## Parallel: cases and deaths from shared infections
 
-We drive the streams with a renewal infection process, exactly as in the [renewal tutorial](/tutorials/renewal-negbin#tutorial-renewal), and observe it through two pipelines. Cases are a short-delay, high-ascertainment negative-binomial stream. Deaths are a long-delay stream whose ascertainment, the infection-fatality ratio, is itself _estimated_. Each stream is a full observation model, so its ascertainment can be a fixed fraction or, as here, a latent [`Intercept`](@ref) model with a prior.
+We drive the streams with a renewal infection process, exactly as in the [renewal tutorial](/tutorials/renewal-negbin#tutorial-renewal), and observe it through two pipelines. Cases are a short-delay, high-ascertainment negative-binomial stream. Deaths are a long-delay stream whose ascertainment, the infection-fatality ratio, is itself _estimated_. Each stream is a full observation model, so its ascertainment can be a fixed fraction or, as here, a latent [`Intercept`](/lib/public#ComposableTuringIDModels.Intercept) model with a prior.
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: AR, HalfNormal, Renewal
 using ComposableTuringIDModels: Intercept
 using ADTypes: AutoMooncake
 using Accessors
@@ -45,11 +46,11 @@ cases = LatentDelay(
 deaths = @set cases.model.latent_model = Intercept(Normal(log(0.015), 0.25))  # ~1.5% IFR
 deaths = @set deaths.delay = LogNormal(2.8, 0.4)    # long infection→death delay
 
-parallel = Split((cases = cases, deaths = deaths))
+parallel = SplitObservations((cases = cases, deaths = deaths))
 ```
 
 ```ansi
-Split
+SplitObservations
 ├─ cases: LatentDelay
 │  └─ model: Ascertainment
 │     ├─ model: NegativeBinomialError
@@ -73,7 +74,7 @@ IDModel
 ├─ infection: Renewal
 │  └─ rt: AR
 │     └─ ϵ_t: HierarchicalNormal
-└─ observation: Split
+└─ observation: SplitObservations
    ├─ cases: LatentDelay
    │  └─ model: Ascertainment
    │     ├─ model: NegativeBinomialError
@@ -117,15 +118,15 @@ chain = sample(
 [36m[1m└ [22m[39m  ϵ = 0.0125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 15 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 10 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 3 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 25 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 7 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
-The two streams keep their own overdispersion parameters, prefixed by `Split` as `cases.cluster_factor` and `deaths.cluster_factor`, while sharing the one infection trajectory. The deaths stream's estimated IFR intercept (`deaths.Ascertainment.intercept`) is recovered alongside them. The dense case stream pins the shared $R_t$ process. The sparse death stream is observed jointly rather than fit in isolation.
+The two streams keep their own overdispersion parameters, prefixed by `SplitObservations` as `cases.cluster_factor` and `deaths.cluster_factor`, while sharing the one infection trajectory. The deaths stream's estimated IFR intercept (`deaths.Ascertainment.intercept`) is recovered alongside them. The dense case stream pins the shared $R_t$ process. The sparse death stream is observed jointly rather than fit in isolation.
 
 ```julia
 using MCMCChains
@@ -151,31 +152,31 @@ summarystats(chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       -0.0203  0.2060     1.0022  -0.3758  -0.0062  0.2949          [90m│[39m
-[90m│[39m  init[2]       0.2979   0.1587     1.0012  0.0159   0.3108   0.5338          [90m│[39m
-[90m│[39m  damp[1]       0.7845   0.0451     0.9989  0.7104   0.7841   0.8547          [90m│[39m
-[90m│[39m  damp[2]       0.0906   0.0416     1.0048  0.0224   0.0911   0.1653          [90m│[39m
-[90m│[39m  std           0.0671   0.0245  …  1.0048  0.0334   0.0640   0.1142          [90m│[39m
-[90m│[39m  ϵ_t[1]        0.4115   0.9626     1.0055  -1.1317  0.4214   1.9247          [90m│[39m
-[90m│[39m  ϵ_t[2]        0.4183   1.0019     1.0074  -1.2124  0.3553   2.1093          [90m│[39m
-[90m│[39m  ϵ_t[3]        0.4085   0.9880     1.0001  -1.2108  0.3977   2.0324          [90m│[39m
-[90m│[39m  ϵ_t[4]        0.3704   0.8957     1.0067  -1.0479  0.4214   1.9152          [90m│[39m
+[90m│[39m  init[1]       -0.0159  0.1977     1.0164  -0.3586  -0.0025  0.2982          [90m│[39m
+[90m│[39m  init[2]       0.2931   0.1475     1.0014  0.0458   0.2927   0.5275          [90m│[39m
+[90m│[39m  damp[1]       0.7868   0.0425     1.0055  0.7151   0.7852   0.8601          [90m│[39m
+[90m│[39m  damp[2]       0.0868   0.0408     1.0038  0.0192   0.0873   0.1588          [90m│[39m
+[90m│[39m  std           0.0688   0.0255  …  1.0011  0.0354   0.0648   0.1196          [90m│[39m
+[90m│[39m  ϵ_t[1]        0.4380   0.9681     1.0058  -1.2298  0.4921   2.0203          [90m│[39m
+[90m│[39m  ϵ_t[2]        0.3901   0.9788     0.9991  -1.1432  0.4089   2.0428          [90m│[39m
+[90m│[39m  ϵ_t[3]        0.4829   1.0414     1.0030  -1.2328  0.5223   2.1711          [90m│[39m
+[90m│[39m  ϵ_t[4]        0.3525   0.9829     1.0007  -1.2013  0.3711   1.9354          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[105]      0.0083   0.9190  …  1.0047  -1.4821  -0.0355  1.5203          [90m│[39m
-[90m│[39m  ϵ_t[106]      -0.0006  0.9489     1.0099  -1.5511  0.0259   1.4759          [90m│[39m
-[90m│[39m  ϵ_t[107]      0.0013   1.1141     0.9977  -1.7293  -0.0538  1.8173          [90m│[39m
-[90m│[39m  ϵ_t[108]      0.0487   1.0280     1.0118  -1.6044  0.0145   1.7308          [90m│[39m
-[90m│[39m  ϵ_t[109]      0.0327   1.0466     1.0024  -1.7001  0.0166   1.8101          [90m│[39m
-[90m│[39m  init_incide…  4.6487   0.1000  …  0.9998  4.4841   4.6507   4.8058          [90m│[39m
-[90m│[39m  cases.clust…  0.1885   0.0164     1.0033  0.1629   0.1870   0.2165          [90m│[39m
-[90m│[39m  deaths.Asce…  -4.0826  0.0562     1.0068  -4.1724  -4.0852  -3.9899         [90m│[39m
-[90m│[39m  deaths.clus…  0.1132   0.0756     1.0013  0.0134   0.1020   0.2522          [90m│[39m
+[90m│[39m  ϵ_t[105]      -0.0656  1.0423  …  1.0123  -1.6825  -0.0712  1.5301          [90m│[39m
+[90m│[39m  ϵ_t[106]      -0.0559  0.9570     0.9976  -1.6042  -0.0490  1.5249          [90m│[39m
+[90m│[39m  ϵ_t[107]      -0.0127  0.9203     0.9970  -1.5220  -0.0004  1.4720          [90m│[39m
+[90m│[39m  ϵ_t[108]      0.0563   1.0486     0.9986  -1.5685  0.0542   1.6666          [90m│[39m
+[90m│[39m  ϵ_t[109]      0.0429   1.0067     0.9989  -1.5733  0.0354   1.6346          [90m│[39m
+[90m│[39m  init_incide…  4.6505   0.0922  …  1.0004  4.4926   4.6523   4.7995          [90m│[39m
+[90m│[39m  cases.clust…  0.1876   0.0157     1.0134  0.1647   0.1860   0.2146          [90m│[39m
+[90m│[39m  deaths.Asce…  -4.0865  0.0625     1.0068  -4.1857  -4.0855  -3.9849         [90m│[39m
+[90m│[39m  deaths.clus…  0.1141   0.0796     1.0154  0.0092   0.1051   0.2565          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
-Summary statistics confirm the parameters converged, but they do not show whether the fit actually tracks the two simulated series. Posterior-predictive draws from the same fitted chain, plotted against the simulated counts, close that loop. The helpers below turn a `time × draws` matrix into 50% and 95% credible bands and draw a median line with ribbons. `predictive_bands` walks a named stream's per-index sampled `y_t`, filling any index a stream's delay leaves unscored with `missing`.
+Summary statistics confirm the parameters converged, but they do not show whether the fit actually tracks the two simulated series. Posterior-predictive draws from the same fitted chain, plotted against the simulated counts, close that loop. The helpers below turn a `time × draws` matrix into 50% and 95% credible bands and draw a median line with ribbons. The `predictive_bands` function walks a named stream's per-index sampled `y_t`, filling any index a stream's delay leaves unscored with `missing`.
 
-`Split` prefixes each stream's `y_t`, so `predictive_bands` reads `cases.y_t[i]` and `deaths.y_t[i]` off the `predict` chain, the prefixed equivalent of the bare `y_t[i]` the [renewal tutorial](/tutorials/renewal-negbin#tutorial-renewal) reads from a single-stream model.
+`SplitObservations` prefixes each stream's `y_t`, so `predictive_bands` reads `cases.y_t[i]` and `deaths.y_t[i]` off the `predict` chain, the prefixed equivalent of the bare `y_t[i]` the [renewal tutorial](/tutorials/renewal-negbin#tutorial-renewal) reads from a single-stream model.
 
 ```julia
 missmodel = as_turing_model(model, (cases = missing, deaths = missing), n)
@@ -213,11 +214,11 @@ The band covers the simulated series on almost every day for both streams, and b
 
 ## Cascade: deaths downstream of reported cases
 
-In the parallel model, cases and deaths both branch off infections, so a reporting artefact in the case series (a weekend dip, an ascertainment change) does _not_ touch deaths. Sometimes we want the opposite, deaths modelled as a delayed fraction of the _reported cases_, so whatever is reflected in cases propagates into deaths. That is a cascade $I_t \to \text{cases} \to \text{deaths}$, and it is the same [`Split`](/lib/public#ComposableTuringIDModels.Split) placed _lower_ in the stack. Share the infection→case-report delay, then split.
+In the parallel model, cases and deaths both branch off infections, so a reporting artefact in the case series (a weekend dip, an ascertainment change) does _not_ touch deaths. Sometimes we want the opposite, deaths modelled as a delayed fraction of the _reported cases_, so whatever is reflected in cases propagates into deaths. That is a cascade $I_t \to \text{cases} \to \text{deaths}$, and it is the same [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) placed _lower_ in the stack. Share the infection→case-report delay, then split.
 
 ```julia
 cascade = LatentDelay(                                   # infection→case delay
-    Split((
+    SplitObservations((
         cases = NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
         deaths = LatentDelay(                            # case→death delay
             Ascertainment(NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
@@ -228,7 +229,7 @@ cascade = LatentDelay(                                   # infection→case dela
 
 ```ansi
 LatentDelay
-└─ model: Split
+└─ model: SplitObservations
    ├─ cases: NegativeBinomialError
    └─ deaths: LatentDelay
       └─ model: Ascertainment
@@ -249,15 +250,15 @@ cas = as_turing_model(cascade_model, (cases = missing, deaths = missing), n)()
 ```
 
 ```ansi
-(cases_expected = 87, deaths_expected = 70, deaths_per_case = 0.014)
+(cases_expected = 87, deaths_expected = 70, deaths_per_case = 0.01)
 ```
 
 ## Strata: one stream per age band
 
-A stratified stream, one observation series per age band, region, or variant, is again the same construct, here composed with the renewal infection process and observed through one named stream per band. Each band is a full observation model, so its delay and ascertainment can differ, and its parameters are namespaced by the band name.
+A stratified stream, one observation series per age band, region, or variant, is again the same construct, here composed with the renewal infection process and observed by one named stream per band. Each band is a full observation model, so its delay and ascertainment can differ, and its parameters are namespaced by the band name.
 
 ```julia
-strata_obs = Split((
+strata_obs = SplitObservations((
     young = LatentDelay(
         Ascertainment(NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
             FixedIntercept(log(0.7))), LogNormal(1.5, 0.4)),
@@ -271,16 +272,16 @@ map(s -> sum(skipmissing(s)), strata_sim)                # totals per band
 ```
 
 ```ansi
-(young = 4192, old = 2201)
+(young = 10818, old = 5881)
 ```
 
-The streams above each observe the _same_ infections. When the streams instead draw on a **weighted mix** of infections, one band, another band, and a summed total, the same `Split` carries an `observation-strata × infection-strata` weight matrix, and a single **template** model is replicated once per data stream. `Split(template, W)` projects the infection series reaching it through `W`, so it composes inside an `IDModel` like any other observation model. The infections come from the modelled process, not a hand-built series. One weight matrix covers the one-to-one (an identity map), many-to-one (an aggregation row summing infection strata into one stream), and many-to-many (a general matrix) infection → observation cases.
+The streams above each observe the _same_ infections. When the streams instead draw on a **weighted mix** of infections, one band, another band, and a summed total, the same `SplitObservations` carries an `observation-strata × infection-strata` weight matrix, and a single **template** model is replicated once per data stream. Here, `SplitObservations(template, W)` projects the infection series reaching it through `W`, so it composes inside an `IDModel` like any other observation model. The infections come from the modelled process, not a hand-built series. One weight matrix covers the one-to-one (an identity map), many-to-one (an aggregation row summing infection strata into one stream), and many-to-many (a general matrix) infection → observation cases.
 
 Here the renewal process supplies one infection stratum, and `W` maps it onto a `young` band, an `old` band, and their `total`.
 
 ```julia
 W = reshape([0.7, 0.3, 1.0], 3, 1)                  # young, old, and their total
-weighted = Split(LatentDelay(PoissonError(), LogNormal(1.6, 0.5)), W)
+weighted = SplitObservations(LatentDelay(PoissonError(), LogNormal(1.6, 0.5)), W)
 weighted_model = IDModel(renewal, weighted)
 age = as_turing_model(
     weighted_model, (young = missing, old = missing, total = missing), n)()
@@ -288,12 +289,12 @@ map(s -> sum(skipmissing(s)), age.generated_y_t)         # simulated total per b
 ```
 
 ```ansi
-(young = 4602, old = 1959, total = 6560)
+(young = 684, old = 297, total = 922)
 ```
 
 The aggregate `total` stream sees the summed expected infections of both bands, so its expected series is exactly `young .+ old`.
 
-Simulating checks that the forward map runs. It does not check that a many-to-one `W` is actually **recoverable** from data. Fitting `weighted_model` to its own simulated streams answers that. The fit conditions on `young`, `old`, and the aggregate `total` together, exactly as [`Split`](/lib/public#ComposableTuringIDModels.Split) conditions on any other named streams.
+Simulating checks that the forward map runs. It does not check that a many-to-one `W` is actually **recoverable** from data. Fitting `weighted_model` to its own simulated streams answers that. The fit conditions on `young`, `old`, and the aggregate `total` together, exactly as [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) conditions on any other named streams.
 
 ```julia
 weighted_data = (young = age.generated_y_t.young, old = age.generated_y_t.old,
@@ -306,12 +307,18 @@ weighted_chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 2.842170943040401e-15
+[36m[1m└ [22m[39m  ϵ = 0.0013671875000000001
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 9.313225746154786e-11
+[36m[1m└ [22m[39m  ϵ = 0.025
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 5 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 7 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
-`young`, `old`, and `total` are not three independent counts. `total` is exactly `young + old`, so all three read the same one-stratum $R_t$ path through fixed, unequal weights rather than each pinning it independently. That collinearity makes the $\epsilon_t$ innovations mix more slowly than the two-stream parallel fit above.
+`young`, `old`, and `total` are not three independent counts. The `total` function is exactly `young + old`, so all three read the same one-stratum $R_t$ path through fixed, unequal weights rather than each pinning it independently. That collinearity makes the $\epsilon_t$ innovations mix more slowly than the two-stream parallel fit above.
 
 ```julia
 summarystats(weighted_chain)
@@ -336,25 +343,25 @@ summarystats(weighted_chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       1.2348   0.3521     3.0324  0.8831   1.2347   1.5871          [90m│[39m
-[90m│[39m  init[2]       0.9067   0.0873     2.2855  0.8190   0.9054   0.9954          [90m│[39m
-[90m│[39m  damp[1]       0.4895   0.1023     2.3195  0.3866   0.4914   0.5941          [90m│[39m
-[90m│[39m  damp[2]       0.1870   0.0058     2.5210  0.1805   0.1844   0.1938          [90m│[39m
-[90m│[39m  std           1.5244   0.1557  …  3.0319  1.3546   1.4181   1.7335          [90m│[39m
-[90m│[39m  ϵ_t[1]        -0.8156  0.0308     2.2911  -0.8470  -0.8171  -0.7843         [90m│[39m
-[90m│[39m  ϵ_t[2]        -1.4103  0.1550     2.3176  -1.5657  -1.4109  -1.2551         [90m│[39m
-[90m│[39m  ϵ_t[3]        -0.7668  0.2663     2.5407  -1.0342  -0.7635  -0.5001         [90m│[39m
-[90m│[39m  ϵ_t[4]        -1.2946  0.0665     2.3241  -1.3616  -1.2958  -1.2279         [90m│[39m
+[90m│[39m  init[1]       -0.0014  0.1917     1.0362  -0.3013  0.0085   0.3151          [90m│[39m
+[90m│[39m  init[2]       -0.1375  0.1609     0.9980  -0.3997  -0.1483  0.1361          [90m│[39m
+[90m│[39m  damp[1]       0.8134   0.0440     0.9999  0.7409   0.8164   0.8787          [90m│[39m
+[90m│[39m  damp[2]       0.1151   0.0426     0.9990  0.0472   0.1132   0.1832          [90m│[39m
+[90m│[39m  std           0.1602   0.0514  …  0.9990  0.0851   0.1550   0.2541          [90m│[39m
+[90m│[39m  ϵ_t[1]        -0.4206  0.9105     1.0005  -1.9679  -0.4095  0.9677          [90m│[39m
+[90m│[39m  ϵ_t[2]        -0.3689  0.9355     1.0059  -2.0178  -0.3700  1.2426          [90m│[39m
+[90m│[39m  ϵ_t[3]        -0.3212  0.8727     1.0072  -1.7515  -0.3153  1.1602          [90m│[39m
+[90m│[39m  ϵ_t[4]        -0.1393  0.8843     1.0005  -1.5594  -0.1597  1.3617          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[76]       -0.1721  1.7917     3.0557  -1.9621  -0.1809  1.6204          [90m│[39m
-[90m│[39m  ϵ_t[77]       -0.3248  0.7315     3.0560  -1.0577  -0.3245  0.4060          [90m│[39m
-[90m│[39m  ϵ_t[78]       0.2443   1.3542     3.0508  -1.1106  0.2445   1.5972          [90m│[39m
-[90m│[39m  ϵ_t[79]       -0.3361  1.4726     3.0549  -1.8072  -0.3415  1.1364          [90m│[39m
-[90m│[39m  ϵ_t[80]       -0.3769  0.8170  …  2.8139  -1.1931  -0.3792  0.4398          [90m│[39m
-[90m│[39m  ϵ_t[81]       1.0836   0.4793     2.2390  0.6047   1.0839   1.5624          [90m│[39m
-[90m│[39m  ϵ_t[82]       1.0241   0.2468     2.2336  0.7776   1.0211   1.2711          [90m│[39m
-[90m│[39m  ϵ_t[83]       0.6155   0.6260     2.2007  -0.0099  0.6127   1.2413          [90m│[39m
-[90m│[39m  init_incide…  0.2450   0.4896     2.3069  -0.2446  0.2431   0.7349          [90m│[39m
+[90m│[39m  ϵ_t[76]       -0.0500  1.1192     0.9985  -2.0375  0.0014   1.7326          [90m│[39m
+[90m│[39m  ϵ_t[77]       -0.0036  1.1059     1.0000  -1.7164  -0.0437  1.8553          [90m│[39m
+[90m│[39m  ϵ_t[78]       0.0491   0.9043     1.0070  -1.4919  0.0416   1.5431          [90m│[39m
+[90m│[39m  ϵ_t[79]       -0.0031  0.9885     1.0091  -1.7128  0.0269   1.5841          [90m│[39m
+[90m│[39m  ϵ_t[80]       0.0257   0.9357  …  1.0031  -1.5013  -0.0075  1.5549          [90m│[39m
+[90m│[39m  ϵ_t[81]       0.0028   0.9764     1.0186  -1.7332  0.0328   1.6283          [90m│[39m
+[90m│[39m  ϵ_t[82]       0.0896   0.9868     1.0200  -1.4508  0.1174   1.6187          [90m│[39m
+[90m│[39m  ϵ_t[83]       -0.0292  0.9616     0.9988  -1.7450  -0.0210  1.6052          [90m│[39m
+[90m│[39m  init_incide…  4.5705   0.0950     0.9989  4.4160   4.5716   4.7300          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -385,9 +392,9 @@ fig2
 
 ![](rzwdzbx.png){width=760px height=780px}
 
-Despite the slower mixing, the 95% band covers the simulated counts on almost every day for all three streams, so the many-to-one map is recovered. A single shared $R_t$ path, read through three collinear weighted views of it, is enough to pin that path. `young` and `old` need no independent signal of their own, and `total` still lands on its simulated series because `W` ties it to the same shared path.
+Despite the slower mixing, the 95% band covers the simulated counts on almost every day for all three streams, so the many-to-one map is recovered. A single shared $R_t$ path, read through three collinear weighted views of it, is enough to pin that path. The `young` function and `old` need no independent signal of their own, and `total` still lands on its simulated series because `W` ties it to the same shared path.
 
-Here the single renewal process supplied one infection stratum, broadcast through `W`. When the strata are genuinely **separate infection processes**, several distinct regions each with its own latent, swap the single infection model for [`CombineInfections`](/lib/public#ComposableTuringIDModels.CombineInfections). It draws each process independently and stacks the results into the same `infection-strata × time` matrix `Split`/`StrataMap` already expect, so `IDModel(CombineInfections([...]), Split(template, W))` maps several distinct infection processes onto streams end-to-end. For one process carried across a strata axis instead, with partially pooled per-stratum deviations, see [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) and [Partial pooling across groups](/tutorials/hierarchy-stacked#tutorial-hierarchy). It also composes with [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal)'s `mixing` slot, see [Coupled patch models](/tutorials/patch-models#tutorial-patches).
+Here the single renewal process supplied one infection stratum, broadcast through `W`. When the strata are genuinely **separate infection processes**, several distinct regions each with its own latent, swap the single infection model for [`CombineInfections`](/lib/public#ComposableTuringIDModels.CombineInfections). It draws each process independently and stacks the results into the same `infection-strata × time` matrix `SplitObservations`/`StrataMap` already expect, so `IDModel(CombineInfections([...]), SplitObservations(template, W))` maps several distinct infection processes onto streams end-to-end. For one process carried across a strata axis instead, with partially pooled per-stratum deviations, see [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) and [Partial pooling across groups](/tutorials/hierarchy-stacked#tutorial-hierarchy). It also composes with [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal)'s `mixing` slot, see [Coupled patch models](/tutorials/patch-models#tutorial-patches).
 
 ## References
 1. K. Sherratt, S. Abbott, S. R. Meakin, J. Hellewell, J. D. Munday, N. Bosse, M. Jit and S. Funk. _Exploring surveillance data biases when estimating the reproduction              number: with insights into subpopulation transmission of              COVID-19 in England_. [Philosophical Transactions of the Royal Society B **376**, 20200283](https://doi.org/10.1098/rstb.2020.0283) (2021).

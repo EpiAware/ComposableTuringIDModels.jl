@@ -2,7 +2,7 @@
 
 Any latent process that implements `as_turing_model(model, n)` and returns a length-`n` path can drive an infection model. A Gaussian process (GP) is a prior over functions, so it lets the data pick the shape of a smoothly varying quantity such as $\log R_t$ subject only to the smoothness the kernel implies. Reach for one when the roughness of the path should be learned rather than fixed in advance. [`AR`](/lib/public#ComposableTuringIDModels.AR) and [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk) are cheaper and usually enough for local smoothing.
 
-The package ships two GP latent models built on the same [KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/) kernels.
+The package ships two GP latent models built on the same kernels.
 - [`ExactGP`](/lib/public#ComposableTuringIDModels.ExactGP) forms the full $n \times n$ covariance and factorises it. It is accurate but $O(n^3)$ per log-density evaluation, so use it on short series and as the accuracy reference.
 
 - [`HilbertSpaceGP`](/lib/public#ComposableTuringIDModels.HilbertSpaceGP) is the basis-function approximation of [Riutort-Mayol _et al._ [8]](/reference/references#riutortmayol2023practical), building on [[10](/reference/references#solin2020hilbert)]. A fixed basis makes each evaluation an $n \times m$ matrix-vector product, so use it for anything longer.
@@ -13,8 +13,9 @@ Both are latent models in their own right, so giving one a series length returns
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random
+using ComposableTuringIDModels: HalfNormal, Renewal
 using ComposableTuringIDModels: standardised_index
-using KernelFunctions: SqExponentialKernel
+using ComposableTuringIDModels: kernel_matrix, SqExponentialKernel
 Random.seed!(202)
 
 hsgp = HilbertSpaceGP(m = 20, c = 1.5)
@@ -31,16 +32,14 @@ Both sample a length scale $\ell$ and a marginal standard deviation $\sigma$. [`
 
 The basis depends only on `n`, `m` and `c`, so [`as_turing_model`](/lib/public#ComposableTuringIDModels.as_turing_model) builds it before returning the model and only the matrix-vector product is differentiated. The exact GP rebuilds and differentiates its covariance and Cholesky factor on every evaluation, which is where the timing gap below comes from.
 
-## Kernels and a check against AbstractGPs
+## Kernels and a check against the exact covariance
 
 A kernel enters [`ExactGP`](/lib/public#ComposableTuringIDModels.ExactGP) through its Gram matrix and [`HilbertSpaceGP`](/lib/public#ComposableTuringIDModels.HilbertSpaceGP) only through its spectral density, so either model takes `SqExponentialKernel` (the default), `Matern32Kernel` or `Matern52Kernel`, in order from smoothest paths to roughest.
 
-Both models are linear in a vector of standard-normal weights, so unit vectors at fixed hyperparameters trace out that map and the Gram matrix of the result is the model's implied prior covariance. The check below compares it against the same kernel in [AbstractGPs.jl](https://juliagaussianprocesses.github.io/AbstractGPs.jl/).
+Both models are linear in a vector of standard-normal weights, so unit vectors at fixed hyperparameters trace out that map and the Gram matrix of the result is the model's implied prior covariance. The check below compares it against the Gram matrix of the same kernel.
 
 ```julia
 using LinearAlgebra
-using AbstractGPs: GP, cov as gp_cov
-using KernelFunctions: with_lengthscale
 using Turing: fix
 
 n0, σ0, ℓ0 = 40, 1.0, 0.3          # ℓ0 is the median of the default prior
@@ -48,8 +47,8 @@ unit(k, j) = [i == j ? 1.0 : 0.0 for i in 1:k]
 gram(cols) = (M = reduce(hcat, cols); M * M')
 relerr(K) = norm(K - K_ref) / norm(K_ref)
 
-K_ref = gp_cov(GP(σ0^2 * with_lengthscale(SqExponentialKernel(), ℓ0))(
-    standardised_index(n0)))
+K_ref = σ0^2 .* kernel_matrix(
+    SqExponentialKernel(), standardised_index(n0), ℓ0)
 K_exact = gram([fix(as_turing_model(ExactGP(), n0),
                    (ℓ = ℓ0, σ = σ0, z = unit(n0, j)))() for j in 1:n0])
 K_hsgp = gram([fix(as_turing_model(HilbertSpaceGP(m = 20), n0),
@@ -69,8 +68,8 @@ That accuracy is not uniform in $\ell$, and the two knobs fail at opposite ends.
 
 ```julia
 function hsgp_relerr(ℓ, m)
-    K_true = gp_cov(GP(σ0^2 * with_lengthscale(SqExponentialKernel(), ℓ))(
-        standardised_index(n0)))
+    K_true = σ0^2 .* kernel_matrix(
+        SqExponentialKernel(), standardised_index(n0), ℓ)
     K = gram([fix(as_turing_model(HilbertSpaceGP(m = m), n0),
                  (ℓ = ℓ, σ = σ0, β = unit(m, j)))() for j in 1:m])
     return norm(K - K_true) / norm(K_true)
@@ -114,7 +113,7 @@ Z_true = sim.Z_t
 (total_cases = 201188, peak = 11782, Rt_range = (0.6, 2.08))
 ```
 
-The simulated $R_t$ starts near two, dips, peaks again around day 40 and falls through one near day 50, so the epidemic grows, turns over and declines.
+The simulated $R_t$ starts near two, dips, peaks again around day 40 and falls below one near day 50, so the epidemic grows, turns over and declines.
 
 ```julia
 using CairoMakie
@@ -172,7 +171,7 @@ score(f) = (days = f.n, cor = round(f.cor, digits = 2),
 ```
 
 ```ansi
-(hsgp = (days = 70, cor = 0.99, rmse = 0.046, seconds = 74.9), exact = (days = 60, cor = 0.99, rmse = 0.044, seconds = 286.1))
+(hsgp = (days = 70, cor = 0.99, rmse = 0.047, seconds = 51.1), exact = (days = 60, cor = 0.99, rmse = 0.047, seconds = 291.7))
 ```
 
 Both fits recover the simulated $\log R_t$ over the days they cover, and the posterior-trajectory figure below shows them agreeing where they overlap and following the simulated rise, peak and turn-over. The exact GP is fit to `n_ex` days rather than all `n` because its $O(n^3)$ factorisation at the full length would dominate the cost of building this page.

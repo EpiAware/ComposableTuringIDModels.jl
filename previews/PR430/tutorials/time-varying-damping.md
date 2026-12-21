@@ -1,6 +1,6 @@
 # Time-varying damping in an AR process
 
-Every parameter slot of a component takes a raw prior. Which _kind_ of prior you put in the slot decides whether the parameter is **constant** or **time-varying**, through one mechanism any component can use.
+Every parameter slot of a component takes a raw prior. Which _kind_ of prior you put in the slot decides whether the parameter is **constant** or **time-varying**, by one mechanism any component can use.
 - A bare `Distribution` gives a **constant** parameter, one scalar draw shared across the series with no length-`n` allocation.
 
 - A **process**, a latent model such as a [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk), gives a **time-varying** parameter, a whole path with one value per step.
@@ -13,6 +13,8 @@ The component reads the parameter the same way at every step with `ComposableTur
 
 ```julia
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
+using ComposableTuringIDModels: RandomWalk, Renewal, arima
+using ComposableTuringIDModels: AR
 using Mooncake
 using ADTypes: AutoMooncake
 Random.seed!(80)
@@ -62,7 +64,7 @@ as_turing_model(tv, 8)()
   0.005125758146265361
 ```
 
-It returns a plain path, so it drops straight into any latent slot. Here that is the $r_t$ process of a [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) inside a composed [`IDModel`](/lib/public#ComposableTuringIDModels.IDModel).
+It returns a plain path, so it drops directly into any latent slot. Here that is the $r_t$ process of a [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) inside a composed [`IDModel`](/lib/public#ComposableTuringIDModels.IDModel).
 
 ```julia
 gen_int = [0.2, 0.3, 0.5]
@@ -89,7 +91,7 @@ as_turing_model(nested, missing, 12)().generated_y_t
  8
 ```
 
-We simulate one series whose true damping ramps from strong positive persistence through zero to mild anti-persistence, then recover it. A single series informs each $\rho_t$ through one transition, so recovery leans on the smoothness of the [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk) damping prior. A panel of series sharing one $\rho_t$ draw would sharpen it further.
+We simulate one series whose true damping ramps from strong positive persistence through zero to mild anti-persistence, then recover it. A single series informs each $\rho_t$ by one transition, so recovery leans on the smoothness of the [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk) damping prior. A panel of series sharing one $\rho_t$ draw would sharpen it further.
 
 ```julia
 n = 50
@@ -129,7 +131,7 @@ fit = sample(
 ```
 
 ```ansi
-(correlation_with_truth = 0.74,)
+(correlation_with_truth = 0.73,)
 ```
 
 The posterior median damping path tracks the true ramp, including the sign change.

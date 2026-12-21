@@ -29,6 +29,7 @@ The cost is that two components can want the same name. A Gaussian process draws
 
 ```julia
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal
 using DynamicPPL: DebugUtils, VarInfo
 
 renewal(rt) = Renewal(;
@@ -58,7 +59,7 @@ false
 
 `sample` runs `check_model` first and refuses to run a model that fails it.
 
-The fix is a prefix applied where the conflict is, rather than a longer name everywhere. [`PrefixLatentModel`](/lib/public#ComposableTuringIDModels.PrefixLatentModel) wraps a latent process so its variables are namespaced, and [`PrefixObservationModel`](/lib/public#ComposableTuringIDModels.PrefixObservationModel) does the same for an observation model.
+The fix is a prefix applied where the conflict is, rather than a longer name everywhere. The [`PrefixLatentModel`](/lib/public#ComposableTuringIDModels.PrefixLatentModel) wraps a latent process so its variables are namespaced, and [`PrefixObservationModel`](/lib/public#ComposableTuringIDModels.PrefixObservationModel) does the same for an observation model.
 
 ```julia
 prefixed = as_turing_model(
@@ -88,7 +89,7 @@ true
 
 The Gaussian process's hyperparameters are now `gp.ℓ` and `gp.σ`, and the error model keeps its own `σ`. A chain reads each by its own path, `chain[@varname(gp.σ)]`, and a value is pinned the same way with `fix(prefixed, (gp = (σ = 0.2,),))`.
 
-Components that compose several children of the same kind prefix them already, so nothing needs adding there. [`CombineLatentModels`](/lib/public#ComposableTuringIDModels.CombineLatentModels) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](/lib/public#ComposableTuringIDModels.ConcatLatentModels) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](/lib/public#ComposableTuringIDModels.DiffLatentModel) namespaces the process it differences under `diff`, and [`Split`](/lib/public#ComposableTuringIDModels.Split) prefixes each observation stream by its name.
+Components that compose several children of the same kind prefix them already, so nothing needs adding there. The [`CombineLatentModels`](/lib/public#ComposableTuringIDModels.CombineLatentModels) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](/lib/public#ComposableTuringIDModels.ConcatLatentModels) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](/lib/public#ComposableTuringIDModels.DiffLatentModel) namespaces the process it differences under `diff`, and [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) prefixes each observation stream by its name.
 
 ## The latent is folded into the infection model
 
@@ -100,6 +101,8 @@ A modelling assumption changes by replacing a part, not by rewriting the model. 
 
 ```julia
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: AR, Renewal
+using ComposableTuringIDModels: RandomWalk
 base = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
     PoissonError())
@@ -113,7 +116,7 @@ IDModel
 └─ observation: PoissonError
 ```
 
-[`swap`](@ref) replaces **every** component matching a predicate. Reach for it when the target is "the error model, wherever it is" rather than a known address.
+[`swap`](/lib/public#ComposableTuringIDModels.swap) replaces **every** component matching a predicate. Reach for it when the target is "the error model, wherever it is" rather than a known address.
 
 ```julia
 using ComposableTuringIDModels: swap
@@ -157,22 +160,22 @@ Parameters:
   σ = 0.1
 ```
 
-A path also reaches one branch of a [`Split`](/lib/public#ComposableTuringIDModels.Split), and everything wrapped around it comes through untouched, down to a [`LatentDelay`](/lib/public#ComposableTuringIDModels.LatentDelay)'s stored pmf.
+A path also reaches one branch of a [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations), and everything wrapped around it comes through untouched, down to a [`LatentDelay`](/lib/public#ComposableTuringIDModels.LatentDelay)'s stored pmf.
 
 ```julia
 split_obs = LatentDelay(
-    Split((cases = PoissonError(), deaths = PoissonError())), [0.5, 0.3, 0.2])
+    SplitObservations((cases = PoissonError(), deaths = PoissonError())), [0.5, 0.3, 0.2])
 deaths_negbin = @set split_obs.model.streams.deaths = NegativeBinomialError()
 ```
 
 ```ansi
 LatentDelay
-└─ model: Split
+└─ model: SplitObservations
    ├─ cases: PoissonError
    └─ deaths: NegativeBinomialError
 ```
 
-Both tools rest on a seam a component _author_ implements rather than one a user calls. `swap` walks a chain with `ComposableTuringIDModels.wrapped_models` and rebuilds it with `ComposableTuringIDModels.rewrap`. `@set` goes through `ConstructionBase.constructorof`, which a component whose public constructor derives a field defines for itself. [Inspecting and updating an observation chain](/explanation/design#obs-traversal) covers the walk and both seams.
+Both tools rest on a seam a component _author_ implements rather than one a user calls. The `swap` function walks a chain with `ComposableTuringIDModels.wrapped_models` and rebuilds it with `ComposableTuringIDModels.rewrap`. The `@set` macro goes through `ConstructionBase.constructorof`, which a component whose public constructor derives a field defines for itself. [Inspecting and updating an observation chain](/explanation/design#obs-traversal) covers the walk and both seams.
 
 ## Composing recurrences
 
@@ -192,7 +195,7 @@ Renewal
    └─ ϵ_t: HierarchicalNormal
 ```
 
-A scan is a deterministic function, so a modifier that needs _sampled_ parameters, an importation rate say, draws them before the scan runs. That is the modifier's `as_turing_model(mod, n)` method, which samples through the same [`as_turing_submodel`](/lib/public#ComposableTuringIDModels.as_turing_submodel) seam as everything else and returns the ComposableRecurrences modifier the recurrence applies. A modifier that samples nothing returns its ComposableRecurrences form directly, so the renewal resolves its whole modifier tuple through one call and nothing in the renewal model tests what a modifier is. [`ImportedCases`](/lib/public#ComposableTuringIDModels.ImportedCases) is the worked example, and modifiers apply in the order given.
+A scan is a deterministic function, so a modifier that needs _sampled_ parameters, an importation rate say, draws them before the scan runs. That is the modifier's `as_turing_model(mod, n)` method, which samples through the same [`as_turing_submodel`](/lib/public#ComposableTuringIDModels.as_turing_submodel) seam as everything else and returns the ComposableRecurrences modifier the recurrence applies. A modifier that samples nothing returns its ComposableRecurrences form directly, so the renewal resolves its whole modifier tuple with one call and nothing in the renewal model tests what a modifier is. The [`ImportedCases`](/lib/public#ComposableTuringIDModels.ImportedCases) is the worked example, and modifiers apply in the order given.
 
 ```julia
 seeded = Renewal(gen_int, SusceptibleDepletion(1000.0),
@@ -233,9 +236,9 @@ as_turing_model(recording, 20)().exp_I_t[1:3]
 
 ```ansi
 3-element Vector{Float64}:
- 0.43580053776396854
- 0.19381395619421998
- 0.08129263959854896
+ 0.197957058907686
+ 0.06152024480747887
+ 0.030932245454417126
 ```
 
 Where the incidence stops being an expectation is set by the `is_noise` trait on each modifier. The recorded value is the one entering the first modifier that draws, so under `(SusceptibleDepletion, InfectionNoise)` it is after depletion and before the draw. A model whose chain draws nothing commits its own expectation, so wrapping a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) or a plain [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) records `I_t` itself.
@@ -254,9 +257,9 @@ as_turing_model(seeding, 20)().I_seed
 
 ```ansi
 3-element Vector{Float64}:
- 24.434747885983207
- 24.440813969404882
- 24.43922639919899
+ 116.61951040505578
+ 117.03117817178553
+ 115.81750653575493
 ```
 
 The window is returned as `I_seed`, whether it was drawn or decayed, and is not part of `I_t`.
@@ -280,7 +283,7 @@ The standard Turing tools all apply unchanged: `rand` for prior draws, `fix` to 
 
 The `n` passed to `as_turing_model` is the number of **observations**. That is not always the length of the infection series behind it. Every [`LatentDelay`](/lib/public#ComposableTuringIDModels.LatentDelay) in an observation chain convolves the expected series with a delay PMF and returns a series shorter by `length(pmf) - 1`.
 
-The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and hands the observation model exactly `n` expected values, so every observation is scored. [`observation_lead_in`](/lib/public#ComposableTuringIDModels.observation_lead_in) reads the number off an assembled model, and [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reports what a caller must supply:
+The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and hands the observation model exactly `n` expected values, so every observation is scored. The [`observation_lead_in`](/lib/public#ComposableTuringIDModels.observation_lead_in) function reads the number off an assembled model, and [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reports what a caller must supply:
 
 ```julia
 delayed = LatentDelay(
@@ -314,9 +317,9 @@ data_fits(delayed, y, length(y)), data_fits(delayed, vcat(y, y), length(y))
 (true, false)
 ```
 
-An [`IDProblem`](/lib/public#ComposableTuringIDModels.IDProblem) holds a model and its data together, so [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reads the observation count off the data rather than being told it. [`forecast`](@ref) extends the observations by the horizon and derives the rest.
+An [`IDProblem`](/lib/public#ComposableTuringIDModels.IDProblem) holds a model and its data together, so [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reads the observation count off the data rather than being told it. The [`forecast`](/lib/public#ComposableTuringIDModels.forecast) function extends the observations by the horizon and derives the rest.
 
-Length-preserving modifiers ([`Ascertainment`](/lib/public#ComposableTuringIDModels.Ascertainment), [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate), [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle), a [`Split`](/lib/public#ComposableTuringIDModels.Split)'s streams) consume nothing of their own, so the lead-in comes from the delays alone. A [`Split`](/lib/public#ComposableTuringIDModels.Split)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them. A stream with a shorter lead-in is then handed more expected values than `n`, which the report says as `up to`. Supply `n` for every stream and every one is scored, or supply the extra earlier values for that stream if you have them.
+Length-preserving modifiers ([`Ascertainment`](/lib/public#ComposableTuringIDModels.Ascertainment), [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate), [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle), a [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations)'s streams) consume nothing of their own, so the lead-in comes from the delays alone. A [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them. A stream with a shorter lead-in is then handed more expected values than `n`, which the report says as `up to`. Supply `n` for every stream and every one is scored, or supply the extra earlier values for that stream if you have them.
 
 What a stream asks for follows the model that scores it, not the shape of the data. A [`BinomialError`](/lib/public#ComposableTuringIDModels.BinomialError) takes `(y = successes, N = trials)`, a [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) a reference-day × delay matrix counted down its reference days, and an [`Aggregate`](/lib/public#ComposableTuringIDModels.Aggregate) a full series of which only the reporting windows are scored. Printing the requirements says which, per stream.
 
@@ -327,7 +330,7 @@ An infection model does not have to generate a single curve. Two components wide
 
 - [`CombineInfections`](/lib/public#ComposableTuringIDModels.CombineInfections) draws **several distinct** infection processes independently and stacks them. This is the "different many" case, such as a region-level epidemic where each region's curve is genuinely its own process.
 
-On the observation side, [`Split`](/lib/public#ComposableTuringIDModels.Split) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](/lib/public#ComposableTuringIDModels.StrataMap) `obs_strata x inf_strata` weight. One mechanism therefore covers every mapping cardinality. `map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many. Build the infection side with [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) and pass it straight to the plain `IDModel(infection_model, observation_model)` constructor. See [Partial pooling across groups](/tutorials/hierarchy-stacked#tutorial-hierarchy) and [Multiple observation streams](/tutorials/split-observations#tutorial-split) for worked examples.
+On the observation side, [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](/lib/public#ComposableTuringIDModels.StrataMap) `obs_strata x inf_strata` weight. One mechanism therefore covers every mapping cardinality. Here, `map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many. Build the infection side with [`Stratify`](/lib/public#ComposableTuringIDModels.Stratify) and pass it straight to the plain `IDModel(infection_model, observation_model)` constructor. See [Partial pooling across groups](/tutorials/hierarchy-stacked#tutorial-hierarchy) and [Multiple observation streams](/tutorials/split-observations#tutorial-split) for worked examples.
 
 ## Inspecting and updating an observation chain
 
@@ -337,7 +340,7 @@ An observation model is a nesting of modifiers around an error model, each holdi
 using ComposableTuringIDModels, Distributions
 obs = LatentDelay(
     Ascertainment(
-        Split((cases = PoissonError(), deaths = PoissonError())),
+        SplitObservations((cases = PoissonError(), deaths = PoissonError())),
         FixedIntercept(log(0.1))
     ),
     [0.5, 0.3, 0.2]
@@ -347,14 +350,14 @@ obs = LatentDelay(
 ```ansi
 LatentDelay
 └─ model: Ascertainment
-   ├─ model: Split
+   ├─ model: SplitObservations
    │  ├─ cases: PoissonError
    │  └─ deaths: PoissonError
    └─ latent: PrefixLatentModel
       └─ model: FixedIntercept
 ```
 
-Reading a component out of that structure without knowing where it sits goes through a walk rather than a field path. `ComposableTuringIDModels.wrapped_models` reports what a single component wraps. `ComposableTuringIDModels.observation_components` is the walk built on it, giving every component of a chain outermost first, with a [`Split`](/lib/public#ComposableTuringIDModels.Split)'s branches followed in stream order. Both are public but not exported, so they are reached through the module name.
+Reading a component out of that structure without knowing where it sits goes through a walk rather than a field path. The `ComposableTuringIDModels.wrapped_models` function reports what a single component wraps. The `ComposableTuringIDModels.observation_components` function is the walk built on it, giving every component of a chain outermost first, with a [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations)'s branches followed in stream order. Both are public but not exported, so they are reached through the module name.
 
 Locating a component is a `filter` over the walk.
 
@@ -371,9 +374,9 @@ only(delays).delay
  0.2
 ```
 
-A quantity accumulated over a chain is a `sum` over the same walk. A quantity that does not accumulate reads the branching structure through `wrapped_models` instead, because a `Split`'s streams run in parallel off one expected series rather than nesting.
+A quantity accumulated over a chain is a `sum` over the same walk. A quantity that does not accumulate reads the branching structure through `wrapped_models` instead, because a `SplitObservations`'s streams run in parallel off one expected series rather than nesting.
 
-`ComposableTuringIDModels.rewrap` is the other direction, rebuilding the same wrapper around new wrapped models with everything else it holds carried across. [`swap`](@ref) is those two together, applied to every component matching a predicate.
+`ComposableTuringIDModels.rewrap` is the other direction, rebuilding the same wrapper around new wrapped models with everything else it holds carried across. The [`swap`](/lib/public#ComposableTuringIDModels.swap) function is those two together, applied to every component matching a predicate.
 
 ```julia
 using ComposableTuringIDModels: swap
@@ -383,14 +386,14 @@ swapped = swap(x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
 ```ansi
 LatentDelay
 └─ model: Ascertainment
-   ├─ model: Split
+   ├─ model: SplitObservations
    │  ├─ cases: NegativeBinomialError
    │  └─ deaths: NegativeBinomialError
    └─ latent: PrefixLatentModel
       └─ model: FixedIntercept
 ```
 
-Neither is what you call to change one known component. That is `Accessors.@set` on its path, as in [Swap-in, swap-out](/explanation/design#swapping), and it reaches one stream of a [`Split`](/lib/public#ComposableTuringIDModels.Split) the same way.
+Neither is what you call to change one known component. That is `Accessors.@set` on its path, as in [Swap-in, swap-out](/explanation/design#swapping), and it reaches one stream of a [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) the same way.
 
 ```julia
 using Accessors
@@ -400,20 +403,20 @@ one_swapped = @set obs.model.model.streams.deaths = NegativeBinomialError()
 ```ansi
 LatentDelay
 └─ model: Ascertainment
-   ├─ model: Split
+   ├─ model: SplitObservations
    │  ├─ cases: PoissonError
    │  └─ deaths: NegativeBinomialError
    └─ latent: PrefixLatentModel
       └─ model: FixedIntercept
 ```
 
-Several components derive a field from the others on construction. [`Ascertainment`](/lib/public#ComposableTuringIDModels.Ascertainment) stores its prior already wrapped in a [`PrefixLatentModel`](/lib/public#ComposableTuringIDModels.PrefixLatentModel), [`Aggregate`](/lib/public#ComposableTuringIDModels.Aggregate) derives its presence mask from its window lengths, and [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) bakes its accumulation step from the generation interval, the coupling operator and the modifiers. None of them declares a `ConstructionBase.constructorof`. Two properties make that unnecessary.
+Several components derive a field from the others on construction. The [`Ascertainment`](/lib/public#ComposableTuringIDModels.Ascertainment) stores its prior already wrapped in a [`PrefixLatentModel`](/lib/public#ComposableTuringIDModels.PrefixLatentModel), [`Aggregate`](/lib/public#ComposableTuringIDModels.Aggregate) derives its presence mask from its window lengths, and [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) bakes its accumulation step from the generation interval, the coupling operator and the modifiers. None of them declares a `ConstructionBase.constructorof`. Two properties make that unnecessary.
 1. The derivation is **idempotent**, so applying it to its own output changes nothing.
 
 2. It runs in the constructor taking the fields in **declaration order**, which is the one a rebuild calls.
 
 A rebuild from the stored fields then re-derives and lands back where it started. The same constructor gives a field set with `Accessors.@set` the component the derivation implies. Setting an ascertainment prior re-applies the prefixing, and setting a generation interval, a coupling operator or a modifier re-bakes the step. The package already relies on this for `path_prior`, which widens a bare `Distribution` in a path slot. The same reasoning covers every other derived field.
 
-A field that is not stored is better still. [`HierarchicalNormal`](/lib/public#ComposableTuringIDModels.HierarchicalNormal) adds its `mean` only when it is non-zero and makes that test where it is used, so no stored flag can disagree with `mean`.
+A field that is not stored is better still. The [`HierarchicalNormal`](/lib/public#ComposableTuringIDModels.HierarchicalNormal) adds its `mean` only when it is non-zero and makes that test where it is used, so no stored flag can disagree with `mean`.
 
 A modifier defined outside the package inherits both functions as long as it holds what it wraps in its own field. One that holds it somewhere the field walk cannot see, such as inside a container, must define `wrapped_models` and `rewrap` for itself. One that derives a field needs only the two properties above. A constructor that cannot accept its own stored fields back is the thing to fix, not to work around.

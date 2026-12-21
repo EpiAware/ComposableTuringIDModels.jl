@@ -1,6 +1,6 @@
 # Renewal model with negative-binomial reporting
 
-The renewal equation expresses new infections as a function of past infections weighted by the generation interval, scaled by a time-varying reproduction number $R_t$ [[1](/reference/references#cori2013new)]. [Mishra _et al._ [2]](/reference/references#mishra2020derivation) showed that this construction follows from an age-dependent branching process and pairs with a negative-binomial observation model to give a Bayesian hierarchical model for reported case counts.
+The renewal equation expresses new infections as a function of past infections weighted by the generation interval, scaled by a time-varying reproduction number $R_t$ [[1](/reference/references#cori2013new)]. Work by [Mishra _et al._ [2]](/reference/references#mishra2020derivation) showed that this construction follows from an age-dependent branching process and pairs with a negative-binomial observation model to give a Bayesian hierarchical model for reported case counts.
 
 This tutorial builds that model from two composed parts and fits it to the test-confirmed COVID-19 cases from South Korea that [Mishra _et al._ [2]](/reference/references#mishra2020derivation) analysed. The parts are a [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) infection process carrying an autoregressive latent process for $\log R_t$, and a [`NegativeBinomialError`](/lib/public#ComposableTuringIDModels.NegativeBinomialError) observation model. The latent $\log R_t$ process is _folded into_ the renewal model rather than supplied as a separate top-level component, because the reproduction number is the renewal model's own parameter process.
 
@@ -21,6 +21,8 @@ The latent process is a second-order autoregressive model on $\log R_t$ with a [
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: Renewal
+using ComposableTuringIDModels: AR, HalfNormal
 using ComposableTuringIDModels: forecast
 using ADTypes: AutoMooncake
 Random.seed!(1234)
@@ -37,7 +39,7 @@ AR
 └─ ϵ_t: HierarchicalNormal
 ```
 
-The infection process needs a discrete generation interval. [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) takes a continuous distribution and discretises it with double interval censoring [[9](/reference/references#charniga2024best)], using [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl). Following [Mishra _et al._ [2]](/reference/references#mishra2020derivation) we use a $\mathrm{Gamma}(6.5, 0.62)$ serial interval as a proxy for the generation interval. [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) is the only infection model that carries a generation interval, because it is the only one that uses one. It couples that interval to the latent $\log R_t$ process in its `rt` slot and a prior for the initial infections.
+The infection process needs a discrete generation interval. The [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) takes a continuous distribution and discretises it with double interval censoring [[9](/reference/references#charniga2024best)], using [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl). Following [Mishra _et al._ [2]](/reference/references#mishra2020derivation) we use a $\mathrm{Gamma}(6.5, 0.62)$ serial interval as a proxy for the generation interval. The [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) is the only infection model that carries a generation interval, because it is the only one that uses one. It couples that interval to the latent $\log R_t$ process in its `rt` slot and a prior for the initial infections.
 
 ```julia
 renewal = Renewal(; generation_time = Gamma(6.5, 0.62),
@@ -51,10 +53,10 @@ renewal.gen_int
  0.14059778064943765
  0.2502660305615847
  0.24789569560506866
- 0.17317511634177873
- 0.09635404000022178
- 0.04573437575216379
- 0.019313826994143694
+ 0.17317511634177818
+ 0.09635404000022267
+ 0.045734375752163284
+ 0.01931382699414392
 ```
 
 The stored `gen_int` is a probability vector, the continuous serial interval binned into daily weights that sum to one. Double interval censoring is not the same as evaluating the continuous density at integer days. It accounts for both the primary and secondary events falling anywhere within their days [[9](/reference/references#charniga2024best)]. The lag-0 bin is dropped and the weights renormalised over the days kept, so the discrete interval is a little shorter and a little tighter than the $\mathrm{Gamma}$ behind it.
@@ -153,18 +155,16 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0015625
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 17 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.0015625
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 21 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
-Sampling returns a chain whose parameter names are flat. Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `damp` and `std` below belong to the AR process folded into the renewal model. A few components deliberately prefix their children, and two components that would otherwise use the same name are separated by wrapping one in `PrefixLatentModel` or `PrefixObservationModel`. `sample` returns a [FlexiChains](https://github.com/penelopeysm/FlexiChains.jl) chain, which `summarystats` summarises directly.
+Sampling returns a chain whose parameter names are flat. Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `damp` and `std` below belong to the AR process folded into the renewal model. A few components deliberately prefix their children, and two components that would otherwise use the same name are separated by wrapping one in `PrefixLatentModel` or `PrefixObservationModel`. The `sample` function returns a [FlexiChains](https://github.com/penelopeysm/FlexiChains.jl) chain, which `summarystats` summarises directly.
 
 ```julia
 using MCMCChains
@@ -190,25 +190,25 @@ summarystats(chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       0.0189   0.1903     1.0209  -0.2988  0.0162   0.3267          [90m│[39m
-[90m│[39m  init[2]       -0.0077  0.1919     1.0002  -0.3014  -0.0074  0.3109          [90m│[39m
-[90m│[39m  damp[1]       0.8135   0.0396     1.0073  0.7445   0.8148   0.8732          [90m│[39m
-[90m│[39m  damp[2]       0.0827   0.0366     1.0010  0.0269   0.0800   0.1412          [90m│[39m
-[90m│[39m  std           0.4270   0.0463  …  1.0064  0.3484   0.4268   0.5049          [90m│[39m
-[90m│[39m  ϵ_t[1]        0.4365   0.8044     1.0418  -0.7692  0.4129   1.8502          [90m│[39m
-[90m│[39m  ϵ_t[2]        1.0259   0.7769     0.9983  -0.2356  0.9959   2.2666          [90m│[39m
-[90m│[39m  ϵ_t[3]        0.9856   0.8975     1.0374  -0.5733  0.9852   2.4203          [90m│[39m
-[90m│[39m  ϵ_t[4]        1.1358   0.8893     1.0141  -0.2927  1.1786   2.6568          [90m│[39m
+[90m│[39m  init[1]       0.0222   0.2014     1.0242  -0.3307  0.0215   0.3519          [90m│[39m
+[90m│[39m  init[2]       -0.0066  0.1852     1.0005  -0.2985  -0.0120  0.2873          [90m│[39m
+[90m│[39m  damp[1]       0.8166   0.0430     1.0183  0.7499   0.8138   0.8904          [90m│[39m
+[90m│[39m  damp[2]       0.0870   0.0386     1.0278  0.0278   0.0842   0.1561          [90m│[39m
+[90m│[39m  std           0.4316   0.0486  …  1.0126  0.3492   0.4314   0.5126          [90m│[39m
+[90m│[39m  ϵ_t[1]        0.4672   0.9067     1.0381  -0.9206  0.4043   2.0226          [90m│[39m
+[90m│[39m  ϵ_t[2]        0.9150   0.9118     1.0045  -0.5079  0.9566   2.4437          [90m│[39m
+[90m│[39m  ϵ_t[3]        1.0543   0.9278     1.0187  -0.5024  1.0691   2.5285          [90m│[39m
+[90m│[39m  ϵ_t[4]        1.1751   0.8495     1.0457  -0.3747  1.2347   2.4504          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[28]       0.0192   0.3958     1.0004  -0.6389  0.0305   0.6596          [90m│[39m
-[90m│[39m  ϵ_t[29]       0.1637   0.4076     1.0080  -0.5364  0.1641   0.8186          [90m│[39m
-[90m│[39m  ϵ_t[30]       -0.3363  0.4061  …  1.0031  -0.9404  -0.3513  0.3636          [90m│[39m
-[90m│[39m  ϵ_t[31]       0.1878   0.4171     0.9989  -0.4684  0.1945   0.8393          [90m│[39m
-[90m│[39m  ϵ_t[32]       0.5879   0.4313     1.0002  -0.1055  0.6062   1.2579          [90m│[39m
-[90m│[39m  ϵ_t[33]       0.5971   0.3746     1.0041  0.0522   0.5816   1.1946          [90m│[39m
-[90m│[39m  ϵ_t[34]       1.3032   0.3937     0.9989  0.6981   1.3203   1.8775          [90m│[39m
-[90m│[39m  init_incide…  -0.0323  0.0998  …  1.0022  -0.1979  -0.0331  0.1256          [90m│[39m
-[90m│[39m  cluster_fac…  0.0825   0.0554     1.0235  0.0083   0.0722   0.1941          [90m│[39m
+[90m│[39m  ϵ_t[28]       0.0137   0.3416     1.0167  -0.5530  -0.0040  0.5650          [90m│[39m
+[90m│[39m  ϵ_t[29]       0.2282   0.3548     1.0099  -0.3748  0.2234   0.7750          [90m│[39m
+[90m│[39m  ϵ_t[30]       -0.3572  0.3917  …  1.0024  -0.9728  -0.3658  0.3207          [90m│[39m
+[90m│[39m  ϵ_t[31]       0.2306   0.3990     1.0143  -0.3559  0.2076   0.8868          [90m│[39m
+[90m│[39m  ϵ_t[32]       0.5535   0.3951     1.0044  -0.0916  0.5555   1.1770          [90m│[39m
+[90m│[39m  ϵ_t[33]       0.6380   0.3905     1.0072  0.0600   0.6185   1.3060          [90m│[39m
+[90m│[39m  ϵ_t[34]       1.3284   0.3595     0.9988  0.7589   1.3355   1.9317          [90m│[39m
+[90m│[39m  init_incide…  -0.0399  0.0978  …  1.0012  -0.1949  -0.0462  0.1255          [90m│[39m
+[90m│[39m  cluster_fac…  0.0669   0.0529     1.1091  0.0046   0.0565   0.1680          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -227,13 +227,13 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](farsbdm.png){width=1035px height=962px}
+![](farsbdm.png){width=1035px height=963px}
 
 The innovation scale $\sigma$ (`std`) is sharply updated away from its prior, so the data are informative about how much $\log R_t$ moves. The autoregressive damping $\rho$ (`damp`), the cluster factor and the initial infections stay closer to their priors on this short window.
 
 ## Posterior trajectories
 
-The reproduction number $R_t = \exp(Z_t)$ is a _generated quantity_ rather than a sampled parameter. `returned` re-runs the fitted model over the chain to recover the latent $Z_t$ and infection $I_t$ trajectories per draw. The reported counts $y_t$ are scored element-wise, so their posterior _predictive_ distribution comes from `predict` on the same model with the observations set to `missing`.
+The reproduction number $R_t = \exp(Z_t)$ is a _generated quantity_ rather than a sampled parameter. The `returned` function re-runs the fitted model over the chain to recover the latent $Z_t$ and infection $I_t$ trajectories per draw. The reported counts $y_t$ are scored element-wise, so their posterior _predictive_ distribution comes from `predict` on the same model with the observations set to `missing`.
 
 A couple of small helpers reduce the per-draw trajectories to credible bands and draw a median line with 50% and 95% ribbons.
 
@@ -265,7 +265,7 @@ The posterior-predictive band tracks the observed South Korean series closely. T
 
 ## Forecasting the next weeks
 
-The same fitted model forecasts out of sample in one call. The latent [`AR`](/lib/public#ComposableTuringIDModels.AR) process is non-centred, so [`forecast`](@ref) carries each posterior draw forward and then draws the future reported cases. It holds the fitted parameters and the in-sample $\log R_t$ path fixed, and continues the process over the horizon with fresh prior innovations.
+The same fitted model forecasts out of sample in one call. The latent [`AR`](/lib/public#ComposableTuringIDModels.AR) process is non-centred, so [`forecast`](/lib/public#ComposableTuringIDModels.forecast) carries each posterior draw forward and then draws the future reported cases. It holds the fitted parameters and the in-sample $\log R_t$ path fixed, and continues the process over the horizon with fresh prior innovations.
 
 ```julia
 h = 14
@@ -277,8 +277,8 @@ round.(quantile(Float64.(vec(fc[@varname(y_t[n + h])])), [0.05, 0.5, 0.95]),
 ```ansi
 3-element Vector{Float64}:
      6.0
-   311.0
- 79333.7
+   305.0
+ 66046.5
 ```
 
 The returned chain carries the predicted $y_t$ over $t = n+1, \dots, n+h$.
@@ -348,7 +348,7 @@ IDModel
 └─ observation: PoissonError
 ```
 
-[`swap`](@ref) walks the observation chain, replaces every component matching the predicate and rebuilds each wrapper around its replacement. See [Inspecting and updating an observation chain](/explanation/design#obs-traversal) for the general form, which also targets a single stream of a [`Split`](/lib/public#ComposableTuringIDModels.Split).
+[`swap`](/lib/public#ComposableTuringIDModels.swap) walks the observation chain, replaces every component matching the predicate and rebuilds each wrapper around its replacement. See [Inspecting and updating an observation chain](/explanation/design#obs-traversal) for the general form, which also targets a single stream of a [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations).
 
 ## References
 1. A. Cori, N. M. Ferguson, C. Fraser and S. Cauchemez. _A new framework and software to estimate time-varying              reproduction numbers during epidemics_. [American Journal of Epidemiology **178**, 1505–1512](https://doi.org/10.1093/aje/kwt133) (2013).

@@ -24,6 +24,7 @@ Compose a model: an ARIMA-style latent process (a differenced AR) folded into a 
 
 ```julia
 using ComposableTuringIDModels, Distributions, Turing
+using ComposableTuringIDModels: AR
 model = IDModel(
     DirectInfections(;
         Z = DiffLatentModel(; model = AR(), init = [Normal(), Normal()]),
@@ -48,7 +49,7 @@ prior_model = as_turing_model(model, missing, n)
 ```
 
 ```ansi
-DynamicPPL.Model{typeof(ComposableTuringIDModels._as_turing_model_idmodel), (:model, :y_t, :n), (), (:y_t,), Tuple{IDModel{DirectInfections{DiffLatentModel{AR{Distributions.Truncated{Distributions.Normal{Float64}, Distributions.Continuous, Float64, Float64, Float64}, Distributions.Normal{Float64}, Int64, HierarchicalNormal{Float64, Distributions.Truncated{Distributions.Normal{Float64}, Distributions.Continuous, Float64, Float64, Float64}}, typeof(identity)}, Vector{Distributions.Normal{Float64}}}, typeof(exp), Distributions.Normal{Float64}}, PoissonError}, Missing, Int64}, Tuple{}, DynamicPPL.DefaultContext, false}(ComposableTuringIDModels._as_turing_model_idmodel, (model = IDModel, y_t = missing, n = 30), NamedTuple(), DynamicPPL.DefaultContext())
+DynamicPPL.Model{typeof(ComposableTuringIDModels._as_turing_model_idmodel), (:model, :y_t, :n), (), (:y_t,), Tuple{IDModel{DirectInfections{DiffLatentModel{ComposableTuringIDModels.AR{Distributions.Truncated{Distributions.Normal{Float64}, Distributions.Continuous, Float64, Float64, Float64}, Distributions.Normal{Float64}, Int64, HierarchicalNormal{Float64, Distributions.Truncated{Distributions.Normal{Float64}, Distributions.Continuous, Float64, Float64, Float64}}, typeof(identity)}, Vector{Distributions.Normal{Float64}}}, typeof(exp), Distributions.Normal{Float64}}, PoissonError}, Missing, Int64}, Tuple{}, DynamicPPL.DefaultContext, false}(ComposableTuringIDModels._as_turing_model_idmodel, (model = IDModel, y_t = missing, n = 30), NamedTuple(), DynamicPPL.DefaultContext())
 ```
 
 Sample from the prior and inspect the generated quantities.
@@ -59,7 +60,7 @@ draw = rand(prior_model)
 ```
 
 ```ansi
-(generated_y_t = Union{Missing, Int64}[0, 1, 0, 0, 0, 0, 0, 0, 0, 0  …  0, 0, 0, 1, 0, 0, 0, 0, 0, 0], expected_y_t = [0.6346898284365188, 0.40999106970425436, 0.2089570993843557, 0.12101971488997953, 0.06580992662890858, 0.041112183044616744, 0.023879021337036215, 0.017547303797141187, 0.014202036039870195, 0.012690474169387692  …  0.03474776010645744, 0.039734351052785506, 0.03763662964383812, 0.03486892108727236, 0.032459905484865915, 0.040823526811297785, 0.053600912194266326, 0.06962636898130022, 0.09101681834651033, 0.12255766060849228], I_t = [0.6346898284365188, 0.40999106970425436, 0.2089570993843557, 0.12101971488997953, 0.06580992662890858, 0.041112183044616744, 0.023879021337036215, 0.017547303797141187, 0.014202036039870195, 0.012690474169387692  …  0.03474776010645744, 0.039734351052785506, 0.03763662964383812, 0.03486892108727236, 0.032459905484865915, 0.040823526811297785, 0.053600912194266326, 0.06962636898130022, 0.09101681834651033, 0.12255766060849228], Z_t = [0.1775746001765137, -0.25942644197405074, -0.9334328554347748, -1.4796083549264116, -2.0887911326513913, -2.559257318205681, -3.1025615150776322, -3.4106615119089705, -3.6221764828077614, -3.7347101736038484  …  -2.72744670766085, -2.5933457408463396, -2.64758405139264, -2.7239659010188304, -2.7955561698855025, -2.5663032674756665, -2.2939957337443673, -2.0324184599629254, -1.7645175137911424, -1.4669802021403893])
+(generated_y_t = Union{Missing, BigInt}[5, 48, 582, 6876, 79098, 882496, 9731214, 105494957, 1139726067, 12296748543  …  2050283579206286442496, 21520765407022735687680, 223441163039540860944384, 2340919871950914519564288, 23885550211309591869784064, 231454288848669176426921984, 2291914884126176747412520960, 22579233932398351052250808320, 215883212319724731531203182592, 2098569685930797662241235664896], expected_y_t = [7.427704847163965, 52.3587330951508, 601.8674868010842, 6804.360714426741, 78609.41496177806, 881982.98647274, 9.73194081381293e6, 1.0548998604522344e8, 1.1397652337453685e9, 1.2296647764633615e10  …  2.0502835791769958e21, 2.15207654070989e22, 2.234411630386028e23, 2.340919871949898e24, 2.3885550211313526e25, 2.3145428884866832e26, 2.291914884126142e27, 2.257923393239858e28, 2.158832123197247e29, 2.0985696859307977e30], I_t = [7.427704847163965, 52.3587330951508, 601.8674868010842, 6804.360714426741, 78609.41496177806, 881982.98647274, 9.73194081381293e6, 1.0548998604522344e8, 1.1397652337453685e9, 1.2296647764633615e10  …  2.0502835791769958e21, 2.15207654070989e22, 2.234411630386028e23, 2.340919871949898e24, 2.3885550211313526e25, 2.3145428884866832e26, 2.291914884126142e27, 2.257923393239858e28, 2.158832123197247e29, 2.0985696859307977e30], Z_t = [1.0744152178722786, 3.0273170550456263, 5.469235609826001, 7.894517277504782, 10.341445064812966, 12.75912635542981, 15.160122211601694, 17.543324897713056, 19.923286453174523, 22.30179083305885  …  48.14146337810461, 50.49250356512079, 52.8326333899882, 55.1817845019914, 57.504514224625595, 59.77562293984944, 62.06838348327192, 64.35602645250535, 66.61373339893666, 68.88800711089812])
 ```
 
 Condition on data and run inference.
@@ -84,32 +85,33 @@ summarystats(chain)
 [90m│[39m           init_incidence                                                     [90m│[39m
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mExtras (14)[22m                                                                  [90m│[39m
-[90m│[39m  [32mFloat64[39m  n_steps, is_accept, acceptance_rate, log_density                   [90m│[39m
-[90m│[39m           hamiltonian_energy, hamiltonian_energy_error                       [90m│[39m
-[90m│[39m           max_hamiltonian_energy_error, tree_depth, numerical_error          [90m│[39m
-[90m│[39m           step_size, nom_step_size, logprior, loglikelihood, logjoint        [90m│[39m
+[90m│[39m  [32mFloat64 [39m  n_steps, is_accept, acceptance_rate, log_density                  [90m│[39m
+[90m│[39m            hamiltonian_energy, hamiltonian_energy_error                      [90m│[39m
+[90m│[39m            max_hamiltonian_energy_error, tree_depth, numerical_error         [90m│[39m
+[90m│[39m            step_size, nom_step_size, logprior                                [90m│[39m
+[90m│[39m  [32mBigFloat[39m  loglikelihood, logjoint                                           [90m│[39m
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
-[90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       -0.4729  0.6659     1.0179  -1.5541  -0.4450  0.6978          [90m│[39m
-[90m│[39m  init[2]       -0.0172  0.7730     1.0113  -1.3158  -0.0029  1.2194          [90m│[39m
-[90m│[39m  diff.init     0.1796   0.7124     0.9990  -0.9929  0.2049   1.3684          [90m│[39m
-[90m│[39m  diff.damp     0.0394   0.0293     1.0007  0.0043   0.0339   0.0950          [90m│[39m
-[90m│[39m  diff.ρ        0.0394   0.0293  …  1.0007  0.0043   0.0339   0.0950          [90m│[39m
-[90m│[39m  diff.std      0.0865   0.0584     0.9995  0.0097   0.0775   0.1921          [90m│[39m
-[90m│[39m  diff.ϵ_t[1]   0.1276   1.0000     1.0032  -1.4537  0.0365   1.8434          [90m│[39m
-[90m│[39m  diff.ϵ_t[2]   0.1406   0.9894     1.0008  -1.5549  0.1576   1.6941          [90m│[39m
-[90m│[39m  diff.ϵ_t[3]   0.1398   1.0314     1.0065  -1.5727  0.1794   1.7665          [90m│[39m
+[90m│[39m  param         mean     std     …  rhat  q5       q50      q95               [90m│[39m
+[90m│[39m  init[1]       1.7751   0.0000     NaN   1.7751   1.7751   1.7751            [90m│[39m
+[90m│[39m  init[2]       1.4102   0.0000     NaN   1.4102   1.4102   1.4102            [90m│[39m
+[90m│[39m  diff.init     -1.3632  0.0000     NaN   -1.3632  -1.3632  -1.3632           [90m│[39m
+[90m│[39m  diff.damp     0.7169   0.0000     NaN   0.7169   0.7169   0.7169            [90m│[39m
+[90m│[39m  diff.ρ        0.7169   0.0000  …  NaN   0.7169   0.7169   0.7169            [90m│[39m
+[90m│[39m  diff.std      0.1525   0.0000     NaN   0.1525   0.1525   0.1525            [90m│[39m
+[90m│[39m  diff.ϵ_t[1]   -1.4133  0.0000     NaN   -1.4133  -1.4133  -1.4133           [90m│[39m
+[90m│[39m  diff.ϵ_t[2]   -1.6009  0.0000     NaN   -1.6009  -1.6009  -1.6009           [90m│[39m
+[90m│[39m  diff.ϵ_t[3]   0.7148   0.0000     NaN   0.7148   0.7148   0.7148            [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  diff.ϵ_t[20]  -0.1076  0.9938     0.9995  -1.7812  -0.1094  1.5329          [90m│[39m
-[90m│[39m  diff.ϵ_t[21]  -0.0884  0.9720     1.0008  -1.6197  -0.0678  1.5228          [90m│[39m
-[90m│[39m  diff.ϵ_t[22]  -0.1531  0.9275     1.0091  -1.6935  -0.1349  1.2934          [90m│[39m
-[90m│[39m  diff.ϵ_t[23]  -0.0561  0.9766     1.0037  -1.6425  -0.0850  1.5664          [90m│[39m
-[90m│[39m  diff.ϵ_t[24]  -0.0087  0.9672  …  0.9999  -1.6077  -0.0186  1.6447          [90m│[39m
-[90m│[39m  diff.ϵ_t[25]  -0.0506  0.9800     1.0022  -1.6765  -0.0062  1.6395          [90m│[39m
-[90m│[39m  diff.ϵ_t[26]  -0.1392  0.9542     1.0227  -1.6318  -0.1318  1.3402          [90m│[39m
-[90m│[39m  diff.ϵ_t[27]  -0.0193  1.1103     1.0023  -1.8329  -0.0064  1.8401          [90m│[39m
-[90m│[39m  init_incide…  -0.5752  0.8492     1.0124  -2.0034  -0.5340  0.8058          [90m│[39m
+[90m│[39m  diff.ϵ_t[20]  0.8254   0.0000     NaN   0.8254   0.8254   0.8254            [90m│[39m
+[90m│[39m  diff.ϵ_t[21]  -0.0317  0.0000     NaN   -0.0317  -0.0317  -0.0317           [90m│[39m
+[90m│[39m  diff.ϵ_t[22]  1.9985   0.0000     NaN   1.9985   1.9985   1.9985            [90m│[39m
+[90m│[39m  diff.ϵ_t[23]  -1.0079  0.0000     NaN   -1.0079  -1.0079  -1.0079           [90m│[39m
+[90m│[39m  diff.ϵ_t[24]  -0.9797  0.0000  …  NaN   -0.9797  -0.9797  -0.9797           [90m│[39m
+[90m│[39m  diff.ϵ_t[25]  1.6353   0.0000     NaN   1.6353   1.6353   1.6353            [90m│[39m
+[90m│[39m  diff.ϵ_t[26]  1.1152   0.0000     NaN   1.1152   1.1152   1.1152            [90m│[39m
+[90m│[39m  diff.ϵ_t[27]  -1.7758  0.0000     NaN   -1.7758  -1.7758  -1.7758           [90m│[39m
+[90m│[39m  init_incide…  -0.3837  0.0000     NaN   -0.3837  -0.3837  -0.3837           [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -174,7 +176,7 @@ We welcome contributions and new contributors! Please open an issue or pull requ
 
 ## How to cite
 
-If you use ComposableTuringIDModels in your work, please cite it. Citation metadata lives in [`CITATION.cff`](https://github.com/EpiAware/ComposableTuringIDModels.jl/blob/main/CITATION.cff), which GitHub renders as a "Cite this repository" button on the repository page.
+If you use ComposableTuringIDModels in your work, please cite it. Citation metadata lives in `CITATION.cff` in the repository root, which GitHub renders as a "Cite this repository" button on the [repository page](https://github.com/EpiAware/ComposableTuringIDModels.jl).
 
 ## Code of conduct
 
