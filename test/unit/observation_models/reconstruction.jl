@@ -88,7 +88,7 @@ end
 
 @testitem "a chain derived with @set samples the same variables" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: HalfNormal, RandomWalk
+    using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: Intercept
     using Accessors: @set
     using DynamicPPL: VarInfo
@@ -98,7 +98,9 @@ end
     # names are what is pinned here.
     chain(prior, delay) = LatentDelay(
         Ascertainment(
-            NegativeBinomialError(; cluster_factor = HalfNormal(0.1)), prior
+            NegativeBinomialError(
+                ; cluster_factor = truncated(Normal(0, 0.1); lower = 0)
+            ), prior
         ), delay
     )
     infection = DirectInfections(;

@@ -35,7 +35,7 @@ We use weakly informative priors that keep the basic reproduction number ``R_0 =
 
 ```@example sir
 using ComposableTuringIDModels, Distributions, Random, Turing, LogExpFunctions
-using ComposableTuringIDModels: AR, HalfNormal
+using ComposableTuringIDModels: AR
 using ADTypes: AutoForwardDiff
 using CSV, DataFrames
 Random.seed!(1978)
@@ -234,9 +234,9 @@ The priors are weakly informative, damping near zero (highly autocorrelated incr
 using Accessors
 
 ascertainment = AR(
-    damp = [HalfNormal(0.005)],
+    damp = [truncated(Normal(0, 0.005); lower = 0)],
     init = [Normal(0, 0.001)],
-    ϵ_t = HierarchicalNormal(std = HalfNormal(0.02)))
+    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.02); lower = 0)))
 
 stochastic_obs = TransformObservationModel(
     Ascertainment(model = PoissonError(), latent_model = ascertainment),

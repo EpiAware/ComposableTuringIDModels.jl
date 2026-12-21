@@ -4,7 +4,7 @@
 
 @testitem "every component rebuilds to itself and takes a set field" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, HalfNormal, IID, AR, MA,
+    using ComposableTuringIDModels: RandomWalk, IID, AR, MA,
         Hierarchy, Stratify, Replicate, RepeatEach, RepeatBlock, Gravity,
         Renewal, Aggregate
     using ComposableTuringIDModels: Intercept, Null, broadcast_rule
@@ -71,22 +71,30 @@
             "NegativeBinomialError", c -> NegativeBinomialError(
                 ; cluster_factor = c
             ),
-            (:cluster_factor,), (HalfNormal(0.1),), (HalfNormal(0.5),),
+            (:cluster_factor,), (
+                truncated(Normal(0, 0.1); lower = 0),
+            ), (truncated(Normal(0, 0.5); lower = 0),),
         ),
         (
-            "NormalError", s -> NormalError(s), (:std,), (HalfNormal(0.1),),
-            (HalfNormal(0.5),),
+            "NormalError", s -> NormalError(s), (:std,), (
+                truncated(Normal(0, 0.1); lower = 0),
+            ),
+            (truncated(Normal(0, 0.5); lower = 0),),
         ),
         (
             "LogNormalError", c -> LogNormalError(c), (:cv,),
-            (HalfNormal(0.1),), (HalfNormal(0.5),),
+            (
+                truncated(Normal(0, 0.1); lower = 0),
+            ), (truncated(Normal(0, 0.5); lower = 0),),
         ),
         (
             "ObservationError", (d, s, r) -> ObservationError(
                 d; sd = s, relative = r
             ),
-            (:dist, :sd, :relative), (LogNormal, HalfNormal(0.1), false),
-            (Gamma, HalfNormal(0.5), true),
+            (:dist, :sd, :relative), (
+                LogNormal, truncated(Normal(0, 0.1); lower = 0), false,
+            ),
+            (Gamma, truncated(Normal(0, 0.5); lower = 0), true),
         ),
         (
             "FixedIntercept", i -> FixedIntercept(i), (:intercept,), (0.1,),
@@ -116,7 +124,9 @@
             "HierarchicalNormal", (m, s) -> HierarchicalNormal(
                 ; mean = m, std = s
             ),
-            (:mean, :std), (0.0, HalfNormal(0.1)), (1.0, HalfNormal(0.5)),
+            (:mean, :std), (
+                0.0, truncated(Normal(0, 0.1); lower = 0),
+            ), (1.0, truncated(Normal(0, 0.5); lower = 0)),
         ),
         (
             "HilbertSpaceGP", (l, s, m, c, k) -> HilbertSpaceGP(;
@@ -124,11 +134,15 @@
             ),
             (:length_scale, :marginal_std, :m, :c, :kernel),
             (
-                truncated(Normal(0.0, 0.4), 0.01, Inf), HalfNormal(0.1), 20,
+                truncated(
+                    Normal(0.0, 0.4), 0.01, Inf
+                ), truncated(Normal(0, 0.1); lower = 0), 20,
                 1.5, SqExponentialKernel(),
             ),
             (
-                truncated(Normal(0.0, 0.8), 0.01, Inf), HalfNormal(0.5), 30,
+                truncated(
+                    Normal(0.0, 0.8), 0.01, Inf
+                ), truncated(Normal(0, 0.5); lower = 0), 30,
                 2.0, Matern32Kernel(),
             ),
         ),
@@ -138,11 +152,15 @@
             ),
             (:length_scale, :marginal_std, :kernel, :jitter),
             (
-                truncated(Normal(0.0, 0.4), 0.01, Inf), HalfNormal(0.1),
+                truncated(
+                    Normal(0.0, 0.4), 0.01, Inf
+                ), truncated(Normal(0, 0.1); lower = 0),
                 SqExponentialKernel(), 1.0e-6,
             ),
             (
-                truncated(Normal(0.0, 0.8), 0.01, Inf), HalfNormal(0.5),
+                truncated(
+                    Normal(0.0, 0.8), 0.01, Inf
+                ), truncated(Normal(0, 0.5); lower = 0),
                 Matern52Kernel(), 1.0e-5,
             ),
         ),

@@ -100,7 +100,7 @@ end
 
 @testitem "InfectionNoise samples one standard normal per time point" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk, HalfNormal
+    using ComposableTuringIDModels: Renewal, RandomWalk
 
     r = Renewal(
         [0.2, 0.3, 0.5], InfectionNoise();
@@ -113,7 +113,9 @@ end
     @test !any(contains("ξ"), names)
 
     withprior = Renewal(
-        [0.2, 0.3, 0.5], InfectionNoise(; overdispersion = HalfNormal(0.1));
+        [0.2, 0.3, 0.5], InfectionNoise(
+            ; overdispersion = truncated(Normal(0, 0.1); lower = 0)
+        );
         rt = RandomWalk(), initialisation = Normal()
     )
     @test any(

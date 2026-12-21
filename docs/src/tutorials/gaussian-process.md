@@ -22,7 +22,7 @@ Both are latent models in their own right, so giving one a series length returns
 
 ```@example gp
 using ComposableTuringIDModels, Distributions, Random
-using ComposableTuringIDModels: HalfNormal, Renewal
+using ComposableTuringIDModels: Renewal
 using ComposableTuringIDModels: standardised_index
 using ComposableTuringIDModels: kernel_matrix, SqExponentialKernel
 Random.seed!(202)
@@ -102,7 +102,7 @@ From a handful, both fits would sit on the prior for the first fortnight and the
 
 ```@example gp
 si = Gamma(6.5, 0.62)
-obs = NegativeBinomialError(cluster_factor = HalfNormal(0.1))
+obs = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.1); lower = 0))
 n = 70
 
 id_model(latent) = IDModel(Renewal(; generation_time = si, rt = latent,

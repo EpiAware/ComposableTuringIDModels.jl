@@ -16,7 +16,7 @@ So does [observing several streams](@ref tutorial-split), including the weight m
 ```@example patches
 using ComposableTuringIDModels, Distributions, Random, Statistics
 using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, Renewal, Gravity, gravity
-using ComposableTuringIDModels: RandomWalk, HalfNormal
+using ComposableTuringIDModels: RandomWalk
 using CairoMakie
 Random.seed!(2026)
 
@@ -28,7 +28,7 @@ patch_colours = [:steelblue, :darkorange, :seagreen]
 # One innovation prior, reused by every stage, so the stages differ only in the
 # layer being added.
 walk = RandomWalk(init = Normal(log(1.15), 0.05),
-    ϵ_t = HierarchicalNormal(std = HalfNormal(0.03)))
+    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.03); lower = 0)))
 nothing # hide
 ```
 
@@ -138,7 +138,7 @@ One error model given without stream names is used for every patch, and each str
 ```@example patches
 Random.seed!(11)
 patches = IDModel(
-    coupled, SplitObservations(NegativeBinomialError(cluster_factor = HalfNormal(0.1))))
+    coupled, SplitObservations(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.1); lower = 0))))
 
 Ymiss = Matrix{Union{Missing, Float64}}(missing, n_strata, n_time)
 sim = as_turing_model(patches, Ymiss)()
@@ -245,8 +245,8 @@ Handing the model rather than the matrix draws the exponents alongside everythin
 
 ```@example patches
 Random.seed!(11)
-movement = Gravity(pop, dist; α = HalfNormal(0.5), β = HalfNormal(0.5),
-    γ = HalfNormal(1.0))
+movement = Gravity(pop, dist; α = truncated(Normal(0, 0.5); lower = 0), β = truncated(Normal(0, 0.5); lower = 0),
+    γ = truncated(Normal(0, 1.0); lower = 0))
 gravity_model = Renewal(gen_int; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = movement)
 sim_grav = as_turing_model(gravity_model, (n_strata, n_time))()
