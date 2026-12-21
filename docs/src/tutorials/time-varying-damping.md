@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Time-varying damping in an AR process](@id tutorial-tvdamp)
 
 Every parameter slot of a component takes a raw prior.
@@ -15,6 +19,7 @@ The damping coefficient of an autoregressive process is the worked example here,
 
 ```@example tvdamp
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
+using ComposableTuringIDModels: RandomWalk, Renewal, arima
 using ComposableTuringIDModels: AR
 using Mooncake
 using ADTypes: AutoMooncake

@@ -17,10 +17,10 @@ ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
-CensoredDistributions = {rev = "83943ff01d5d826a6d6f40854882eb0f3898687d", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
-ComposableRecurrences = {rev = "16b5e65f65f72495c45ef1c0318c9b1c0a9db114", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
+CensoredDistributions = {rev = "7699d38790970b121fcafc8067d717dc11f1ecc0", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
+ComposableRecurrences = {rev = "be552aab97ed51756f4ac425c51c217490b76864", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
 ComposableTuringIDModels = {path = ".."}
-EpiAwarePackageTools = {rev = "20f02cce20ea1e0e17d9a14b3df576142a8e883e", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+EpiAwarePackageTools = {rev = "212727561c297da67c737811f122f48ed52ed198", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
 [compat]
 CensoredDistributions = "0.3"

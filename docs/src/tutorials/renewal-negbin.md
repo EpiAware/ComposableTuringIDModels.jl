@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Renewal model with negative-binomial reporting](@id tutorial-renewal)
 
 The renewal equation expresses new infections as a function of past infections weighted by the generation interval, scaled by a time-varying reproduction number ``R_t`` [cori2013new](@citep).
@@ -27,6 +31,7 @@ Strong autocorrelation in the reproduction number is encoded by a first damping 
 
 ```@example renewal
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: Renewal
 using ComposableTuringIDModels: AR, HalfNormal
 using ComposableTuringIDModels: forecast
 using ADTypes: AutoMooncake

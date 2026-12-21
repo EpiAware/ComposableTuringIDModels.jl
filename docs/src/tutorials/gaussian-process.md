@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [A Gaussian-process latent process](@id tutorial-gp)
 
 Any latent process that implements `as_turing_model(model, n)` and returns a length-`n` path can drive an infection model.
@@ -18,6 +22,7 @@ Both are latent models in their own right, so giving one a series length returns
 
 ```@example gp
 using ComposableTuringIDModels, Distributions, Random
+using ComposableTuringIDModels: HalfNormal, Renewal
 using ComposableTuringIDModels: standardised_index
 using ComposableTuringIDModels: kernel_matrix, SqExponentialKernel
 Random.seed!(202)

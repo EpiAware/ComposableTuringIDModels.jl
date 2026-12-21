@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Multiple observation streams: cases, deaths, and strata](@id tutorial-split)
 
 Real-time surveillance rarely watches an epidemic through a single lens.

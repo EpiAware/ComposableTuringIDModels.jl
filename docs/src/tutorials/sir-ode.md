@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [An SIR compartmental model](@id tutorial-sir)
 
 The renewal equation is one way to generate infections, but it is not the only one.
@@ -31,6 +35,7 @@ We use weakly informative priors that keep the basic reproduction number ``R_0 =
 
 ```@example sir
 using ComposableTuringIDModels, Distributions, Random, Turing, LogExpFunctions
+using ComposableTuringIDModels: AR, HalfNormal
 using ADTypes: AutoForwardDiff
 using CSV, DataFrames
 Random.seed!(1978)

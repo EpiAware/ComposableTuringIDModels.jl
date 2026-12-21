@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Reporting delays and day-of-week effects](@id tutorial-delays)
 
 Real surveillance data is rarely a clean count of infections on the day they occur.
@@ -29,6 +33,7 @@ Differencing makes the level a random walk rather than mean-reverting, which sui
 
 ```@example delays
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: RandomWalk, Renewal
 using ComposableTuringIDModels: arma, HalfNormal
 using ADTypes: AutoMooncake
 Random.seed!(20240601)

@@ -28,7 +28,7 @@ default.
 `models` holds, not by a shape argument, and each model runs its own
 independent scan, so there is no shared incidence window for a `mixing`
 operator to couple. See [`Renewal`](@ref)'s `mixing` slot and [Coupled patch
-models](@ref case-study-patches) for the couplable case.
+models](@ref tutorial-patches) for the couplable case.
 
 ## Fields
 

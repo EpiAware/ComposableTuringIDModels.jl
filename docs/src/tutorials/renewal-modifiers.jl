@@ -1,4 +1,8 @@
 md"""
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Renewal modifiers](@id renewal-modifiers)
 
 A [`Renewal`](@ref) process can be extended by *modifiers* that change how the next incidence is formed.

@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Overview](@id overview)
 
 `ComposableTuringIDModels` builds an epidemiological model by assembling small parts rather than writing one bespoke model.
