@@ -118,9 +118,11 @@ nothing
 ```
 """
 function NegativeBinomialMeanClust(μ, α)
-    μ² = μ^2
-    σ² = μ + α * μ²
-    p = μ / σ²
-    r = 1 / α
-    return SafeNegativeBinomial(r, p)
+    # `ReparameterisedDistributions` solves the native `(r, p)` from the mean
+    # and the overdispersion `α`, and the safe distribution takes them over.
+    # `to_native` does not validate, as `reparameterise` and `native` do, so an
+    # out-of-domain value that a proposal reaches transiently is not an error
+    # here: `rand` raises for it instead.
+    nb = to_native(NegativeBinomial, Val((:mean, :overdispersion)), (μ, α))
+    return SafeNegativeBinomial(nb.r, nb.p)
 end
