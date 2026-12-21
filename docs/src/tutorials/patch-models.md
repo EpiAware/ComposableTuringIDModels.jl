@@ -54,7 +54,7 @@ nothing # hide
 
 ```@example patches
 Random.seed!(11)
-independent = Renewal(gen_int; rt = Replicate(walk),
+independent = Renewal(gen_int; rt = Replicate(walk; n_strata),
     initialisation = Normal(log(50.0), 0.2))
 sim_ind = as_turing_model(independent, (n_strata, n_time))()
 patch_lines(exp.(sim_ind.Z_t); ylabel = "Rₜ",

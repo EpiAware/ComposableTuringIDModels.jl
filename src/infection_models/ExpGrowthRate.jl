@@ -55,7 +55,7 @@ Stratified, each stratum an independent growth-rate path:
 
 ```jldoctest ExpGrowthRate; output = false
 using ComposableTuringIDModels: Replicate, RandomWalk
-strat = ExpGrowthRate(; rt = Replicate(RandomWalk()), initialisation = Normal())
+strat = ExpGrowthRate(; rt = Replicate(RandomWalk(); n_strata = 3), initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
 nothing
 # output

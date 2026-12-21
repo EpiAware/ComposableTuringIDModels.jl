@@ -249,7 +249,9 @@ struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
         # Held as a `Tuple` so priors of different types keep their own
         # concrete types, which a constant delay draws as one product.
         ps = Tuple(params)
-        return new{typeof(ps), typeof(family), typeof(Dp), tv}(
+        # The family reaches the field as `Type{F}`, not a `UnionAll`, so the
+        # distribution it builds infers a concrete type, see `_family_type`.
+        return new{typeof(ps), _family_type(family), typeof(Dp), tv}(
             ps, family, Dp, Δdp
         )
     end
@@ -261,6 +263,11 @@ function UncertainDelay(
     return UncertainDelay(params, family, D, Δd)
 end
 
+# The first `N` entries of `x` as a tuple, so a splat has a static size.
+# A function of its own, because a closure inside a model body captures a
+# variable the model assigns twice and boxes it.
+_static_tuple(x, ::Val{N}) where {N} = ntuple(i -> x[i], Val(N))
+
 # An all-constant delay gives a single time-invariant pmf.
 # The parameters are drawn as one `θ` from a product over the prior tuple, then
 # the delay is rebuilt and discretised per draw.
@@ -270,7 +277,8 @@ end
         u::UncertainDelay{P, F, T, false}
     ) where {P, F, T}
     θ ~ Distributions.ProductDistribution(u.params)
-    return _discretised_pmf(u.family(θ...); Δd = u.Δd, D = u.D)
+    θs = _static_tuple(θ, Val(length(u.params)))
+    return _discretised_pmf(u.family(θs...); Δd = u.Δd, D = u.D)
 end
 
 @doc raw"""
@@ -326,6 +334,13 @@ keeps every pmf the same length.
     # No parameter is fixed, so even a constant one is a prefixed `param<i>`
     # submodel.
     params_t ~ to_submodel(_draw_each(u.params, n, Val(:param)), false)
+    return _pmfs_over_time(u, params_t, n)
+end
+
+# The pmf at each time point.
+# A function of its own, because a closure inside a model body captures a
+# variable the model assigns twice and boxes it.
+function _pmfs_over_time(u::UncertainDelay, params_t, n)
     return map(1:n) do t
         # `_at_all` reads each element at a static position, because indexing a
         # heterogeneous tuple with a runtime `i` would return a `Union` that
@@ -359,73 +374,79 @@ function as_turing_model(obs_model::LatentDelay, y_t, Y_t)
     return _latent_delay(obs_model, obs_model.delay, y_t, Y_t)
 end
 
-@model function _latent_delay(obs_model::LatentDelay, spec, y_t, Y_t)
-    # A `missing` series is passed down as it is, so the component that scores
-    # it sizes it from the convolved series it actually reads.
-    # Sizing it here instead would simulate a series as long as the input, with
-    # the lead-in at its head coming back as `missing` rather than not coming
-    # back at all.
-    #
-    # An aggregation is the exception, because its reporting windows are read
-    # off the length of `y_t` and it right-aligns a shorter `Y_t` against them.
-    # It needs the series on the input calendar, which sizing it here supplies.
+# A `missing` series is passed down as it is, so the component that scores it
+# sizes it from the convolved series it actually reads.
+# Sizing it here instead would simulate a series as long as the input, with the
+# lead-in at its head coming back as `missing` rather than not coming back at
+# all.
+#
+# An aggregation is the exception, because its reporting windows are read off
+# the length of `y_t` and it right-aligns a shorter `Y_t` against them.
+# It needs the series on the input calendar, which sizing it here supplies.
+#
+# A stratified expected series is `strata × time`, and the delay acts along the
+# time axis of each stratum, so `n` is the time length, not the length of the
+# flattened array.
+function _delay_input(obs_model::LatentDelay, y_t, Y_t)
     if ismissing(y_t) && _needs_input_calendar(obs_model.model)
         y_t = Vector{Missing}(missing, length(Y_t))
     end
-    # A stratified expected series is `strata × time`, and the delay acts along
-    # the time axis of each stratum, so `n` is the time length, not the length
-    # of the flattened array.
-    n = _time_length(Y_t)
+    return y_t, _time_length(Y_t)
+end
 
-    # `_delay_timevarying` is a compile-time-constant trait on the `delay` field
-    # type, so this branch is type-stable and the fast time-invariant path is
-    # untouched.
+# The expected series after a delay, from one pmf per time point.
+# Only the times with a full delay window, `d:n`, are reported.
+# Column `t` of the `lags × time` kernel weights the inputs reaching time `t`.
+function _delayed(pmfs::AbstractVector{<:AbstractVector{<:Real}}, Y_t, n)
+    length(pmfs) == n || throw(
+        DimensionMismatch(
+            "A per-time delay needs one PMF per time point " *
+                "(length must equal the observation vector)"
+        )
+    )
+    d = length(first(pmfs))
+    _check_delay_length(d, n)
+    return Convolution(TimeVarying(reduce(hcat, pmfs)))(Y_t; start = d)
+end
+
+# The expected series after a delay, from a single pmf, which is the fast path.
+function _delayed(pmf::AbstractVector{<:Real}, Y_t, n)
+    d = length(pmf)
+    _check_delay_length(d, n)
+    return Convolution(pmf)(Y_t; start = d)
+end
+
+function _check_delay_length(d, n)
+    d <= n || throw(
+        ArgumentError(
+            "The delay PMF must be no longer than the observation vector"
+        )
+    )
+    return nothing
+end
+
+# A fixed delay samples nothing, so it adds no model level: the inner model is
+# built on the delayed expected series directly.
+# A model that wrapped the inner one as a submodel would repeat itself in the
+# call chain whenever delays nest, and the compiler's recursion limit then
+# makes the whole objective infer `Any`.
+function _latent_delay(obs_model::LatentDelay, spec::AbstractVector, y_t, Y_t)
+    y_t, n = _delay_input(obs_model, y_t, Y_t)
+    return as_turing_model(obs_model.model, y_t, _delayed(spec, Y_t, n))
+end
+
+# A delay with priors draws its pmf (or one per time point) first.
+# `_delay_timevarying` is a compile-time-constant trait on the `delay` field
+# type, so the branch is type-stable.
+@model function _latent_delay(
+        obs_model::LatentDelay, spec::AbstractPriorModel, y_t, Y_t
+    )
+    y_t, n = _delay_input(obs_model, y_t, Y_t)
     if _delay_timevarying(spec)
-        # A kernel per time, column `t` of the `lags × time` kernel weighting
-        # the inputs reaching time `t`.
-        if spec isa AbstractPriorModel
-            delay ~ as_turing_submodel(spec, n; prefix = true)
-            pmfs = delay
-        else
-            pmfs = spec
-        end
-        length(pmfs) == n || throw(
-            DimensionMismatch(
-                "A per-time delay needs one PMF per time point " *
-                    "(length must equal the observation vector)"
-            )
-        )
-        d = length(first(pmfs))
-        d <= n || throw(
-            ArgumentError(
-                "The delay PMF must be no longer than the " *
-                    "observation vector"
-            )
-        )
-        # Only the times with a full delay window, `d:n`, are reported.
-        expected_obs = Convolution(TimeVarying(reduce(hcat, pmfs)))(
-            Y_t; start = d
-        )
+        delay ~ as_turing_submodel(spec, n; prefix = true)
     else
-        # A single PMF, which is the fast path.
-        # An all-constant uncertain delay builds its PMF per draw.
-        if spec isa AbstractPriorModel
-            delay ~ as_turing_submodel(spec; prefix = true)
-            pmf = delay
-        else
-            pmf = spec
-        end
-        d = length(pmf)
-        d <= n || throw(
-            ArgumentError(
-                "The delay PMF must be no longer than the " *
-                    "observation vector"
-            )
-        )
-        # Only the times with a full delay window, `d:n`, are reported.
-        expected_obs = Convolution(pmf)(Y_t; start = d)
+        delay ~ as_turing_submodel(spec; prefix = true)
     end
-
-    inner ~ as_turing_submodel(obs_model.model, y_t, expected_obs)
+    inner ~ as_turing_submodel(obs_model.model, y_t, _delayed(delay, Y_t, n))
     return (; y_t = inner.y_t, expected = inner.expected)
 end

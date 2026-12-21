@@ -250,7 +250,7 @@ end
     n_strata, n_time = 2, 12
     model = Renewal(
         gen_int, SusceptibleDepletion(pop), InfectionNoise();
-        rt = Replicate(FixedIntercept(log_R)),
+        rt = Replicate(FixedIntercept(log_R); n_strata),
         initialisation = Normal(log(100.0), 0.0)
     )
     out = as_turing_model(
@@ -320,7 +320,7 @@ end
     n_strata, n_time = 2, 15
     twin = Renewal(
         gen_int, SusceptibleDepletion([1000.0, 1000.0]), InfectionNoise();
-        rt = Replicate(FixedIntercept(log(1.3))),
+        rt = Replicate(FixedIntercept(log(1.3)); n_strata),
         initialisation = Normal(log(50.0), 0.0)
     )
     out = as_turing_model(
@@ -346,7 +346,7 @@ end
     # rate.
     gen_int = [0.2, 0.3, 0.5]
     n_strata, n_time = 2, 20
-    rt = Replicate(FixedIntercept(log(1.0)))
+    rt = Replicate(FixedIntercept(log(1.0)); n_strata)
     seeds = Normal(log(1.0), 0.0)
     rate = 0.5
 

@@ -16,10 +16,10 @@
 end
 
 @testitem "the empty modifier tuple returns what was resolved" begin
-    using ComposableTuringIDModels: resolve_modifiers, _draw_each
+    using ComposableTuringIDModels: resolve_modifiers, _draw_chain
     @test resolve_modifiers((), 10)() == ()
-    @test _draw_each(
-        (), 10, :modifier_, 3, (1, 2), identity, identity
+    @test _draw_chain(
+        (), 10, Val(:modifier_), Val(3), (1, 2), identity, identity
     )() == (1, 2)
 end
 
