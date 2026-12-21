@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Coupled patch models](@id tutorial-patches)
 
 A spatial or age-stratified epidemic runs several patches over one time axis.
@@ -11,6 +15,7 @@ So does [observing several streams](@ref tutorial-split), including the weight m
 
 ```@example patches
 using ComposableTuringIDModels, Distributions, Random, Statistics
+using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, Renewal, Gravity, gravity
 using ComposableTuringIDModels: RandomWalk, HalfNormal
 using CairoMakie
 Random.seed!(2026)

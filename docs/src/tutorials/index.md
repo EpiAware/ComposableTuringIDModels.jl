@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Tutorials](@id tutorials-overview)
 
 These worked examples build complete models from the package's components and fit them with [Turing](https://turinglang.org).

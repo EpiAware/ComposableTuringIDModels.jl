@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # Composable design
 
 `ComposableTuringIDModels` treats an epidemiological model as a composition of independent parts.
@@ -102,6 +106,7 @@ When they share almost everything, derive one from the other.
 
 ```@example design
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: AR, Renewal
 using ComposableTuringIDModels: RandomWalk
 base = IDModel(
     DirectInfections(; Z = RandomWalk(), initialisation = Normal()),

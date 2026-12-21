@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Real-time nowcasting: right-truncation vs the reporting triangle](@id tutorial-nowcast)
 
 In real time the most recent days of a surveillance series are **incomplete**.
