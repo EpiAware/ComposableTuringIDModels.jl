@@ -29,13 +29,26 @@ vector of them).
   - `model`: the latent model to prefix.
   - `prefix`: the string prefix applied to the inner model's variables.
 """
-@kwdef struct PrefixLatentModel{M <: PriorLike, P <: String} <:
+struct PrefixLatentModel{M <: PriorLike, P <: String, S} <:
     AbstractPriorModel
     "The latent model."
     model::M
     "The prefix for the latent model."
     prefix::P
+
+    # The prefix is also kept in the type, as the symbol `S`, because
+    # `DynamicPPL.prefix` only infers a concrete model type from a `Val` or a
+    # `VarName` and not from a run-time `String`.
+    function PrefixLatentModel(model::M, prefix::P) where {M, P <: String}
+        return new{M, P, Symbol(prefix)}(model, prefix)
+    end
 end
+
+function PrefixLatentModel(; model, prefix)
+    return PrefixLatentModel(model, prefix)
+end
+
+_prefix_name(::PrefixLatentModel{M, P, S}) where {M, P, S} = Val(S)
 
 # `PrefixLatentModel` wraps whatever its inner model returns, so it serves both
 # a length-`n` path and an `(n_strata, n_time)` shape.
@@ -43,7 +56,7 @@ end
 # ambiguity against the `AbstractPriorModel`/`Dims{2}` guard.
 @model function _prefix_latent(model::PrefixLatentModel, n)
     submodel ~ to_submodel(
-        prefix(as_turing_model(model.model, n), Symbol(model.prefix)), false
+        prefix(as_turing_model(model.model, n), _prefix_name(model)), false
     )
     return submodel
 end

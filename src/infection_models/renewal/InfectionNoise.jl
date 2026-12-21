@@ -185,7 +185,7 @@ is_noise(::_InfectionNoiseStep) = true
 # shape guard gives any path model asked for a strata axis, so every stratum
 # draws its own block instead of sharing one.
 _noise_raw(::Int) = IID(Normal())
-_noise_raw(::Dims{2}) = Replicate(IID(Normal()))
+_noise_raw(n::Dims{2}) = Replicate(IID(Normal()), n[1])
 
 @doc raw"""
 Sample the **non-centred** infection noise ahead of the scan.

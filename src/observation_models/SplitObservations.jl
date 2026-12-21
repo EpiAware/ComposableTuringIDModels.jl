@@ -374,19 +374,17 @@ for N in 1:_MAX_NAMED_STREAMS
     end
 end
 
-# Streams of one type, and the data-driven template, are drawn in a loop.
-# Streams of different types are drawn as the straight-line code above, which
-# is what Enzyme's reverse mode accepts for them.
-# The stream count and the stream types are part of the `NamedTuple` type, so
-# the choice is made by dispatch.
+# Named streams are drawn as the straight-line code above, whether or not they
+# share a type, up to `_MAX_NAMED_STREAMS` of them.
+# The data-driven template, and more named streams than that, are drawn in a
+# loop, which works but is not type stable.
+# The stream count is part of the `NamedTuple` type, so the choice is made at
+# compile time.
 as_turing_model(m::SplitObservations, y_t, Y_t) = _split_loop(m, y_t, Y_t)
 function as_turing_model(m::SplitObservations{<:NamedTuple}, y_t, Y_t)
+    length(m.streams) <= _MAX_NAMED_STREAMS ||
+        return _split_loop(m, y_t, Y_t)
     return _split_named(m, y_t, Y_t, Val(length(m.streams)))
-end
-function as_turing_model(
-        m::SplitObservations{<:NamedTuple{K, <:Tuple{X, Vararg{X}}}}, y_t, Y_t
-    ) where {K, X}
-    return _split_loop(m, y_t, Y_t)
 end
 
 # The per-stream data and expected series as tuples with one entry per stream.

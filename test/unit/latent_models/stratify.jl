@@ -39,7 +39,8 @@ end
     using ComposableTuringIDModels: across_shape
     @test across_shape(Hierarchy(), (4, 10)) == 4
     @test across_shape(FixedIntercept(0.0), (4, 10)) == 4
-    @test across_shape(Replicate(RandomWalk()), (4, 10)) == (4, 10)
+    @test across_shape(Replicate(RandomWalk(); n_strata = 4), (4, 10)) ==
+        (4, 10)
 end
 
 @testitem "a vector across is time-constant; Replicate varies over time" begin
@@ -56,7 +57,9 @@ end
     Random.seed!(602)
     # `Replicate` spans both axes (across_shape ⇒ full shape), so the gap
     # varies over time instead of staying fixed.
-    time_varying_offset = Stratify(RandomWalk(), Replicate(RandomWalk()))
+    time_varying_offset = Stratify(
+        RandomWalk(), Replicate(RandomWalk(); n_strata = 3)
+    )
     out2 = as_turing_model(time_varying_offset, (3, 15))()
     diffs2 = out2[1, :] .- out2[2, :]
     @test !all(x -> isapprox(x, diffs2[1]; atol = 1.0e-6), diffs2)
@@ -83,10 +86,13 @@ end
         return out
     end
 
-    @test across_shape(TimeVaryingAcross(Replicate(RandomWalk())), (4, 10)) ==
-        (4, 10)
+    @test across_shape(
+        TimeVaryingAcross(Replicate(RandomWalk(); n_strata = 4)), (4, 10)
+    ) == (4, 10)
 
-    strat = Stratify(RandomWalk(), TimeVaryingAcross(Replicate(RandomWalk())))
+    strat = Stratify(
+        RandomWalk(), TimeVaryingAcross(Replicate(RandomWalk(); n_strata = 3))
+    )
     out = as_turing_model(strat, (3, 15))()
     @test size(out) == (3, 15)
     diffs = out[1, :] .- out[2, :]

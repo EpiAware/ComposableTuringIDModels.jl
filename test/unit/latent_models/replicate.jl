@@ -6,19 +6,38 @@
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: Replicate, RandomWalk
     using ComposableTuringIDModels: AbstractPriorModel, Intercept
-    rep = Replicate(RandomWalk())
+    rep = Replicate(RandomWalk(); n_strata = 3)
     @test rep isa Replicate
     @test rep isa AbstractPriorModel
     @test rep.model isa RandomWalk
-    wrapped = Replicate(Normal(0, 1))
+    @test rep.n_strata == 3
+    wrapped = Replicate(Normal(0, 1); n_strata = 2)
     @test wrapped.model isa Intercept
+    @test_throws ArgumentError Replicate(RandomWalk(); n_strata = 0)
+end
+
+@testitem "Replicate rejects a shape with another number of strata" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Replicate, RandomWalk
+    rep = Replicate(RandomWalk(); n_strata = 3)
+    @test_throws DimensionMismatch as_turing_model(rep, (4, 12))
+end
+
+@testitem "Replicate falls back to a loop past the unrolled count" begin
+    using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Replicate, RandomWalk
+    Random.seed!(606)
+    rep = Replicate(RandomWalk(); n_strata = 20)
+    names = string.(collect(keys(rand(as_turing_model(rep, (20, 6))))))
+    @test any(startswith(n, "stratum20.") for n in names)
+    @test size(as_turing_model(rep, (20, 6))()) == (20, 6)
 end
 
 @testitem "Replicate returns a strata x time matrix" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: Replicate, RandomWalk
     Random.seed!(603)
-    rep = Replicate(RandomWalk())
+    rep = Replicate(RandomWalk(); n_strata = 4)
     out = as_turing_model(rep, (4, 12))()
     @test size(out) == (4, 12)
     @test all(x -> x isa Real, out)
@@ -27,7 +46,7 @@ end
 @testitem "each stratum's variables are prefixed by its index" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: Replicate, RandomWalk
-    rep = Replicate(RandomWalk())
+    rep = Replicate(RandomWalk(); n_strata = 3)
     mdl = as_turing_model(rep, (3, 8))
     names = string.(collect(keys(rand(mdl))))
     @test any(startswith(n, "stratum1.") for n in names)
@@ -39,7 +58,7 @@ end
     using ComposableTuringIDModels, Distributions, Random, Statistics
     using ComposableTuringIDModels: Replicate, RandomWalk
     Random.seed!(604)
-    rep = Replicate(RandomWalk())
+    rep = Replicate(RandomWalk(); n_strata = 2)
     reps, n_time = 400, 8
     draws = [as_turing_model(rep, (2, n_time))() for _ in 1:reps]
     row1 = reduce(hcat, [d[1, :] for d in draws])   # n_time x reps
@@ -54,7 +73,7 @@ end
     using ComposableTuringIDModels: Stratify, RandomWalk, Replicate
     using ComposableTuringIDModels: across_shape
     Random.seed!(605)
-    strat = Stratify(RandomWalk(), Replicate(RandomWalk()))
+    strat = Stratify(RandomWalk(), Replicate(RandomWalk(); n_strata = 3))
     @test across_shape(strat.across, (3, 10)) == (3, 10)
     out = as_turing_model(strat, (3, 10))()
     @test size(out) == (3, 10)

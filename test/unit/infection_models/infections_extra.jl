@@ -20,7 +20,7 @@ end
     # inside `Stratify`'s `across`, never as an infection model's own
     # `rt`/`Z`, despite being a documented, independent-per-stratum use case.
     egr = ExpGrowthRate(
-        ; rt = Replicate(RandomWalk()), initialisation = Normal()
+        ; rt = Replicate(RandomWalk(); n_strata = 3), initialisation = Normal()
     )
     out = as_turing_model(egr, (3, 12))()
     @test size(out.I_t) == (3, 12)

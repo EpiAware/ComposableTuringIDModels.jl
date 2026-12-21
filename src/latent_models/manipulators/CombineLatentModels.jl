@@ -26,19 +26,19 @@ nothing
 
 ## Fields
 
-  - `models`: the vector of latent models (prefix-wrapped where a prefix is set).
+  - `models`: the tuple of latent models (prefix-wrapped where a prefix is set).
   - `prefixes`: the vector of prefixes, one per model.
 """
 struct CombineLatentModels{
-        M <: AbstractVector, P <: AbstractVector{<:String},
+        M <: Tuple, P <: AbstractVector{<:String},
     } <: AbstractPriorModel
-    "A vector of latent models."
+    "A tuple of latent models."
     models::M
     "A vector of prefixes for the latent models."
     prefixes::P
 
     function CombineLatentModels(
-            models::AbstractVector,
+            models::Union{AbstractVector, Tuple},
             prefixes::P
         ) where {P <: AbstractVector{<:String}}
         length(models) > 1 || throw(
@@ -49,16 +49,15 @@ struct CombineLatentModels{
         )
         # Each member is a length-`n` path slot, so a bare `Distribution` is
         # wrapped in an `Intercept` before it is namespaced.
-        prefix_models = [
-            _prefixed_path(models[i], prefixes[i]) for i in eachindex(models)
-        ]
-        return new{AbstractVector, AbstractVector{<:String}}(
-            prefix_models, prefixes
+        # A tuple, so each member keeps its own concrete type.
+        prefix_models = Tuple(
+            [_prefixed_path(models[i], prefixes[i]) for i in eachindex(models)]
         )
+        return new{typeof(prefix_models), P}(prefix_models, prefixes)
     end
 end
 
-function CombineLatentModels(models::AbstractVector)
+function CombineLatentModels(models::Union{AbstractVector, Tuple})
     prefixes = "Combine." .* string.(1:length(models))
     return CombineLatentModels(models, prefixes)
 end
@@ -67,33 +66,16 @@ end
 # both a length-`n` path and an `(n_strata, n_time)` shape.
 # The two methods below delegate to one shared `@model`, which avoids a dispatch
 # ambiguity against the `AbstractPriorModel`/`Dims{2}` guard.
+_add_latent(total, latent) = total .+ latent
+
 @model function _combine_latents(latent_models::CombineLatentModels, n)
-    final_latent ~ to_submodel(
-        _accumulate_latents(
-            latent_models.models, 1, fill(0.0, n), n,
-            length(latent_models.models)
-        ), false
-    )
-    return final_latent
+    models = latent_models.models
+    latents ~ to_submodel(_draw_members(models, map(_ -> n, models)), false)
+    return foldl(_add_latent, latents; init = fill(0.0, n))
 end
 function as_turing_model(latent_models::CombineLatentModels, n::Int)
     return _combine_latents(latent_models, n)
 end
 function as_turing_model(latent_models::CombineLatentModels, n::Dims{2})
     return _combine_latents(latent_models, n)
-end
-
-@model function _accumulate_latents(models, index, acc_latent, n, n_models)
-    if index > n_models
-        return acc_latent
-    else
-        latent ~ as_turing_submodel(models[index], n)
-        updated_latent ~ to_submodel(
-            _accumulate_latents(
-                models, index + 1, acc_latent .+ latent, n,
-                n_models
-            ), false
-        )
-        return updated_latent
-    end
 end

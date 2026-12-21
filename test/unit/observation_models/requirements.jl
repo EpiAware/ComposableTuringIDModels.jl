@@ -248,7 +248,7 @@ end
     model = IDModel(
         Renewal(;
             generation_time = [0.2, 0.3, 0.5],
-            rt = Replicate(RandomWalk()),
+            rt = Replicate(RandomWalk(); n_strata = 3),
             initialisation = Normal(log(50.0), 0.2)
         ),
         PoissonError()

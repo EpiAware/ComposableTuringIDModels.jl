@@ -49,16 +49,19 @@ nothing
 # output
 ```
 """
-struct CombineInfections{M <: AbstractVector, P <: AbstractVector{<:String}} <:
+struct CombineInfections{M <: Tuple, P <: AbstractVector{<:String}, K} <:
     AbstractInfectionModel
-    "The vector of infection models, one per stratum."
+    "The tuple of infection models, one per stratum."
     models::M
     "The stratum names (submodel prefix and `Z_t` keys)."
     names::P
 
+    # The names are also kept in the type, as the tuple of symbols `K`, because
+    # `DynamicPPL.prefix` only infers a concrete model type from a `Val` or a
+    # `VarName` and not from a run-time `String`.
     function CombineInfections(
-            models::M, names::P
-        ) where {M <: AbstractVector, P <: AbstractVector{<:String}}
+            models::Union{AbstractVector, Tuple}, names::P
+        ) where {P <: AbstractVector{<:String}}
         !isempty(models) || throw(
             ArgumentError("CombineInfections needs at least one model")
         )
@@ -68,16 +71,48 @@ struct CombineInfections{M <: AbstractVector, P <: AbstractVector{<:String}} <:
                     "($(length(names))) must be equal"
             )
         )
-        return new{M, P}(models, names)
+        # A tuple, so each stratum keeps its own concrete type.
+        ms = Tuple(collect(models))
+        return new{typeof(ms), P, Tuple(Symbol.(names))}(ms, names)
     end
 end
 
-function CombineInfections(models::AbstractVector)
+function CombineInfections(models::Union{AbstractVector, Tuple})
     names = "inf" .* string.(1:length(models))
     return CombineInfections(models, names)
 end
 
-@model function as_turing_model(model::CombineInfections, n)
+# One prefixed submodel per stratum, written out for each stratum count.
+# A loop over a run-time count, or a recursion through nested submodels, makes
+# the objective infer `Any`, as does a prefix that is a run-time `Symbol`.
+const _MAX_UNROLLED_STRATA = 6
+
+for N in 1:_MAX_UNROLLED_STRATA
+    names = [Symbol(:res, i) for i in 1:N]
+    steps = map(1:N) do i
+        quote
+            $(names[i]) ~ to_submodel(
+                prefix(as_turing_model(models[$i], n), Val(ks[$i])), false
+            )
+        end
+    end
+    Is = [:($(names[i]).I_t) for i in 1:N]
+    Zs = [:($(names[i]).Z_t) for i in 1:N]
+    @eval @model function _combine_infections(
+            model::CombineInfections{<:NTuple{$N, Any}, P, K}, n
+        ) where {P, K}
+        models = model.models
+        ks = K
+        $(steps...)
+        I_t = permutedims(reduce(hcat, ($(Is...),)))
+        Z_t = NamedTuple{ks}(($(Zs...),))
+        return (; I_t, Z_t)
+    end
+end
+
+# More strata than that fall back to a loop, which works but is not type
+# stable.
+@model function _combine_loop(model::CombineInfections, n)
     n_strata = length(model.models)
     Is = Vector{Any}(undef, n_strata)
     Zs = Vector{Any}(undef, n_strata)
@@ -93,4 +128,10 @@ end
     keysyms = Tuple(Symbol.(model.names))
     Z_t = NamedTuple{keysyms}(Tuple(Zs))
     return (; I_t, Z_t)
+end
+
+function as_turing_model(model::CombineInfections, n)
+    length(model.models) <= _MAX_UNROLLED_STRATA ||
+        return _combine_loop(model, n)
+    return _combine_infections(model, n)
 end

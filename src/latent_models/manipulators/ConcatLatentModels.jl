@@ -25,16 +25,16 @@ nothing
 
 ## Fields
 
-  - `models`: the vector of latent models (prefix-wrapped where a prefix is set).
+  - `models`: the tuple of latent models (prefix-wrapped where a prefix is set).
   - `no_models`: the number of models in the collection.
   - `dimension_adaptor`: maps `(n, no_models)` to a vector of segment lengths.
   - `prefixes`: the vector of prefixes, one per model.
 """
 struct ConcatLatentModels{
-        M <: AbstractVector, N <: Int, F <: Function,
+        M <: Tuple, N <: Int, F <: Function,
         P <: AbstractVector{<:String},
     } <: AbstractPriorModel
-    "A vector of latent models."
+    "A tuple of latent models."
     models::M
     "The number of models in the collection."
     no_models::N
@@ -44,7 +44,7 @@ struct ConcatLatentModels{
     prefixes::P
 
     function ConcatLatentModels(
-            models::AbstractVector, _no_models,
+            models::Union{AbstractVector, Tuple}, _no_models,
             dimension_adaptor::F, prefixes::P
         ) where {
             F <: Function, P <: AbstractVector{<:String},
@@ -73,20 +73,18 @@ struct ConcatLatentModels{
         )
         # Each member is a length-`n` segment path slot, so a bare
         # `Distribution` is wrapped in an `Intercept` before it is namespaced.
-        prefix_models = [
-            _prefixed_path(models[i], prefixes[i]) for i in eachindex(models)
-        ]
-        return new{
-            AbstractVector, Int, Function,
-            AbstractVector{<:String},
-        }(
+        # A tuple, so each member keeps its own concrete type.
+        prefix_models = Tuple(
+            [_prefixed_path(models[i], prefixes[i]) for i in eachindex(models)]
+        )
+        return new{typeof(prefix_models), Int, F, P}(
             prefix_models, no_models, dimension_adaptor, prefixes
         )
     end
 end
 
 function ConcatLatentModels(
-        models::AbstractVector, dimension_adaptor::Function;
+        models::Union{AbstractVector, Tuple}, dimension_adaptor::Function;
         prefixes = nothing
     )
     no_models = length(models)
@@ -97,14 +95,14 @@ function ConcatLatentModels(
 end
 
 function ConcatLatentModels(
-        models::AbstractVector;
+        models::Union{AbstractVector, Tuple};
         dimension_adaptor::Function = equal_dimensions, prefixes = nothing
     )
     return ConcatLatentModels(models, dimension_adaptor; prefixes = prefixes)
 end
 
 function ConcatLatentModels(;
-        models::AbstractVector,
+        models::Union{AbstractVector, Tuple},
         dimension_adaptor::Function = equal_dimensions, prefixes = nothing
     )
     return ConcatLatentModels(models, dimension_adaptor; prefixes = prefixes)
@@ -151,28 +149,8 @@ end
     sum(dims) == n || throw(
         ArgumentError("Sum of dimensions must equal the latent dimension")
     )
-    final_latent ~ to_submodel(
-        _concat_latents(
-            latent_models.models, 1, nothing, dims,
-            latent_models.no_models
-        ), false
-    )
-    return final_latent
-end
-
-@model function _concat_latents(
-        models, index::Int, acc_latent, dims::AbstractVector{<:Int},
-        n_models::Int,
-    )
-    if index > n_models
-        return acc_latent
-    else
-        latent ~ as_turing_submodel(models[index], dims[index])
-        acc_latent = isnothing(acc_latent) ? latent : vcat(acc_latent, latent)
-        updated_latent ~ to_submodel(
-            _concat_latents(models, index + 1, acc_latent, dims, n_models),
-            false,
-        )
-        return updated_latent
-    end
+    models = latent_models.models
+    shapes = ntuple(i -> dims[i], Val(length(models)))
+    latents ~ to_submodel(_draw_members(models, shapes), false)
+    return reduce(vcat, latents)
 end

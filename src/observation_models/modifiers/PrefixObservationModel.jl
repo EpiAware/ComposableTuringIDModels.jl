@@ -28,14 +28,27 @@ nothing
   - `model`: the inner observation model to prefix.
   - `prefix`: the string prefix applied to the inner model's variables.
 """
-@kwdef struct PrefixObservationModel{
-        M <: AbstractObservationModel, P <: String,
+struct PrefixObservationModel{
+        M <: AbstractObservationModel, P <: String, S,
     } <: AbstractObservationModel
     "The observation model."
     model::M
     "The prefix for the observation model."
     prefix::P
+
+    # The prefix is also kept in the type, as the symbol `S`, because
+    # `DynamicPPL.prefix` only infers a concrete model type from a `Val` or a
+    # `VarName` and not from a run-time `String`.
+    function PrefixObservationModel(model::M, prefix::P) where {M, P <: String}
+        return new{M, P, Symbol(prefix)}(model, prefix)
+    end
 end
+
+function PrefixObservationModel(; model, prefix)
+    return PrefixObservationModel(model, prefix)
+end
+
+_prefix_name(::PrefixObservationModel{M, P, S}) where {M, P, S} = Val(S)
 
 @model function as_turing_model(
         observation_model::PrefixObservationModel, y_t, Y_t
@@ -46,7 +59,7 @@ end
     submodel ~ to_submodel(
         prefix(
             as_turing_model(observation_model.model, y_t, Y_t),
-            Symbol(observation_model.prefix)
+            _prefix_name(observation_model)
         ), false
     )
     return (; y_t = submodel.y_t, expected = submodel.expected)

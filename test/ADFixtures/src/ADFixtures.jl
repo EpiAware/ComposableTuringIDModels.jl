@@ -470,7 +470,7 @@ function _models()
         Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))),
         (3, 8)
     )
-    repl_lat = as_turing_model(Replicate(RandomWalk()), (3, 8))
+    repl_lat = as_turing_model(Replicate(RandomWalk(); n_strata = 3), (3, 8))
     # A fixed diagonally-dominant off-diagonal coupling matrix and a `Gravity`
     # operator with inferred exponent priors, the two `mixing` choices.
     patch_K = [
@@ -494,7 +494,8 @@ function _models()
     strat_panel = (3, 8)
     patch_independent = IDModel(
         Renewal(;
-            generation_time = gen_int, rt = Replicate(RandomWalk()),
+            generation_time = gen_int,
+            rt = Replicate(RandomWalk(); n_strata = 3),
             initialisation = Normal(log(50.0), 0.2)
         ),
         PoissonError()

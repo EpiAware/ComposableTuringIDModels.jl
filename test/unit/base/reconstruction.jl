@@ -197,8 +197,8 @@
             (Normal(), Normal(), +), (RandomWalk(), Hierarchy(), *),
         ),
         (
-            "Replicate", m -> Replicate(m), (:model,), (Normal(),),
-            (RandomWalk(),),
+            "Replicate", (m, k) -> Replicate(m, k), (:model, :n_strata),
+            (Normal(), 3), (RandomWalk(), 4),
         ),
         (
             "BroadcastLatentModel", (m, p, r) -> BroadcastLatentModel(
