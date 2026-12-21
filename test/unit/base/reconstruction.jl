@@ -8,7 +8,8 @@
         Hierarchy, Stratify, Replicate, RepeatEach, RepeatBlock, Gravity,
         Renewal, Aggregate
     using ComposableTuringIDModels: Intercept, Null, broadcast_rule
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
     using ComposableTuringIDModels: equal_dimensions
     using OrdinaryDiffEq: AutoVern7, Rodas5P
     using Accessors: Accessors

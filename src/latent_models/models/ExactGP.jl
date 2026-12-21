@@ -35,11 +35,8 @@ cost. That is the price of exactness, and the reason the Hilbert-space
 approximation exists; this model is the accuracy reference to compare it against,
 best suited to short series.
 
-Kernels are [KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/)
-types (`SqExponentialKernel`, `Matern32Kernel`, `Matern52Kernel`, ...) — the same
-kernels [`HilbertSpaceGP`](@ref) uses, and the ones
-[AbstractGPs.jl](https://juliagaussianprocesses.github.io/AbstractGPs.jl/) builds
-exact GPs from. The kernel sees the standardised index
+Kernels are the package's own types (`SqExponentialKernel`, `Matern32Kernel`,
+`Matern52Kernel`), the same kernels [`HilbertSpaceGP`](@ref) uses. The kernel sees the standardised index
 [`standardised_index`](@ref), exactly as in [`HilbertSpaceGP`](@ref), so the
 length scale ``\ell`` is scale-free and means the same thing for both models.
 That grid depends only on `n`, so — again as in [`HilbertSpaceGP`](@ref) —
@@ -54,7 +51,7 @@ per-evaluation work.
     ``\ell \le 0``. Checked at construction.
   - `marginal_std`: prior for the marginal standard deviation ``\sigma``; it
     must put no mass below zero. Checked at construction.
-  - `kernel`: the covariance kernel, a KernelFunctions.jl `Kernel` (default
+  - `kernel`: the covariance kernel, a `Kernel` (default
     `SqExponentialKernel()`).
   - `jitter`: relative diagonal nugget ``\tau`` for a stable Cholesky factor
     (default `1e-6`); the amount added is ``\tau\sigma^2``.
@@ -116,7 +113,7 @@ struct ExactGP{
     length_scale::L
     "Prior for ``\\sigma``; puts no mass below zero."
     marginal_std::S
-    "Covariance kernel, a KernelFunctions.jl `Kernel`."
+    "Covariance kernel, a `Kernel`."
     kernel::K
     "Relative Cholesky nugget: the amount added is ``\\tau\\sigma^2``."
     jitter::Float64
@@ -155,12 +152,9 @@ end
     ℓ ~ length_scale
     σ ~ marginal_std
     z ~ filldist(Normal(), length(x))
-    # Scale the Gram matrix rather than the kernel, because `σ^2 * kernel`
-    # builds a KernelFunctions `ScaledKernel` that asserts σ² > 0 at
-    # construction.
-    # NUTS can sample σ = 0.0 exactly, so scaling the matrix keeps that a valid
-    # if degenerate draw instead of throwing mid-chain.
-    K = σ^2 .* kernelmatrix(with_lengthscale(kernel, ℓ), x)
+    # NUTS can sample σ = 0.0 exactly, which stays a valid if degenerate draw
+    # because the Gram matrix is scaled rather than asserted positive.
+    K = σ^2 .* kernel_matrix(kernel, x, ℓ)
     # The nugget tracks the diagonal of K, which is σ².
     # A fixed absolute nugget is swamped once σ is large, and the factorisation
     # then fails on a matrix that is only numerically indefinite, ending the

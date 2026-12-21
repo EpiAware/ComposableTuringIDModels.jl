@@ -139,7 +139,7 @@ end
     using ComposableTuringIDModels: RandomWalk, AR, Renewal
     using ComposableTuringIDModels: implements_infection_interface,
         implements_observation_interface, implements_prior_interface
-    using KernelFunctions: Matern52Kernel
+    using ComposableTuringIDModels: Matern52Kernel
     gen_int = [0.2, 0.3, 0.5]
     # Each checker is true for an in-role model implementing its
     # as_turing_model.

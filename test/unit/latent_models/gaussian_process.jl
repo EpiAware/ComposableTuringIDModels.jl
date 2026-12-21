@@ -26,11 +26,12 @@ end
 @testitem "the Hilbert-space basis converges to the exact kernel Gram matrix" begin
     using ComposableTuringIDModels, LinearAlgebra
     using ComposableTuringIDModels: standardised_index
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
     using ComposableTuringIDModels: hsgp_basis, spectral_density
-    using KernelFunctions: with_lengthscale, kernelmatrix
+    using ComposableTuringIDModels: kernel_matrix
     # The approximation is Φ diag(S(√λ)) Φ'. Comparing it against the Gram
-    # matrix KernelFunctions builds from the same kernel pins the eigenvalues,
+    # matrix kernel_matrix builds from the same kernel pins the eigenvalues,
     # the eigenfunction normalisation and the spectral-density constants at
     # once: a wrong constant anywhere leaves an error that does not shrink.
     # σ ≠ 1 deliberately: at σ = 1 a σ-versus-σ² mix-up in the spectral density
@@ -40,7 +41,7 @@ end
     x = standardised_index(n)
     ladder = ((20, 1.5), (40, 2.0), (80, 3.0))
     function relerr(m, c, kernel)
-        K_exact = kernelmatrix(σ^2 * with_lengthscale(kernel, ℓ), x)
+        K_exact = σ^2 .* kernel_matrix(kernel, x, ℓ)
         Φ, sqrt_λ = hsgp_basis(n, m, c)
         @test size(Φ) == (n, m)
         K_approx = Φ * Diagonal(spectral_density(kernel, sqrt_λ, σ, ℓ)) * Φ'
@@ -61,7 +62,7 @@ end
 
 @testitem "the Hilbert-space basis reproduces the marginal variance σ²" begin
     using ComposableTuringIDModels, LinearAlgebra
-    using KernelFunctions: SqExponentialKernel
+    using ComposableTuringIDModels: SqExponentialKernel
     using ComposableTuringIDModels: hsgp_basis, spectral_density
     # k(x, x) = σ², so the diagonal of Φ diag(S) Φ' must be σ². This is the
     # sharpest single check on the eigenfunction normalisation: a factor α in
@@ -151,8 +152,9 @@ end
 @testitem "HilbertSpaceGP supports squared-exponential and Matern kernels" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: implements_prior_interface
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
-    using KernelFunctions: Kernel
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
+    using ComposableTuringIDModels: Kernel
     Random.seed!(6)
     n = 25
     @test HilbertSpaceGP().kernel isa SqExponentialKernel
@@ -169,7 +171,8 @@ end
 
 @testitem "HilbertSpaceGP spectral densities are positive, finite, and kernel-specific" begin
     using ComposableTuringIDModels
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
     using ComposableTuringIDModels: spectral_density
     ω = collect(range(0, 5; length = 12))
     σ, ℓ = 1.0, 1.0
@@ -186,7 +189,8 @@ end
 
 @testitem "spectral_density rejects a zero length scale rather than returning NaN" begin
     using ComposableTuringIDModels
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
     using ComposableTuringIDModels: spectral_density
     # ν = √(2p+1)/ℓ is Inf at ℓ = 0 and the Matern densities become Inf/Inf,
     # so an unguarded call would hand a NaN basis weight to the sampler.
@@ -199,16 +203,16 @@ end
 
 @testitem "spectral densities match the Fourier transform of their kernel" begin
     using ComposableTuringIDModels
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
-    using ComposableTuringIDModels: spectral_density
-    using KernelFunctions: with_lengthscale
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
+    using ComposableTuringIDModels: spectral_density, kernel_value
     # The closed forms are only right if they are the Fourier transform of the
-    # kernel KernelFunctions actually builds, under the convention the
+    # kernel the package builds, under the convention the
     # Hilbert-space weights assume, S(ω) = ∫ k(τ) e^{-iωτ} dτ. Integrating that
     # numerically checks every constant (the √(2π)ℓ, the 4ν³, the 16ν⁵/3, and
     # the σ² and ℓ powers) against the kernel rather than against itself.
     function fourier_transform(kernel, ω, σ, ℓ)
-        k = σ^2 * with_lengthscale(kernel, ℓ)
+        k(t, u) = σ^2 * kernel_value(kernel, abs(t - u) / ℓ)
         τ = range(0.0, 25.0 * ℓ; length = 200_001)   # k(τ) is negligible beyond
         f = [k(t, 0.0) * cos(ω * t) for t in τ]      # k and cos are even, so
         return 2 * step(τ) * (sum(f) - (f[1] + f[end]) / 2)   # 2∫₀^∞ suffices
@@ -223,7 +227,7 @@ end
 
 @testitem "HilbertSpaceGP converges to ExactGP as m grows and L widens" begin
     using ComposableTuringIDModels, LinearAlgebra
-    using KernelFunctions: Matern52Kernel, SqExponentialKernel
+    using ComposableTuringIDModels: Matern52Kernel, SqExponentialKernel
     using DynamicPPL: fix
     # Both models are linear in their standard-normal weights, so feeding unit
     # vectors recovers the loading matrix A (the Cholesky factor for `ExactGP`,
@@ -267,16 +271,16 @@ end
 @testitem "HilbertSpaceGP degrades as documented when m or c is too small" begin
     using ComposableTuringIDModels, LinearAlgebra
     using ComposableTuringIDModels: standardised_index
-    using KernelFunctions: SqExponentialKernel
+    using ComposableTuringIDModels: SqExponentialKernel
     using ComposableTuringIDModels: hsgp_basis, spectral_density
-    using KernelFunctions: with_lengthscale, kernelmatrix
+    using ComposableTuringIDModels: kernel_matrix
     # `m` and `c` set the floor on accuracy at opposite ends of the length-scale
     # range, and neither fixes the other's failure. The model stays finite and
     # samples happily in both regimes, so a test has to look at the error.
     n = 60
     function relerr(m, c, ℓ)
         x = standardised_index(n)
-        K_exact = kernelmatrix(with_lengthscale(SqExponentialKernel(), ℓ), x)
+        K_exact = kernel_matrix(SqExponentialKernel(), x, ℓ)
         Φ, sqrt_λ = hsgp_basis(n, m, c)
         K_approx = Φ *
             Diagonal(
@@ -303,7 +307,8 @@ end
 
 @testitem "HilbertSpaceGP is under-dispersed at the default m for a short ℓ" begin
     using ComposableTuringIDModels, LinearAlgebra
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
     using ComposableTuringIDModels: hsgp_basis, spectral_density
     # A truncated basis can only lose variance, never add it, so where m is too
     # small for ℓ the implied marginal standard deviation falls below σ. This is
@@ -503,9 +508,10 @@ end
 @testitem "ExactGP prior covariance is the exact kernel Gram matrix" begin
     using ComposableTuringIDModels, LinearAlgebra
     using ComposableTuringIDModels: standardised_index
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
     using DynamicPPL: fix
-    using KernelFunctions: with_lengthscale, kernelmatrix
+    using ComposableTuringIDModels: kernel_matrix
     # The path is L z with L the Cholesky factor, so it is linear in z: feeding
     # unit vectors recovers L exactly and L L' is the prior covariance. That is
     # a deterministic reading of the covariance, so the tolerance can be set by
@@ -518,7 +524,7 @@ end
             (2.5, SqExponentialKernel()), (0.4, Matern32Kernel()),
             (1.7, Matern52Kernel()),
         )
-        K_exact = kernelmatrix(σ^2 * with_lengthscale(kernel, ℓ), x)
+        K_exact = σ^2 .* kernel_matrix(kernel, x, ℓ)
         mdl = as_turing_model(ExactGP(; kernel = kernel), n)
         L = reduce(
             hcat,
@@ -543,8 +549,9 @@ end
 @testitem "ExactGP supports squared-exponential and Matern kernels" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: implements_prior_interface
-    using KernelFunctions: Matern32Kernel, Matern52Kernel, SqExponentialKernel
-    using KernelFunctions: Kernel
+    using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
+        SqExponentialKernel
+    using ComposableTuringIDModels: Kernel
     Random.seed!(11)
     n = 25
     @test ExactGP().kernel isa SqExponentialKernel
@@ -651,4 +658,41 @@ end
     Z_mean = vec(mean(reduce(hcat, (g.Z_t for g in gen)); dims = 2))
     @test cor(Z_mean, sim.Z_t) > 0.7
     @test maximum(abs, Z_mean) < 3
+end
+
+@testitem "kernels match the KernelFunctions.jl values" begin
+    using ComposableTuringIDModels: kernel_matrix, SqExponentialKernel,
+        Matern32Kernel, Matern52Kernel
+    # Reference values from `kernelmatrix(with_lengthscale(kernel, 0.7), x)`
+    # in KernelFunctions.jl 0.11, first row and the (2, 3) entry.
+    x = [0.0, 0.3, 1.0, 2.5]
+    reference = (
+        (
+            SqExponentialKernel(),
+            [
+                1.0, 0.9122540768285452, 0.360447788597821,
+                0.001699279365552657,
+            ], 0.6065306597126334,
+        ),
+        (
+            Matern32Kernel(),
+            [
+                1.0, 0.8293631920169656, 0.29260008572118434,
+                0.014790420647549025,
+            ], 0.4833577245965077,
+        ),
+        (
+            Matern52Kernel(),
+            [
+                1.0, 0.8684992527826859, 0.31136331985456034,
+                0.010289369336816706,
+            ], 0.5239941088318203,
+        ),
+    )
+    for (kernel, row, entry) in reference
+        K = kernel_matrix(kernel, x, 0.7)
+        @test K[1, :] ≈ row rtol = 1.0e-12
+        @test K[2, 3] ≈ entry rtol = 1.0e-12
+        @test K == K'
+    end
 end

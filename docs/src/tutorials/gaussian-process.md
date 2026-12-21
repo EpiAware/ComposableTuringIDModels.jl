@@ -5,7 +5,7 @@ A Gaussian process (GP) is a prior over functions, so it lets the data pick the 
 Reach for one when the roughness of the path should be learned rather than fixed in advance.
 [`AR`](@ref) and [`RandomWalk`](@ref) are cheaper and usually enough for local smoothing.
 
-The package ships two GP latent models built on the same [KernelFunctions.jl](https://juliagaussianprocesses.github.io/KernelFunctions.jl/) kernels.
+The package ships two GP latent models built on the same kernels.
 
   - [`ExactGP`](@ref) forms the full ``n \times n`` covariance and factorises it.
     It is accurate but ``O(n^3)`` per log-density evaluation, so use it on short series and as the accuracy reference.
@@ -19,7 +19,7 @@ Both are latent models in their own right, so giving one a series length returns
 ```@example gp
 using ComposableTuringIDModels, Distributions, Random
 using ComposableTuringIDModels: standardised_index
-using KernelFunctions: SqExponentialKernel
+using ComposableTuringIDModels: kernel_matrix, SqExponentialKernel
 Random.seed!(202)
 
 hsgp = HilbertSpaceGP(m = 20, c = 1.5)
@@ -35,17 +35,15 @@ Both are non-centred parameterisations, which NUTS handles well.
 The basis depends only on `n`, `m` and `c`, so [`as_turing_model`](@ref) builds it before returning the model and only the matrix-vector product is differentiated.
 The exact GP rebuilds and differentiates its covariance and Cholesky factor on every evaluation, which is where the timing gap below comes from.
 
-## Kernels and a check against AbstractGPs
+## Kernels and a check against the exact covariance
 
 A kernel enters [`ExactGP`](@ref) through its Gram matrix and [`HilbertSpaceGP`](@ref) only through its spectral density, so either model takes `SqExponentialKernel` (the default), `Matern32Kernel` or `Matern52Kernel`, in order from smoothest paths to roughest.
 
 Both models are linear in a vector of standard-normal weights, so unit vectors at fixed hyperparameters trace out that map and the Gram matrix of the result is the model's implied prior covariance.
-The check below compares it against the same kernel in [AbstractGPs.jl](https://juliagaussianprocesses.github.io/AbstractGPs.jl/).
+The check below compares it against the Gram matrix of the same kernel.
 
 ```@example gp
 using LinearAlgebra
-using AbstractGPs: GP, cov as gp_cov
-using KernelFunctions: with_lengthscale
 using Turing: fix
 
 n0, σ0, ℓ0 = 40, 1.0, 0.3          # ℓ0 is the median of the default prior
@@ -53,8 +51,8 @@ unit(k, j) = [i == j ? 1.0 : 0.0 for i in 1:k]
 gram(cols) = (M = reduce(hcat, cols); M * M')
 relerr(K) = norm(K - K_ref) / norm(K_ref)
 
-K_ref = gp_cov(GP(σ0^2 * with_lengthscale(SqExponentialKernel(), ℓ0))(
-    standardised_index(n0)))
+K_ref = σ0^2 .* kernel_matrix(
+    SqExponentialKernel(), standardised_index(n0), ℓ0)
 K_exact = gram([fix(as_turing_model(ExactGP(), n0),
                    (ℓ = ℓ0, σ = σ0, z = unit(n0, j)))() for j in 1:n0])
 K_hsgp = gram([fix(as_turing_model(HilbertSpaceGP(m = 20), n0),
@@ -72,8 +70,8 @@ A long one instead feels the ``[-L, L]`` boundary and needs a wider `c`, which m
 
 ```@example gp
 function hsgp_relerr(ℓ, m)
-    K_true = gp_cov(GP(σ0^2 * with_lengthscale(SqExponentialKernel(), ℓ))(
-        standardised_index(n0)))
+    K_true = σ0^2 .* kernel_matrix(
+        SqExponentialKernel(), standardised_index(n0), ℓ)
     K = gram([fix(as_turing_model(HilbertSpaceGP(m = m), n0),
                  (ℓ = ℓ, σ = σ0, β = unit(m, j)))() for j in 1:m])
     return norm(K - K_true) / norm(K_true)
