@@ -115,8 +115,8 @@ on the interval ``[-L, L]`` are
 ```
 
 and ``S`` is the spectral density of the chosen covariance `kernel`. The kernels are
-`SqExponentialKernel` (the default) gives very smooth paths, while
-`Matern32Kernel` / `Matern52Kernel` give progressively rougher ones. Only the
+`SqExponentialKernel` (the default), which gives very smooth paths, and
+`Matern52Kernel` and `Matern32Kernel`, which give rougher ones. Only the
 [`spectral_density`](@ref) changes between kernels; the basis is shared. The
 Gaussian-process case study checks the basis against the Gram matrix
 [`kernel_matrix`](@ref) builds
