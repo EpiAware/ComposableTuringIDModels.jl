@@ -758,9 +758,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 end
 
 # Scenarios that pass Enzyme in strict mode, forward and reverse.
-# Every other scenario is a DynamicPPL model that holds a vector of priors in
-# its arguments and returns a freshly allocated array, which strict Enzyme
-# rejects with `EnzymeRuntimeActivityError`.
+# Every other scenario is a DynamicPPL model with an array of floating point
+# numbers in its arguments, such as data or a delay's masses, and an array in
+# its result, which strict Enzyme rejects with `EnzymeRuntimeActivityError`.
 # The `"... (runtime activity)"` backends use the shared exception in
 # EpiAwareADTools for those, and the reproduction is on the strict-Enzyme issue
 # (https://github.com/EpiAware/ComposableTuringIDModels.jl/issues/491).

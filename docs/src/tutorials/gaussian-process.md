@@ -101,7 +101,7 @@ From a handful, both fits would sit on the prior for the first fortnight and the
 si = Gamma(6.5, 0.62)
 obs = NegativeBinomialError(
     cluster_factor = truncated(Normal(0, 0.125); lower = 0))
-n = 70
+n = 50
 
 id_model(latent) = IDModel(Renewal(; generation_time = si, rt = latent,
         initialisation = Normal(log(50), 0.1)), obs)
@@ -116,7 +116,7 @@ ax_rt = Axis(fig_sim[1, 1]; ylabel = "Reproduction number Rₜ")
 lines!(ax_rt, 1:n, sim.Rt; color = :black, linewidth = 2,
     label = "simulated truth")
 hlines!(ax_rt, [1.0]; color = :grey, linestyle = :dash)
-axislegend(ax_rt; position = :rt)
+axislegend(ax_rt; position = :lb)
 ax_y = Axis(fig_sim[2, 1]; xlabel = "Day", ylabel = "Reported cases")
 scatter!(ax_y, 1:n, y_obs; color = :black, markersize = 7,
     label = "simulated observations")
@@ -127,7 +127,7 @@ fig_sim
 ## Fit both GPs and compare
 
 Conditioning on the counts and sampling with NUTS recovers the posterior, differentiated with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), which is much faster than the default for the exact GP.
-The exact GP is fitted to the first 60 days only, because its cost grows with the cube of the series length.
+The exact GP is fitted to the first 40 days only, because its cost grows with the cube of the series length.
 
 ```@example gp
 using Turing, Mooncake, Statistics
@@ -137,12 +137,12 @@ function fit_gp(latent, n_fit)
     posterior = as_turing_model(id_model(latent), y_obs[1:n_fit], n_fit)
     return sample(posterior,
         NUTS(0.9; adtype = AutoMooncake(; config = nothing)),
-        MCMCThreads(), 300, 2;
+        MCMCThreads(), 200, 2;
         initial_params = fill(InitFromPrior(), 2), progress = false)
 end
 
 Random.seed!(1)
-n_exact = 60
+n_exact = 40
 hsgp_chain = fit_gp(hsgp, n)
 exact_chain = fit_gp(exact, n_exact)
 nothing # hide
@@ -182,7 +182,7 @@ ci_ribbon!(ax1, 1:n_exact, stack(d -> d.Rt, exact_draws); color = :purple,
 lines!(ax1, 1:n, sim.Rt; color = :black, linewidth = 2, linestyle = :dash,
     label = "truth")
 hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
-axislegend(ax1; position = :rt)
+axislegend(ax1; position = :lb)
 
 ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases")
 ci_ribbon!(ax2, 1:n, stack(d -> d.generated_y_t, hsgp_draws); color = :teal,
@@ -196,7 +196,7 @@ The two fits agree where they overlap, and both follow the simulated ``R_t``.
 
 ## Forecast
 
-The exact GP was fitted to the first 60 days, so [`forecast`](@ref) can be compared with the 10 days that followed.
+The exact GP was fitted to the first 40 days, so [`forecast`](@ref) can be compared with the 10 days that followed.
 It keeps each fitted path and draws the days after it from the process given that path.
 
 ```@example gp
@@ -213,14 +213,18 @@ ci_ribbon!(ax1, 1:n, stack(d -> d.Rt, fc_draws); color = :purple,
 lines!(ax1, 1:n, sim.Rt; color = :black, linewidth = 2, linestyle = :dash,
     label = "truth")
 vlines!(ax1, [n_exact + 0.5]; color = :grey, linestyle = :dash)
-axislegend(ax1; position = :rt)
-ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases")
+axislegend(ax1; position = :lb)
+ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases",
+    yscale = Makie.pseudolog10, yticks = [0, 100, 1_000, 10_000, 100_000])
 ci_ribbon!(ax2, ahead, stack(d -> d.generated_y_t[ahead], fc_draws);
     color = :purple, label = "forecast")
 scatter!(ax2, 1:n, y_obs; color = :black, markersize = 7, label = "observed")
 axislegend(ax2; position = :lt)
 fig
 ```
+
+The reproduction number turns down just after the fit ends, which the counts up to then do not show.
+The forecast expects growth to go on, and its interval widens enough to hold what followed.
 
 The basis functions of [`HilbertSpaceGP`](@ref) depend on how many days they cover, so to forecast it, fit it with `steps` set to the fitted days plus the horizon.
 

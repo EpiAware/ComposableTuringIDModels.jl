@@ -21,12 +21,9 @@ using ComposableTimeSeries: RandomWalk, AR
 using Distributions
 using Random: MersenneTwister
 using Turing: NUTS, sample
-using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
-import LogDensityProblems as LDP
 import DifferentiationInterface as DI
-using ADTypes: AutoForwardDiff
+import ADFixtures
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using ADTypes: AutoReverseDiff, AutoMooncake, AutoEnzyme
 
 const SUITE = BenchmarkGroup()
 
@@ -114,57 +111,26 @@ end
 
 # --- AD gradients -----------------------------------------------------------
 
-# A real differentiable log-density: the linked log-joint over unconstrained ℝᵈ.
-function _logdensity(model; seed::Int = 1)
-    ldf = LogDensityFunction(model, getlogjoint, link(VarInfo(model), model))
-    θ0 = 0.3 .* randn(MersenneTwister(seed), LDP.dimension(ldf))
-    return (θ -> LDP.logdensity(ldf, θ)), θ0
-end
-
-# Backends. Enzyme needs `function_annotation = Const` (the closures carry no
-# derivative data); the AR-based log-densities are excluded from Enzyme as they
-# hit a known Enzyme type-analysis limitation (see test/ADFixtures).
-const _ENZYME = AutoEnzyme(;
-    mode = Enzyme.set_runtime_activity(Enzyme.Reverse),
-    function_annotation = Enzyme.Const
+# The models and backends of the gradient tests, so a benchmark row and a
+# test of the same name are the same thing.
+const _AD_SCENARIOS = (
+    "AR latent logjoint", "DirectInfections+Poisson posterior",
+    "Renewal+NegativeBinomial posterior",
 )
 
-# (backend display name, backend, runs_on_AR-based-scenarios?)
-const _AD_BACKENDS = [
-    ("ForwardDiff", AutoForwardDiff(), true),
-    ("ReverseDiff (tape)", AutoReverseDiff(; compile = false), true),
-    ("Mooncake reverse", AutoMooncake(; config = nothing), true),
-    ("Enzyme reverse", _ENZYME, false),
-]
-
-# (scenario name, model, is_AR_based?)
-function _ad_scenarios()
-    direct = IDModel(
-        DirectInfections(
-            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
-        ),
-        PoissonError()
-    )
-    y = as_turing_model(direct, missing, N)().generated_y_t
-    return [
-        ("AR latent logjoint", as_turing_model(LatentSeries(AR(1)), N), true),
-        (
-            "DirectInfections+Poisson posterior",
-            as_turing_model(direct, y, N), false,
-        ),
-    ]
-end
-
 let ad_grp = SUITE["AD gradients"] = BenchmarkGroup()
-    for (i, (sname, model, ar_based)) in enumerate(_ad_scenarios())
-        f, θ0 = _logdensity(model; seed = i)
-        ad_grp[sname] = BenchmarkGroup()
-        for (bname, backend, runs_ar) in _AD_BACKENDS
-            (ar_based && !runs_ar) && continue
+    strict = Set(s.name for s in ADFixtures.scenarios(; category = :strict))
+    for scenario in ADFixtures.scenarios()
+        scenario.name in _AD_SCENARIOS || continue
+        group = ad_grp[scenario.name] = BenchmarkGroup()
+        for (; name, backend) in ADFixtures.backends()
+            # Plain Enzyme only differentiates the strict scenarios.
+            name in ("Enzyme reverse", "Enzyme forward") &&
+                !(scenario.name in strict) && continue
             # `prep` is built once; the benchmark times the gradient itself.
-            prep = DI.prepare_gradient(f, backend, θ0)
-            ad_grp[sname][bname] = @benchmarkable DI.gradient(
-                $f, $prep, $backend, $θ0
+            prep = DI.prepare_gradient(scenario.f, backend, scenario.x)
+            group[name] = @benchmarkable DI.gradient(
+                $(scenario.f), $prep, $backend, $(scenario.x)
             )
         end
     end
