@@ -45,7 +45,7 @@ the model's internal latent draw `Z_t` (the (log) ``R_t`` / growth-rate path, or
 `nothing` for models with no exposable latent such as [`ODEProcess`](@ref)).
 Exposing `Z_t` keeps the latent recoverable as a generated quantity downstream.
 A model may return further quantities of its own alongside those two — a
-[`Renewal`](@ref) returns the seeding window it started from as `I_seed` — and a
+[`Renewal`](@ref) returns `Rt` and the seeding window `I_seed` — and a
 consumer reads the fields it needs by name rather than the whole tuple.
 
 Members include [`DirectInfections`](@ref), [`ExpGrowthRate`](@ref),

@@ -307,3 +307,27 @@ end
         @test out.exp_I_t == out.I_t
     end
 end
+
+@testitem "renewal models return Rt, alone and composed" begin
+    using ComposableTuringIDModels, Distributions, Random
+    using ComposableTuringIDModels: Renewal, RandomWalk, Replicate
+    import ComposableTuringIDModels: with_expected_infections
+    gen_int = [0.2, 0.3, 0.5]
+    for model in (
+            Renewal(gen_int; rt = RandomWalk()),
+            StochasticRenewal(gen_int; rt = RandomWalk()),
+        )
+        out = as_turing_model(model, 8)(Xoshiro(1))
+        @test out.Rt == exp.(out.Z_t)
+        expected = with_expected_infections(model, 8)(Xoshiro(1))
+        @test expected.Rt == exp.(expected.Z_t)
+        composed = as_turing_model(
+            IDModel(model, PoissonError()), missing, 8
+        )(Xoshiro(1))
+        @test composed.Rt == exp.(composed.Z_t)
+    end
+    strata = Renewal(gen_int; rt = Replicate(RandomWalk(); n_strata = 2))
+    out = as_turing_model(strata, (2, 8))(Xoshiro(1))
+    @test size(out.Rt) == (2, 8)
+    @test out.Rt == exp.(out.Z_t)
+end
