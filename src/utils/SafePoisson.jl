@@ -17,7 +17,7 @@ nothing
 # output
 ```
 """
-struct SafePoisson{T <: Real} <: SafeDiscreteUnivariateDistribution
+struct SafePoisson{T <: Real} <: DiscreteUnivariateDistribution
     λ::T
 
     SafePoisson{T}(λ::Real) where {T <: Real} = new{T}(λ)
@@ -25,6 +25,8 @@ struct SafePoisson{T <: Real} <: SafeDiscreteUnivariateDistribution
 end
 
 SafePoisson() = SafePoisson{Float64}(1.0)
+
+Base.eltype(::Type{<:SafePoisson}) = SafeInt
 
 _poisson(d::SafePoisson) = Poisson(d.λ; check_args = false)
 
@@ -36,10 +38,17 @@ Distributions.mode(d::SafePoisson) = floor(d.λ)
 Distributions.var(d::SafePoisson) = d.λ
 Distributions.skewness(d::SafePoisson) = one(typeof(d.λ)) / sqrt(d.λ)
 Distributions.kurtosis(d::SafePoisson) = one(typeof(d.λ)) / d.λ
-Distributions.logpdf(d::SafePoisson, x::Real) = logpdf(_poisson(d), x)
-Distributions.pdf(d::SafePoisson, x::Integer) = pdf(_poisson(d), x)
-Distributions.cdf(d::SafePoisson, x::Integer) = cdf(_poisson(d), x)
-Distributions.ccdf(d::SafePoisson, x::Integer) = ccdf(_poisson(d), x)
+# A zero count has log density `-λ`.
+# Written out, its gradient is also defined at a zero mean, where the general
+# form gives `NaN`.
+function Distributions.logpdf(d::SafePoisson, x::Real)
+    return iszero(x) ? -float(d.λ) : logpdf(_poisson(d), x)
+end
+Distributions.pdf(d::SafePoisson, x::Real) = pdf(_poisson(d), x)
+Distributions.cdf(d::SafePoisson, x::Real) = cdf(_poisson(d), x)
+Distributions.ccdf(d::SafePoisson, x::Real) = ccdf(_poisson(d), x)
+Distributions.logcdf(d::SafePoisson, x::Real) = logcdf(_poisson(d), x)
+Distributions.logccdf(d::SafePoisson, x::Real) = logccdf(_poisson(d), x)
 function Distributions.quantile(d::SafePoisson, q::Real)
     _require_finite_for_int(d.λ, "quantile(::SafePoisson, ...)")
     return quantile(_poisson(d), q)
@@ -47,7 +56,6 @@ end
 
 Base.minimum(d::SafePoisson) = 0
 Base.maximum(d::SafePoisson) = Inf
-Distributions.insupport(d::SafePoisson, x::Integer) = x >= 0
 
 # Poisson sampling that stays exact for arbitrarily large means.
 # Both branches floor to an integer via `_safe_int_floor`, which promotes to
