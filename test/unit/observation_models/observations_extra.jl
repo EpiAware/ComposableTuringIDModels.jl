@@ -61,6 +61,32 @@ end
     @test length(as_turing_model(asc_tv, missing, Y)().y_t) == length(Y)
 end
 
+@testitem "nested Ascertainment layers need different prefixes" begin
+    using ComposableTuringIDModels, Distributions
+    using Accessors: @set
+    using DynamicPPL: VarInfo
+
+    inner = Ascertainment(PoissonError(), Normal())
+    @test_throws "latent_prefix" Ascertainment(inner, Normal())
+    # A layer between the two does not hide the clash.
+    @test_throws "latent_prefix" Ascertainment(
+        LatentDelay(inner, [0.5, 0.5]), Normal()
+    )
+
+    outer = Ascertainment(inner, Normal(); latent_prefix = "Outer")
+    model = as_turing_model(outer, fill(5, 4), fill(10.0, 4))
+    names = string.(keys(VarInfo(model)))
+    @test sort(names) == ["Ascertainment.intercept", "Outer.intercept"]
+    @test_throws "latent_prefix" @set outer.latent_prefix = "Ascertainment"
+
+    # Streams and prefixed models name their own variables, so a layer inside
+    # one cannot clash with a layer outside it.
+    split = SplitObservations((a = inner, b = inner))
+    @test Ascertainment(split, Normal()) isa Ascertainment
+    prefixed = PrefixObservationModel(; model = inner, prefix = "a")
+    @test Ascertainment(prefixed, Normal()) isa Ascertainment
+end
+
 @testitem "Aggregate sums expected observations over windows" begin
     using ComposableTuringIDModels, Random
     using ComposableTuringIDModels: Aggregate
