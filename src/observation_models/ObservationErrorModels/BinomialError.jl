@@ -108,9 +108,8 @@ end
     # observed successes below.
     N = y_t.N
 
-    # `Y_t` is the success probability; clamp away from 0/1 to avoid a
-    # degenerate likelihood, mirroring the count families' `Y_t .+ 1e-6` nudge.
-    p_t = clamp.(Y_t, 1.0e-6, 1 - 1.0e-6)
+    # `Y_t` is the success probability.
+    p_t = float.(Y_t)
 
     # The successes always arrive in a `NamedTuple` field, so they are never a
     # model argument DynamicPPL copies.
@@ -138,4 +137,14 @@ end
     return (; y_t, expected = Y_t)
 end
 
-observation_error(::BinomialError, p_t, N_t) = Binomial(N_t, p_t)
+function observation_error(::BinomialError, p_t, N_t)
+    0 <= p_t <= 1 || throw(
+        DomainError(
+            p_t,
+            "BinomialError: each expected value is a success probability, so " *
+                "it must be between 0 and 1. Map the series onto that range " *
+                "first, for example with a `TransformObservationModel`."
+        )
+    )
+    return Binomial(N_t, p_t)
+end

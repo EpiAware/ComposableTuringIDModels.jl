@@ -114,6 +114,25 @@ end
     @test all(x -> 0 <= x <= 8, edge)
 end
 
+@testitem "BinomialError scores any probability from 0 to 1 exactly" begin
+    using ComposableTuringIDModels, Distributions
+    using DynamicPPL: loglikelihood
+
+    score(p, y, N) = loglikelihood(
+        as_turing_model(BinomialError(), (y = [y], N = [N]), [p]), (;)
+    )
+    # Probabilities far below one in a million are ordinary for a rare event in
+    # a large population.
+    @test score(5.0e-9, 5, 10^9) ≈ logpdf(Binomial(10^9, 5.0e-9), 5)
+    @test score(0.3, 5, 20) ≈ logpdf(Binomial(20, 0.3), 5)
+    @test score(0.0, 0, 20) == 0
+    @test score(1.0, 20, 20) == 0
+    @test score(0.0, 1, 20) == -Inf
+    for p in (3.0, -0.1, NaN)
+        @test_throws "between 0 and 1" score(p, 5, 20)
+    end
+end
+
 @testitem "BinomialError right-aligns its trials with the data" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: MissingObservations
