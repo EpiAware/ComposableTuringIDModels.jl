@@ -15,8 +15,8 @@ So does [observing several streams](@ref tutorial-split), including the weight m
 
 ```@example patches
 using ComposableTuringIDModels, Distributions, Random, Statistics
-using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, Renewal, Gravity, gravity
-using ComposableTuringIDModels: RandomWalk
+using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, RandomWalk,
+    Renewal, Gravity, gravity
 using CairoMakie
 Random.seed!(2026)
 
@@ -57,7 +57,7 @@ Random.seed!(11)
 independent = Renewal(gen_int; rt = Replicate(walk; n_strata),
     initialisation = Normal(log(50.0), 0.2))
 sim_ind = as_turing_model(independent, (n_strata, n_time))()
-patch_lines(exp.(sim_ind.Z_t); ylabel = "Rₜ",
+patch_lines(sim_ind.Rt; ylabel = "Rₜ",
     title = "Independent patches: three unrelated paths")
 ```
 
@@ -76,7 +76,7 @@ rt_process = Stratify(walk,
     Hierarchy(; mean = Normal(0.0, 0.1), across = IID(Normal(0.0, 0.2))))
 pooled = @set independent.rt = rt_process
 sim_pooled = as_turing_model(pooled, (n_strata, n_time))()
-patch_lines(exp.(sim_pooled.Z_t); ylabel = "Rₜ",
+patch_lines(sim_pooled.Rt; ylabel = "Rₜ",
     title = "Shared process: one shape, three levels")
 ```
 
@@ -137,12 +137,12 @@ One error model given without stream names is used for every patch, and each str
 
 ```@example patches
 Random.seed!(11)
-patches = IDModel(
-    coupled, SplitObservations(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))))
+negbin = NegativeBinomialError(
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+patches = IDModel(coupled, SplitObservations(negbin))
 
 Ymiss = Matrix{Union{Missing, Float64}}(missing, n_strata, n_time)
 sim = as_turing_model(patches, Ymiss)()
-Rt_true = exp.(sim.Z_t)
 Ydata = Float64.(reduce(vcat,
     [permutedims(sim.generated_y_t[Symbol(:group, g)]) for g in 1:n_strata]))
 
@@ -178,30 +178,22 @@ chain = sample(
 nothing # hide
 ```
 
-`Z_t` is a generated quantity, so the fitted `R_t` path is read back per draw and turned into credible bands.
+`returned` gives the fitted `Rt` for each posterior draw.
 
 ```@example patches
 draws = vec(returned(posterior, chain))
-Rt_stack = cat((exp.(d.Z_t) for d in draws)...; dims = 3)
 
-credible_bands(mat; qs = [0.1, 0.5, 0.9]) = reduce(hcat,
-    (map(row -> quantile(row, q), eachrow(mat)) for q in qs))
-
-patch_bands = [credible_bands(Rt_stack[g, :, :]) for g in 1:n_strata]
-band_matrix(k) = permutedims(reduce(hcat, (b[:, k] for b in patch_bands)))
-Rt_lo, Rt_med, Rt_hi = band_matrix(1), band_matrix(2), band_matrix(3)
-nothing # hide
-```
-
-```@example patches
 fig_fit = Figure(; size = (760, 640))
 for g in 1:n_strata
+    Rt = stack(d -> d.Rt[g, :], draws)
+    lo, med, hi = eachcol(
+        mapslices(row -> quantile(row, [0.1, 0.5, 0.9]), Rt; dims = 2))
     ax_fit = Axis(fig_fit[g, 1]; ylabel = "Patch $g  Rₜ",
         xlabel = g == n_strata ? "Day" : "")
-    band!(ax_fit, days, Rt_lo[g, :], Rt_hi[g, :]; color = (:purple, 0.25))
-    lines!(ax_fit, days, Rt_med[g, :]; color = :purple, linewidth = 2,
+    band!(ax_fit, days, lo, hi; color = (:purple, 0.25))
+    lines!(ax_fit, days, med; color = :purple, linewidth = 2,
         label = "posterior median")
-    lines!(ax_fit, days, Rt_true[g, :]; color = :black, linestyle = :dash,
+    lines!(ax_fit, days, sim.Rt[g, :]; color = :black, linestyle = :dash,
         linewidth = 2, label = "simulated truth")
     hlines!(ax_fit, [1.0]; color = :grey, linestyle = :dot)
     g == 1 && axislegend(ax_fit; position = :lt)
@@ -245,7 +237,8 @@ Handing the model rather than the matrix draws the exponents alongside everythin
 
 ```@example patches
 Random.seed!(11)
-movement = Gravity(pop, dist; α = truncated(Normal(0, 0.627); lower = 0), β = truncated(Normal(0, 0.627); lower = 0),
+population_prior = truncated(Normal(0, 0.627); lower = 0)
+movement = Gravity(pop, dist; α = population_prior, β = population_prior,
     γ = truncated(Normal(0, 1.25); lower = 0))
 gravity_model = Renewal(gen_int; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = movement)
@@ -255,7 +248,7 @@ patch_lines(sim_grav.I_t; ylabel = "Iₜ",
 ```
 
 The exponents are namespaced under `mixing` in the chain, so a fixed and an inferred coupling differ there and nowhere else.
-The `within` function sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable.
+The `within` keyword sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable.
 Three patches give only three off-diagonal entries to learn from, and the two population exponents trade off against each other over that little data, so a real application needs more patches or one exponent held fixed.
 
 Infections can also arrive from outside the modelled system altogether.
