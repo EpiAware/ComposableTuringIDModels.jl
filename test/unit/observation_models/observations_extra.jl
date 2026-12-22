@@ -1125,3 +1125,50 @@ end
     @test size(sim.I_t, 1) == 2
     @test length.(values(sim.generated_y_t)) == (30, 30)
 end
+
+@testitem "modifiers of one series refuse strata by name" begin
+    using ComposableTuringIDModels, DynamicPPL
+    Y = fill(10.0, 2, 5)
+    for obs in (
+            Ascertainment(PoissonError(), FixedIntercept(-1.0)),
+            RightTruncate(PoissonError(), [0.5, 1.0]),
+        )
+        name = nameof(typeof(obs))
+        @test_throws "SplitObservations($name(...))" as_turing_model(
+            obs, fill(3, 2, 5), Y
+        )()
+        split = as_turing_model(SplitObservations(obs), fill(3, 2, 5), Y)
+        @test isfinite(logjoint(split, (;)))
+    end
+end
+
+@testitem "a delay given day by day says how many PMFs it needs" begin
+    using ComposableTuringIDModels, Distributions
+    flat = DirectInfections(; Z = FixedIntercept(0.0), initialisation = Dirac(3.0))
+    model(n) = IDModel(flat, LatentDelay(PoissonError(), fill([0.5, 0.5], n)))
+    @test_throws "10 are needed but 9 were given" as_turing_model(
+        model(9), fill(3, 9)
+    )()
+    @test as_turing_model(model(10), fill(3, 9))().expected_y_t ≈
+        fill(exp(3), 9)
+end
+
+@testitem "Aggregate reports a binomial" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+    # Weekly tests positive, from the mean of the daily probabilities.
+    p = collect(range(0.1, 0.4; length = 14))
+    obs = ComposableTuringIDModels.Aggregate(
+        TransformObservationModel(BinomialError(), x -> x ./ 7),
+        [0, 0, 0, 0, 0, 0, 7]
+    )
+    y, N = [zeros(Int, 6); 30; zeros(Int, 6); 60], fill(200, 14)
+    expected = sum(
+        logpdf(Binomial(200, sum(p[days]) / 7), k)
+            for (days, k) in ((1:7, 30), (8:14, 60))
+    )
+    @test loglikelihood(as_turing_model(obs, (; y, N), p), (;)) ≈ expected
+    @test loglikelihood(as_turing_model(obs, (; y, N = 200), p), (;)) ≈
+        expected
+    sim = as_turing_model(obs, (; y = missing, N), p)()
+    @test all(iszero, sim.y_t[setdiff(1:14, (7, 14))])
+end
