@@ -532,12 +532,10 @@ function _models()
             generation_time = gen_int, rt = rt_process,
             initialisation = Normal(log(50.0), 0.2),
             mixing = Gravity(
-                patch_pop, patch_dist; α = truncated(
-                    Normal(0, 1.25); lower = 0
-                ),
-                β = truncated(
-                    Normal(0, 1.0); lower = 0
-                ), γ = truncated(Normal(0, 2.51); lower = 0)
+                patch_pop, patch_dist;
+                α = truncated(Normal(0, 1.25); lower = 0),
+                β = truncated(Normal(0, 1.25); lower = 0),
+                γ = truncated(Normal(0, 2.51); lower = 0)
             )
         ),
         PoissonError()
