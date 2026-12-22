@@ -105,6 +105,16 @@ end
     @test count(!=(0), res.expected) == 4
 end
 
+@testitem "Aggregate rejects a negative window" begin
+    using ComposableTuringIDModels
+    using ComposableTuringIDModels: Aggregate
+    using Accessors: @set
+
+    @test_throws "negative" Aggregate(PoissonError(), [-3, 0, 7])
+    agg = Aggregate(PoissonError(), [0, 0, 7])
+    @test_throws "negative" @set agg.aggregation = [0, 0, -7]
+end
+
 @testitem "Aggregate clips a window reaching back before the first value" begin
     using ComposableTuringIDModels
     using ComposableTuringIDModels: Aggregate
@@ -1033,7 +1043,7 @@ end
         logjoint(as_turing_model(agg, shifted, Y), vi)
 
     # And the log-joint is the sum over the measured windows alone.
-    ref = sum(logpdf.(SafePoisson.(fill(14.0 + 1.0e-6, 3)), [10, 12, 14]))
+    ref = sum(logpdf.(SafePoisson.(fill(14.0, 3)), [10, 12, 14]))
     @test logjoint(mdl, vi) ≈ ref
     # Measuring the fourth window adds its term, so the gap is a real omission.
     full = as_turing_model(agg, fill(13, 28), Y)
