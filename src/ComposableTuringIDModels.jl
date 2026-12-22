@@ -61,7 +61,7 @@ using Distributions: Distributions, Distribution, Sampleable,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
     cdf, ccdf, logcdf, logccdf, invlogcdf, pdf, logpdf, quantile,
-    params, mean, var, std, mode, skewness, kurtosis,
+    params, mean, std, mode,
     product_distribution
 using Statistics: Statistics
 
