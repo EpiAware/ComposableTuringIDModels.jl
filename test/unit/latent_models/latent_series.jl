@@ -63,7 +63,7 @@ end
     using ComposableTuringIDModels, Distributions
     using ComposableTimeSeries: AR, LocalTrend, chain
     @test_throws "φ" LatentSeries(AR(1); ψ = Normal())
-    @test_throws "2 starting values" LatentSeries(AR(2); init = [Normal()])
+    @test_throws "AR starts from 2 values" LatentSeries(AR(2); init = [Normal()])
     @test_throws "noise terms" LatentSeries(LocalTrend())
     # Two blocks of a chain cannot share a parameter.
     @test_throws "share a parameter name" LatentSeries(

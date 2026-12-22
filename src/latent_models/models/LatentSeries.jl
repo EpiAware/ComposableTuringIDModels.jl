@@ -79,7 +79,7 @@ struct LatentSeries{
             )
         )
         _check_series_priors(series, priors)
-        _check_series_init(init, _n_init(series))
+        _check_series_init(init, series)
         wrapped = path_prior(ϵ_t)
         return new{
             typeof(series), typeof(priors), typeof(init), typeof(wrapped),
@@ -123,12 +123,13 @@ function _check_series_priors(series, priors)
     return nothing
 end
 
-_check_series_init(init, n) = nothing
-function _check_series_init(init::AbstractVector, n)
+_check_series_init(init, series) = nothing
+function _check_series_init(init::AbstractVector, series)
+    n = _n_init(series)
     length(init) == n || throw(
         ArgumentError(
-            "`init` needs one prior for each of the $n starting values, but " *
-                "has $(length(init))"
+            "$(nameof(typeof(series))) starts from $n values, so `init` " *
+                "needs one prior for each, but it has $(length(init))"
         )
     )
     return nothing
@@ -152,10 +153,10 @@ _define_draws(:_draw_series_parameters)
 @generated function _named_draws(priors::NamedTuple{names}, steps) where {names}
     draws = [
         :(
-                _draw_named(
-                    $(Val(name)), priors.$name, _prior_size(priors.$name, steps)
-                )
-            ) for name in names
+            _draw_named(
+                $(Val(name)), priors.$name, _prior_size(priors.$name, steps)
+            )
+        ) for name in names
     ]
     return :(($(draws...),))
 end
@@ -208,10 +209,22 @@ end
     init ~ as_turing_submodel(model.init, n_init; prefix = true)
     history = _series_history(model.series, _starting_values(init))
     # No draws are passed, so the series adds no noise of its own.
-    return vcat(
-        history,
-        TS.simulate(
-            model.series, parameters, nothing; input = ϵ_t, history
-        )
+    path = TS.simulate(
+        model.series, parameters, nothing; input = ϵ_t, history
     )
+    return _join(history, path)
+end
+
+# `vcat` of a drawn array and a computed one stops Enzyme, which cannot work
+# out the type of its result.
+function _join(first_part::AbstractVector, second_part::AbstractVector)
+    k = length(first_part)
+    joined = similar(second_part, k + length(second_part))
+    for i in eachindex(first_part)
+        joined[i] = first_part[i]
+    end
+    for i in eachindex(second_part)
+        joined[k + i] = second_part[i]
+    end
+    return joined
 end

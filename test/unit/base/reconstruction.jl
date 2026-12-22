@@ -11,6 +11,7 @@
     using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
         SqExponentialKernel
     using ComposableTuringIDModels: equal_dimensions
+    using ComposableTimeSeries: ComposableTimeSeries
     using OrdinaryDiffEq: AutoVern7, Rodas5P
     using Accessors: Accessors
     using LinearAlgebra: I
@@ -119,6 +120,18 @@
                 ; init = i, ϵ_t = e
             ), (:init, :ϵ_t),
             (Normal(), HierarchicalNormal()), (Normal(1.0, 2.0), IID(Normal())),
+        ),
+        (
+            "LatentSeries", (b, p, i, e) -> LatentSeries(b, p, i, e),
+            (:series, :priors, :init, :ϵ_t),
+            (
+                ComposableTimeSeries.AR(1), (; φ = [d1]), [Normal()],
+                HierarchicalNormal(),
+            ),
+            (
+                ComposableTimeSeries.AR(1; stationary = true), (; φ = [t1]),
+                [Normal(1.0, 2.0)], IID(Normal()),
+            ),
         ),
         (
             "HierarchicalNormal", (m, s) -> HierarchicalNormal(
@@ -507,7 +520,7 @@ end
             :ConcatLatentModels, :DiffLatentModel, :DirectInfections, :ExactGP,
             :ExpGrowthRate, :FixedIntercept, :Gravity, :HierarchicalNormal,
             :Hierarchy, :HilbertSpaceGP, :IDModel, :IID, :Intercept,
-            :LatentDelay, :LogNormalError, :MA, :NegativeBinomialError,
+            :LatentDelay, :LatentSeries, :LogNormalError, :MA, :NegativeBinomialError,
             :NormalError, :Null, :ODEProcess, :ObservationError, :PoissonError,
             :PrefixLatentModel, :PrefixObservationModel, :RandomWalk,
             :RecordExpectedInfections, :RecordExpectedLatent,
