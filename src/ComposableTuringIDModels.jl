@@ -29,8 +29,7 @@ module ComposableTuringIDModels
 # write `using ComposableTuringIDModels, Distributions, Turing`.
 # Only the names the package itself uses or extends are imported below.
 
-using DynamicPPL: DynamicPPL, @model, to_submodel, prefix
-using Turing: Turing, filldist, predict
+using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, filldist, predict
 using FlexiChains: FlexiChains
 # Loading CensoredDistributions activates the ComposableRecurrences extension
 # that builds the masses of a continuous delay.
