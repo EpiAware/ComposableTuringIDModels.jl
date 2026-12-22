@@ -12,17 +12,17 @@ hand-coded [`SIRParams`](@ref) / [`SEIRParams`](@ref) problems expect.
 Parameter models whose problem stores parameters differently — e.g. a
 `ModelingToolkit`/`Catalyst`-built problem carrying a structured `MTKParameters`
 object plus an initialization system — specialise this on their own type to inject
-the remake form they need. The Catalyst extension uses the plain-vector
-`build_initializeprob = false` path to bypass the init system (and stay reverse-mode
-differentiable). Dispatching on the parameter model keeps `ODEProcess` itself
-backend-agnostic.
+the remake form they need.
+The Catalyst extension passes `symbol => value` maps for `u0` and `p`, with
+`build_initializeprob = false` to skip the initialization system.
+Dispatching on the parameter model keeps `ODEProcess` itself backend-agnostic.
 
 # Arguments
 
   - `params`: the ODE parameter model (the `ODEProcess`'s `params` field).
   - `prob`: the template `ODEProblem` to rebuild.
-  - `u0`: the sampled initial state vector.
-  - `p`: the sampled parameter vector.
+  - `u0`: the sampled initial state, in the form `params` returns it.
+  - `p`: the sampled parameters, in the form `params` returns them.
 """
 remake_ode_problem(params::AbstractPriorModel, prob, u0, p) =
     remake(prob; u0 = u0, p = p)
