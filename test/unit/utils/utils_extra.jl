@@ -125,3 +125,29 @@ end
     @test mode(SafeNegativeBinomial(3.0, 0.4)) ==
         mode(NegativeBinomial(3.0, 0.4))
 end
+
+@testitem "the safe counts censor and truncate as their families do" begin
+    using ComposableTuringIDModels, Distributions
+
+    pairs = (
+        (SafePoisson(5.0), Poisson(5.0)),
+        (SafeNegativeBinomial(5.0, 0.5), NegativeBinomial(5.0, 0.5)),
+    )
+    for (safe, plain) in pairs
+        for bounds in ((; lower = 2), (; upper = 6), (; lower = 2, upper = 6))
+            for f in (censored, truncated), x in 0:8
+                @test logpdf(f(safe; bounds...), x) ≈
+                    logpdf(f(plain; bounds...), x)
+            end
+        end
+        @test sum(pdf.(truncated(safe; lower = 2, upper = 6), 2:6)) ≈ 1
+        # A count distribution has a cdf between the integers too.
+        for g in (cdf, ccdf, logcdf, logccdf)
+            @test g(safe, 2.5) ≈ g(plain, 2.5)
+        end
+        @test !insupport(safe, 2.5)
+        @test eltype(safe) == Union{Int, BigInt}
+    end
+    # A draw past the `Int` range is still a whole number.
+    @test rand(SafePoisson(1.0e30)) isa BigInt
+end
