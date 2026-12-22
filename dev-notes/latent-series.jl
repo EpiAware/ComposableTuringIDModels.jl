@@ -11,8 +11,9 @@ import ComposableTimeSeries as TS
 
 # --- the wrapper ------------------------------------------------------------
 
-# `priors` has one entry per parameter of the block, `init` is the prior on its
-# starting values and `ϵ_t` the latent model that drives it.
+# `priors` has one entry per parameter of the block except its noise scale,
+# `init` is the prior on its starting values and `ϵ_t` the latent model that
+# drives it.
 struct LatentSeries{B <: TS.AbstractBlock, P <: NamedTuple, I, E} <:
     AbstractPriorModel
     block::B
@@ -38,6 +39,7 @@ end
     φ ~ as_turing_submodel(prior, length(prior); prefix = true)
     ϵ_t ~ as_turing_submodel(m.ϵ_t, n - p)
     θ = NamedTuple{keys(m.priors)}((φ,))
+    # No draws are passed, so the block adds no noise of its own.
     y = TS.simulate(m.block, θ, nothing; input = ϵ_t, history = init)
     return vcat(init, y)
 end
@@ -67,7 +69,7 @@ now = epidemic(C.AR(; damp = damping, init = start, ϵ_t = noise))
 # With the wrapper.
 wrapped = epidemic(
     LatentSeries(
-        TS.AR(2; noise = false); φ = damping, init = start, ϵ_t = noise
+        TS.AR(2); φ = damping, init = start, ϵ_t = noise
     )
 )
 
