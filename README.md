@@ -83,7 +83,8 @@ round.([days bands[days, :]]; digits = 2)
 using AlgebraOfGraphics, CairoMakie
 
 path = (
-    day = 1:30, lower = bands[:, 1], median = bands[:, 2], upper = bands[:, 3],
+    day = 1:30, median = bands[:, 2],
+    lower = bands[:, 1], upper = bands[:, 3],
 )
 draw(
     data(path) * (
