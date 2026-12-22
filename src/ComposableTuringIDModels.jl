@@ -47,8 +47,8 @@ const CR = ComposableRecurrences
 using ConstructionBase: ConstructionBase
 using LinearAlgebra: cholesky, Symmetric, I
 using LogExpFunctions: softmax, xexpy, log1pexp, log1pmx
-using OrdinaryDiffEq: SciMLBase, ODEProblem, ODEFunction, solve, remake,
-    AutoVern7, Rodas5P
+using OrdinaryDiffEqRosenbrock: Rodas5P
+using OrdinaryDiffEqVerner: AutoVern7
 using Random: AbstractRNG, randexp, default_rng
 
 # `ReportTriangle` accepts reports as a long-form table of rows.
@@ -69,6 +69,7 @@ using Statistics: Statistics
 # `to_native` is the same solve without the validity check,
 # and `valid_moments` is the per-family predicate that says whether it can.
 using ReparameterisedDistributions: reparameterise, to_native, valid_moments
+using SciMLBase: SciMLBase, ODEProblem, ODEFunction, solve, remake
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel
