@@ -38,6 +38,8 @@ A step that keeps state also defines `ComposableRecurrences.init`, which gives
 the starting state.
 ComposableRecurrences differentiates the step itself, so a modifier needs no
 pullback of its own.
+To check a type of your own, test it against
+`ComposableRecurrences.PieceInterface`.
 A new kind of step-level behaviour that draws its parameters is such a type
 returned by a renewal modifier.
 
@@ -116,16 +118,6 @@ function _is_renewal_modifier(mod)
     return mod isa AbstractRenewalModifier || CR.ismodifier(mod)
 end
 
-# Whether a modifier draws nothing, and the plain function resolving one that
-# does not.
-# Both follow from the modifier's type.
-_draws_nothing(mod) = !(mod isa AbstractRenewalModifier)
-_draws_nothing(::SusceptibleDepletion) = true
-_fixed_modifier(mod, n) = mod
-function _fixed_modifier(mod::SusceptibleDepletion, n)
-    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
-end
-
 # A modifier with no resolution would otherwise fail with a bare `MethodError`
 # inside the pre-scan seam.
 function as_turing_model(mod::AbstractRenewalModifier, n)
@@ -147,7 +139,7 @@ ComposableRecurrences `Depletion` the recurrence applies.
   - `n`: the renewal's [`ModelShape`](@ref).
 """
 @model function as_turing_model(mod::SusceptibleDepletion, n)
-    return _fixed_modifier(mod, n)
+    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
 end
 
 # A population is one value shared by every stratum or one value per stratum.
@@ -179,13 +171,15 @@ end
 # parameters cannot draw them inside it.
 # The modifiers are resolved once beforehand, in order.
 
+_define_draws(:_draw_modifiers)
+
 @doc raw"""
 Resolve a tuple of renewal modifiers into a tuple of ComposableRecurrences
 modifiers before the scan.
 
-Each modifier carrying priors is drawn in order as a submodel prefixed by its
-position (`modifier_1`, `modifier_2`, ...).
-Modifiers that draw nothing resolve without adding a submodel level.
+Each modifier is resolved in order as a submodel prefixed by its position
+(`modifier_1`, `modifier_2`, ...).
+A ComposableRecurrences modifier holds no priors and is returned as it is.
 
 # Arguments
 
@@ -202,5 +196,9 @@ nothing
 ```
 """
 function resolve_modifiers(mods::Tuple, n)
-    return _draw_each(mods, n, Val(:modifier_), _draws_nothing, _fixed_modifier)
+    models = map(mod -> _modifier_model(mod, n), mods)
+    return _draw_modifiers(_prefix_by_position(models, Val(:modifier_)))
 end
+
+_modifier_model(mod::AbstractRenewalModifier, n) = as_turing_model(mod, n)
+@model _modifier_model(mod, n) = mod

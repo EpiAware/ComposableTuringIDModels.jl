@@ -61,6 +61,32 @@ end
     @test length(as_turing_model(asc_tv, missing, Y)().y_t) == length(Y)
 end
 
+@testitem "nested Ascertainment layers need different prefixes" begin
+    using ComposableTuringIDModels, Distributions
+    using Accessors: @set
+    using DynamicPPL: VarInfo
+
+    inner = Ascertainment(PoissonError(), Normal())
+    @test_throws "latent_prefix" Ascertainment(inner, Normal())
+    # A layer between the two does not hide the clash.
+    @test_throws "latent_prefix" Ascertainment(
+        LatentDelay(inner, [0.5, 0.5]), Normal()
+    )
+
+    outer = Ascertainment(inner, Normal(); latent_prefix = "Outer")
+    model = as_turing_model(outer, fill(5, 4), fill(10.0, 4))
+    names = string.(keys(VarInfo(model)))
+    @test sort(names) == ["Ascertainment.intercept", "Outer.intercept"]
+    @test_throws "latent_prefix" @set outer.latent_prefix = "Ascertainment"
+
+    # Streams and prefixed models name their own variables, so a layer inside
+    # one cannot clash with a layer outside it.
+    split = SplitObservations((a = inner, b = inner))
+    @test Ascertainment(split, Normal()) isa Ascertainment
+    prefixed = PrefixObservationModel(; model = inner, prefix = "a")
+    @test Ascertainment(prefixed, Normal()) isa Ascertainment
+end
+
 @testitem "Aggregate sums expected observations over windows" begin
     using ComposableTuringIDModels, Random
     using ComposableTuringIDModels: Aggregate
@@ -77,6 +103,16 @@ end
     # stream).
     @test length(res.expected) == 28
     @test count(!=(0), res.expected) == 4
+end
+
+@testitem "Aggregate rejects a negative window" begin
+    using ComposableTuringIDModels
+    using ComposableTuringIDModels: Aggregate
+    using Accessors: @set
+
+    @test_throws "negative" Aggregate(PoissonError(), [-3, 0, 7])
+    agg = Aggregate(PoissonError(), [0, 0, 7])
+    @test_throws "negative" @set agg.aggregation = [0, 0, -7]
 end
 
 @testitem "Aggregate clips a window reaching back before the first value" begin
@@ -1007,7 +1043,7 @@ end
         logjoint(as_turing_model(agg, shifted, Y), vi)
 
     # And the log-joint is the sum over the measured windows alone.
-    ref = sum(logpdf.(SafePoisson.(fill(14.0 + 1.0e-6, 3)), [10, 12, 14]))
+    ref = sum(logpdf.(SafePoisson.(fill(14.0, 3)), [10, 12, 14]))
     @test logjoint(mdl, vi) ≈ ref
     # Measuring the fourth window adds its term, so the gap is a real omission.
     full = as_turing_model(agg, fill(13, 28), Y)

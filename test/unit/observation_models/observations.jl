@@ -114,6 +114,55 @@ end
     @test all(x -> 0 <= x <= 8, edge)
 end
 
+@testitem "BinomialError scores any probability from 0 to 1 exactly" begin
+    using ComposableTuringIDModels, Distributions
+    using DynamicPPL: loglikelihood
+
+    score(p, y, N) = loglikelihood(
+        as_turing_model(BinomialError(), (y = [y], N = [N]), [p]), (;)
+    )
+    # Probabilities far below one in a million are ordinary for a rare event in
+    # a large population.
+    @test score(5.0e-9, 5, 10^9) ≈ logpdf(Binomial(10^9, 5.0e-9), 5)
+    @test score(0.3, 5, 20) ≈ logpdf(Binomial(20, 0.3), 5)
+    @test score(0.0, 0, 20) == 0
+    @test score(1.0, 20, 20) == 0
+    @test score(0.0, 1, 20) == -Inf
+    # Rounding can leave a probability just outside the range.
+    @test score(1 + 2 * eps(), 20, 20) == 0
+    @test score(-eps(), 0, 20) == 0
+    for p in (3.0, -0.1, NaN)
+        @test_throws "between 0 and 1" score(p, 5, 20)
+    end
+end
+
+@testitem "error models score the expected value they are given" begin
+    using ComposableTuringIDModels, Distributions, ForwardDiff
+    using ComposableTuringIDModels: ObservationError
+    using DynamicPPL: loglikelihood
+
+    score(obs, y, Y) = loglikelihood(as_turing_model(obs, [y], [Y]), (;))
+    fixed(x) = FixedIntercept(x)
+    # A series on a small scale, such as a concentration.
+    @test score(NormalError(; std = fixed(1.0e-9)), 1.0e-8, 1.0e-8) ≈
+        logpdf(Normal(1.0e-8, 1.0e-9), 1.0e-8)
+    s = sqrt(log1p(0.1^2))
+    @test score(LogNormalError(; cv = fixed(0.1)), 1.0e-8, 1.0e-8) ≈
+        logpdf(LogNormal(log(1.0e-8) - s^2 / 2, s), 1.0e-8)
+
+    # An expected count of zero gives a zero count with certainty.
+    counts = (
+        PoissonError(), NegativeBinomialError(; cluster_factor = fixed(0.1)),
+    )
+    for obs in counts
+        @test score(obs, 0, 0.0) == 0
+        @test score(obs, 1, 0.0) == -Inf
+        @test ForwardDiff.derivative(Y -> score(obs, 0, Y), 0.0) ≈ -1
+    end
+    # Integer expected values work too.
+    @test score(PoissonError(), 3, 4) ≈ logpdf(Poisson(4), 3)
+end
+
 @testitem "BinomialError right-aligns its trials with the data" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: MissingObservations
@@ -175,6 +224,7 @@ end
 
 @testitem "NamedTuple data marginalises blanks, not the caller's array" begin
     using ComposableTuringIDModels, Distributions, Random
+    using LogExpFunctions: logistic
     using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(64)
@@ -232,7 +282,10 @@ end
     yc = Vector{Union{Missing, Int}}([10, 25, missing])
     yc_before = copy(yc)
     composed = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(;
+            Z = RandomWalk(), transformation = logistic,
+            initialisation = Normal()
+        ),
         BinomialError()
     )
     mc = as_turing_model(composed, (y = yc, N = trials), 3)
@@ -339,7 +392,7 @@ end
     y = [12, 13, 14, 15]
 
     mdl = as_turing_model(PoissonError(), y, Y_t)
-    ref = sum(logpdf.(SafePoisson.(Y_t[(end - 3):end] .+ 1.0e-6), y))
+    ref = sum(logpdf.(SafePoisson.(Y_t[(end - 3):end]), y))
     @test logjoint(mdl, VarInfo(mdl)) ≈ ref
 
     # A `MissingObservations` carrier takes the same alignment: the observed
@@ -588,7 +641,7 @@ end
     # values, right-aligned. An alignment off by the lead-in would fail here.
     diff_t = length(carrier.value) - length(Y_t)
     expected_lp = sum(measured) do idx
-        logpdf(Poisson(Y_t[idx - diff_t] + 1.0e-6), carrier.value[idx])
+        logpdf(Poisson(Y_t[idx - diff_t]), carrier.value[idx])
     end
     @test logjoint(mdl, vi) ≈ expected_lp
 

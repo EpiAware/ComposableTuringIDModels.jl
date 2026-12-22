@@ -39,18 +39,10 @@ struct RecordExpectedLatent{M <: PriorLike} <: AbstractPriorModel
     end
 end
 
-# `RecordExpectedLatent` wraps whatever its inner model returns, so it serves
-# both a length-`n` path and an `(n_strata, n_time)` shape.
-# The two methods below delegate to one shared `@model`, which avoids a dispatch
-# ambiguity against the `AbstractPriorModel`/`Dims{2}` guard.
-@model function _record_expected_latent(model::RecordExpectedLatent, n)
+@model function as_turing_model(
+        model::RecordExpectedLatent, n::ModelShape
+    )
     latent ~ as_turing_submodel(model.model, n)
     exp_latent := latent
     return latent
-end
-function as_turing_model(model::RecordExpectedLatent, n::Int)
-    return _record_expected_latent(model, n)
-end
-function as_turing_model(model::RecordExpectedLatent, n::Dims{2})
-    return _record_expected_latent(model, n)
 end

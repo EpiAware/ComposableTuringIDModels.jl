@@ -12,10 +12,6 @@
 
 *A toolkit for composable probabilistic infectious disease modelling in Julia.*
 
-> **Early-stage software.**
-> ComposableTuringIDModels is under active development and breaking changes should be expected.
-> Pin the version you use and check the release notes when updating.
-
 ## Why ComposableTuringIDModels?
 
 - Assemble an epidemic model from interchangeable latent, infection, and observation parts instead of writing one monolithic model.

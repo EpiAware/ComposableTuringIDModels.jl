@@ -72,17 +72,11 @@ Distributions.quantile(d::_NoDraw, ::Real) = _no_draw(d)
 
 _moment_reject(::Type{F}, mean, sd) where {F} = _NoDraw{F}(mean, sd)
 
-# Whether a `(mean, sd)` pair describes a member of the family, checked in the
-# coordinates each conversion uses. `LogNormal` squares `sd / mean`, which
-# overflows to `Inf` once the ratio passes `sqrt(floatmax)` and then reaches the
-# constructor looking valid.
+# Whether a `(mean, sd)` pair describes a member of the family.
+# `Normal` is native in these coordinates, so ReparameterisedDistributions
+# registers nothing for it.
 function _moment_valid(::Type{Normal}, mean, sd)
     return isfinite(mean) && isfinite(sd) && sd >= 0
-end
-
-function _moment_valid(::Type{LogNormal}, mean, sd)
-    return isfinite(mean) && mean > 0 && isfinite(sd) && sd > 0 &&
-        isfinite((sd / mean)^2)
 end
 
 function _moment_valid(family, mean, sd)
@@ -91,18 +85,15 @@ function _moment_valid(family, mean, sd)
     return valid_moments(family, Val((:mean, :sd)), vals)
 end
 
-# The moment solve itself, on a pair already known valid. `LogNormal` inverts
-#   mean = exp(μ + s² / 2),  var = mean² (exp(s²) - 1)
-# to `s² = log1p((sd / mean)²)` and `μ = log(mean) - s² / 2`, which is what
-# `reparameterise` registers for the family. The fast path is the same algebra
-# without the wrapper, so the two agree to the last bit and the return type
-# stays a plain `LogNormal`. `Normal` is native in these coordinates and has no
-# registered reparameterisation.
+# The moment solve itself, on a pair already known valid.
+# `LogNormal` takes the native distribution, so its moment quantile can be read
+# off its parameters.
+# The other families keep the `reparameterise` wrapper, whose distribution
+# functions are safe to differentiate.
 _native_dist(::Type{Normal}, mean, sd) = Normal(mean, sd)
 
 function _native_dist(::Type{LogNormal}, mean, sd)
-    s² = log1p((sd / mean)^2)
-    return LogNormal(log(mean) - s² / 2, sqrt(s²))
+    return to_native(LogNormal, Val((:mean, :sd)), (mean, sd))
 end
 
 function _native_dist(family, mean, sd)
@@ -140,8 +131,8 @@ end
 _moment_quantile(::Type{Normal}, mean, sd, z) = mean + sd * z
 
 function _moment_quantile(::Type{LogNormal}, mean, sd, z)
-    s² = log1p((sd / mean)^2)
-    return exp(log(mean) - s² / 2 + z * sqrt(s²))
+    μ, σ = params(_native_dist(LogNormal, mean, sd))
+    return exp(μ + z * σ)
 end
 
 function _moment_quantile(family, mean, sd, z)
