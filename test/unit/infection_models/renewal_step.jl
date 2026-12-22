@@ -248,7 +248,7 @@ end
 @testitem "the scan's expectation stops at the first modifier that draws" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: r_to_R, Renewal, IID
-    using DynamicPPL: fix
+    using DynamicPPL: DynamicPPL, @model, fix
     import ComposableRecurrences as CR
     import ComposableTuringIDModels: is_noise, with_expected_infections, r_to_R
 
@@ -261,8 +261,7 @@ end
     CR.ntrace(::Doubling, S) = S
     CR.trace(::Doubling, θ, v, s, v′, s′) = (v,)
     ComposableTuringIDModels.is_noise(::Doubling) = true
-    ComposableTuringIDModels._draws_nothing(::Doubling) = true
-    ComposableTuringIDModels._fixed_modifier(d::Doubling, n) = d
+    @model ComposableTuringIDModels.as_turing_model(d::Doubling, n) = d
 
     gen_int = [0.2, 0.3, 0.5]
     N = 1000.0
