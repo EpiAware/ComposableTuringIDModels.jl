@@ -108,7 +108,7 @@ nothing # hide
     The Catalyst extension does not yet, because it remakes the problem with symbolic parameter maps and indexes the solution symbolically, which the reverse backends cannot differentiate.
     We therefore pass `AutoForwardDiff()` to NUTS explicitly.
 
-Each chain starts from a draw of the prior, because a chain started far from it can get stuck where the epidemic never takes off.
+Each chain starts from a draw of the prior, because a chain started far from it can get stuck at a much worse fit.
 
 ```@example catalyst
 posterior = as_turing_model(model, y_obs, n)

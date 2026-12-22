@@ -114,7 +114,7 @@ This page differentiates with **ForwardDiff**, not the package's recommended [Mo
 The hand-coded ODE models also sample under the reverse-mode backends once [SciMLSensitivity.jl](https://docs.sciml.ai/SciMLSensitivity/stable/) is loaded.
 Forward-mode autodiff suits a system this small, so this page uses it.
 We draw two chains in parallel with `MCMCThreads()` so a cross-chain ``\hat R`` is available.
-Each chain starts from a draw of the prior, because a chain started far from it can get stuck where the epidemic never takes off.
+Each chain starts from a draw of the prior, because a chain started far from it can get stuck at a much worse fit.
 
 ```@example sir
 posterior = as_turing_model(model, y_obs, n)
