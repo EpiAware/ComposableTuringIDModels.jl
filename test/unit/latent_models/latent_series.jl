@@ -37,6 +37,7 @@ end
 
     prior = truncated(Normal(0.0, 0.05), 0, 1)
     @test LatentSeries(AR(2)).priors == (; φ = fill(prior, 2))
+    @test LatentSeries(AR(1)).priors == (; φ = prior)
     mine = [Normal(0.8, 0.05), Normal(0.1, 0.05)]
     changed = LatentSeries(AR(2); φ = mine)
     @test changed.priors == (; φ = mine)
@@ -71,7 +72,11 @@ end
     @test_throws "share a parameter name" LatentSeries(
         chain(AR(1), AR(1; noise = false))
     )
-    @test_throws "longer than" as_turing_model(LatentSeries(AR(3)), 3)()
+    @test_throws "3 starting values" as_turing_model(LatentSeries(AR(3)), 2)()
+    @test_throws "needs 2 priors" LatentSeries(AR(2); φ = [Normal()])
+    @test_throws "only a single one can change" LatentSeries(
+        AR(2); φ = LatentSeries(AR(1))
+    )
 end
 
 @testitem "LatentSeries has an inferred log density" begin
@@ -125,7 +130,7 @@ end
     using ComposableTimeSeries: ARIMA, AR, MA, chain
     given = ([Normal(1, 1), Normal(2, 1)], [Normal(3, 1)])
     latent = LatentSeries(ARIMA(2, 1, 1); init = given)
-    @test latent.init == (nothing, given...)
+    @test latent.init == (nothing, given[1], only(given[2]))
     # The stored form is accepted too, so a rebuild gives the same model.
     rebuilt = LatentSeries(
         latent.series, latent.priors, latent.init, latent.ϵ_t
@@ -137,4 +142,45 @@ end
     # A moving average after an autoregression reads its starting values.
     after = LatentSeries(chain(AR(2), MA(2; noise = false)))
     @test length(as_turing_model(after, 9)()) == 9
+end
+
+@testitem "a constant LatentSeries coefficient is one draw at any length" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTimeSeries: AR, RandomWalk
+    draws(φ, n) = filter(
+        startswith("φ"),
+        string.(keys(rand(as_turing_model(LatentSeries(AR(1); φ), n))))
+    )
+    @test draws(Normal(), 10) == draws(Normal(), 100) == ["φ"]
+    @test length(draws(LatentSeries(RandomWalk()), 10)) > 1
+end
+
+@testitem "LatentSeries recovers a changing coefficient" tags = [:sample] begin
+    using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
+    using ComposableTimeSeries: AR, RandomWalk
+    Random.seed!(80)
+    # The coefficient falls through zero.
+    n = 50
+    ρ = 0.85 .- 1.15 .* range(0, 1; length = n - 1)
+    z = zeros(n)
+    z[1] = randn()
+    for t in 2:n
+        z[t] = ρ[t - 1] * z[t - 1] + 0.3 * randn()
+    end
+    damping = RecordExpectedLatent(
+        TransformLatentModel(LatentSeries(RandomWalk()), u -> tanh.(u))
+    )
+    @model function observe_path(z, n)
+        latent ~ as_turing_submodel(LatentSeries(AR(1); φ = damping), n)
+        for t in 1:n
+            z[t] ~ Normal(latent[t], 0.01)
+        end
+    end
+    chain = sample(
+        observe_path(z, n), NUTS(0.8; adtype = Turing.AutoForwardDiff()), 300;
+        progress = false
+    )
+    draws = reduce(hcat, vec(chain[@varname(φ.exp_latent)]))
+    @test size(draws, 1) == n - 1
+    @test cor(vec(mean(draws; dims = 2)), ρ) > 0.6
 end

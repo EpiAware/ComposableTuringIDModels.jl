@@ -28,9 +28,9 @@ through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels: implements_prior_interface
-implements_prior_interface(RandomWalk())
+implements_prior_interface(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
@@ -61,10 +61,10 @@ passes only a series length `n` (no external latent path).
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels: implements_infection_interface
 implements_infection_interface(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()))
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()))
 nothing
 # output
 ```

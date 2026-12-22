@@ -43,9 +43,9 @@ Printing an `IDProblem` shows the component tree and a summary of the data.
 # Examples
 ```jldoctest IDProblem; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 problem = IDProblem(model, Vector{Missing}(missing, 20))
 nothing

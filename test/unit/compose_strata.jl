@@ -28,12 +28,15 @@ end
 
 @testitem "IDModel one-to-one: strata resolved from the data alone" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(801)
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
-                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+                LatentSeries(RandomWalk()), Hierarchy(
+                    ; across = IID(Normal(0, 0.5))
+                )
             ),
             initialisation = Normal(log(50), 0.2)
         ),
@@ -50,12 +53,15 @@ end
 
 @testitem "IDModel many-to-one: three strata aggregate into one stream" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(802)
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
-                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+                LatentSeries(RandomWalk()), Hierarchy(
+                    ; across = IID(Normal(0, 0.5))
+                )
             ),
             initialisation = Normal(log(30), 0.2)
         ),
@@ -70,13 +76,16 @@ end
 
 @testitem "IDModel many-to-many: a weight matrix maps strata onto streams" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(803)
     W = [1.0 0.0; 0.0 1.0; 1.0 1.0]   # stratum 1, stratum 2, and their sum
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
-                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+                LatentSeries(RandomWalk()), Hierarchy(
+                    ; across = IID(Normal(0, 0.5))
+                )
             ),
             initialisation = Normal(log(40), 0.2)
         ),
@@ -99,12 +108,13 @@ end
 
 @testitem "IDModel finer than infections: one stratum into two streams" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk
+    using ComposableTuringIDModels: Stratify
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(804)
     W = reshape([0.7, 0.3], 2, 1)   # young, old fractions of one stratum
     model = IDModel(
         DirectInfections(;
-            Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+            Z = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
             initialisation = Normal(log(50), 0.2)
         ),
         SplitObservations((young = PoissonError(), old = PoissonError()), W)
@@ -119,9 +129,12 @@ end
 
 @testitem "two-argument as_turing_model reads the shape from any data form" begin
     using ComposableTuringIDModels, Distributions, DynamicPPL, Random
-    using ComposableTuringIDModels: RandomWalk, Stratify, IID
+    using ComposableTuringIDModels: Stratify, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(806)
-    infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    infection = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
 
     # A vector of observations gives its own length, so nothing is restated.
     model = IDModel(infection, PoissonError())
@@ -136,7 +149,7 @@ end
     # length.
     split = IDModel(
         DirectInfections(;
-            Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+            Z = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
             initialisation = IID(Normal(log(20), 0.2))
         ),
         SplitObservations((a = PoissonError(), b = PoissonError()))

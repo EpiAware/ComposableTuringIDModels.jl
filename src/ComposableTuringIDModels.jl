@@ -14,9 +14,9 @@ This package is **ported and adapted** from the open-source, Apache-2.0 licensed
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 rand(as_turing_model(model, missing, 20))
 nothing
@@ -35,7 +35,7 @@ using FlexiChains: FlexiChains
 # Loading CensoredDistributions activates the ComposableRecurrences extension
 # that builds the masses of a continuous delay.
 using CensoredDistributions: CensoredDistributions
-# The renewal, AR, MA and delay recursions run on ComposableRecurrences.
+# The renewal and delay recursions run on ComposableRecurrences.
 # Its modifiers and helpers are public but not exported, so they are qualified
 # through `CR`.
 using ComposableRecurrences: ComposableRecurrences, Recurrence, Convolution,
@@ -45,6 +45,7 @@ const CR = ComposableRecurrences
 # they are qualified through `TS`.
 using ComposableTimeSeries: ComposableTimeSeries
 const TS = ComposableTimeSeries
+using TransformVariables: dimension
 # `Accessors` and `rewrap` rebuild a component through
 # `ConstructionBase.constructorof`. No component here declares one. `rewrap`'s
 # docstring says what a derived field needs instead.
@@ -84,10 +85,10 @@ export as_turing_model, as_turing_submodel
 export SafePoisson, SafeNegativeBinomial, NegativeBinomialMeanClust
 
 # --- latent models ---
-export HierarchicalNormal, FixedIntercept, DiffLatentModel, HilbertSpaceGP,
+export LatentSeries, HierarchicalNormal, FixedIntercept, HilbertSpaceGP,
     ExactGP
 
-# --- latent modifiers / manipulators / combinations / broadcasting ---
+# --- latent modifiers / manipulators / broadcasting ---
 export TransformLatentModel, PrefixLatentModel, RecordExpectedLatent,
     CombineLatentModels, ConcatLatentModels, BroadcastLatentModel,
     broadcast_dayofweek, broadcast_weekly, broadcast_window
@@ -122,12 +123,11 @@ export IDModel
 
 # --- inference orchestration ---
 export IDProblem
-export LatentSeries
 
 # --- public, not exported ---
-# Generic component names (`AR`, `Renewal`, `Gravity` and so on) are public so a
+# Generic component names (`IID`, `Renewal`, `Gravity` and so on) are public so a
 # `using` call does not claim them.
-# Import the ones you need, for example `using ComposableTuringIDModels: AR`.
+# Import the ones you need, for example `using ComposableTuringIDModels: IID`.
 
 # --- extension points ---
 # Names a component author implements against but rarely calls.
@@ -138,9 +138,9 @@ export LatentSeries
 # collide with common packages (`Null`, `Intercept`, `forecast`, and the
 # kernels the Gaussian processes accept).
 public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
-    kernel_matrix, IID, RandomWalk, AR, MA, Hierarchy,
+    kernel_matrix, IID, Hierarchy,
     Stratify, Replicate, Renewal, Gravity, gravity, Aggregate,
-    InWindow, RepeatEach, RepeatBlock, arma, arima,
+    InWindow, RepeatEach, RepeatBlock,
     AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
     AbstractObservationModel, AbstractObservationErrorModel,
     AbstractMixingModel,
@@ -156,7 +156,7 @@ public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     resolve_coupling, resolve_modifiers, renewal_recurrence,
     with_expected_infections,
     MissingObservations, AbstractBroadcastRule,
-    at, path_prior, prior_order, assert_prior_length,
+    at, path_prior,
     wrapped_models, observation_components, rewrap, swap
 
 # --- core architecture ---
@@ -177,16 +177,12 @@ include("utils/draw_each.jl")
 # --- latent models ---
 include("latent_models/models/IID.jl")
 include("latent_models/models/HierarchicalNormal.jl")
-include("latent_models/models/RandomWalk.jl")
-include("latent_models/models/AR.jl")
 include("latent_models/models/LatentSeries.jl")
-include("latent_models/models/MA.jl")
 include("latent_models/kernels.jl")
 include("latent_models/models/HilbertSpaceGP.jl")
 include("latent_models/models/ExactGP.jl")
 include("latent_models/models/Intercept.jl")
 include("latent_models/models/Null.jl")
-include("latent_models/modifiers/DiffLatentModel.jl")
 include("latent_models/modifiers/TransformLatentModel.jl")
 include("latent_models/modifiers/PrefixLatentModel.jl")
 include("latent_models/modifiers/RecordExpectedLatent.jl")
@@ -198,8 +194,6 @@ include("latent_models/manipulators/Replicate.jl")
 include("latent_models/manipulators/broadcast/LatentModel.jl")
 include("latent_models/manipulators/broadcast/rules.jl")
 include("latent_models/manipulators/broadcast/helpers.jl")
-include("latent_models/combinations/arma.jl")
-include("latent_models/combinations/arima.jl")
 
 # --- infection models ---
 include("infection_models/DirectInfections.jl")

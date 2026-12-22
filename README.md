@@ -40,7 +40,7 @@ model = IDModel(
 ```
 IDModel
 ├─ infection: Renewal
-│  └─ rt: RandomWalk
+│  └─ rt: LatentSeries(RandomWalk)
 │     └─ ϵ_t: HierarchicalNormal
 └─ observation: NegativeBinomialError
 ```
@@ -93,7 +93,7 @@ delayed = IDModel(
 ```
 IDModel
 ├─ infection: Renewal
-│  └─ rt: RandomWalk
+│  └─ rt: LatentSeries(RandomWalk)
 │     └─ ϵ_t: HierarchicalNormal
 └─ observation: LatentDelay
    └─ model: PoissonError

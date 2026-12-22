@@ -7,7 +7,7 @@ CurrentModule = ComposableTuringIDModels
 Any latent process that implements `as_turing_model(model, n)` and returns a length-`n` path can drive an infection model.
 A Gaussian process (GP) is a prior over functions, so it lets the data pick the shape of a smoothly varying quantity such as ``\log R_t`` subject only to the smoothness the kernel implies.
 Reach for one when the roughness of the path should be learned rather than fixed in advance.
-[`AR`](@ref) and [`RandomWalk`](@ref) are cheaper and usually enough for local smoothing.
+An autoregression or a random walk in a [`LatentSeries`](@ref) is cheaper and usually enough for local smoothing.
 
 The package ships two GP latent models built on the same kernels.
 

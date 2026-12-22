@@ -29,7 +29,7 @@ parameterised rather than hard-coded through `across`:
   - an i.i.d.-Normal ([`IID`](@ref)`(Normal())`, the default) gives **classic
     exchangeable partial pooling** — each group's deviation is an independent
     draw shrunk toward the shared level;
-  - a [`RandomWalk`](@ref) relates **neighbouring** groups (adjacent age-bands /
+  - a `RandomWalk` relates **neighbouring** groups (adjacent age-bands /
     ordered strata), so the group effects are correlated along the grouping
     dimension;
   - any other [`AbstractPriorModel`](@ref) works — the hierarchy is a prior

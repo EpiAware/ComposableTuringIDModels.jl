@@ -40,12 +40,15 @@ end
 
 @testitem "a SeedingPath is drawn at the window length, not at length 1" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(263)
     gen_int = [0.1, 0.2, 0.3, 0.4]
     seeded = Renewal(;
-        generation_time = gen_int, rt = RandomWalk(),
-        initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))
+        generation_time = gen_int, rt = LatentSeries(RandomWalk()),
+        initialisation = SeedingPath(
+            LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))
+        )
     )
     out = as_turing_model(seeded, 15)()
     # The whole run-up is estimated: one value per generation-interval lag,
@@ -57,13 +60,16 @@ end
 
 @testitem "a stratified SeedingPath gives one seeding window per stratum" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, Hierarchy
+    using ComposableTuringIDModels: Renewal, Stratify, Hierarchy
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(264)
     gen_int = [0.2, 0.3, 0.5]
     seeded = Renewal(;
         generation_time = gen_int,
-        rt = Stratify(RandomWalk(), Hierarchy()),
-        initialisation = SeedingPath(Stratify(RandomWalk(), Hierarchy()))
+        rt = Stratify(LatentSeries(RandomWalk()), Hierarchy()),
+        initialisation = SeedingPath(
+            Stratify(LatentSeries(RandomWalk()), Hierarchy())
+        )
     )
     out = as_turing_model(seeded, (3, 12))()
     @test size(out.I_seed) == (3, 3)
@@ -94,13 +100,14 @@ end
 
 @testitem "IDModel exposes the renewal seeding window" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(265)
     model = IDModel(
         Renewal(;
-            generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
+            generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
             initialisation = SeedingPath(
-                RandomWalk(; init = Normal(log(50), 0.5))
+                LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))
             )
         ),
         PoissonError()
@@ -110,7 +117,9 @@ end
     @test length(sim.I_seed) == 3
     # An infection model with no seeding window returns the tuple it always did.
     direct = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     @test keys(as_turing_model(direct, missing, 12)()) ==
@@ -119,9 +128,9 @@ end
 
 @testitem "SeedingPath is rejected outside a renewal initialisation slot" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: Intercept
-    sp = SeedingPath(RandomWalk())
+    sp = SeedingPath(LatentSeries(RandomWalk()))
     @test_throws "only" as_turing_model(sp, 5)
     @test_throws "only" as_turing_model(sp, (2, 5))
     # A bare distribution widens to a constant path, as every PATH slot does.
@@ -140,7 +149,8 @@ end
 
 @testitem "a SeedingPath sizes itself to an inferred generation interval" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(266)
     gen = UncertainDelay(
         LogNormal,
@@ -149,8 +159,10 @@ end
     # No interval is baked, so the seeding window's length comes from the
     # lag-dropped interval drawn per iteration.
     seeded = Renewal(;
-        generation_time = gen, rt = RandomWalk(),
-        initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))
+        generation_time = gen, rt = LatentSeries(RandomWalk()),
+        initialisation = SeedingPath(
+            LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))
+        )
     )
     out = as_turing_model(seeded, 20)()
     # The drawn interval is discretised and lag-0-dropped exactly as a fixed one

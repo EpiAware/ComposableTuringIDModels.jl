@@ -62,7 +62,7 @@ end
 
 @testitem "a rebuilt chain generates the same expected series" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using Accessors: Accessors
 
     # The consequence a type check stands in for: a corrupted rebuild draws a
@@ -72,7 +72,9 @@ end
         Ascertainment(PoissonError(), FixedIntercept(log(0.1))), [0.5, 0.3, 0.2]
     )
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.1)),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.1)
+        ),
         obs
     )
     rebuilt = IDModel(
@@ -88,7 +90,7 @@ end
 
 @testitem "a chain derived with @set samples the same variables" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: Intercept
     using Accessors: @set
     using DynamicPPL: VarInfo
@@ -104,7 +106,7 @@ end
         ), delay
     )
     infection = DirectInfections(;
-        Z = RandomWalk(), initialisation = Normal(1.0, 0.1)
+        Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.1)
     )
     varnames(obs) = keys(
         VarInfo(as_turing_model(IDModel(infection, obs), missing, 30))

@@ -15,9 +15,9 @@ and the segments are concatenated.
 # Examples
 ```jldoctest ConcatLatentModels; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: AR
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: Intercept
-combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR()])
+combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), LatentSeries(AR(1))])
 rand(as_turing_model(combined, 10))
 nothing
 # output

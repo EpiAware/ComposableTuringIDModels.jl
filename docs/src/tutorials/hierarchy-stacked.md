@@ -17,20 +17,21 @@ The group dimension threads from the data and the group prior is namespaced by t
 
 ## The composed model
 
-The shared epidemic is a [`DirectInfections`](@ref) process carrying a [`RandomWalk`](@ref) latent, observed with a [`PoissonError`](@ref).
+The shared epidemic is a [`DirectInfections`](@ref) process carrying a random walk, observed with a [`PoissonError`](@ref).
 The [`Stratify`](@ref) puts a per-group level on that latent.
 Every group shares the same random walk, offset by its own log-level ``\ell_g``, so each group's infection curve is the shared curve scaled by ``e^{\ell_g}``.
 Those per-group levels are partially pooled with a [`Hierarchy`](@ref), supplied as `Stratify`'s `across` slot.
 
 ```@example hier
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
-using ComposableTuringIDModels: Hierarchy, IID, Stratify, RandomWalk
+using ComposableTuringIDModels: Hierarchy, IID, Stratify
+using ComposableTimeSeries: RandomWalk
 using Turing: returned
 Random.seed!(77)
 
 hierarchy = Hierarchy(; mean = Normal(0.0, 0.5), across = IID(Normal(0.0, 0.5)))
 model = IDModel(
-    DirectInfections(; Z = Stratify(RandomWalk(), hierarchy),
+    DirectInfections(; Z = Stratify(LatentSeries(RandomWalk()), hierarchy),
         initialisation = Normal(log(50.0), 0.2)),
     SplitObservations(PoissonError()))
 ```
@@ -39,7 +40,7 @@ The grouping dimension is **not** a field of any component.
 Passing `as_turing_model(model, Y)` reads `n_groups` and `n_time` from the shape of the data matrix `Y`, where rows are groups and columns are time.
 `n_groups` goes to the [`Hierarchy`](@ref) through `Stratify`'s `across` slot, and `n_time` to the shared random walk, the same way a series length is passed to `as_turing_model(latent, n)`.
 
-The group prior carries its own innovations (the [`IID`](@ref) `across` process samples an `ϵ_t`), which under the prefix-off submodel convention would collide with the infection [`RandomWalk`](@ref)'s own `ϵ_t`.
+The group prior carries its own innovations (the [`IID`](@ref) `across` process samples an `ϵ_t`), which under the prefix-off submodel convention would collide with the infection `RandomWalk`'s own `ϵ_t`.
 The [`Stratify`](@ref) prefixes its `across` slot automatically so the two never collide, and [`SplitObservations`](@ref) prefixes each group's observation with `group<g>`.
 The `Stratify`'s `combine` argument maps a group's level and the shared path onto that group's row of the latent matrix.
 By default this is additive, ``Z_{g,t} = \text{shared}_t + \ell_g``.
@@ -110,7 +111,7 @@ fig
 ```
 
 The intervals are 80% credible intervals, and most cross the ``y = x`` line.
-Swapping `across = RandomWalk()` in the [`Hierarchy`](@ref) would instead pool *neighbouring* groups (correlated ordered strata).
+Swapping `across = LatentSeries(RandomWalk())` in the [`Hierarchy`](@ref) would instead pool *neighbouring* groups (correlated ordered strata).
 Swapping `Stratify`'s `across` slot for a bare [`IID`](@ref) or a `Distribution` would drop the shared level for independent per-group levels, each with no other change.
 
 When the groups are genuinely **separate** infection processes rather than one shared curve, several distinct regions each with its own latent, see [`CombineInfections`](@ref) instead.

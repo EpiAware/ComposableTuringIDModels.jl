@@ -7,25 +7,15 @@
 
 @testitem "PATH slots widen identically on every construction path" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, MA, AR, Stratify
+    using ComposableTuringIDModels: Stratify
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: Intercept
     using ComposableTuringIDModels: path_prior
 
     d = Normal(0, 0.05)
-    damp = truncated(Normal(0.0, 0.05), 0, 1)
-    θ = [truncated(Normal(0.0, 0.05), -1, 1)]
 
     # (name, positional form, keyword form, PATH slots, shape, path length)
     cases = [
-        (
-            "RandomWalk", RandomWalk(Normal(), d),
-            RandomWalk(; init = Normal(), ϵ_t = d), (:ϵ_t,), 20, 20,
-        ),
-        ("MA", MA(θ, 1, d), MA(; θ = θ, ϵ_t = d), (:ϵ_t,), 20, 20),
-        (
-            "AR", AR(damp, Normal(), 1, d, identity),
-            AR(; damp = damp, init = Normal(), ϵ_t = d), (:ϵ_t,), 20, 20,
-        ),
         (
             "Stratify", Stratify(d, d, +), Stratify(d, d),
             (:shared, :across), (3, 20), 60,
@@ -82,19 +72,20 @@ end
 
 @testitem "rebuilding a latent model from its stored fields is a fixed point" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, Stratify
+    using ComposableTuringIDModels: Stratify
+    using ComposableTimeSeries: RandomWalk
     using Accessors: @set
 
     d = Normal(0, 0.05)
-    rw = RandomWalk(; init = Normal(), ϵ_t = d)
+    rw = LatentSeries(RandomWalk(); init = Normal(), ϵ_t = d)
     # Reconstructing from the stored fields must not re-wrap the already
     # widened slot.
-    rebuilt = RandomWalk(rw.init, rw.ϵ_t)
+    rebuilt = LatentSeries(rw.series, rw.priors, rw.init, rw.ϵ_t)
     @test typeof(rebuilt) == typeof(rw)
     @test rebuilt.ϵ_t === rw.ϵ_t
     # `Accessors` rebuilds through the positional constructor, so a set on one
     # field must leave the other exactly as stored.
-    moved = @set rw.init = Normal(1, 1)
+    moved = @set rw.init = (Normal(1, 1),)
     @test moved.ϵ_t === rw.ϵ_t
     @test length(as_turing_model(moved, 20)()) == 20
 
@@ -115,12 +106,11 @@ end
 
 @testitem "the role guard survives moving widening into the constructor" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, MA, AR, Stratify
+    using ComposableTuringIDModels: Stratify
+    using ComposableTimeSeries: RandomWalk
     # The widening happens before `new`, so the slot's `PriorLike` bound still
     # rejects a wrong-role component at construction rather than at sampling.
-    @test_throws TypeError RandomWalk(PoissonError(), Normal())
-    @test_throws TypeError MA(PoissonError(), 1, Normal())
-    @test_throws TypeError AR(PoissonError(), Normal(), 1, Normal(), identity)
+    @test_throws TypeError LatentSeries(RandomWalk(); ϵ_t = PoissonError())
     @test_throws TypeError Stratify(PoissonError(), Normal(), +)
     @test_throws TypeError DirectInfections(PoissonError(), exp, Normal())
     @test_throws TypeError ExpGrowthRate(PoissonError(), exp, Normal())

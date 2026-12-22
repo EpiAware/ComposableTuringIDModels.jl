@@ -209,8 +209,8 @@ end
 
 @testitem "a Renewal with a Gravity mixing resolves through the seam" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Gravity, Renewal, Stratify, RandomWalk,
-        Hierarchy, IID
+    using ComposableTuringIDModels: Gravity, Renewal, Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(706)
     pop = [1.0e6, 2.0e5]
     dist = [0.0 40.0; 40.0 0.0]
@@ -221,7 +221,7 @@ end
     )
     model = Renewal(;
         generation_time = gen_int,
-        rt = Stratify(RandomWalk(), Hierarchy()),
+        rt = Stratify(LatentSeries(RandomWalk()), Hierarchy()),
         initialisation = IID(Normal(log(20.0), 0.5)), mixing = grav
     )
     out = as_turing_model(model, (2, 20))()
@@ -232,7 +232,8 @@ end
 
 @testitem "a Gravity mixing's inferred exponent is named under mixing" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Gravity, Renewal, Stratify, RandomWalk
+    using ComposableTuringIDModels: Gravity, Renewal, Stratify
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: @varname
     Random.seed!(707)
     pop = [1.0e6, 2.0e5]
@@ -244,7 +245,7 @@ end
     )
     model = Renewal(;
         generation_time = gen_int,
-        rt = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        rt = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
         initialisation = Normal(), mixing = grav
     )
     mdl = as_turing_model(model, (2, 20))
@@ -261,11 +262,12 @@ end
 
 @testitem "a pairwise mixing array must match the interval's lags" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk
+    using ComposableTuringIDModels: Renewal, Stratify
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: pairwise_gen_int
     model = Renewal(;
         generation_time = [0.2, 0.3, 0.5],
-        rt = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        rt = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
         initialisation = Normal(),
         mixing = pairwise_gen_int([0.9 0.1; 0.2 0.8], [0.5, 0.5])
     )
@@ -298,8 +300,8 @@ end
 
 @testitem "pairwise_gen_int plugs into a Renewal's mixing slot" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID,
-        Renewal
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID, Renewal
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: pairwise_gen_int
     using LinearAlgebra: I
     # `pairwise_gen_int` is only unit-tested as a bare function elsewhere; a
@@ -311,7 +313,7 @@ end
     # than only something checked by hand.
     gen_int = [0.2, 0.3, 0.5]
     n_strata, n_time = 2, 20
-    rt = Stratify(RandomWalk(), Hierarchy())
+    rt = Stratify(LatentSeries(RandomWalk()), Hierarchy())
     seeds = IID(Normal(log(20.0), 0.5))
 
     identity_pairwise = pairwise_gen_int([1.0 0.0; 0.0 1.0], gen_int)

@@ -136,8 +136,9 @@ A fixed generation interval:
 
 ```jldoctest Renewal; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Renewal, RandomWalk
-renewal = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
+renewal = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
 nothing
@@ -148,17 +149,18 @@ An inferred generation interval — an uncertain discretised distribution used a
 the generation interval, whose `LogNormal` parameters carry priors:
 
 ```jldoctest Renewal; output = false
-using ComposableTuringIDModels: Renewal, RandomWalk
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
 gen = UncertainDelay(
     LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
     max_delay = 14)
-renewal = Renewal(; generation_time = gen, rt = RandomWalk(),
+renewal = Renewal(; generation_time = gen, rt = LatentSeries(RandomWalk()),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
 
 # With a fixed population and susceptible depletion.
 depleting = Renewal([0.2, 0.3, 0.5], SusceptibleDepletion(1000.0);
-    rt = RandomWalk(), initialisation = Normal())
+    rt = LatentSeries(RandomWalk()), initialisation = Normal())
 rand(as_turing_model(depleting, 20))
 nothing
 # output
@@ -168,9 +170,10 @@ A continuous generation time discretised by the constructor, carrying a
 modifier:
 
 ```jldoctest Renewal; output = false
-using ComposableTuringIDModels: Renewal, RandomWalk
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-    max_delay = 15, rt = RandomWalk(), initialisation = Normal(log(50), 0.2))
+    max_delay = 15, rt = LatentSeries(RandomWalk()), initialisation = Normal(log(50), 0.2))
 length(discretised.gen_int)
 nothing
 # output
@@ -180,9 +183,10 @@ An estimated seeding window rather than a decaying one, through
 [`SeedingPath`](@ref):
 
 ```jldoctest Renewal; output = false
-using ComposableTuringIDModels: Renewal, RandomWalk
-seeded = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
-    initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
+seeded = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
+    initialisation = SeedingPath(LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(seeded, 20)().I_seed
 nothing
 # output
@@ -193,9 +197,10 @@ A stratified renewal: one recursion per stratum, sharing a random walk in
 (`mixing` defaults to `I`):
 
 ```jldoctest Renewal; output = false
-using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, Hierarchy
+using ComposableTuringIDModels: Renewal, Stratify, Hierarchy
+using ComposableTimeSeries: RandomWalk
 strat = Renewal(; generation_time = [0.2, 0.3, 0.5],
-    rt = Stratify(RandomWalk(), Hierarchy()), initialisation = Normal())
+    rt = Stratify(LatentSeries(RandomWalk()), Hierarchy()), initialisation = Normal())
 size(as_turing_model(strat, (3, 20))().I_t)
 nothing
 # output
@@ -234,7 +239,7 @@ struct Renewal{
 end
 
 function Renewal(;
-        generation_time, modifiers = (), rt = RandomWalk(),
+        generation_time, modifiers = (), rt = LatentSeries(TS.RandomWalk()),
         initialisation = Normal(), transformation::Function = exp,
         mixing = I, max_delay = nothing, cutoff = 1.0e-3, width = 1
     )
@@ -252,7 +257,9 @@ end
 # It delegates to the keyword form, so there is one construction path.
 function Renewal(
         generation_time::GenerationTime, modifiers...;
-        rt = RandomWalk(), mixing = I, initialisation = Normal(),
+        rt = LatentSeries(
+            TS.RandomWalk()
+        ), mixing = I, initialisation = Normal(),
         transformation::Function = exp, max_delay = nothing, cutoff = 1.0e-3,
         width = 1
     )

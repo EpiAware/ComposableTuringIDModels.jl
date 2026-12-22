@@ -377,9 +377,9 @@ that builds its own prompts from them.
 # Examples
 ```jldoctest data_requirements; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     SplitObservations((
         cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
         deaths = LatentDelay(NegativeBinomialError(), fill(1 / 20, 20)))))

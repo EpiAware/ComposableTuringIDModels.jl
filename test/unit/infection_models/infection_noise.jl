@@ -100,11 +100,12 @@ end
 
 @testitem "InfectionNoise samples one standard normal per time point" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
 
     r = Renewal(
         [0.2, 0.3, 0.5], InfectionNoise();
-        rt = RandomWalk(), initialisation = Normal()
+        rt = LatentSeries(RandomWalk()), initialisation = Normal()
     )
     names = string.(collect(keys(rand(Xoshiro(1), as_turing_model(r, 10)))))
     # Namespaced under the modifier's position, so it is recoverable.
@@ -116,7 +117,7 @@ end
         [0.2, 0.3, 0.5], InfectionNoise(
             ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
         );
-        rt = RandomWalk(), initialisation = Normal()
+        rt = LatentSeries(RandomWalk()), initialisation = Normal()
     )
     @test any(
         contains("ξ"),
@@ -250,14 +251,15 @@ end
 
 @testitem "the noisy renewal scores and differentiates as a posterior" begin
     using ComposableTuringIDModels, Distributions, Random, ForwardDiff
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
 
     idm = IDModel(
         Renewal(
             [0.2, 0.3, 0.5], InfectionNoise();
-            rt = RandomWalk(), initialisation = Normal()
+            rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
         NegativeBinomialError()
     )

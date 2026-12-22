@@ -3,7 +3,7 @@
 
 @testitem "ImportedCases struct carries the importation prior" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     # Constant unknown rate (Distribution)
     ic = ImportedCases(Normal(0.0, 0.1))
     @test ic.importation_rate isa Normal
@@ -11,7 +11,7 @@
     @test ic isa ComposableTuringIDModels.AbstractRenewalModifier
 
     # Time-varying rate (latent process)
-    ic_tv = ImportedCases(RandomWalk())
+    ic_tv = ImportedCases(LatentSeries(RandomWalk()))
     @test ic_tv.importation_rate isa RandomWalk
 
     # The map onto the positive rate is the modifier's own, not the host's.
@@ -24,11 +24,14 @@ end
 
 @testitem "ImportedCases composes into a Renewal" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     ic = ImportedCases(Normal(0.0, 0.1))
     gen_int = [0.2, 0.3, 0.5]
     # Via the positional modifier constructor
-    r = Renewal(gen_int, ic; rt = RandomWalk(), initialisation = Normal())
+    r = Renewal(
+        gen_int, ic; rt = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     @test only(r.modifiers) isa ImportedCases
     @test r.modifiers[1].importation_rate isa Normal
 
@@ -37,7 +40,7 @@ end
     r2 = Renewal(
         gen_int, ic2,
         ComposableTuringIDModels.SusceptibleDepletion(1000.0);
-        rt = RandomWalk(), initialisation = Normal()
+        rt = LatentSeries(RandomWalk()), initialisation = Normal()
     )
     @test length(r2.modifiers) == 2
     @test r2.modifiers[1] isa ImportedCases
@@ -75,13 +78,14 @@ end
 
 @testitem "ImportedCases draws a time-varying rate through the seam" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, Renewal
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(1892)
     gen_int = [0.2, 0.3, 0.5]
     # Time-varying importation via RandomWalk
-    ic_tv = ImportedCases(RandomWalk())
+    ic_tv = ImportedCases(LatentSeries(RandomWalk()))
     r = Renewal(
-        gen_int, ic_tv; rt = RandomWalk(),
+        gen_int, ic_tv; rt = LatentSeries(RandomWalk()),
         initialisation = Normal()
     )
     out = as_turing_model(r, 20)()
@@ -97,7 +101,8 @@ end
 
 @testitem "ImportedCases samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(1893)
     gen_int = [0.2, 0.3, 0.5]
     # An unconstrained prior is fine: the modifier's transformation makes the
@@ -105,7 +110,7 @@ end
     ic = ImportedCases(Normal(0.0, 0.1))
     model = IDModel(
         Renewal(
-            gen_int, ic; rt = RandomWalk(),
+            gen_int, ic; rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         PoissonError()
@@ -178,7 +183,8 @@ end
 
 @testitem "the pre-scan seam takes any modifier, not just ImportedCases" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: AbstractRenewalModifier,
         SusceptibleDepletion, at
     import ComposableRecurrences as CR
@@ -219,7 +225,7 @@ end
     r = Renewal(
         gen_int, SusceptibleDepletion(500.0),
         ScaledIncidence(Normal(-0.1, 0.05)),
-        ImportedCases(Normal(-1.0, 0.1)); rt = RandomWalk(),
+        ImportedCases(Normal(-1.0, 0.1)); rt = LatentSeries(RandomWalk()),
         initialisation = Normal()
     )
     ks = string.(collect(keys(rand(as_turing_model(r, 15)))))
@@ -233,14 +239,17 @@ end
 
 @testitem "several sampling modifiers compose without colliding" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(1894)
     gen_int = [0.2, 0.3, 0.5]
     # Two importation streams, each with its own prior: the seam namespaces
     # each modifier by its position, so both are sampled.
     r = Renewal(
         gen_int, ImportedCases(Normal(-1.0, 0.1)),
-        ImportedCases(RandomWalk()); rt = RandomWalk(),
+        ImportedCases(
+            LatentSeries(RandomWalk())
+        ); rt = LatentSeries(RandomWalk()),
         initialisation = Normal()
     )
     draw = rand(as_turing_model(r, 15))
@@ -318,14 +327,14 @@ end
 
 @testitem "ImportedCases bounds its slot to a prior" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     # The slot is `PriorLike`, so a wrong-role value fails at construction
     # rather than deep inside sampling.
     @test_throws MethodError ImportedCases(1.0)
     @test_throws MethodError ImportedCases("constant")
     @test ImportedCases(Normal(0.0, 0.1)) isa ImportedCases
     @test ImportedCases([Normal(), Normal()]) isa ImportedCases
-    @test ImportedCases(RandomWalk()) isa ImportedCases
+    @test ImportedCases(LatentSeries(RandomWalk())) isa ImportedCases
 end
 
 @testitem "a per-element importation prior gives a length-n rate" begin
@@ -386,10 +395,11 @@ end
 
 @testitem "a modifier with no resolution fails with a clear error" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     struct NoResolution <: ComposableTuringIDModels.AbstractRenewalModifier end
     model = Renewal(;
-        generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
+        generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
         initialisation = Normal(), modifiers = (NoResolution(),)
     )
     @test_throws "must implement `as_turing_model(mod, n)`" as_turing_model(

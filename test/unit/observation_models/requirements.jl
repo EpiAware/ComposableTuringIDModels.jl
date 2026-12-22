@@ -16,7 +16,8 @@ end
 
 @testitem "observation_lead_in walks every observation nesting shape" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Aggregate, RandomWalk
+    using ComposableTuringIDModels: Aggregate
+    using ComposableTimeSeries: RandomWalk
 
     pmf = fill(1 / 5, 5)                       # lead-in 4
     delayed = LatentDelay(PoissonError(), pmf)
@@ -84,7 +85,9 @@ end
     @test observation_lead_in(stacked) == 4 + 3
 
     # An IDModel and an IDProblem delegate to their observation model.
-    infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    infection = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     @test observation_lead_in(IDModel(infection, stacked)) == 7
     problem = IDProblem(IDModel(infection, stacked), fill(10, 30))
     @test observation_lead_in(problem) == 7
@@ -113,7 +116,7 @@ end
 
 @testitem "observation_lead_in covers uncertain and time-varying delays" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(1064)
 
     # An `UncertainDelay` has a fixed horizon, so its pmf length is known
@@ -138,7 +141,7 @@ end
 
     # A delay whose length cannot be read off the component is an error, not a
     # silent zero.
-    opaque = LatentDelay(PoissonError(), RandomWalk())
+    opaque = LatentDelay(PoissonError(), LatentSeries(RandomWalk()))
     @test_throws ArgumentError observation_lead_in(opaque)
 end
 
@@ -166,7 +169,8 @@ end
 
 @testitem "as_turing_model covers a chain's lead-in itself" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo, logjoint
     Random.seed!(1066)
 
@@ -178,7 +182,9 @@ end
     # not lost to floating-point rounding.
     infection = Renewal(;
         generation_time = [0.2, 0.3, 0.3, 0.2],
-        rt = RandomWalk(; init = Normal(0.0, 0.05), ϵ_t = Normal(0.0, 0.01)),
+        rt = LatentSeries(
+            RandomWalk(); init = Normal(0.0, 0.05), ϵ_t = Normal(0.0, 0.01)
+        ),
         initialisation = Normal(log(100.0), 0.1)
     )
     model = IDModel(infection, obs)
@@ -211,7 +217,8 @@ end
 
 @testitem "a stratified model grows along its time axis only" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(1069)
 
     # Two infection strata feeding one observation stream through a weight map,
@@ -220,7 +227,9 @@ end
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
-                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+                LatentSeries(RandomWalk()), Hierarchy(
+                    ; across = IID(Normal(0, 0.5))
+                )
             ),
             initialisation = Normal(log(50), 0.2)
         ),
@@ -237,7 +246,8 @@ end
 
 @testitem "a stratified stream counts a flat series on its time axis" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, Replicate, RandomWalk
+    using ComposableTuringIDModels: Renewal, Replicate
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: Model
     Random.seed!(1070)
 
@@ -248,7 +258,7 @@ end
     model = IDModel(
         Renewal(;
             generation_time = [0.2, 0.3, 0.5],
-            rt = Replicate(RandomWalk(); n_strata = 3),
+            rt = Replicate(LatentSeries(RandomWalk()); n_strata = 3),
             initialisation = Normal(log(50.0), 0.2)
         ),
         PoissonError()
@@ -271,11 +281,13 @@ end
 
 @testitem "as_turing_model rejects an over-long series" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
 
     obs = LatentDelay(PoissonError(), fill(1 / 15, 15))
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()), obs
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ), obs
     )
     y = fill(10, 40)
 
@@ -300,13 +312,15 @@ end
 
 @testitem "data_requirements reports what a model needs" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
 
     obs = LatentDelay(
         LatentDelay(PoissonError(), fill(1 / 15, 15)), fill(1 / 30, 30)
     )
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()), obs
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ), obs
     )
 
     req = data_requirements(model, 60)
@@ -522,7 +536,7 @@ end
 
 @testitem "forecast needs nothing said about the lead-in" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(1068)
 
@@ -531,7 +545,9 @@ end
     # only how far ahead to go.
     obs = LatentDelay(PoissonError(), fill(1 / 6, 6))
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)
+        ),
         obs
     )
     y = fill(5, 20)
@@ -554,7 +570,8 @@ end
 
 @testitem "a SplitObservations of unequal lead-ins scores both streams in full" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo, logjoint
     Random.seed!(1070)
 
@@ -572,8 +589,8 @@ end
     model = IDModel(
         Renewal(;
             generation_time = [0.2, 0.3, 0.3, 0.2],
-            rt = RandomWalk(
-                ; init = Normal(0.0, 0.05), ϵ_t = Normal(0.0, 0.01)
+            rt = LatentSeries(
+                RandomWalk(); init = Normal(0.0, 0.05), ϵ_t = Normal(0.0, 0.01)
             ),
             initialisation = Normal(log(100.0), 0.1)
         ),
@@ -600,7 +617,8 @@ end
 
 @testitem "a requirements report prints compactly and flags a misfit" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Aggregate, RandomWalk
+    using ComposableTuringIDModels: Aggregate
+    using ComposableTimeSeries: RandomWalk
 
     weekly = Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
 
@@ -634,7 +652,9 @@ end
     # right-aligned to it, so a length that differs is rejected outright
     # instead of being scored at the end.
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()), weekly
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ), weekly
     )
     msg = try
         as_turing_model(model, fill(10, 20), 28)
@@ -657,7 +677,7 @@ end
 
 @testitem "observation_streams reads a data value's stream axis" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: observation_streams
     # The default reads the value's own axes.
     @test observation_streams(PoissonError(), fill(5.0, 2, 10)) == 2
@@ -693,7 +713,9 @@ end
     ) == 2
 
     # An IDModel and an IDProblem delegate to their observation model.
-    infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    infection = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     @test observation_streams(IDModel(infection, tri), [10 5 2; 12 6 3]) ===
         nothing
     problem = IDProblem(IDModel(infection, delayed), fill(5.0, 3, 10))
@@ -702,11 +724,12 @@ end
 
 @testitem "a SplitObservations's per-stream length is not divided by the stratum count" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Stratify, RandomWalk, IID
+    using ComposableTuringIDModels: Stratify, IID
+    using ComposableTimeSeries: RandomWalk
     # Each stream is already one series over time, so the stratum count comes
     # from the number of streams and must not divide what was supplied.
     infection = DirectInfections(;
-        Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        Z = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
         initialisation = IID(Normal(log(20), 0.2))
     )
     y = (a = fill(5, 30), b = fill(1, 30))

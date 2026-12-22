@@ -44,9 +44,9 @@ needs before it is built.
 # Examples
 ```jldoctest IDModel; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 mdl = as_turing_model(model, missing, 20)
 rand(mdl)
@@ -200,10 +200,11 @@ over a blank series such as `Vector{Missing}(missing, n)`.
 # Examples
 ```jldoctest IDModel_shape; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+using ComposableTuringIDModels: Stratify, Hierarchy, IID
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
     DirectInfections(;
-        Z = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))),
+        Z = Stratify(LatentSeries(RandomWalk()), Hierarchy(; across = IID(Normal(0, 0.5)))),
         initialisation = Normal(log(50), 0.2)),
     SplitObservations(PoissonError(), [1.0 1.0 1.0]))
 # One observation stream, 12 time steps: the three infection strata come

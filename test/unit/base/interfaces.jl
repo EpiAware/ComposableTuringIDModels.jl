@@ -28,12 +28,14 @@ end
 
 @testitem "latent models and latent manipulators are AbstractPriorModel" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: IID, RandomWalk, AR, MA, RepeatEach, arma,
-        arima
+    using ComposableTuringIDModels: IID, RepeatEach
+    using ComposableTimeSeries: RandomWalk, AR, ARIMA, MA
     using ComposableTuringIDModels: AbstractPriorModel, Intercept, Null
     # Concrete latent models.
     for m in (
-            IID(Normal()), HierarchicalNormal(), RandomWalk(), AR(), MA(),
+            IID(Normal()), HierarchicalNormal(), LatentSeries(
+                RandomWalk()
+            ), LatentSeries(AR(1)), LatentSeries(MA(1)),
             Intercept(Normal()), FixedIntercept(0.1), Null(), HilbertSpaceGP(),
             ExactGP(),
         )
@@ -41,33 +43,35 @@ end
     end
     # A wrapped/combined latent is still a latent (the key compositional
     # contract).
-    ar = AR()
-    @test DiffLatentModel(; model = ar, init = [Normal(), Normal()]) isa
-        AbstractPriorModel
+    ar = LatentSeries(AR(1))
     @test TransformLatentModel(ar, x -> exp.(x)) isa AbstractPriorModel
     @test PrefixLatentModel(; model = ar, prefix = "P") isa AbstractPriorModel
     @test RecordExpectedLatent(ar) isa AbstractPriorModel
     @test CombineLatentModels(
-        [Intercept(Normal()), AR()]
+        [Intercept(Normal()), LatentSeries(AR(1))]
     ) isa AbstractPriorModel
-    @test ConcatLatentModels([Intercept(Normal()), AR()]) isa AbstractPriorModel
+    @test ConcatLatentModels(
+        [Intercept(Normal()), LatentSeries(AR(1))]
+    ) isa AbstractPriorModel
     @test BroadcastLatentModel(
-        RandomWalk(), 7, RepeatEach()
+        LatentSeries(RandomWalk()), 7, RepeatEach()
     ) isa AbstractPriorModel
-    @test arma() isa AbstractPriorModel
-    @test arima() isa AbstractPriorModel
+    @test LatentSeries(ARIMA(1, 1, 1)) isa AbstractPriorModel
 end
 
 @testitem "infection models are AbstractInfectionModel; ODE params are latent" begin
     using ComposableTuringIDModels, Distributions, OrdinaryDiffEq
-    using ComposableTuringIDModels: RandomWalk, Renewal
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: AbstractInfectionModel, AbstractPriorModel
     gen_int = [0.2, 0.3, 0.5]
     for m in (
-            DirectInfections(; Z = RandomWalk()), ExpGrowthRate(
-                ; rt = RandomWalk()
+            DirectInfections(; Z = LatentSeries(RandomWalk())), ExpGrowthRate(
+                ; rt = LatentSeries(RandomWalk())
             ),
-            Renewal(; generation_time = gen_int, rt = RandomWalk()),
+            Renewal(
+                ; generation_time = gen_int, rt = LatentSeries(RandomWalk())
+            ),
         )
         @test m isa AbstractInfectionModel
     end
@@ -108,9 +112,9 @@ end
 
 @testitem "role slots reject wrong-role components at construction" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
-    latent = RandomWalk()
-    infection = DirectInfections(; Z = RandomWalk())
+    using ComposableTimeSeries: RandomWalk
+    latent = LatentSeries(RandomWalk())
+    infection = DirectInfections(; Z = LatentSeries(RandomWalk()))
     obs = PoissonError()
     # Correct order constructs (infection then observation).
     @test IDModel(infection, obs) isa IDModel
@@ -123,11 +127,10 @@ end
     @test_throws MethodError IDModel(latent, obs)
     # IDProblem takes an IDModel, so a bare component cannot stand in for one.
     @test_throws MethodError IDProblem(obs, fill(5, 10))
-    # A latent manipulator cannot wrap an observation model (slot is latent;
-    # keyword constructor → TypeError).
-    @test_throws Union{MethodError, TypeError} DiffLatentModel(;
-        model = obs,
-        init = [Normal(), Normal()]
+    # A latent manipulator cannot wrap an observation model (the slot
+    # is latent).
+    @test_throws Union{MethodError, TypeError} TransformLatentModel(
+        obs, exp
     )
     # An observation modifier cannot wrap a latent model (slot is observation;
     # positional constructor → MethodError).
@@ -136,30 +139,35 @@ end
 
 @testitem "reusable interface checkers confirm role conformance" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, AR, Renewal
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk, AR
     using ComposableTuringIDModels: implements_infection_interface,
         implements_observation_interface, implements_prior_interface
     using ComposableTuringIDModels: Matern52Kernel
     gen_int = [0.2, 0.3, 0.5]
     # Each checker is true for an in-role model implementing its
     # as_turing_model.
-    @test implements_prior_interface(RandomWalk())
-    @test implements_prior_interface(AR(); n = 12)
+    @test implements_prior_interface(LatentSeries(RandomWalk()))
+    @test implements_prior_interface(LatentSeries(AR(1)); n = 12)
     @test implements_prior_interface(HilbertSpaceGP(); n = 25)
     @test implements_prior_interface(
         HilbertSpaceGP(; kernel = Matern52Kernel()); n = 25
     )
     @test implements_prior_interface(ExactGP(); n = 25)
-    @test implements_infection_interface(DirectInfections(; Z = RandomWalk()))
     @test implements_infection_interface(
-        Renewal(; generation_time = gen_int, rt = RandomWalk()); n = 20
+        DirectInfections(; Z = LatentSeries(RandomWalk()))
+    )
+    @test implements_infection_interface(
+        Renewal(
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk())
+        ); n = 20
     )
     @test implements_observation_interface(PoissonError())
     @test implements_observation_interface(NegativeBinomialError())
     # A model is NOT in a role it does not belong to.
-    @test !implements_observation_interface(RandomWalk())
+    @test !implements_observation_interface(LatentSeries(RandomWalk()))
     @test !implements_prior_interface(PoissonError())
-    @test !implements_infection_interface(RandomWalk())
+    @test !implements_infection_interface(LatentSeries(RandomWalk()))
 end
 
 @testitem "a user-defined struct in a role composes via its interface" begin
@@ -197,16 +205,18 @@ end
 
 @testitem "behavioural conformance: each role's output has the expected shape" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(101)
     n = 12
     # Latent: length-n path.
-    z = as_turing_model(RandomWalk(), n)()
+    z = as_turing_model(LatentSeries(RandomWalk()), n)()
     @test length(z) == n
     @test eltype(z) <: Real
     # Infection: generates its own latent and maps it to an infection path,
     # returning (; I_t, Z_t).
-    inf = as_turing_model(DirectInfections(; Z = RandomWalk()), n)()
+    inf = as_turing_model(
+        DirectInfections(; Z = LatentSeries(RandomWalk())), n
+    )()
     @test length(inf.I_t) == n
     @test length(inf.Z_t) == n
     @test all(>=(0), inf.I_t)

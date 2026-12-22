@@ -106,7 +106,7 @@ struct StochasticRenewal{
 end
 
 function StochasticRenewal(;
-        generation_time, modifiers = (), rt = RandomWalk(),
+        generation_time, modifiers = (), rt = LatentSeries(TS.RandomWalk()),
         initialisation = Normal(), transformation::Function = exp,
         mixing = I, max_delay = nothing,
         cutoff = 1.0e-3, width = 1, noise = InfectionNoise()
@@ -122,7 +122,9 @@ end
 # `Renewal`'s does, so there is one construction path.
 function StochasticRenewal(
         generation_time::GenerationTime, modifiers...;
-        rt = RandomWalk(), mixing = I, initialisation = Normal(),
+        rt = LatentSeries(
+            TS.RandomWalk()
+        ), mixing = I, initialisation = Normal(),
         transformation::Function = exp, max_delay = nothing,
         cutoff = 1.0e-3, width = 1, noise = InfectionNoise()
     )

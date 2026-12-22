@@ -49,10 +49,13 @@ A moving average draws none and takes the innovations before its start as zero.
 
 # Keyword Arguments
 
-  - `init`: the priors for the starting values, standard normal by default.
+  - `init`: the priors for the starting values, standard normal by default. One
+    prior for several values is used for each of them.
   - `ϵ_t`: the innovation model. A bare `Distribution` is one draw shared by
     every step, so use [`IID`](@ref) for independent draws.
-  - `priors...`: a prior for each parameter of `series`, by name.
+  - `priors...`: a prior for each parameter of `series`, by name. One prior for
+    a parameter with several values, such as the lags of an `AR(2)`, is used
+    for each of them.
 
 # Examples
 ```jldoctest LatentSeries; output = false
@@ -89,12 +92,12 @@ struct LatentSeries{
                     "this one has $(TS.nnoise(series)) noise terms"
             )
         )
-        _check_series_priors(series, priors)
+        fitted = _fit_priors(series, priors)
         inits = _series_init(series, init)
         wrapped = path_prior(ϵ_t)
         return new{
-            typeof(series), typeof(priors), typeof(inits), typeof(wrapped),
-        }(series, priors, inits, wrapped)
+            typeof(series), typeof(fitted), typeof(inits), typeof(wrapped),
+        }(series, fitted, inits, wrapped)
     end
 end
 
@@ -105,6 +108,14 @@ function LatentSeries(
     return LatentSeries(
         series, merge(_series_priors(series), NamedTuple(priors)), init, ϵ_t
     )
+end
+
+# The tree names the blocks the series runs, such as `LatentSeries(RandomWalk)`.
+function _node_label(model::LatentSeries)
+    used = filter(
+        b -> TS.nhistory(b) > 0, collect(Any, TS.blocks(model.series))
+    )
+    return "LatentSeries($(join((nameof(typeof(b)) for b in used), ", ")))"
 end
 
 # The default priors for a model's parameters, from each of its blocks.
@@ -138,10 +149,20 @@ function _series_init(series, init)
     length(given) == length(drawing) && all(_init_fits.(given, drawing)) ||
         throw(ArgumentError(_init_message(drawing)))
     next = Iterators.Stateful(given)
-    return map(b -> _n_init(b) > 0 ? popfirst!(next) : nothing, blocks)
+    return map(blocks) do block
+        n = _n_init(block)
+        return n > 0 ? _per_value(popfirst!(next), n) : nothing
+    end
 end
 _init_fits(init, block) = init isa PriorLike
 _init_fits(init::AbstractVector, block) = length(init) == _n_init(block)
+
+# One prior for each of `n` values.
+# A single value is drawn as a scalar, which strict Enzyme can differentiate
+# where an array of priors stops it.
+_per_value(prior, n) = prior
+_per_value(prior::UnivariateDistribution, n) = n == 1 ? prior : fill(prior, n)
+_per_value(prior::AbstractVector, n) = n == 1 ? only(prior) : prior
 function _init_message(drawing)
     isempty(drawing) && return "this series draws no starting values, so it " *
         "takes no `init`"
@@ -153,22 +174,50 @@ end
 
 # Standard normal starting values.
 function _default_init(series)
-    return map(TS.blocks(series)) do block
-        n = _n_init(block)
-        return n > 0 ? fill(Normal(), n) : nothing
-    end
+    return map(b -> _n_init(b) > 0 ? Normal() : nothing, TS.blocks(series))
 end
 
-function _check_series_priors(series, priors)
-    needed = filter(!=(:σ), keys(TS.parameter_space(series)))
-    issetequal(needed, keys(priors)) || throw(
+# The parameters a series needs, without the noise scale it does not use.
+function _series_space(series)
+    return Base.structdiff(TS.parameter_space(series), (; σ = nothing))
+end
+
+# Match the priors to the parameters of the series.
+# An order of zero, such as the moving average of an ARIMA(1, 1, 0), leaves a
+# parameter with no values, which is not drawn.
+function _fit_priors(series, priors)
+    space = _series_space(series)
+    counts = map(dimension, space)
+    used = filter(name -> counts[name] > 0, keys(counts))
+    keys(priors) ⊆ keys(counts) && used ⊆ keys(priors) || throw(
         ArgumentError(
             "the priors of a LatentSeries are for the parameters " *
-                "($(join(needed, ", "))) of its model, but were given for " *
+                "($(join(used, ", "))) of its model, but were given for " *
                 "($(join(keys(priors), ", ")))"
         )
     )
-    return nothing
+    return NamedTuple{used}(
+        map(name -> _fit_prior(name, priors[name], counts[name]), used)
+    )
+end
+
+_fit_prior(name, prior, n) = _per_value(prior, n)
+function _fit_prior(name, prior::AbstractVector, n)
+    length(prior) == n || throw(
+        ArgumentError(
+            "`$name` needs $n priors, one for each value, but has " *
+                "$(length(prior))"
+        )
+    )
+    return _per_value(prior, n)
+end
+function _fit_prior(name, prior::AbstractPriorModel, n)
+    n == 1 || throw(
+        ArgumentError(
+            "`$name` has $n values, and only a single one can change over time"
+        )
+    )
+    return prior
 end
 
 # Draw a parameter under its own name, so it is `φ` in a chain.
@@ -199,6 +248,7 @@ end
 
 # A process is drawn along the steps and anything else once.
 _prior_size(prior, steps) = length(prior)
+_prior_size(prior::UnivariateDistribution, steps) = 1
 _prior_size(prior::AbstractPriorModel, steps) = steps
 
 # The coefficients as ComposableTimeSeries reads them: one for each lag, or a
@@ -265,17 +315,21 @@ _define_draws(:_draw_series_init)
     series = model.series
     blocks = TS.blocks(series)
     n_init = sum(_n_init, blocks)
-    n > n_init || throw(
+    n >= max(n_init, 1) || throw(
         ArgumentError(
-            "n must be longer than the $n_init starting values of the series"
+            "n must cover the $n_init starting values of the series, but is $n"
         )
     )
     steps = n - n_init
     drawn ~ to_submodel(
         _draw_series_parameters(_named_draws(model.priors, steps)), false
     )
-    parameters = NamedTuple{keys(model.priors)}(
-        map(_coefficients, values(model.priors), drawn)
+    # A parameter with no values is not drawn but the series still reads it.
+    parameters = merge(
+        map(_ -> Float64[], _series_space(series)),
+        NamedTuple{keys(model.priors)}(
+            map(_coefficients, values(model.priors), drawn)
+        )
     )
     ϵ_t ~ as_turing_submodel(model.ϵ_t, steps)
     init_draws ~ to_submodel(
