@@ -8,11 +8,11 @@ EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 
 [sources]
-CensoredDistributions = {rev = "11b245c05d8397dd1991707abc979eb473efadeb", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
+CensoredDistributions = {rev = "fe14a38988c3b3dbf450bfd887e04b1d4adb4472", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
 ComposableRecurrences = {rev = "fad6f88fbe1afb0d41c8de34ccb47edfef2d3974", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
 ComposableTuringIDModels = {path = "../.."}
-ConvolvedDistributions = {rev = "04d394132e301e66549b4786d29f1f9f543fc8c5", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
-EpiAwareADTools = {rev = "dc0b80ba6d99fb5573e045e7b71f4aa4bbee81b4", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+ConvolvedDistributions = {rev = "348e310b0695fcbb28e9b22e9b62c2935f0db4d3", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "3763dd6f7c9e6b197eb6a80200d8f88dd151f34d", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "db4deb9d6e31811f865c8ecb4c9e0f512c27fb2f", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
 [compat]

@@ -40,12 +40,12 @@ ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
 
 [sources]
-ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc"}
+ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "01f499ab15f598c5d742f70dff18a0e137bda1ea"}
 ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "fad6f88fbe1afb0d41c8de34ccb47edfef2d3974"}
-CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "11b245c05d8397dd1991707abc979eb473efadeb"}
+CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "fe14a38988c3b3dbf450bfd887e04b1d4adb4472"}
 ReproductionNumber = {url = "https://github.com/EpiAware/ReproductionNumber.jl", rev = "a0584233331b6ae2996b12631b9d5cb18e1a0281"}
-ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "04d394132e301e66549b4786d29f1f9f543fc8c5"}
-EpiAwareADTools = {rev = "dc0b80ba6d99fb5573e045e7b71f4aa4bbee81b4", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "348e310b0695fcbb28e9b22e9b62c2935f0db4d3"}
+EpiAwareADTools = {rev = "3763dd6f7c9e6b197eb6a80200d8f88dd151f34d", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 
 [extras]
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
