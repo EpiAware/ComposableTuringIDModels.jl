@@ -12,9 +12,9 @@
 Check that `model` satisfies the [`AbstractPriorModel`](@ref) interface: it is a
 prior model and `as_turing_model(model, n)` returns a `DynamicPPL.Model`.
 
-Every [`AbstractPriorModel`](@ref) is also an `AbstractPriorModel`, so this holds
-for latent models (a latent process used directly as a prior) as well as for any
-bespoke prior submodel. A bare `Distribution` is not a prior model (it composes
+Latent processes subtype [`AbstractPriorModel`](@ref), so this holds for them as
+well as for any other prior submodel.
+A bare `Distribution` is not a prior model (it composes
 through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 
 # Arguments

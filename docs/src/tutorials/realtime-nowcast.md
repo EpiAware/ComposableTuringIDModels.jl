@@ -78,7 +78,7 @@ Dmax = length(pmf) - 1
 nothing # hide
 ```
 
-SplitObservations each reference day's eventual total across delays with a multinomial draw, then keep only the cells reported by ``\text{now} = n`` (``t + d \le n``).
+Split each reference day's eventual total across delays with a multinomial draw, then keep only the cells reported by ``\text{now} = n`` (``t + d \le n``).
 The observed-so-far total per reference day is the row-sum of the reported cells, the marginal the CDF-scaling correction sees.
 
 ```@example nowcast
