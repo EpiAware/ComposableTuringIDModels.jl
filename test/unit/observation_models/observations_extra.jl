@@ -1125,3 +1125,70 @@ end
     @test size(sim.I_t, 1) == 2
     @test length.(values(sim.generated_y_t)) == (30, 30)
 end
+
+@testitem "a reporting delay with priors is estimated" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL, Random
+    using ComposableTimeSeries: RandomWalk
+    import ComposableTuringIDModels as C
+
+    Random.seed!(5)
+    n, Y = 15, collect(50.0:5.0:120.0)
+    priors = [Normal(1.0, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)]
+    steady = UncertainDelay(LogNormal, priors; max_delay = 6)
+    θ = [1.1, 0.4]
+    delay = LogNormal(θ...)
+    masses = C.CR.delay_masses(delay, 7)
+    known = Dict(@varname(delay.θ) => θ)
+
+    # At known parameters both nowcasts match a fixed delay's.
+    truncation = as_turing_model(
+        RightTruncate(PoissonError(), steady), missing, Y
+    )
+    @test DynamicPPL.fix(truncation, known)().expected ≈
+        Y .* reverse([cumsum(masses); fill(sum(masses), n - 7)])
+    y = as_turing_model(
+        ReportTriangle(PoissonError(), masses ./ sum(masses)),
+        missing, Y
+    )().y_t
+    fixed = as_turing_model(
+        ReportTriangle(
+            PoissonError(), delay; max_delay = 6, cutoff = 0.05
+        ),
+        y, Y
+    )
+    estimated = as_turing_model(ReportTriangle(PoissonError(), steady), y, Y)
+    @test loglikelihood(estimated, known) ≈ loglikelihood(fixed, (;))
+
+    # A process as a parameter gives each reference day its own delay.
+    drifting = UncertainDelay(
+        LogNormal, [LatentSeries(RandomWalk()), priors[2]]; max_delay = 6
+    )
+    days = as_turing_model(drifting, n)()
+    @test length(days) == n
+    @test !(first(days) ≈ last(days))
+    ages = C._completeness_by_age(days, n)
+    @test ages[1] ≈ days[n][1]
+    @test ages[3] ≈ sum(days[n - 2][1:3])
+    @test ages[n] ≈ sum(days[1])
+    for obs in (
+            ReportTriangle(PoissonError(), drifting),
+            RightTruncate(NegativeBinomialError(), drifting),
+        )
+        prior = as_turing_model(obs, missing, Y)
+        posterior = as_turing_model(obs, prior().y_t, Y)
+        @test isfinite(logjoint(posterior, rand(posterior)))
+    end
+
+    # The triangle is sized by the delay's longest delay.
+    sim = as_turing_model(ReportTriangle(PoissonError(), steady), missing, Y)
+    @test size(sim().y_t.counts) == (n, 7)
+end
+
+@testitem "ReportTriangle rejects a delay without a longest delay" begin
+    using ComposableTuringIDModels
+    using ComposableTimeSeries: RandomWalk
+
+    @test_throws "longest delay" ReportTriangle(
+        PoissonError(), LatentSeries(RandomWalk())
+    )
+end
