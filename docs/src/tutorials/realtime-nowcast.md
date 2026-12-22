@@ -49,13 +49,14 @@ Random.seed!(20240625)
 
 adt = AutoMooncake(; config = nothing)
 
+scale_prior = truncated(Normal(0, 0.125); lower = 0)
 latent = AR(
     damp = [truncated(Normal(0.8, 0.05), 0, 1)],
     init = [Normal(0.0, 0.25)],
-    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.125); lower = 0)))
+    ϵ_t = HierarchicalNormal(std = scale_prior))
 renewal = Renewal(; generation_time = Gamma(1.4, 1 / 0.38),
     rt = latent, initialisation = Normal(log(1.0), 1.0))
-error = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+error = NegativeBinomialError(cluster_factor = scale_prior)
 nothing # hide
 ```
 

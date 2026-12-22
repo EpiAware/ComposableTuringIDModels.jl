@@ -53,9 +53,10 @@ That is a [`LatentDelay`](@ref) wrapped around a [`NegativeBinomialError`](@ref)
 """
 
 delay = [0.1, 0.4, 0.3, 0.2]
-obs = LatentDelay(
-    NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)), delay
+negbin = NegativeBinomialError(;
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0)
 )
+obs = LatentDelay(negbin, delay)
 
 md"""
 ## Three models

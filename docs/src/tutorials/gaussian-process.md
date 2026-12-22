@@ -96,7 +96,8 @@ From a handful, both fits would sit on the prior for the first fortnight and the
 
 ```@example gp
 si = Gamma(6.5, 0.62)
-obs = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+obs = NegativeBinomialError(
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0))
 n = 70
 
 id_model(latent) = IDModel(Renewal(; generation_time = si, rt = latent,

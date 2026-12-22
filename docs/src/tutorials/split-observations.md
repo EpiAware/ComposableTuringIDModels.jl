@@ -48,19 +48,21 @@ using ADTypes: AutoMooncake
 using Accessors
 Random.seed!(1234)
 
+scale_prior = truncated(Normal(0, 0.125); lower = 0)
 latent = AR(
     damp = [truncated(Normal(0.8, 0.05), 0, 1),
         truncated(Normal(0.1, 0.05), 0, 1)],
     init = [Normal(0.0, 0.2), Normal(0.0, 0.2)],
-    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.125); lower = 0)))
+    ϵ_t = HierarchicalNormal(std = scale_prior))
 renewal = Renewal(; generation_time = Gamma(6.5, 0.62),
     rt = latent, initialisation = Normal(log(100.0), 0.1))
 
+negbin = NegativeBinomialError(cluster_factor = scale_prior)
 cases = LatentDelay(
-    Ascertainment(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
-        FixedIntercept(log(0.6))),                     # ~60% case ascertainment
-    LogNormal(1.6, 0.5))                                # short infection→report delay
-deaths = @set cases.model.latent_model = Intercept(Normal(log(0.015), 0.25))  # ~1.5% IFR
+    Ascertainment(negbin, FixedIntercept(log(0.6))),    # ~60% ascertainment
+    LogNormal(1.6, 0.5))                        # short infection→report delay
+# An infection-fatality ratio near 1.5%.
+deaths = @set cases.model.latent_model = Intercept(Normal(log(0.015), 0.25))
 deaths = @set deaths.delay = LogNormal(2.8, 0.4)    # long infection→death delay
 
 parallel = SplitObservations((cases = cases, deaths = deaths))
@@ -164,9 +166,9 @@ Share the infection→case-report delay, then split.
 ```@example split
 cascade = LatentDelay(                                   # infection→case delay
     SplitObservations((
-        cases = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
+        cases = negbin,
         deaths = LatentDelay(                            # case→death delay
-            Ascertainment(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
+            Ascertainment(negbin,
                 FixedIntercept(log(0.02))),
             LogNormal(2.2, 0.3)))),
     LogNormal(1.6, 0.5))
@@ -202,10 +204,10 @@ Each band is a full observation model, so its delay and ascertainment can differ
 ```@example split
 strata_obs = SplitObservations((
     young = LatentDelay(
-        Ascertainment(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
+        Ascertainment(negbin,
             FixedIntercept(log(0.7))), LogNormal(1.5, 0.4)),
     old = LatentDelay(
-        Ascertainment(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
+        Ascertainment(negbin,
             FixedIntercept(log(0.4))), LogNormal(1.8, 0.4))))
 strata_model = IDModel(renewal, strata_obs)
 strata_sim = as_turing_model(
@@ -230,8 +232,9 @@ One weight matrix covers the one-to-one (an identity map), many-to-one (an aggre
 Here the renewal process supplies one infection stratum, and `W` maps it onto a `young` band, an `old` band, and their `total`.
 
 ```@example split
-W = reshape([0.7, 0.3, 1.0], 3, 1)                  # young, old, and their total
-weighted = SplitObservations(LatentDelay(PoissonError(), LogNormal(1.6, 0.5)), W)
+W = reshape([0.7, 0.3, 1.0], 3, 1)    # young, old, and their total
+weighted = SplitObservations(
+    LatentDelay(PoissonError(), LogNormal(1.6, 0.5)), W)
 weighted_model = IDModel(renewal, weighted)
 age = as_turing_model(
     weighted_model, (young = missing, old = missing, total = missing), n)()

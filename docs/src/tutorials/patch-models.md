@@ -15,8 +15,8 @@ So does [observing several streams](@ref tutorial-split), including the weight m
 
 ```@example patches
 using ComposableTuringIDModels, Distributions, Random, Statistics
-using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, Renewal, Gravity, gravity
-using ComposableTuringIDModels: RandomWalk
+using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, RandomWalk,
+    Renewal, Gravity, gravity
 using CairoMakie
 Random.seed!(2026)
 
@@ -137,8 +137,9 @@ One error model given without stream names is used for every patch, and each str
 
 ```@example patches
 Random.seed!(11)
-patches = IDModel(
-    coupled, SplitObservations(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))))
+negbin = NegativeBinomialError(
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+patches = IDModel(coupled, SplitObservations(negbin))
 
 Ymiss = Matrix{Union{Missing, Float64}}(missing, n_strata, n_time)
 sim = as_turing_model(patches, Ymiss)()
@@ -236,7 +237,8 @@ Handing the model rather than the matrix draws the exponents alongside everythin
 
 ```@example patches
 Random.seed!(11)
-movement = Gravity(pop, dist; α = truncated(Normal(0, 0.627); lower = 0), β = truncated(Normal(0, 0.627); lower = 0),
+population_prior = truncated(Normal(0, 0.627); lower = 0)
+movement = Gravity(pop, dist; α = population_prior, β = population_prior,
     γ = truncated(Normal(0, 1.25); lower = 0))
 gravity_model = Renewal(gen_int; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = movement)

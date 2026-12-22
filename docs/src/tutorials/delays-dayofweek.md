@@ -38,11 +38,13 @@ using ComposableTuringIDModels: arma
 using ADTypes: AutoMooncake
 Random.seed!(20240601)
 
+scale_prior = truncated(Normal(0, 0.125); lower = 0)
 arma21 = arma(
     init = [Normal(0, 0.2), Normal(0, 0.2)],
-    damp = [truncated(Normal(0.1, 0.2), 0, 1), truncated(Normal(0.1, 0.05), 0, 1)],
+    damp = [
+        truncated(Normal(0.1, 0.2), 0, 1), truncated(Normal(0.1, 0.05), 0, 1)],
     θ = [truncated(Normal(0.0, 0.2), -1, 1)],
-    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.125); lower = 0)))
+    ϵ_t = HierarchicalNormal(std = scale_prior))
 
 arima211 = DiffLatentModel(; model = arma21, init = [Normal(0.3, 0.3)])
 ```
@@ -71,9 +73,10 @@ We start from the [`NegativeBinomialError`](@ref) link and build outward.
 [`ascertainment_dayofweek`](@ref) wraps it with a partially pooled day-of-week multiplier, so reporting can be systematically higher or lower on particular weekdays.
 
 ```@example delays
-negbin = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+negbin = NegativeBinomialError(cluster_factor = scale_prior)
 dayofweek_negbin = ascertainment_dayofweek(
-    negbin; latent_model = HierarchicalNormal(std = truncated(Normal(0, 1.25); lower = 0)))
+    negbin; latent_model = HierarchicalNormal(
+        std = truncated(Normal(0, 1.25); lower = 0)))
 ```
 
 [`LatentDelay`](@ref) convolves the expected observations with a delay distribution discretised by double interval censoring.
