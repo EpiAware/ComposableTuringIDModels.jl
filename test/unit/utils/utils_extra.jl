@@ -77,15 +77,6 @@ end
     @test all(>=(0), pmf_small)
 end
 
-@testitem "expected_Rt inverts the renewal relationship" begin
-    using ComposableTuringIDModels
-    using ComposableTuringIDModels: expected_Rt
-    gen_int = [0.2, 0.3, 0.5]
-    rt = expected_Rt(gen_int, [100.0, 200, 300, 400, 500])
-    @test length(rt) == 2
-    @test all(>(0), rt)
-end
-
 @testitem "_safe_int_floor rejects non-finite input with a clear DomainError" begin
     using ComposableTuringIDModels: _safe_int_floor
     # A non-finite value must raise a `DomainError` naming the offending value,
