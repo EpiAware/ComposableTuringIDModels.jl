@@ -137,8 +137,12 @@ end
     return (; y_t, expected = Y_t)
 end
 
+# A probability of one can round to just above it, for example on passing
+# through a delay whose masses sum to `1 + eps()`.
+const _PROBABILITY_TOL = 1.0e-8
+
 function observation_error(::BinomialError, p_t, N_t)
-    0 <= p_t <= 1 || throw(
+    -_PROBABILITY_TOL <= p_t <= 1 + _PROBABILITY_TOL || throw(
         DomainError(
             p_t,
             "BinomialError: each expected value is a success probability, so " *
@@ -146,5 +150,5 @@ function observation_error(::BinomialError, p_t, N_t)
                 "first, for example with a `TransformObservationModel`."
         )
     )
-    return Binomial(N_t, p_t)
+    return Binomial(N_t, clamp(p_t, zero(p_t), one(p_t)))
 end

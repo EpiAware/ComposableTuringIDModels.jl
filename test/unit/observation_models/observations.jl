@@ -128,6 +128,9 @@ end
     @test score(0.0, 0, 20) == 0
     @test score(1.0, 20, 20) == 0
     @test score(0.0, 1, 20) == -Inf
+    # Rounding can leave a probability just outside the range.
+    @test score(1 + 2 * eps(), 20, 20) == 0
+    @test score(-eps(), 0, 20) == 0
     for p in (3.0, -0.1, NaN)
         @test_throws "between 0 and 1" score(p, 5, 20)
     end
@@ -194,6 +197,7 @@ end
 
 @testitem "NamedTuple data marginalises blanks, not the caller's array" begin
     using ComposableTuringIDModels, Distributions, Random
+    using LogExpFunctions: logistic
     using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(64)
@@ -251,7 +255,10 @@ end
     yc = Vector{Union{Missing, Int}}([10, 25, missing])
     yc_before = copy(yc)
     composed = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(;
+            Z = RandomWalk(), transformation = logistic,
+            initialisation = Normal()
+        ),
         BinomialError()
     )
     mc = as_turing_model(composed, (y = yc, N = trials), 3)
