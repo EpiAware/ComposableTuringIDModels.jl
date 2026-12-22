@@ -15,8 +15,6 @@ and the shape given to `as_turing_model` must agree with it.
 Holding it in the type lets the draws be written out one per stratum, which
 keeps the variable names `stratum1`, `stratum2`, … and lets the compiler infer
 a concrete type for the model.
-Up to `_MAX_UNROLLED_STRATA` strata are written out that way, and more fall back
-to a loop that works but is not type stable.
 
 Two uses:
 
@@ -77,53 +75,14 @@ function Replicate(model; n_strata::Integer)
     return Replicate(model, n_strata)
 end
 
-_stratum_count(::Replicate{M, N}) where {M, N} = N
+_define_draws(:_draw_strata)
 
-# The draws are written out, one per stratum, for each count up to
-# `_MAX_UNROLLED_STRATA`.
-# A loop over a run-time count makes the objective infer `Any`, because the
-# prefix of each stratum is then a run-time `Symbol`.
-const _MAX_UNROLLED_STRATA = 16
-
-for N in 1:_MAX_UNROLLED_STRATA
-    names = [Symbol(:drawn_, g) for g in 1:N]
-    steps = map(1:N) do g
-        quote
-            $(names[g]) ~ to_submodel(
-                prefix(
-                    as_turing_model(m.model, n_time),
-                    Val($(QuoteNode(Symbol(:stratum, g))))
-                ),
-                false
-            )
-        end
-    end
-    @eval @model function _replicate(
-            m::Replicate{M, $N}, n_time
-        ) where {M}
-        $(steps...)
-        return permutedims(reduce(hcat, ($(names...),)))
-    end
-end
-
-# More strata than that are drawn in a loop.
-@model function _replicate_loop(m::Replicate, n_time)
-    # Draw stratum 1 up front to fix the element type: a boxed `Vector{Any}`
-    # defeats Enzyme's type analysis.
-    drawn_1 ~ to_submodel(
-        prefix(as_turing_model(m.model, n_time), Symbol(:stratum, 1)),
-        false
+@model function _replicate(m::Replicate{M, N}, n_time) where {M, N}
+    models = ntuple(_ -> as_turing_model(m.model, n_time), Val(N))
+    drawn ~ to_submodel(
+        _draw_strata(_prefix_by_position(models, Val(:stratum))), false
     )
-    paths = Vector{typeof(drawn_1)}(undef, m.n_strata)
-    paths[1] = drawn_1
-    for g in 2:m.n_strata
-        drawn_g ~ to_submodel(
-            prefix(as_turing_model(m.model, n_time), Symbol(:stratum, g)),
-            false
-        )
-        paths[g] = drawn_g
-    end
-    return permutedims(reduce(hcat, paths))
+    return permutedims(reduce(hcat, drawn))
 end
 
 function as_turing_model(m::Replicate, n::Dims{2})
@@ -132,7 +91,6 @@ function as_turing_model(m::Replicate, n::Dims{2})
             "a Replicate of $(m.n_strata) strata was asked for $(n[1])"
         )
     )
-    _stratum_count(m) <= _MAX_UNROLLED_STRATA || return _replicate_loop(m, n[2])
     return _replicate(m, n[2])
 end
 
