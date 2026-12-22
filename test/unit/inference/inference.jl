@@ -589,7 +589,7 @@ end
     # extension leaves it untouched.
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 10.0
+        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; max_delay = 10
     )
     model = IDModel(
         Renewal(;
@@ -795,4 +795,39 @@ end
         as_turing_model(wild, y, T), Prior(), 5; progress = false
     )
     @test_throws "infinite infections" forecast(wild, y, wild_chain, 4)
+end
+
+@testitem "forecast refuses a path that changes with the length" tags = [:sample] begin
+    using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTuringIDModels: forecast, IID, RandomWalk
+    n, h = 20, 6
+    y = fill(20, n)
+    function fit(Z)
+        model = IDModel(
+            DirectInfections(; Z, initialisation = Normal(3.0, 0.1)),
+            PoissonError()
+        )
+        chain = sample(
+            Xoshiro(1), as_turing_model(model, y), Prior(), 3; progress = false
+        )
+        return model, chain
+    end
+    for (latent, name) in (
+            HilbertSpaceGP() => "HilbertSpaceGP", ExactGP() => "ExactGP",
+            ConcatLatentModels([IID(Normal()), IID(Normal())]) =>
+                "ConcatLatentModels",
+        )
+        model, chain = fit(latent)
+        @test_throws "`Z` ($name)" forecast(model, y, chain, h)
+    end
+
+    model, chain = fit(RandomWalk())
+    fc = forecast(model, y, chain, h)
+    infections(chain, n) = map(
+        q -> q.I_t,
+        vec(returned(as_turing_model(model.infection_model, n), chain))
+    )
+    for (fitted, ahead) in zip(infections(chain, n), infections(fc, n + h))
+        @test ahead[1:n] ≈ fitted
+    end
 end

@@ -121,10 +121,10 @@ end
     uncertain = UncertainDelay(
         LogNormal, [
             Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf),
-        ]; D = 8.0
+        ]; max_delay = 8
     )
     obs_uncertain = LatentDelay(NegativeBinomialError(), uncertain)
-    @test observation_lead_in(obs_uncertain) == 7
+    @test observation_lead_in(obs_uncertain) == 8
     sim = as_turing_model(obs_uncertain, missing, fill(100.0, 40))()
     @test length(sim.expected) == 40 - observation_lead_in(obs_uncertain)
 

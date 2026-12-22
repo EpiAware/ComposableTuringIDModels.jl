@@ -48,7 +48,17 @@ The coefficient is transformed where it is drawn, so the recursion reads the map
 Built with `as_turing_model(m, n)` it returns the numeric length-`n` path, as every other latent model does, and tracks the coefficient path ``\rho_t`` as a generated quantity `ρ`.
 
 ```@example tvdamp
-as_turing_model(tv, 8)()
+using CairoMakie
+
+fig = Figure(; size = (760, 300))
+for (i, (title, latent)) in enumerate((
+    "Constant damping" => constant, "Time-varying damping" => tv))
+    ax = Axis(fig[1, i]; title, xlabel = "Time step", ylabel = "zₜ")
+    for _ in 1:10
+        lines!(ax, as_turing_model(latent, 50)(); color = (:seagreen, 0.5))
+    end
+end
+fig
 ```
 
 It returns a plain path, so it drops directly into any latent slot.
@@ -60,7 +70,7 @@ nested = IDModel(
     Renewal(; generation_time = gen_int, rt = AR(; damp = RandomWalk()),
         initialisation = Normal()),
     PoissonError())
-as_turing_model(nested, missing, 12)().generated_y_t
+nothing # hide
 ```
 
 We simulate one series whose true damping ramps from strong positive persistence through zero to mild anti-persistence, then recover it.
@@ -76,8 +86,11 @@ z[1] = randn()
 for t in 2:n
     z[t] = ρ_true[t - 1] * z[t - 1] + 0.3 * randn()
 end
-(n = n, ρ_start = round(ρ_true[1], digits = 2),
-    ρ_end = round(ρ_true[end], digits = 2))
+
+fig = Figure(; size = (760, 300))
+ax = Axis(fig[1, 1]; xlabel = "Time step", ylabel = "zₜ")
+lines!(ax, 1:n, z; color = :black)
+fig
 ```
 
 [`DirectInfections`](@ref) with `transformation = identity` and a fixed zero `initialisation` passes the `AR` path through as the expected series.
@@ -99,14 +112,12 @@ fit = sample(
     posterior, NUTS(0.85; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 300, 2; progress = false)
 ρ_draws = reduce(hcat, vec(fit[:ρ]))     # (n-1) × draws
-ρ_mean = vec(mean(ρ_draws; dims = 2))
-(correlation_with_truth = round(cor(ρ_mean, ρ_true), digits = 2),)
+nothing # hide
 ```
 
-The posterior median damping path tracks the true ramp, including the sign change.
+The posterior median falls with the true damping and changes sign.
 
 ```@example tvdamp
-using CairoMakie
 qs = [quantile(ρ_draws[t, :], [0.1, 0.5, 0.9]) for t in 1:(n - 1)]
 lo = getindex.(qs, 1)
 md = getindex.(qs, 2)
@@ -124,9 +135,8 @@ axislegend(ax; position = :lb)
 fig
 ```
 
-The band covers the true trajectory across the series, so the time-varying damping is recovered from data.
-Only the order-1 case is built so far.
-Time-varying coefficients for a higher-order AR(`p`) are not built yet.
+The prior starts the damping near zero, so the early values are pulled below the truth.
+A time-varying coefficient applies to an order-1 process.
 
 Nothing about this is specific to `AR`.
 [`arma`](@ref) takes the same `damp` slot, and [`DiffLatentModel`](@ref) differences whatever it wraps, so a time-varying-damping ARIMA is the two of them composed.

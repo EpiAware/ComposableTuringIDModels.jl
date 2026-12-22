@@ -29,7 +29,7 @@ module ComposableTuringIDModels
 # write `using ComposableTuringIDModels, Distributions, Turing`.
 # Only the names the package itself uses or extends are imported below.
 
-using DynamicPPL: DynamicPPL, @model, to_submodel, prefix
+using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, returned
 using Turing: Turing, filldist, predict
 using FlexiChains: FlexiChains
 # Loading CensoredDistributions activates the ComposableRecurrences extension
@@ -60,7 +60,7 @@ using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
-    cdf, ccdf, logcdf, logccdf, invlogcdf, pdf, logpdf, quantile,
+    cdf, ccdf, logcdf, logccdf, pdf, logpdf, quantile,
     params, mean, std, mode,
     product_distribution
 using Statistics: Statistics
@@ -168,7 +168,6 @@ include("base/prettyprinting.jl")
 include("utils/SafeInt.jl")
 include("utils/SafePoisson.jl")
 include("utils/SafeNegativeBinomial.jl")
-include("utils/censored_pmf.jl")
 include("utils/draw_each.jl")
 
 # --- latent models ---

@@ -113,12 +113,13 @@ end
 # The lead-in of a delay specification is one less than the length of the PMF it
 # convolves with.
 # Every supported specification fixes that length before any parameter is drawn.
-# An `UncertainDelay` fixes it with its horizon `D` and bin width `Δd`, which is
-# why `D` is required.
+# An `UncertainDelay` fixes it with its `max_delay` and `width`, which is why
+# `max_delay` is required.
 _delay_lead_in(pmf::AbstractVector{<:Real}) = length(pmf) - 1
 _delay_lead_in(pmfs::AbstractVector{<:AbstractVector{<:Real}}) =
     _delay_lead_in(first(pmfs))
-_delay_lead_in(u::UncertainDelay) = length(0.0:(u.Δd):(u.D - u.Δd)) - 1
+_delay_lead_in(delay::Convolution) = CR.nlags(delay) - 1
+_delay_lead_in(u::UncertainDelay) = _uncertain_lags(u) - 1
 
 # Anything else is a delay component whose PMF length is not knowable before it
 # is sampled.

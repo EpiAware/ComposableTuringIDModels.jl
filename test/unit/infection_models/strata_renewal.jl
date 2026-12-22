@@ -83,7 +83,7 @@ end
     Random.seed!(708)
     gen = UncertainDelay(
         LogNormal,
-        [Hierarchy(), truncated(Normal(0.3, 0.05), 0, Inf)]; D = 10.0
+        [Hierarchy(), truncated(Normal(0.3, 0.05), 0, Inf)]; max_delay = 10
     )
     model = Renewal(;
         generation_time = gen,
@@ -103,7 +103,7 @@ end
     Random.seed!(709)
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.5, 0.2), truncated(Normal(0.3, 0.05), 0, Inf)]; D = 10.0
+        [Normal(1.5, 0.2), truncated(Normal(0.3, 0.05), 0, Inf)]; max_delay = 10
     )
     model = Renewal(;
         generation_time = gen,

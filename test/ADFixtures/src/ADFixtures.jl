@@ -229,7 +229,7 @@ function _models()
         LatentDelay(NegativeBinomialError(), [0.3, 0.4, 0.3])
     )
     # Uncertain reporting delay: the delay parameters are prior slots, so the
-    # pmf is rediscretised per draw. Differentiates through `_discretised_pmf`.
+    # pmf is rediscretised per draw. Differentiates through the discretisation.
     udelay = IDModel(
         Renewal(
             ; generation_time = gen_int, rt = RandomWalk(),
@@ -240,7 +240,7 @@ function _models()
             UncertainDelay(
                 LogNormal,
                 [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-                D = 6.0
+                max_delay = 6
             )
         )
     )
@@ -256,7 +256,7 @@ function _models()
             UncertainDelay(
                 LogNormal,
                 [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
-                D = 6.0
+                max_delay = 6
             )
         )
     )
@@ -267,7 +267,7 @@ function _models()
             generation_time = UncertainDelay(
                 LogNormal,
                 [Normal(0.7, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-                D = 6.0
+                max_delay = 6
             ),
             rt = RandomWalk(), initialisation = Normal()
         ),
@@ -523,12 +523,10 @@ function _models()
             generation_time = gen_int, rt = rt_process,
             initialisation = Normal(log(50.0), 0.2),
             mixing = Gravity(
-                patch_pop, patch_dist; α = truncated(
-                    Normal(0, 1.25); lower = 0
-                ),
-                β = truncated(
-                    Normal(0, 1.0); lower = 0
-                ), γ = truncated(Normal(0, 2.51); lower = 0)
+                patch_pop, patch_dist;
+                α = truncated(Normal(0, 1.25); lower = 0),
+                β = truncated(Normal(0, 1.25); lower = 0),
+                γ = truncated(Normal(0, 2.51); lower = 0)
             )
         ),
         PoissonError()

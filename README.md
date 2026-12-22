@@ -10,7 +10,7 @@
 | [![cov ForwardDiff](https://codecov.io/gh/EpiAware/ComposableTuringIDModels.jl/graph/badge.svg?flag=ad-forwarddiff)](https://app.codecov.io/gh/EpiAware/ComposableTuringIDModels.jl?flags%5B0%5D=ad-forwarddiff) | [![cov ReverseDiff](https://codecov.io/gh/EpiAware/ComposableTuringIDModels.jl/graph/badge.svg?flag=ad-reversediff)](https://app.codecov.io/gh/EpiAware/ComposableTuringIDModels.jl?flags%5B0%5D=ad-reversediff) | [![cov ReverseDiff compiled](https://codecov.io/gh/EpiAware/ComposableTuringIDModels.jl/graph/badge.svg?flag=ad-reversediff-compiled)](https://app.codecov.io/gh/EpiAware/ComposableTuringIDModels.jl?flags%5B0%5D=ad-reversediff-compiled) | [![cov Enzyme forward](https://codecov.io/gh/EpiAware/ComposableTuringIDModels.jl/graph/badge.svg?flag=ad-enzyme-forward)](https://app.codecov.io/gh/EpiAware/ComposableTuringIDModels.jl?flags%5B0%5D=ad-enzyme-forward) | [![cov Enzyme reverse](https://codecov.io/gh/EpiAware/ComposableTuringIDModels.jl/graph/badge.svg?flag=ad-enzyme-reverse)](https://app.codecov.io/gh/EpiAware/ComposableTuringIDModels.jl?flags%5B0%5D=ad-enzyme-reverse) | [![cov Mooncake reverse](https://codecov.io/gh/EpiAware/ComposableTuringIDModels.jl/graph/badge.svg?flag=ad-mooncake-reverse)](https://app.codecov.io/gh/EpiAware/ComposableTuringIDModels.jl?flags%5B0%5D=ad-mooncake-reverse) | [![cov Mooncake forward](https://codecov.io/gh/EpiAware/ComposableTuringIDModels.jl/graph/badge.svg?flag=ad-mooncake-forward)](https://app.codecov.io/gh/EpiAware/ComposableTuringIDModels.jl?flags%5B0%5D=ad-mooncake-forward) |
 <!-- badges:end -->
 
-*A toolkit for composable probabilistic infectious disease modelling in Julia.*
+Build infectious disease models from interchangeable parts, and simulate or fit them.
 
 ## Why ComposableTuringIDModels?
 
@@ -57,31 +57,13 @@ chain = sample(Xoshiro(1), posterior, NUTS(0.95), 500; progress = false)
 ```
 
 `returned` gives the quantities behind each posterior draw, including `Rt`.
-Each row below is the day, then the lower end, median and upper end of the 95% interval.
-
-```julia
-draws = vec(returned(posterior, chain))
-Rt = reduce(hcat, [draw.Rt for draw in draws])
-bands = mapslices(r -> quantile(r, [0.025, 0.5, 0.975]), Rt; dims = 2)
-days = [5, 10, 15, 20, 25, 30]
-round.([days bands[days, :]]; digits = 2)
-```
-
-```
-6×4 Matrix{Float64}:
-  5.0  1.36  2.19  3.36
- 10.0  1.66  2.16  2.87
- 15.0  1.5   1.83  2.34
- 20.0  1.04  1.26  1.52
- 25.0  0.67  0.82  0.98
- 30.0  0.48  0.66  0.87
-```
-
-`Rt` falls through the outbreak and drops below 1 after cases peak.
+The line is the posterior median and the band is the 95% interval.
 
 ```julia
 using AlgebraOfGraphics, CairoMakie
 
+Rt = stack(draw -> draw.Rt, vec(returned(posterior, chain)))
+bands = mapslices(r -> quantile(r, [0.025, 0.5, 0.975]), Rt; dims = 2)
 path = (
     day = 1:30, median = bands[:, 2],
     lower = bands[:, 1], upper = bands[:, 3],
@@ -94,6 +76,8 @@ draw(
     axis = (xlabel = "Day", ylabel = "Rt")
 )
 ```
+
+`Rt` falls through the outbreak and drops below 1 after cases peak.
 
 ## Swap a part
 

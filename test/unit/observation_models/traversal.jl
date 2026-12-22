@@ -144,7 +144,7 @@ end
     err = PoissonError()
     wrappers = [
         LatentDelay(err, [0.5, 0.3, 0.2]),
-        LatentDelay(err, Gamma(2.0, 1.0); D = 5.0),
+        LatentDelay(err, Gamma(2.0, 1.0); max_delay = 10),
         Ascertainment(err, FixedIntercept(0.1)),
         Ascertainment(err, Normal(0.0, 0.1)),
         Ascertainment(err, FixedIntercept(0.1); latent_prefix = ""),

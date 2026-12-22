@@ -78,10 +78,6 @@ prefixed = as_turing_model(
 keys(VarInfo(prefixed))
 ```
 
-```@example prefixing
-DebugUtils.check_model(prefixed; error_on_failure = false)
-```
-
 The Gaussian process's hyperparameters are now `gp.ℓ` and `gp.σ`, and the error model keeps its own `σ`.
 A chain reads each by its own path, `chain[@varname(gp.σ)]`, and a value is pinned the same way with `fix(prefixed, (gp = (σ = 0.2,),))`.
 
@@ -185,7 +181,7 @@ The discretisation keywords stay available alongside the modifiers, which keeps 
 
 ```@example design
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-    D_gen = 15.0, rt = RandomWalk())
+    max_delay = 15, rt = RandomWalk())
 ```
 
 See [Renewal modifiers](@ref renewal-modifiers) for what each contributes to a fitted model.
