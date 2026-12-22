@@ -1,62 +1,7 @@
-# Helpers and summaries shared by the infection models.
+# Helpers shared by the infection models.
 
-# The two models carrying a generation interval. They take the same arguments,
-# so `expected_Rt` serves both.
+# The two models carrying a generation interval.
 const _RenewalModel = Union{Renewal, StochasticRenewal}
-
-# The fixed generation interval of a renewal model, or a clear error when it is
-# inferred.
-# An uncertain interval varies per draw, so there is no single one to use.
-function _fixed_gen_int(infection::_RenewalModel)
-    infection.gen_int isa AbstractVector && return infection.gen_int
-    throw(
-        ArgumentError(
-            "`expected_Rt` needs a fixed generation interval, " *
-                "but this model has an inferred (uncertain) generation " *
-                "interval that varies per draw. Summarise the sampled " *
-                "interval per posterior draw instead."
-        )
-    )
-end
-
-@doc raw"""
-Expected reproduction number ``R_t`` from a discrete generation interval and an
-infection series.
-
-```math
-R_t = \frac{I_t}{\sum_{i=1}^{n} I_{t-i} g_i}
-```
-
-# Arguments
-
-  - `gen_int`: the discrete generation interval weights (or a [`Renewal`](@ref)
-    model, whose generation interval is used).
-  - `infections`: the infection series (longer than the generation interval).
-
-# Examples
-```jldoctest expected_Rt; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: expected_Rt
-expected_Rt([0.2, 0.3, 0.5], [100.0, 200, 300, 400, 500])
-nothing
-# output
-```
-"""
-function expected_Rt(gen_int::AbstractVector, infections::Vector{<:Real})
-    n = length(gen_int)
-    n < length(infections) || throw(
-        ArgumentError(
-            "Infections vector must be longer than the " *
-                "generation interval"
-        )
-    )
-    denom_Rt = Convolution(gen_int; lags = 1:n)(infections; start = n + 1)
-    return infections[(n + 1):end] ./ denom_Rt
-end
-
-function expected_Rt(infection::_RenewalModel, infections::Vector{<:Real})
-    return expected_Rt(_fixed_gen_int(infection), infections)
-end
 
 # Shape helpers shared by `Renewal`, `DirectInfections` and `ExpGrowthRate`: how
 # the initial-infections seed and the latent path are read at a `ModelShape`.
