@@ -16,7 +16,7 @@ import DifferentiationInterfaceTest as DIT
 import ForwardDiff
 using ComposableTuringIDModels
 using ComposableTuringIDModels: RandomWalk, AR, arima, MA, arma, Hierarchy, IID,
-    Renewal, HalfNormal, Aggregate, Stratify, Replicate, Gravity
+    Renewal, Aggregate, Stratify, Replicate, Gravity
 using ComposableTuringIDModels: Intercept, pairwise_gen_int
 using ComposableTuringIDModels: Matern52Kernel
 using Distributions
@@ -171,13 +171,17 @@ function _models()
     centred_noise = IDModel(
         StochasticRenewal(
             gen_int; rt = RandomWalk(), initialisation = Normal(),
-            noise = InfectionNoise(; overdispersion = HalfNormal(0.1))
+            noise = InfectionNoise(
+                ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
+            )
         ),
         NegativeBinomialError()
     )
     noncentred_noise = IDModel(
         Renewal(
-            gen_int, InfectionNoise(; overdispersion = HalfNormal(0.1));
+            gen_int, InfectionNoise(
+                ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
+            );
             rt = RandomWalk(), initialisation = Normal()
         ),
         NegativeBinomialError()
@@ -519,8 +523,12 @@ function _models()
             generation_time = gen_int, rt = rt_process,
             initialisation = Normal(log(50.0), 0.2),
             mixing = Gravity(
-                patch_pop, patch_dist; α = HalfNormal(1.0),
-                β = HalfNormal(1.0), γ = HalfNormal(2.0)
+                patch_pop, patch_dist; α = truncated(
+                    Normal(0, 1.25); lower = 0
+                ),
+                β = truncated(
+                    Normal(0, 1.0); lower = 0
+                ), γ = truncated(Normal(0, 2.51); lower = 0)
             )
         ),
         PoissonError()

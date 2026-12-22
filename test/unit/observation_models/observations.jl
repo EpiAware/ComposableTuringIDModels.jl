@@ -30,7 +30,7 @@ end
     @test ne isa AbstractObservationModel
     @test implements_observation_interface(ne)
 
-    # Default std prior is positive (a HalfNormal).
+    # Default std prior is positive (a truncated Normal).
     @test minimum(ne.std) >= 0
 
     Y_t = fill(10.0, 20)
