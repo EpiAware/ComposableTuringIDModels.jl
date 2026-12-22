@@ -212,6 +212,8 @@ include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
 include("infection_models/modifiers/RecordExpectedInfections.jl")
 
+include("latent_models/manipulators/first_observation.jl")
+
 # --- ODE compartmental models ---
 include("ode/SIRParams.jl")
 include("ode/SEIRParams.jl")
