@@ -1,6 +1,6 @@
 # The pre-scan seam that resolves renewal modifiers before the recurrence.
 
-@testitem "modifiers that draw nothing resolve without a submodel" begin
+@testitem "modifiers that draw nothing resolve without sampling" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: resolve_modifiers
     import ComposableRecurrences as CR
@@ -16,11 +16,8 @@
 end
 
 @testitem "the empty modifier tuple returns what was resolved" begin
-    using ComposableTuringIDModels: resolve_modifiers, _draw_chain
+    using ComposableTuringIDModels: resolve_modifiers
     @test resolve_modifiers((), 10)() == ()
-    @test _draw_chain(
-        (), 10, Val(:modifier_), Val(3), (1, 2), identity, identity
-    )() == (1, 2)
 end
 
 @testitem "a mixed modifier tuple keeps positional prefixes on draws" begin

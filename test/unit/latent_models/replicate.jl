@@ -23,7 +23,24 @@ end
     @test_throws DimensionMismatch as_turing_model(rep, (4, 12))
 end
 
-@testitem "Replicate falls back to a loop past the unrolled count" begin
+@testitem "collections of up to 16 models infer a concrete type" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Replicate, RandomWalk, Renewal
+    using DynamicPPL: DynamicPPL, VarInfo
+    renewal = Renewal([0.2, 0.3, 0.5])
+    models = (
+        as_turing_model(Replicate(RandomWalk(); n_strata = 10), (10, 6)),
+        as_turing_model(CombineLatentModels(fill(RandomWalk(), 8)), 6),
+        as_turing_model(CombineInfections(fill(renewal, 8)), 6),
+    )
+    for model in models
+        args = Tuple{typeof(model), typeof(VarInfo(model))}
+        inferred = only(Base.return_types(DynamicPPL.evaluate!!, args))
+        @test isconcretetype(inferred)
+    end
+end
+
+@testitem "Replicate draws in blocks past the unrolled count" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: Replicate, RandomWalk
     Random.seed!(606)
