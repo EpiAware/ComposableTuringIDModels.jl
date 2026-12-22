@@ -134,7 +134,7 @@ export IDProblem
 # collide with common packages (`Null`, `Intercept`, `forecast`, and the
 # kernels the Gaussian processes accept).
 public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
-    kernel_matrix, HalfNormal, IID, RandomWalk, AR, MA, Hierarchy,
+    kernel_matrix, IID, RandomWalk, AR, MA, Hierarchy,
     Stratify, Replicate, Renewal, Gravity, gravity, Aggregate,
     InWindow, RepeatEach, RepeatBlock, arma, arima,
     AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
@@ -165,7 +165,6 @@ include("base/moments.jl")
 include("base/prettyprinting.jl")
 
 # --- utilities and distributions ---
-include("utils/HalfNormal.jl")
 include("utils/SafeInt.jl")
 include("utils/SafePoisson.jl")
 include("utils/SafeNegativeBinomial.jl")

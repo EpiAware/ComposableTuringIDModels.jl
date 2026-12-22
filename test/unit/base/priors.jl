@@ -163,11 +163,13 @@ end
 
 @testitem "raw priors are stored unwrapped in component fields" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: HalfNormal, AR, RandomWalk, MA
+    using ComposableTuringIDModels: AR, RandomWalk, MA
     using ComposableTuringIDModels: AbstractPriorModel, Intercept
     # Scalar prior slots hold the bare distribution (drawn with a native tilde).
     @test NormalError(truncated(Normal(0, 1), 0, Inf)).std isa Distribution
-    @test NegativeBinomialError(HalfNormal(0.1)).cluster_factor isa Distribution
+    @test NegativeBinomialError(
+        truncated(Normal(0, 0.125); lower = 0)
+    ).cluster_factor isa Distribution
     @test Intercept(; intercept = Normal()).intercept isa Distribution
     @test HierarchicalNormal(
         truncated(Normal(0, 1), 0, Inf)

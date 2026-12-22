@@ -42,7 +42,7 @@ Each stream is a full observation model, so its ascertainment can be a fixed fra
 
 ```@example split
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
-using ComposableTuringIDModels: AR, HalfNormal, Renewal
+using ComposableTuringIDModels: AR, Renewal
 using ComposableTuringIDModels: Intercept
 using ADTypes: AutoMooncake
 using Accessors
@@ -52,12 +52,12 @@ latent = AR(
     damp = [truncated(Normal(0.8, 0.05), 0, 1),
         truncated(Normal(0.1, 0.05), 0, 1)],
     init = [Normal(0.0, 0.2), Normal(0.0, 0.2)],
-    ϵ_t = HierarchicalNormal(std = HalfNormal(0.1)))
+    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.125); lower = 0)))
 renewal = Renewal(; generation_time = Gamma(6.5, 0.62),
     rt = latent, initialisation = Normal(log(100.0), 0.1))
 
 cases = LatentDelay(
-    Ascertainment(NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
+    Ascertainment(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
         FixedIntercept(log(0.6))),                     # ~60% case ascertainment
     LogNormal(1.6, 0.5))                                # short infection→report delay
 deaths = @set cases.model.latent_model = Intercept(Normal(log(0.015), 0.25))  # ~1.5% IFR
@@ -198,9 +198,9 @@ Share the infection→case-report delay, then split.
 ```@example split
 cascade = LatentDelay(                                   # infection→case delay
     SplitObservations((
-        cases = NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
+        cases = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
         deaths = LatentDelay(                            # case→death delay
-            Ascertainment(NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
+            Ascertainment(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
                 FixedIntercept(log(0.02))),
             LogNormal(2.2, 0.3)))),
     LogNormal(1.6, 0.5))
@@ -225,10 +225,10 @@ Each band is a full observation model, so its delay and ascertainment can differ
 ```@example split
 strata_obs = SplitObservations((
     young = LatentDelay(
-        Ascertainment(NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
+        Ascertainment(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
             FixedIntercept(log(0.7))), LogNormal(1.5, 0.4)),
     old = LatentDelay(
-        Ascertainment(NegativeBinomialError(cluster_factor = HalfNormal(0.1)),
+        Ascertainment(NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)),
             FixedIntercept(log(0.4))), LogNormal(1.8, 0.4))))
 strata_model = IDModel(renewal, strata_obs)
 strata_sim = as_turing_model(
