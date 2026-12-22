@@ -109,7 +109,7 @@ scatter!(ax, true_levels, md; color = :seagreen, markersize = 12)
 fig
 ```
 
-Each group's credible interval covers the ``y = x`` line, so the partially pooled per-group levels are recovered inside a full composed panel.
+The intervals are 80% credible intervals, and most cross the ``y = x`` line.
 Swapping `across = RandomWalk()` in the [`Hierarchy`](@ref) would instead pool *neighbouring* groups (correlated ordered strata).
 Swapping `Stratify`'s `across` slot for a bare [`IID`](@ref) or a `Distribution` would drop the shared level for independent per-group levels, each with no other change.
 
