@@ -78,9 +78,8 @@ end
 # An inner constructor, so `@set problem.data` is checked on the same terms.
 # The guard fires only when the streams disagree with each other, a stream
 # longer than the one the observation count is read from.
-# It never rejects data `as_turing_model` would accept, because `data_fits` is
-# the weaker of the two conditions.
-# The build check adds an exact-length rule and the legacy-`n` rule on top.
+# It never rejects data `as_turing_model` would accept, because both apply the
+# same rule.
 function _assert_data_fits(model::IDModel, data)
     required = data_requirements(model, data, _data_shape(model, data))
     data_fits(required) && return nothing
