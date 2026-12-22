@@ -68,6 +68,16 @@ nothing
 ```
 """
 function as_turing_model(model, args...; kwargs...)
+    # A path model has no strata axis of its own, and one shared path is not
+    # assumed to be pooled across strata.
+    if model isa AbstractPriorModel && args isa Tuple{Dims{2}}
+        throw(
+            ArgumentError(
+                "$(nameof(typeof(model))) produces one path. Wrap it in a " *
+                    "`Stratify` or a `Replicate` to give it a strata axis."
+            )
+        )
+    end
     hint = if model isa AbstractPriorModel
         " expected the prior/latent interface `as_turing_model(m, n)`"
     elseif model isa AbstractInfectionModel

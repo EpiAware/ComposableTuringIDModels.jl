@@ -6,7 +6,7 @@
 
 @testitem "wired params: Distribution ⇒ scalar, process ⇒ length-n path" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, MA
+    using ComposableTuringIDModels: RandomWalk, MA, TransformLatentModel
     Random.seed!(1)
     # count the RVs a slot draws under its own namespace prefix
     nkeys(m, pre) = count(k -> startswith(string(k), pre), keys(rand(m)))
@@ -34,9 +34,12 @@
     @test nkeys(
         as_turing_model(NormalError(), missing, fill(10.0, 30)), "σ"
     ) == 1
+    # A standard deviation must stay positive, so the process is a random walk
+    # on the log scale.
+    log_std = TransformLatentModel(RandomWalk(), x -> exp.(x))
     @test nkeys(
         as_turing_model(
-            NormalError(; std = RandomWalk()), missing,
+            NormalError(; std = log_std), missing,
             fill(10.0, 20)
         ), "σ"
     ) > 1
@@ -45,7 +48,7 @@
     @test nkeys(as_turing_model(HierarchicalNormal(), 30), "std") == 1
     @test nkeys(
         as_turing_model(
-            HierarchicalNormal(; std = RandomWalk()), 20
+            HierarchicalNormal(; std = log_std), 20
         ), "std"
     ) > 1
 

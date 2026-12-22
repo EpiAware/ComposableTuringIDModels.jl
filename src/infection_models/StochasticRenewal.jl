@@ -190,9 +190,11 @@ end
         end
     end
     if Record
-        return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t)
+        return (;
+            I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t,
+        )
     end
-    return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed)
+    return (; I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed)
 end
 
 @model function as_turing_model(infection::StochasticRenewal, n::Int)

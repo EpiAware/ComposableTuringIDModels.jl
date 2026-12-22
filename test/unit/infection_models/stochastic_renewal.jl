@@ -170,7 +170,6 @@ end
 
 @testitem "StochasticRenewal keeps a fixed overdispersion out of the chain" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: HalfNormal
 
     gen = [0.2, 0.3, 0.5]
     slots(noise) = string.(
@@ -193,7 +192,11 @@ end
     # A prior on it adds one slot.
     @test any(
         contains("ξ"),
-        slots(InfectionNoise(; overdispersion = HalfNormal(0.1)))
+        slots(
+            InfectionNoise(
+                ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
+            )
+        )
     )
 end
 

@@ -22,60 +22,98 @@
 
 ## Getting started
 
-You assemble a model from parts, and `ComposableTuringIDModels` turns the assembly into a single Turing model you can simulate from and fit.
-Each part is itself a model, joined through the generic `as_turing_model` constructor.
-
-Compose a model: an ARIMA-style latent process (a differenced AR) folded into a direct-infections process, observed with Poisson error.
+Estimate the reproduction number from daily case counts.
 
 ```julia
-using ComposableTuringIDModels, Distributions, Turing
-using ComposableTuringIDModels: AR
+using ComposableTuringIDModels, Distributions, Random, Turing
+using ComposableTuringIDModels: Renewal
+
+cases = [
+    2, 1, 3, 4, 3, 5, 8, 6, 9, 12, 14, 15, 21, 24, 28,
+    30, 33, 38, 36, 39, 37, 35, 36, 31, 29, 26, 25, 20, 19, 16,
+]
 model = IDModel(
-    DirectInfections(;
-        Z = DiffLatentModel(; model = AR(), init = [Normal(), Normal()]),
-        initialisation = Normal()),
-    PoissonError())
+    Renewal(; generation_time = Gamma(6.5, 0.62)), NegativeBinomialError()
+)
 ```
 
-Build a Turing model; `missing` observations simulate from the prior.
-
-```julia
-n = 30
-prior_model = as_turing_model(model, missing, n)
+```
+IDModel
+├─ infection: Renewal
+│  └─ rt: RandomWalk
+│     └─ ϵ_t: HierarchicalNormal
+└─ observation: NegativeBinomialError
 ```
 
-Sample from the prior and inspect the generated quantities.
+A model has two parts.
+The infection part is a renewal process whose log reproduction number follows a random walk, unless you give it another process.
+The observation part says how cases vary around infections.
+
+`as_turing_model` joins the model to the data and gives a Turing model, which Turing samples.
 
 ```julia
-draw = rand(prior_model)
-(; generated_y_t, I_t, Z_t) = prior_model()
+posterior = as_turing_model(model, cases)
+chain = sample(Xoshiro(1), posterior, NUTS(0.95), 500; progress = false)
 ```
 
-Condition on data and run inference.
+`returned` gives the quantities behind each posterior draw, including `Rt`.
+Each row below is the day, then the lower end, median and upper end of the 95% interval.
 
 ```julia
-using StatsBase
-posterior_model = as_turing_model(model, generated_y_t, n)
-chain = sample(posterior_model, NUTS(), 1_000)
-summarystats(chain)
+draws = vec(returned(posterior, chain))
+Rt = reduce(hcat, [draw.Rt for draw in draws])
+bands = mapslices(r -> quantile(r, [0.025, 0.5, 0.975]), Rt; dims = 2)
+days = [5, 10, 15, 20, 25, 30]
+round.([days bands[days, :]]; digits = 2)
+```
+
+```
+6×4 Matrix{Float64}:
+  5.0  1.36  2.19  3.36
+ 10.0  1.66  2.16  2.87
+ 15.0  1.5   1.83  2.34
+ 20.0  1.04  1.26  1.52
+ 25.0  0.67  0.82  0.98
+ 30.0  0.48  0.66  0.87
+```
+
+`Rt` falls through the outbreak and drops below 1 after cases peak.
+
+```julia
+using AlgebraOfGraphics, CairoMakie
+
+path = (
+    day = 1:30, median = bands[:, 2],
+    lower = bands[:, 1], upper = bands[:, 3],
+)
+draw(
+    data(path) * (
+        mapping(:day, :lower, :upper) * visual(Band; alpha = 0.3) +
+            mapping(:day, :median) * visual(Lines)
+    );
+    axis = (xlabel = "Day", ylabel = "Rt")
+)
 ```
 
 ## Swap a part
 
-Because every part is interchangeable, the same swap-in/swap-out pattern applies throughout.
-Replace `PoissonError()` with `NegativeBinomialError()`, wrap the observation in a `LatentDelay`, or change the latent process — without touching the rest of the model.
-
-Same infection process, two observation assumptions.
+Each part can be changed without touching the other.
+Here reports arrive after a delay, and the counts are Poisson.
 
 ```julia
-latent = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
-infections = DirectInfections(; Z = latent, initialisation = Normal())
-
-poisson_model = IDModel(infections, PoissonError())
-negbin_model = IDModel(infections, NegativeBinomialError())
+delayed = IDModel(
+    model.infection_model, LatentDelay(PoissonError(), LogNormal(1.0, 0.4))
+)
 ```
 
-That is the point: you compare modelling assumptions by swapping parts, not by rewriting models.
+```
+IDModel
+├─ infection: Renewal
+│  └─ rt: RandomWalk
+│     └─ ϵ_t: HierarchicalNormal
+└─ observation: LatentDelay
+   └─ model: PoissonError
+```
 
 ## Related packages
 
