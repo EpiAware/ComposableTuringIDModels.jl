@@ -314,6 +314,8 @@ function as_turing_model(u::UncertainDelay{P, F, T, true}) where {P, F, T}
     )
 end
 
+_define_draws(:_draw_delay_params)
+
 @doc raw"""
 Sample a **time-varying** [`UncertainDelay`](@ref) as a length-`n` sequence of
 delay pmfs.
@@ -328,12 +330,11 @@ keeps every pmf the same length.
 @model function as_turing_model(
         u::UncertainDelay{P, F, T, true}, n::Int
     ) where {P, F, T}
-    # Each parameter's submodel is drawn under its own explicit prefix,
-    # `param1`, `param2`, ..., through a recursion over the prior tuple, so
-    # every draw keeps its own concrete type.
-    # No parameter is fixed, so even a constant one is a prefixed `param<i>`
-    # submodel.
-    params_t ~ to_submodel(_draw_each(u.params, n, Val(:param)), false)
+    # Every parameter is prefixed by its position, `param1`, `param2`, ....
+    models = map(p -> as_turing_model(p, n), u.params)
+    params_t ~ to_submodel(
+        _draw_delay_params(_prefix_by_position(models, Val(:param))), false
+    )
     return _pmfs_over_time(u, params_t, n)
 end
 
