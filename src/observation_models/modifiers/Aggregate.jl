@@ -83,6 +83,12 @@ struct Aggregate{
         ) where {
             M <: AbstractObservationModel, A <: AbstractVector{<:Int},
         }
+        all(>=(0), aggregation) || throw(
+            ArgumentError(
+                "each entry of `aggregation` is the number of time points " *
+                    "its report covers, so none can be negative"
+            )
+        )
         present = aggregation .!= 0
         return new{M, A, typeof(present)}(model, aggregation, present)
     end
