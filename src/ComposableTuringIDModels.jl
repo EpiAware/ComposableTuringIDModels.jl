@@ -46,7 +46,7 @@ const CR = ComposableRecurrences
 # docstring says what a derived field needs instead.
 using ConstructionBase: ConstructionBase
 using LinearAlgebra: cholesky, Symmetric, I
-using LogExpFunctions: softmax, xexpy, log1pexp
+using LogExpFunctions: softmax, xexpy, log1pexp, log1pmx
 using OrdinaryDiffEq: SciMLBase, ODEProblem, ODEFunction, solve, remake,
     AutoVern7, Rodas5P
 using Random: AbstractRNG, randexp, default_rng
