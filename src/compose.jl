@@ -17,8 +17,8 @@ y_t \;\xrightarrow{\text{observations}}\; \text{data}
 ```
 
 The returned generated quantities are `(; generated_y_t, expected_y_t, I_t, Z_t)`,
-with an `I_seed` for an infection model that exposes a seeding window (a
-[`Renewal`](@ref) does).
+with the reproduction number `Rt` and the seeding window `I_seed` as well for a
+[`Renewal`](@ref) or a [`StochasticRenewal`](@ref).
 `generated_y_t` is the observation model's sampled `y_t` (the observed-or-simulated
 series, or a `NamedTuple` of streams for a [`SplitObservations`](@ref)); `expected_y_t` is its
 pre-error `expected` series (the uniform observation return contract). `Z_t` is the
@@ -149,8 +149,8 @@ concrete_observations(y) = y
 end
 
 # The quantities an `IDModel` returns, read out of the infection and observation
-# models, with an `I_seed` when the infection model exposes a seeding window.
-# The names are a type parameter, so the branch is resolved at compile time.
+# models, with the `Rt` and `I_seed` of an infection model that returns them.
+# The names are a type parameter, so the branches are resolved at compile time.
 # Nothing in the log density depends on them, so the Enzyme extension marks this
 # call inactive: reverse mode otherwise reads the returned `NamedTuple`s through
 # type-unstable `getproperty` calls whose shadows it can lose.
@@ -159,8 +159,8 @@ function _returned_quantities(infections::NamedTuple{names}, obs) where {names}
         generated_y_t = obs.y_t, expected_y_t = obs.expected,
         I_t = infections.I_t, Z_t = infections.Z_t,
     )
-    :I_seed in names || return returned
-    return merge(returned, (; I_seed = infections.I_seed))
+    with_Rt = :Rt in names ? (; returned..., infections.Rt) : returned
+    return :I_seed in names ? (; with_Rt..., infections.I_seed) : with_Rt
 end
 
 function as_turing_model(model::IDModel, y_t, n)

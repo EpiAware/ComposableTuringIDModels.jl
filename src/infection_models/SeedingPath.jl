@@ -52,9 +52,7 @@ SeedingPath(model::Distribution) = SeedingPath(path_prior(model))
 
 # Only `Renewal` knows what a seeding window is, so a `SeedingPath` anywhere
 # else is an error rather than a silently unwrapped process.
-# One method per `ModelShape` member, so neither is ambiguous with the `Dims{2}`
-# path-model guard.
-function _seeding_path_misuse(m::SeedingPath)
+function as_turing_model(m::SeedingPath, ::ModelShape)
     throw(
         ArgumentError(
             "`SeedingPath` marks the seeding window of a `Renewal` and " *
@@ -63,9 +61,6 @@ function _seeding_path_misuse(m::SeedingPath)
         )
     )
 end
-
-as_turing_model(m::SeedingPath, n::Int) = _seeding_path_misuse(m)
-as_turing_model(m::SeedingPath, n::Dims{2}) = _seeding_path_misuse(m)
 
 # The shape a seeding path is drawn at: the incidence window the renewal scan
 # starts from, which is `len_gen_int` values per stratum.
