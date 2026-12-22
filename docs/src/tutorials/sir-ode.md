@@ -210,13 +210,13 @@ Setting ``\kappa_t = 0`` for all ``t`` recovers the deterministic model, so the 
 In this package the ``\kappa_t`` process is exactly the [`AR`](@ref) latent model already used for ``\log R_t`` in the renewal examples, here modulating the observation process rather than infections.
 An [`Ascertainment`](@ref) modifier wraps the Poisson link and carries that latent process, and the population [`TransformObservationModel`](@ref) is re-applied on the outside.
 No part of the infection model changes.
-The priors are weakly informative, damping near zero (highly autocorrelated increments), an initial state near zero (no baseline adjustment), and a small innovation standard deviation.
+The priors are weakly informative, damping near zero (each day's adjustment is almost independent of the day before), an initial state near zero (no baseline adjustment), and a small innovation standard deviation.
 
 ```@example sir
 using Accessors
 
 ascertainment = AR(
-    damp = [truncated(Normal(0, 0.00627); lower = 0)],
+    damp = [truncated(Normal(0, 0.00627), 0, 1)],
     init = [Normal(0, 0.001)],
     ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.0251); lower = 0)))
 
