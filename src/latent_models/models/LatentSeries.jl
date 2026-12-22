@@ -145,9 +145,10 @@ _init_fits(init::AbstractVector, block) = length(init) == _n_init(block)
 function _init_message(drawing)
     isempty(drawing) && return "this series draws no starting values, so it " *
         "takes no `init`"
-    needs = ["$(_n_init(b)) for $(nameof(typeof(b)))" for b in drawing]
-    return "`init` needs a prior for each starting value, in order: " *
-        join(needs, ", then ")
+    needs = join(
+        ("$(_n_init(b)) for $(nameof(typeof(b)))" for b in drawing), ", then "
+    )
+    return "`init` needs a prior for each starting value, in order: $needs"
 end
 
 # Standard normal starting values.
