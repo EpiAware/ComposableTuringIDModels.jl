@@ -87,8 +87,9 @@ _define_draws(:_draw_infections)
 @model function as_turing_model(
         model::CombineInfections{M, P, K}, n
     ) where {M, P, K}
-    models = map(m -> as_turing_model(m, n), model.models)
-    drawn ~ to_submodel(_draw_infections(_prefix_by_name(models, Val(K))), false)
+    members = map(m -> as_turing_model(m, n), model.models)
+    models = _prefix_by_name(members, Val(K))
+    drawn ~ to_submodel(_draw_infections(models), false)
     I_t = permutedims(reduce(hcat, map(d -> d.I_t, drawn)))
     Z_t = NamedTuple{K}(map(d -> d.Z_t, drawn))
     return (; I_t, Z_t)

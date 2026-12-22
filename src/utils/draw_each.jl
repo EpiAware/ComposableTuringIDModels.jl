@@ -38,9 +38,9 @@ end
 end
 
 # Prefix each model of a tuple by a tag and its position: `param1`, `param2`.
-@generated function _prefix_by_position(
-        models::NTuple{N, Any}, ::Val{tag}
-    ) where {N, tag}
-    names = ntuple(i -> Symbol(tag, i), N)
-    return :(_prefix_by_name(models, $(Val(names))))
+function _prefix_by_position(models::Tuple, tag::Val)
+    return _prefix_by_name(models, _positions(tag, Val(length(models))))
+end
+@generated function _positions(::Val{tag}, ::Val{N}) where {tag, N}
+    return Val(ntuple(i -> Symbol(tag, i), N))
 end
