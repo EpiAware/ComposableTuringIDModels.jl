@@ -66,9 +66,11 @@ using Distributions: Distributions, Distribution, Sampleable,
 using Statistics: Statistics
 
 # `reparameterise` solves a `(mean, sd)` pair for a family's native parameters,
+# `to_native` is the same solve without the validity check,
 # and `valid_moments` is the per-family predicate that says whether it can.
-using ReparameterisedDistributions: Reparameterised, reparameterise,
+using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
     valid_moments
+using ReproductionNumber: growth_rate, GrowthRate
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel
