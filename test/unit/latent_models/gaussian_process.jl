@@ -168,9 +168,9 @@ end
     # model. The composed-fit test items below `fix` on those flat names, and
     # the case study reads them out of the chain.
     for (gp, weight) in (
-        (HilbertSpaceGP(; length_scale, m = 5), :β),
-        (ExactGP(; length_scale), :z)
-    )
+            (HilbertSpaceGP(; length_scale, m = 5), :β),
+            (ExactGP(; length_scale), :z),
+        )
         model = IDModel(
             Renewal(;
                 generation_time = Gamma(6.5, 0.62), rt = gp,
