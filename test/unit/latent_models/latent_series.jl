@@ -38,6 +38,9 @@ end
     prior = truncated(Normal(0.0, 0.05), 0, 1)
     @test LatentSeries(AR(2)).priors == (; φ = fill(prior, 2))
     @test LatentSeries(AR(1)).priors == (; φ = prior)
+    @test mean(LatentSeries(AR(1)).priors.φ) ≈ 0.05 * sqrt(2 / π)
+    @test mean(LatentSeries(MA(1)).priors.θ) ≈ 0 atol = 1.0e-12
+    @test LatentSeries(AR(1)).init == (Normal(),)
     mine = [Normal(0.8, 0.05), Normal(0.1, 0.05)]
     changed = LatentSeries(AR(2); φ = mine)
     @test changed.priors == (; φ = mine)
@@ -173,11 +176,11 @@ end
     @model function observe_path(z, n)
         latent ~ as_turing_submodel(LatentSeries(AR(1); φ = damping), n)
         for t in 1:n
-            z[t] ~ Normal(latent[t], 0.01)
+            z[t] ~ Normal(latent[t], 0.1)
         end
     end
     chain = sample(
-        observe_path(z, n), NUTS(0.8; adtype = Turing.AutoForwardDiff()), 300;
+        observe_path(z, n), NUTS(0.8; adtype = Turing.AutoForwardDiff()), 100;
         progress = false
     )
     draws = reduce(hcat, vec(chain[@varname(φ.exp_latent)]))

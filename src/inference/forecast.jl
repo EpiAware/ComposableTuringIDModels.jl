@@ -45,10 +45,15 @@ feeds back into it. Pass the chain to `DynamicPPL.returned` to recover the
 extended latent trajectories per draw.
 
 The extension is exact for the package's non-centred processes because their
-future innovations are independent of the fitted history. A latent whose *stored*
-stream is itself jointly correlated across time (e.g. an exact-GP `MvNormal`)
-would instead need its tail drawn conditional on the history; `forecast` detects
-that generically and errors rather than returning a mis-calibrated forecast.
+future innovations are independent of the fitted history. A latent whose
+*stored* stream is itself correlated across time would need its tail drawn
+conditional on the history, so `forecast` detects that and throws an error.
+
+`forecast` throws an `ArgumentError` for a latent process whose fitted path
+changes when the series is longer, as there is then no path to continue.
+[`HilbertSpaceGP`](@ref) and [`ExactGP`](@ref) scale time by the length of the
+series, and [`ConcatLatentModels`](@ref) splits it at a different step, so they
+cannot be forecast.
 
 A draw whose infections grow to infinity over the horizon has no observations to
 simulate, so `forecast` throws an `ArgumentError`.
@@ -109,12 +114,45 @@ function forecast(
     # fails and nothing but the latent draws is read from it.
     latent_model = _latent_prior_model(model, y_t, n)
     extended = _extend_latent_draws(rng, latent_model, chain)
+    n_fit = _series_shape(
+        model, _obs_data_shape(model.observation_model, y, n_time)
+    )
+    _assert_fit_kept(model.infection_model, chain, n_fit, extended, n)
     return predict(rng, fc_model, extended)
 end
 function forecast(
         model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)
     )
     return forecast(default_rng(), model, y, chain, horizon; future)
+end
+
+# A forecast continues the fitted path, so the path has to be the same over the
+# longer series.
+# How a process depends on the length of the series does not change between
+# draws, so the first draw is enough to show it.
+function _assert_fit_kept(infection_model, chain, n_fit, extended, n)
+    fitted = _first_infections(infection_model, chain, n_fit)
+    replayed = _first_infections(infection_model, extended, n)
+    time = ndims(fitted)
+    kept = selectdim(replayed, time, axes(fitted, time))
+    all(isapprox.(fitted, kept; rtol = 1.0e-6, nans = true)) && return nothing
+    parts = [
+        "`$slot` ($(_node_label(part)))"
+            for (slot, part) in _component_children(infection_model)
+    ]
+    throw(
+        ArgumentError(
+            "forecast: the fitted infections change when the series is made " *
+                "longer, so they cannot be continued. The latent process of " *
+                "this $(_node_label(infection_model)) depends on the length " *
+                "of the series: $(join(parts, ", "))."
+        )
+    )
+end
+
+function _first_infections(infection_model, chain, n)
+    first_draw = chain[iter = 1:1, chain = 1:1]
+    return only(returned(as_turing_model(infection_model, n), first_draw)).I_t
 end
 
 # `model` with a check that each draw's infections can be observed.

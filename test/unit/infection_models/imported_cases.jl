@@ -12,7 +12,7 @@
 
     # Time-varying rate (latent process)
     ic_tv = ImportedCases(LatentSeries(RandomWalk()))
-    @test ic_tv.importation_rate isa RandomWalk
+    @test ic_tv.importation_rate isa LatentSeries
 
     # The map onto the positive rate is the modifier's own, not the host's.
     ic_id = ImportedCases(
