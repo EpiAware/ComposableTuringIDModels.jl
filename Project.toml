@@ -37,6 +37,7 @@ ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
 [sources]
 ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "27f1a7789f3e2be8ee176082094fa92686161b59"}
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "11b245c05d8397dd1991707abc979eb473efadeb"}
+ReparameterisedDistributions = {url = "https://github.com/EpiAware/ReparameterisedDistributions.jl", rev = "cfe1ed390454b0012e46d3d61d5582a4bc997a72"}
 
 [compat]
 Catalyst = "16, 17.0"
