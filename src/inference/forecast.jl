@@ -42,9 +42,9 @@ feeds back into it. Pass the chain to `DynamicPPL.returned` to recover the
 extended latent trajectories per draw.
 
 The extension is exact for the package's non-centred processes because their
-future innovations are independent of the fitted history. A latent whose *stored*
-stream is itself jointly correlated across time would instead need its tail drawn conditional on the history; `forecast` detects
-that generically and errors rather than returning a mis-calibrated forecast.
+future innovations are independent of the fitted history. A latent whose
+*stored* stream is itself correlated across time would need its tail drawn
+conditional on the history, so `forecast` detects that and throws an error.
 
 `forecast` throws an `ArgumentError` for a latent process whose fitted path
 changes when the series is longer, as there is then no path to continue.

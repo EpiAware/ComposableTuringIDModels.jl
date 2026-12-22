@@ -842,7 +842,8 @@ end
 
 @testitem "forecast refuses a path that changes with the length" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: forecast, IID, RandomWalk
+    using ComposableTuringIDModels: forecast, IID
+    using ComposableTimeSeries: RandomWalk
     n, h = 20, 6
     y = fill(20, n)
     function fit(Z)
@@ -864,7 +865,7 @@ end
         @test_throws "`Z` ($name)" forecast(model, y, chain, h)
     end
 
-    model, chain = fit(RandomWalk())
+    model, chain = fit(LatentSeries(RandomWalk()))
     fc = forecast(model, y, chain, h)
     infections(chain, n) = map(
         q -> q.I_t,

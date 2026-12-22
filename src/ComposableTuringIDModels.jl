@@ -125,8 +125,8 @@ export IDModel
 export IDProblem
 
 # --- public, not exported ---
-# Generic component names (`IID`, `Renewal`, `Gravity` and so on) are public so a
-# `using` call does not claim them.
+# Generic component names (`IID`, `Renewal`, `Gravity` and so on) are public so
+# a `using` call does not claim them.
 # Import the ones you need, for example `using ComposableTuringIDModels: IID`.
 
 # --- extension points ---
