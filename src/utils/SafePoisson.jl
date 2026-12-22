@@ -38,7 +38,11 @@ Distributions.mode(d::SafePoisson) = floor(d.λ)
 Distributions.var(d::SafePoisson) = d.λ
 Distributions.skewness(d::SafePoisson) = one(typeof(d.λ)) / sqrt(d.λ)
 Distributions.kurtosis(d::SafePoisson) = one(typeof(d.λ)) / d.λ
-Distributions.logpdf(d::SafePoisson, x::Real) = logpdf(_poisson(d), x)
+# A zero count has log density `-λ`. Written out, its gradient is also defined at
+# a zero mean, where the general form gives `NaN`.
+function Distributions.logpdf(d::SafePoisson, x::Real)
+    return iszero(x) ? -float(d.λ) : logpdf(_poisson(d), x)
+end
 Distributions.pdf(d::SafePoisson, x::Real) = pdf(_poisson(d), x)
 Distributions.cdf(d::SafePoisson, x::Real) = cdf(_poisson(d), x)
 Distributions.ccdf(d::SafePoisson, x::Real) = ccdf(_poisson(d), x)
