@@ -36,7 +36,9 @@ end
             IID(Normal()), HierarchicalNormal(), LatentSeries(
                 RandomWalk()
             ), LatentSeries(AR(1)), LatentSeries(MA(1)),
-            Intercept(Normal()), FixedIntercept(0.1), Null(), HilbertSpaceGP(; length_scale = Gamma(2, 5)),
+            Intercept(Normal()), FixedIntercept(0.1), Null(), HilbertSpaceGP(
+                ; length_scale = Gamma(2, 5)
+            ),
             ExactGP(; length_scale = Gamma(2, 5)),
         )
         @test m isa AbstractPriorModel
@@ -149,11 +151,17 @@ end
     # as_turing_model.
     @test implements_prior_interface(LatentSeries(RandomWalk()))
     @test implements_prior_interface(LatentSeries(AR(1)); n = 12)
-    @test implements_prior_interface(HilbertSpaceGP(; length_scale = Gamma(2, 5)); n = 25)
     @test implements_prior_interface(
-        HilbertSpaceGP(; length_scale = Gamma(2, 5), kernel = Matern52Kernel()); n = 25
+        HilbertSpaceGP(; length_scale = Gamma(2, 5)); n = 25
     )
-    @test implements_prior_interface(ExactGP(; length_scale = Gamma(2, 5)); n = 25)
+    @test implements_prior_interface(
+        HilbertSpaceGP(
+            ; length_scale = Gamma(2, 5), kernel = Matern52Kernel()
+        ); n = 25
+    )
+    @test implements_prior_interface(
+        ExactGP(; length_scale = Gamma(2, 5)); n = 25
+    )
     @test implements_infection_interface(
         DirectInfections(; Z = LatentSeries(RandomWalk()))
     )

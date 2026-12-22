@@ -9,7 +9,9 @@
             IID(Normal()), HierarchicalNormal(), LatentSeries(
                 RandomWalk()
             ), LatentSeries(AR(1)), LatentSeries(MA(1)),
-            Intercept(Normal()), FixedIntercept(2.0), HilbertSpaceGP(; length_scale = Gamma(2, 5)),
+            Intercept(Normal()), FixedIntercept(2.0), HilbertSpaceGP(
+                ; length_scale = Gamma(2, 5)
+            ),
         )
         path = as_turing_model(m, n)()
         @test length(path) == n
@@ -118,7 +120,9 @@ end
 
     renewal = Renewal(;
         generation_time = [0.3, 0.4, 0.3],
-        rt = LatentSeries(Differencing(1); ϵ_t = HilbertSpaceGP(; length_scale = Gamma(2, 5))),
+        rt = LatentSeries(
+            Differencing(1); ϵ_t = HilbertSpaceGP(; length_scale = Gamma(2, 5))
+        ),
         initialisation = Normal()
     )
     for error_model in (PoissonError(), NegativeBinomialError())
