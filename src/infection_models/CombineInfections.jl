@@ -82,56 +82,14 @@ function CombineInfections(models::Union{AbstractVector, Tuple})
     return CombineInfections(models, names)
 end
 
-# One prefixed submodel per stratum, written out for each stratum count.
-# A loop over a run-time count, or a recursion through nested submodels, makes
-# the objective infer `Any`, as does a prefix that is a run-time `Symbol`.
-const _MAX_UNROLLED_STRATA = 6
+_define_draws(:_draw_infections)
 
-for N in 1:_MAX_UNROLLED_STRATA
-    names = [Symbol(:res, i) for i in 1:N]
-    steps = map(1:N) do i
-        quote
-            $(names[i]) ~ to_submodel(
-                prefix(as_turing_model(models[$i], n), Val(ks[$i])), false
-            )
-        end
-    end
-    Is = [:($(names[i]).I_t) for i in 1:N]
-    Zs = [:($(names[i]).Z_t) for i in 1:N]
-    @eval @model function _combine_infections(
-            model::CombineInfections{<:NTuple{$N, Any}, P, K}, n
-        ) where {P, K}
-        models = model.models
-        ks = K
-        $(steps...)
-        I_t = permutedims(reduce(hcat, ($(Is...),)))
-        Z_t = NamedTuple{ks}(($(Zs...),))
-        return (; I_t, Z_t)
-    end
-end
-
-# More strata than that fall back to a loop, which works but is not type
-# stable.
-@model function _combine_loop(model::CombineInfections, n)
-    n_strata = length(model.models)
-    Is = Vector{Any}(undef, n_strata)
-    Zs = Vector{Any}(undef, n_strata)
-    for i in 1:n_strata
-        res ~ to_submodel(
-            prefix(as_turing_model(model.models[i], n), Symbol(model.names[i])),
-            false
-        )
-        Is[i] = res.I_t
-        Zs[i] = res.Z_t
-    end
-    I_t = permutedims(reduce(hcat, Is))
-    keysyms = Tuple(Symbol.(model.names))
-    Z_t = NamedTuple{keysyms}(Tuple(Zs))
+@model function as_turing_model(
+        model::CombineInfections{M, P, K}, n
+    ) where {M, P, K}
+    models = map(m -> as_turing_model(m, n), model.models)
+    drawn ~ to_submodel(_draw_infections(_prefix_by_name(models, Val(K))), false)
+    I_t = permutedims(reduce(hcat, map(d -> d.I_t, drawn)))
+    Z_t = NamedTuple{K}(map(d -> d.Z_t, drawn))
     return (; I_t, Z_t)
-end
-
-function as_turing_model(model::CombineInfections, n)
-    length(model.models) <= _MAX_UNROLLED_STRATA ||
-        return _combine_loop(model, n)
-    return _combine_infections(model, n)
 end
