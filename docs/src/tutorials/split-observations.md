@@ -41,10 +41,11 @@ Deaths are a long-delay stream whose ascertainment, the infection-fatality ratio
 Each stream is a full observation model, so its ascertainment can be a fixed fraction or, as here, a latent [`Intercept`](@ref) model with a prior.
 
 ```@example split
-using ComposableTuringIDModels, Distributions, Random, Turing
+using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
 using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: AR
 using ComposableTuringIDModels: Intercept
+using ADTypes: AutoMooncake
 using Accessors
 Random.seed!(1234)
 
@@ -104,11 +105,12 @@ Pass each stream the observations it has, and [`data_requirements`](@ref) report
 
 Fitting conditions on both streams at once.
 We draw two chains in parallel with `MCMCThreads()`.
+The model has over 100 parameters, so we differentiate with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), as [Inference](@ref inference) advises.
 
 ```@example split
 posterior = as_turing_model(model, y, n)
 chain = sample(
-    posterior, NUTS(0.95),
+    posterior, NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 250, 2; progress = false)
 nothing # hide
 ```
@@ -252,7 +254,7 @@ The fit conditions on `young`, `old`, and the aggregate `total` together, exactl
 ```@example split
 weighted_posterior = as_turing_model(weighted_model, age.generated_y_t, n)
 weighted_chain = sample(
-    weighted_posterior, NUTS(0.95),
+    weighted_posterior, NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 250, 2; progress = false)
 nothing # hide
 ```
