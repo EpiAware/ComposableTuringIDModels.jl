@@ -14,6 +14,9 @@ Unlike the count error families ([`PoissonError`](@ref),
 **count** — the expected series passed to `BinomialError` is the success
 **probability** ``p_t \in [0, 1]`` (e.g. a prevalence, test-positivity, or
 ascertainment proportion).
+A value outside that range is an error.
+A probability of exactly zero makes any success impossible, and one of exactly
+one any failure, so such data score `-Inf` as for [`PoissonError`](@ref).
 
 ## The number-of-trials `N` comes from the data
 
