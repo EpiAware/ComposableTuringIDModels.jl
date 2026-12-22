@@ -348,6 +348,7 @@ end
 
 @testitem "IDProblem builds a single-series model for a BinomialError" begin
     using ComposableTuringIDModels, Distributions, Random
+    using LogExpFunctions: logistic
     using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(246)
@@ -355,7 +356,8 @@ end
     # is a single unstratified series.
     model = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+            Z = RandomWalk(), transformation = logistic,
+            initialisation = Normal()
         ),
         BinomialError()
     )
@@ -690,6 +692,7 @@ end
 
 @testitem "the two-argument form reads a reporting triangle and a binomial's shape" begin
     using ComposableTuringIDModels, Distributions, Random
+    using LogExpFunctions: logistic
     using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(374)
@@ -705,7 +708,10 @@ end
     @test length(as_turing_model(triangle, N)().Z_t) == 4
     @test length(as_turing_model(IDProblem(triangle, N))().Z_t) == 4
 
-    binomial = IDModel(infection, BinomialError())
+    prevalence = DirectInfections(;
+        Z = RandomWalk(), transformation = logistic, initialisation = Normal()
+    )
+    binomial = IDModel(prevalence, BinomialError())
     y = (y = fill(5, 10), N = fill(20, 10))
     @test length(as_turing_model(binomial, y)().Z_t) == 10
     @test length(as_turing_model(IDProblem(binomial, y))().Z_t) == 10
@@ -718,14 +724,16 @@ end
 
 @testitem "forecast of a BinomialError takes the horizon's trials from `future`" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
+    using LogExpFunctions: logistic
     using ComposableTuringIDModels: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(273)
     T = 10
     y = (y = fill(20, T), N = fill(1000, T))
     model = IDModel(
-        DirectInfections(
-            ; Z = RandomWalk(), initialisation = Normal(-3.0, 0.2)
+        DirectInfections(;
+            Z = RandomWalk(), transformation = logistic,
+            initialisation = Normal(-3.0, 0.2)
         ),
         BinomialError()
     )

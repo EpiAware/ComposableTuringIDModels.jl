@@ -114,6 +114,28 @@ end
     @test all(x -> 0 <= x <= 8, edge)
 end
 
+@testitem "BinomialError scores any probability from 0 to 1 exactly" begin
+    using ComposableTuringIDModels, Distributions
+    using DynamicPPL: loglikelihood
+
+    score(p, y, N) = loglikelihood(
+        as_turing_model(BinomialError(), (y = [y], N = [N]), [p]), (;)
+    )
+    # Probabilities far below one in a million are ordinary for a rare event in
+    # a large population.
+    @test score(5.0e-9, 5, 10^9) ≈ logpdf(Binomial(10^9, 5.0e-9), 5)
+    @test score(0.3, 5, 20) ≈ logpdf(Binomial(20, 0.3), 5)
+    @test score(0.0, 0, 20) == 0
+    @test score(1.0, 20, 20) == 0
+    @test score(0.0, 1, 20) == -Inf
+    # Rounding can leave a probability just outside the range.
+    @test score(1 + 2 * eps(), 20, 20) == 0
+    @test score(-eps(), 0, 20) == 0
+    for p in (3.0, -0.1, NaN)
+        @test_throws "between 0 and 1" score(p, 5, 20)
+    end
+end
+
 @testitem "error models score the expected value they are given" begin
     using ComposableTuringIDModels, Distributions, ForwardDiff
     using ComposableTuringIDModels: ObservationError
@@ -202,6 +224,7 @@ end
 
 @testitem "NamedTuple data marginalises blanks, not the caller's array" begin
     using ComposableTuringIDModels, Distributions, Random
+    using LogExpFunctions: logistic
     using ComposableTuringIDModels: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(64)
@@ -259,7 +282,10 @@ end
     yc = Vector{Union{Missing, Int}}([10, 25, missing])
     yc_before = copy(yc)
     composed = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(;
+            Z = RandomWalk(), transformation = logistic,
+            initialisation = Normal()
+        ),
         BinomialError()
     )
     mc = as_turing_model(composed, (y = yc, N = trials), 3)
