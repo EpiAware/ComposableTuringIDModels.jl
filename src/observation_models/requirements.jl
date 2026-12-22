@@ -725,59 +725,32 @@ end
 # never enter the likelihood.
 # Fewer is not, because the data is right-aligned and a series that starts later
 # is scored at the end.
-# The one exception is a shortfall of exactly the chain's lead-in.
-#
-# This walks the chain rather than building a `DataRequirements`, since the
-# report would be built only to be discarded.
 function _check_observation_count(model, y_t, n::ModelShape)
-    chain = _observation_chain(model)
-    lead_in = observation_lead_in(chain)
-    streams = _stream_models(chain)
-    n_time = _n_time(n)
-    strata = _n_strata(n)
-    deepest = _max_lead_in(lead_in)
-    streams === nothing &&
-        return _check_stream(:y_t, chain, lead_in, deepest, y_t, n_time, strata)
-    for k in keys(streams)
-        _check_stream(
-            k, streams[k], _stream(lead_in, k), deepest, _stream(y_t, k),
-            n_time, 1
-        )
-    end
+    foreach(_check_stream, data_requirements(model, y_t, n))
     return nothing
 end
 
-function _check_stream(
-        name::Symbol, model, lead_in::Int, deepest::Int, y_t, n::Int,
-        strata::Int
-    )
-    supplied = _supplied_on_time_axis(
-        _data_contract(_consumer(model)).shape, y_t, strata
-    )
+function _check_stream(r::StreamRequirement)
+    supplied, n_max = r.n_supplied, r.n_max
     supplied === nothing && return nothing
-    n_max = n + deepest - lead_in
     supplied > n_max && throw(
         ArgumentError(
-            "as_turing_model: stream `$name` is scored against $n_max " *
+            "as_turing_model: stream `$(r.name)` is scored against $n_max " *
                 "expected values but $supplied observations were supplied, " *
                 "so the first $(supplied - n_max) would never be scored. `n` " *
                 "is the number of observations."
         )
     )
-    return _check_exact_length(Val(_alignment(model)), name, supplied, n_max)
-end
-
-# An exact-length component cannot right-align at all, so a series of the wrong
-# length is a call that will fail rather than one that scores what it has.
-_check_exact_length(::Val, name, supplied, n_max) = nothing
-function _check_exact_length(::Val{:exact}, name, supplied, n_max)
-    supplied == n_max && return nothing
-    throw(
+    # An exact-length component cannot right-align at all, so a series of the
+    # wrong length is a call that will fail rather than one that scores what it
+    # has.
+    r.alignment === :exact && supplied != n_max && throw(
         ArgumentError(
-            "as_turing_model: stream `$name` takes exactly $n_max values but " *
-                "$supplied were supplied. An aggregation or a reporting " *
+            "as_turing_model: stream `$(r.name)` takes exactly $n_max values " *
+                "but $supplied were supplied. An aggregation or a reporting " *
                 "triangle is indexed against the expected series rather than " *
                 "right-aligned to it."
         )
     )
+    return nothing
 end
