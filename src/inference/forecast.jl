@@ -47,6 +47,9 @@ stream is itself jointly correlated across time (e.g. an exact-GP `MvNormal`)
 would instead need its tail drawn conditional on the history; `forecast` detects
 that generically and errors rather than returning a mis-calibrated forecast.
 
+A draw whose infections grow to infinity over the horizon has no observations to
+simulate, so `forecast` throws an `ArgumentError`.
+
 # Arguments
 
   - `model`: the fitted [`IDModel`](@ref) (or an [`IDProblem`](@ref)).
@@ -94,15 +97,38 @@ function forecast(
     # `y_t` never feeds back into the latent path.
     y_blank = _forecast_series(model, y, n_time, horizon, future)
     shape = _obs_data_shape(model.observation_model, y, n_time + horizon)
-    fc_model = as_turing_model(model, y_blank, shape)
+    _check_observation_count(model, y_blank, shape)
+    y_t = concrete_observations(y_blank)
+    n = _series_shape(model, shape)
+    fc_model = _forecast_model(model, y_t, n)
     # The prior tail is drawn from a copy of the model whose expected series is
     # finite, because sampling the observations at an infinite expected count
     # fails and nothing but the latent draws is read from it.
-    latent_model = _latent_prior_model(
-        model, concrete_observations(y_blank), _series_shape(model, shape)
-    )
+    latent_model = _latent_prior_model(model, y_t, n)
     extended = _extend_latent_draws(rng, latent_model, chain)
     return predict(rng, fc_model, extended)
+end
+
+# `model` with a check that each draw's infections can be observed.
+# The variable names are the full model's, so `predict` matches the chain.
+@model function _forecast_model(model::IDModel, y_t, n)
+    infections ~ as_turing_submodel(model.infection_model, n)
+    _assert_finite_infections(infections.I_t)
+    obs ~ as_turing_submodel(model.observation_model, y_t, infections.I_t)
+    return _returned_quantities(infections, obs)
+end
+
+function _assert_finite_infections(I_t)
+    all(isfinite, I_t) && return nothing
+    throw(
+        ArgumentError(
+            "forecast: a draw gives infinite infections over the series " *
+                "and the horizon, so its observations cannot be simulated. " *
+                "Its reproduction number or growth rate stays too high for " *
+                "too long. Use tighter priors on that process or a shorter " *
+                "horizon."
+        )
+    )
 end
 
 # `model` with its expected series capped at a finite value.
