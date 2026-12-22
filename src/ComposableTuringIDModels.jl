@@ -57,7 +57,7 @@ using Tables: rowtable
 # Distributions names used (and, for many, extended) by the package, imported
 # explicitly (not reexported).
 using Distributions: Distributions, Distribution, Sampleable,
-    UnivariateDistribution,
+    UnivariateDistribution, DiscreteUnivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
     cdf, ccdf, logcdf, logccdf, invlogcdf, pdf, logpdf, quantile,
@@ -69,6 +69,7 @@ using Statistics: Statistics
 # `to_native` is the same solve without the validity check,
 # and `valid_moments` is the per-family predicate that says whether it can.
 using ReparameterisedDistributions: reparameterise, to_native, valid_moments
+using ReproductionNumber: growth_rate, GrowthRate
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel
@@ -133,8 +134,7 @@ export IDProblem
 public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     kernel_matrix, HalfNormal, IID, RandomWalk, AR, MA, Hierarchy,
     Stratify, Replicate, Renewal, Gravity, gravity, Aggregate,
-    InWindow, RepeatEach, RepeatBlock, arma, arima, R_to_r,
-    r_to_R, expected_Rt,
+    InWindow, RepeatEach, RepeatBlock, arma, arima, expected_Rt,
     AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
     AbstractObservationModel, AbstractObservationErrorModel,
     AbstractMixingModel,
@@ -207,7 +207,8 @@ include("infection_models/renewal/ImportedCases.jl")
 include("infection_models/renewal/InfectionNoise.jl")
 include("infection_models/Renewal.jl")
 include("infection_models/StochasticRenewal.jl")
-# `utils.jl` defines the `R_to_r(::Renewal)` method, so it follows `Renewal`.
+# `utils.jl` defines the `expected_Rt(::Renewal, ...)` method, so it follows
+# `Renewal`.
 include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
 include("infection_models/modifiers/RecordExpectedInfections.jl")
