@@ -135,6 +135,8 @@ function equal_dimensions(n::Int, m::Int)::Vector{Int}
     return [base + (i <= r ? 1 : 0) for i in 1:m]
 end
 
+_define_draws(:_draw_segments)
+
 @model function as_turing_model(latent_models::ConcatLatentModels, n::Int)
     latent_models.no_models < n || throw(
         ArgumentError(
@@ -149,8 +151,9 @@ end
     sum(dims) == n || throw(
         ArgumentError("Sum of dimensions must equal the latent dimension")
     )
-    models = latent_models.models
-    shapes = ntuple(i -> dims[i], Val(length(models)))
-    latents ~ to_submodel(_draw_members(models, shapes), false)
+    members = latent_models.models
+    shapes = ntuple(i -> dims[i], Val(length(members)))
+    models = map(as_turing_model, members, shapes)
+    latents ~ to_submodel(_draw_segments(models), false)
     return reduce(vcat, latents)
 end
