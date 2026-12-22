@@ -23,8 +23,7 @@ observed and expected series of different lengths. The two are right-aligned,
 so the last `min(length(y_t), length(Y_t))` entries of each are scored against
 one another: a longer `y_t` has its head left unscored (the chain's lead-in),
 and a longer `Y_t` has its head left unobserved (run-in the data does not
-cover). Expected values are nudged by a tiny constant to avoid degenerate error
-distributions.
+cover).
 
 A series with only *some* entries missing is fitted to the entries it has,
 the absent ones being marginalised out as described under
@@ -44,10 +43,9 @@ lets a [`SplitObservations`](@ref) thread one stream's expectation into another.
         generate_observation_error_priors(obs_model, y_t, Y_t), false
     )
 
-    pad_Y_t = Y_t .+ 1.0e-6
     # A concrete callable rather than a closure: a closure defined in a model
     # body captures boxed locals, costing a dynamic dispatch per scored entry.
-    dist = _ErrorDist(obs_model, pad_Y_t, priors)
+    dist = _ErrorDist(obs_model, float.(Y_t), priors)
     y = _scored_series(obs_model, y_t, Y_t)
     if y isa MissingObservations
         diff_t = length(y.value) - length(Y_t)
@@ -73,7 +71,7 @@ end
 
 function (d::_ErrorDist)(i)
     return observation_error(
-        d.obs_model, d.pad_Y_t[i], map(p -> at(p, i), values(d.priors))...
+        d.obs_model, d.Y_t[i], map(p -> at(p, i), values(d.priors))...
     )
 end
 
