@@ -105,6 +105,16 @@ end
     @test count(!=(0), res.expected) == 4
 end
 
+@testitem "Aggregate rejects a negative window" begin
+    using ComposableTuringIDModels
+    using ComposableTuringIDModels: Aggregate
+    using Accessors: @set
+
+    @test_throws "negative" Aggregate(PoissonError(), [-3, 0, 7])
+    agg = Aggregate(PoissonError(), [0, 0, 7])
+    @test_throws "negative" @set agg.aggregation = [0, 0, -7]
+end
+
 @testitem "Aggregate clips a window reaching back before the first value" begin
     using ComposableTuringIDModels
     using ComposableTuringIDModels: Aggregate
