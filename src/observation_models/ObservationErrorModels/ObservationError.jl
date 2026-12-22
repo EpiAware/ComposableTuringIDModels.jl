@@ -44,9 +44,8 @@ It is sampled under the name `σ`.
 # Examples
 ```jldoctest ObservationError; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: HalfNormal
 # A relative-noise gamma: 20% coefficient of variation about the expectation.
-oe = ObservationError(Gamma; sd = HalfNormal(0.2), relative = true)
+oe = ObservationError(Gamma; sd = truncated(Normal(0, 0.251); lower = 0), relative = true)
 rand(as_turing_model(oe, missing, fill(100.0, 5)))
 nothing
 # output
@@ -74,7 +73,11 @@ struct ObservationError{D, S <: PriorLike} <: AbstractObservationErrorModel
     end
 end
 
-function ObservationError(dist; sd = HalfNormal(0.1), relative::Bool = false)
+function ObservationError(
+        dist; sd = truncated(
+            Normal(0, 0.125); lower = 0
+        ), relative::Bool = false
+    )
     return ObservationError(dist, sd, relative)
 end
 
@@ -140,7 +143,9 @@ end
 
 # A 10% coefficient of variation on average, matching `NormalError`'s own
 # default scale.
-LogNormalError(; cv = HalfNormal(0.1)) = LogNormalError(cv)
+LogNormalError(
+    ; cv = truncated(Normal(0, 0.125); lower = 0)
+) = LogNormalError(cv)
 
 @model function generate_observation_error_priors(
         obs_model::LogNormalError, y_t, Y_t

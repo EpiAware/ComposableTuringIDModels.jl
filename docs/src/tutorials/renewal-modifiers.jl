@@ -18,7 +18,7 @@ The last two sections fit models carrying modifiers back to simulated data.
 """
 
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
-using ComposableTuringIDModels: Renewal, HalfNormal
+using ComposableTuringIDModels: Renewal
 using CairoMakie
 using ADTypes: AutoMooncake
 using DynamicPPL: fix
@@ -54,7 +54,7 @@ That is a [`LatentDelay`](@ref) wrapped around a [`NegativeBinomialError`](@ref)
 
 delay = [0.1, 0.4, 0.3, 0.2]
 obs = LatentDelay(
-    NegativeBinomialError(cluster_factor = HalfNormal(0.1)), delay
+    NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)), delay
 )
 
 md"""
