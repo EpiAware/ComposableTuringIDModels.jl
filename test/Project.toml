@@ -25,6 +25,7 @@ OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
 Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 ReparameterisedDistributions = "7cd6e41d-e337-45a7-b8fc-acb99a44bf42"
+ReproductionNumber = "97945c65-b3c0-46ba-a2f9-046b627fc8a2"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
@@ -37,6 +38,7 @@ ComposableTuringIDModels = {path = ".."}
 ConvolvedDistributions = {rev = "04d394132e301e66549b4786d29f1f9f543fc8c5", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "22ae2992ffdaf5e6e8f8b39f6f32ca3f051a5dc7", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "db4deb9d6e31811f865c8ecb4c9e0f512c27fb2f", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+ReproductionNumber = {url = "https://github.com/EpiAware/ReproductionNumber.jl", rev = "a0584233331b6ae2996b12631b9d5cb18e1a0281"}
 
 [compat]
 ADTypes = "1.23.0"
@@ -62,6 +64,7 @@ OrdinaryDiffEq = "7.6.0"
 Pkg = "1.11"
 Random = "1.11"
 ReparameterisedDistributions = "0.3.0"
+ReproductionNumber = "0.1"
 Statistics = "1.11"
 Test = "1.11"
 TestItemRunner = "1.3"
