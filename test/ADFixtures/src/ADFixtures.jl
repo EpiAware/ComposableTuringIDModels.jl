@@ -15,6 +15,7 @@ using DifferentiationInterface: DifferentiationInterface
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff
 using ComposableTuringIDModels
+import ComposableTimeSeries as TS
 using ComposableTuringIDModels: RandomWalk, AR, arima, MA, arma, Hierarchy, IID,
     Renewal, Aggregate, Stratify, Replicate, Gravity
 using ComposableTuringIDModels: Intercept, pairwise_gen_int
@@ -140,6 +141,13 @@ function _models()
     # A process as the damping prior: a time-varying coefficient path drawn as a
     # `RandomWalk` submodel and mapped through `tanh`.
     ar_lat = as_turing_model(AR(; damp = RandomWalk()), 8)
+    # The same processes, and a moving average, as ComposableTimeSeries models.
+    series_ar = as_turing_model(LatentSeries(TS.AR(2)), n)
+    series_ma = as_turing_model(LatentSeries(TS.MA(1)), n)
+    series_rw = as_turing_model(LatentSeries(TS.RandomWalk()), n)
+    series_varying = as_turing_model(
+        LatentSeries(TS.AR(1); φ = RandomWalk()), 8
+    )
 
     # --- infection posteriors
     # ---------------------------------------------------
@@ -700,6 +708,11 @@ function _models()
             "Renewal+PairwiseGenInt mixing posterior",
             as_turing_model(pairwise, y_pairwise, (2, 8)),
         ),
+        # ComposableTimeSeries models as latent processes
+        ("LatentSeries AR(2) latent logjoint", series_ar),
+        ("LatentSeries MA(1) latent logjoint", series_ma),
+        ("LatentSeries RandomWalk latent logjoint", series_rw),
+        ("LatentSeries varying AR(1) latent logjoint", series_varying),
     ]
 end
 
