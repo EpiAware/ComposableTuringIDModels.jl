@@ -157,7 +157,7 @@ end
 
     gen = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        D = 14.0
+        max_delay = 14
     )
     sr = StochasticRenewal(;
         generation_time = gen, rt = RandomWalk(), initialisation = Normal()
@@ -276,7 +276,7 @@ end
     inferred = StochasticRenewal(;
         generation_time = UncertainDelay(
             LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-            D = 14.0
+            max_delay = 14
         )
     )
     @test_throws ArgumentError expected_Rt(inferred, I_t)
@@ -296,7 +296,7 @@ end
     gen = [0.2, 0.3, 0.5]
     uncertain = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        D = 14.0
+        max_delay = 14
     )
     latent = ["init", "std", "ϵ_t"]
     seed_path = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))

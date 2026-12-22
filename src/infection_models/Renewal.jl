@@ -40,7 +40,7 @@ is the generation interval, lag 1 first, and whose gain is ``\mathcal R_t``.
 `modifiers` keyword, become its modifiers. Either form takes any generation
 time and the
 discretisation keywords, so a modifier and a continuous generation time compose:
-`Renewal(Gamma(2, 1.5), SusceptibleDepletion(N); D_gen = 15.0)`. Passing a
+`Renewal(Gamma(2, 1.5), SusceptibleDepletion(N); max_delay = 15)`. Passing a
 [`SusceptibleDepletion`](@ref)`(N)` gives a renewal process with a fixed
 population ``N`` and susceptible depletion
 ```math
@@ -76,7 +76,7 @@ one pmf for `n::Int`, one pmf per stratum for `n::Dims{2}`. Because each
 parameter of an [`UncertainDelay`](@ref) is itself a prior slot, giving one a
 [`Hierarchy`](@ref) partially pools that parameter across strata.
 A partially pooled generation interval therefore needs no new component, e.g.
-`UncertainDelay(LogNormal, [Hierarchy(), σ_prior]; D = 14.0)` drawn at
+`UncertainDelay(LogNormal, [Hierarchy(), σ_prior]; max_delay = 14)` drawn at
 `n_strata`.
 
 ## Fields
@@ -105,24 +105,26 @@ A partially pooled generation interval therefore needs no new component, e.g.
 ## Constructor
 
   - `Renewal(; generation_time, modifiers = (), rt, initialisation,
-    transformation = exp, mixing = I, D_gen = nothing, Δd = 1.0)` — one keyword
-    constructor that dispatches on `generation_time`:
+    transformation = exp, mixing = I, max_delay = nothing, cutoff = 1.0e-3,
+    width = 1)` — one keyword constructor that dispatches on `generation_time`:
 
       + a discrete probability **vector** (non-negative, sums to 1) is used
         directly as the generation interval;
       + a continuous **`Distribution`** is discretised via double-interval
-        censoring (CensoredDistributions.jl), using `D_gen`/`Δd`, with the
-        delay-0 bin dropped and the remainder renormalised; and
+        censoring (CensoredDistributions.jl), on lags of `width`. It runs to
+        its upper bound when it has one and otherwise until at most `cutoff`
+        of it is left out, capped at `max_delay`. The delay-0 bin is dropped
+        and the remainder renormalised; and
       + a pmf-producing **prior model** (an [`AbstractPriorModel`](@ref) such as
         an [`UncertainDelay`](@ref)) is held as-is and sampled per draw, giving an
         **inferred** generation interval (an uncertain discretised distribution
-        used as the generation interval). Its fixed horizon keeps the interval
+        used as the generation interval). Its fixed `max_delay` keeps the interval
         length constant across draws; the lag-0 bin is dropped and the remainder
         renormalised per draw, exactly as for the fixed distribution.
 
-    `D_gen` and `Δd` are not fields, so a `gen_int` set with `Accessors.@set`
-    is re-discretised with their defaults. Set it to a pmf vector, or rebuild
-    the model, to keep a non-default horizon or bin width.
+    `max_delay`, `cutoff` and `width` are not fields, so a `gen_int` set with
+    `Accessors.@set` is discretised with their defaults. Set it to a pmf vector,
+    or rebuild the model, to keep other values.
 
   - `Renewal(generation_time, modifiers...; rt, initialisation, ...)` — the same
     constructor with the generation time and the modifiers given positionally.
@@ -147,7 +149,8 @@ the generation interval, whose `LogNormal` parameters carry priors:
 ```jldoctest Renewal; output = false
 using ComposableTuringIDModels: Renewal, RandomWalk
 gen = UncertainDelay(
-    LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0)
+    LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
+    max_delay = 14)
 renewal = Renewal(; generation_time = gen, rt = RandomWalk(),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
@@ -166,7 +169,7 @@ modifier:
 ```jldoctest Renewal; output = false
 using ComposableTuringIDModels: Renewal, RandomWalk
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-    D_gen = 15.0, rt = RandomWalk(), initialisation = Normal(log(50), 0.2))
+    max_delay = 15, rt = RandomWalk(), initialisation = Normal(log(50), 0.2))
 length(discretised.gen_int)
 nothing
 # output
@@ -232,11 +235,11 @@ end
 function Renewal(;
         generation_time, modifiers = (), rt = RandomWalk(),
         initialisation = Normal(), transformation::Function = exp,
-        mixing = I, D_gen = nothing, Δd = 1.0
+        mixing = I, max_delay = nothing, cutoff = 1.0e-3, width = 1
     )
-    # The horizon and bin width are not fields, so the discretisation they
+    # The delay settings are not fields, so the discretisation they
     # govern happens here and the constructor above sees a pmf it leaves alone.
-    gen_int = _renewal_gen_int(generation_time; D_gen = D_gen, Δd = Δd)
+    gen_int = _renewal_gen_int(generation_time; max_delay, cutoff, width)
     return Renewal(
         gen_int, transformation, rt, initialisation,
         mixing, _modifier_tuple(modifiers)
@@ -249,12 +252,14 @@ end
 function Renewal(
         generation_time::GenerationTime, modifiers...;
         rt = RandomWalk(), mixing = I, initialisation = Normal(),
-        transformation::Function = exp, D_gen = nothing, Δd = 1.0
+        transformation::Function = exp, max_delay = nothing, cutoff = 1.0e-3,
+        width = 1
     )
     return Renewal(;
         generation_time = generation_time, modifiers = modifiers, rt = rt,
         mixing = mixing, initialisation = initialisation,
-        transformation = transformation, D_gen = D_gen, Δd = Δd
+        transformation = transformation, max_delay = max_delay,
+        cutoff = cutoff, width = width
     )
 end
 
@@ -278,7 +283,7 @@ end
 # The stored generation interval, which discretising a pmf vector leaves alone
 # and an inferred interval passes straight through, so it is idempotent.
 # `generation_time` as a discrete PMF: use it directly (must be a valid pmf).
-function _renewal_gen_int(gen_int::AbstractVector; D_gen = nothing, Δd = 1.0)
+function _renewal_gen_int(gen_int::AbstractVector; kwargs...)
     all(gen_int .>= 0) || throw(
         ArgumentError("Generation interval must be non-negative")
     )
@@ -292,19 +297,13 @@ end
 # The delay-0 bin is dropped, because a generation interval has no mass at lag
 # 0, and the remainder renormalised.
 function _renewal_gen_int(
-        gen_distribution::ContinuousDistribution;
-        D_gen = nothing, Δd = 1.0
+        gen_distribution::ContinuousDistribution; kwargs...
     )
-    return _discretised_pmf(gen_distribution; Δd = Δd, D = D_gen) |>
-        p -> p[2:end] ./ sum(p[2:end])
+    return _drop_lag_zero(_delay_operator(gen_distribution; kwargs...).kernel)
 end
 
 # An inferred generation interval is the pmf-producing prior model itself.
-function _renewal_gen_int(
-        gen_int::AbstractPriorModel; D_gen = nothing, Δd = 1.0
-    )
-    return gen_int
-end
+_renewal_gen_int(gen_int::AbstractPriorModel; kwargs...) = gen_int
 
 # The shape a `gen_int` prior slot is drawn at.
 # A single series takes no shape argument and a stratified renewal takes

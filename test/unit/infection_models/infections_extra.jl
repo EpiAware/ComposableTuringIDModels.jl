@@ -57,7 +57,7 @@ end
     )
     @test r_vec.gen_int isa AbstractVector
     r_dist = Renewal(;
-        generation_time = Gamma(2.0, 1.0), D_gen = 10.0,
+        generation_time = Gamma(2.0, 1.0), max_delay = 10,
         rt = RandomWalk(), initialisation = Normal()
     )
     @test r_dist.gen_int isa AbstractVector
@@ -75,7 +75,7 @@ end
     Random.seed!(44)
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0
+        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; max_delay = 14
     )
     renewal = Renewal(;
         generation_time = gen, rt = RandomWalk(),
@@ -100,7 +100,7 @@ end
     # An inferred interval varies per draw, so there is no single one to use.
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0
+        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; max_delay = 14
     )
     r_inf = Renewal(;
         generation_time = gen, rt = RandomWalk(),
@@ -124,7 +124,7 @@ end
     Random.seed!(45)
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 6.0
+        [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)]; max_delay = 6
     )
     model = IDModel(
         Renewal(;

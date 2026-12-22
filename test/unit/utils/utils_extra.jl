@@ -1,80 +1,13 @@
-@testitem "continuous distributions discretise into valid PMFs (CensoredDistributions)" begin
+@testitem "a generation time distribution discretises into a valid PMF" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: Renewal
-    # Renewal and LatentDelay discretise a continuous distribution into a PMF
-    # via
-    # ComposableRecurrences.delay_masses (internal `_discretised_pmf`).
-    pmf = ComposableTuringIDModels._discretised_pmf(Gamma(2.0, 1.0); D = 10.0)
-    @test isapprox(sum(pmf), 1.0)
-    @test all(>=(0), pmf)
-
-    renewal = Renewal(; generation_time = Gamma(2.0, 1.0), D_gen = 10.0)
-    @test isapprox(sum(renewal.gen_int), 1.0)
-    @test all(>=(0), renewal.gen_int)
-
-    obs = LatentDelay(PoissonError(), truncated(Normal(5.0, 2.0), 0.0, Inf))
-    @test isapprox(sum(obs.delay), 1.0)
-    @test all(>=(0), obs.delay)
-end
-
-@testitem "_discretised_pmf takes D from a truncated distribution's support" begin
-    using ComposableTuringIDModels, Distributions
-    # When `D` is not supplied, a finite `maximum(dist)` (e.g. a
-    # caller-truncated distribution) should set the horizon directly rather
-    # than being re-derived from a quantile, which silently shortens the PMF.
-    gen = Gamma(1.5625, 1.92) + 1.0 # mean 3, sd 2.4, shifted
-    truncated_gen = truncated(gen, nothing, 15.0)
-
-    explicit = ComposableTuringIDModels._discretised_pmf(
-        gen; Δd = 1.0, D = 15.0
-    )
-    from_support = ComposableTuringIDModels._discretised_pmf(
-        truncated_gen; Δd = 1.0
-    )
-    explicit_upper = ComposableTuringIDModels._discretised_pmf(
-        truncated_gen; Δd = 1.0, upper = 1.0
-    )
-
-    @test length(explicit) == 15
-    @test length(from_support) == 15
-    @test length(explicit_upper) == 15
-    # Truncating at `D` leaves the pmf unchanged, to the accuracy the interval
-    # cdf is integrated to.
-    # CensoredDistributions.jl#964 changed that integration, which moved the two
-    # pmfs apart by about 5e-11, so the tolerance is 1e-9 rather than 1e-12.
-    @test isapprox(explicit, from_support; atol = 1.0e-9)
-    # A finite support fixes the horizon, so `upper` is not used.
-    @test isapprox(from_support, explicit_upper; atol = 1.0e-12)
-end
-
-@testitem "_discretised_pmf rounds a misaligned support bound up to Δd" begin
-    using ComposableTuringIDModels, Distributions
-    # A bounded distribution's `maximum` need not land on a Δd grid point
-    # (e.g. truncating at 15.5 with Δd = 1.0). The PMF horizon must still be
-    # a multiple of Δd, or the bins `0, Δd, …, D-Δd` misalign with the
-    # right-truncation applied to the delay and the
-    # final bin covers a partial, non-Δd-wide interval.
-    gen = Gamma(1.5625, 1.92) + 1.0
-    truncated_gen = truncated(gen, nothing, 15.5)
-
-    pmf = ComposableTuringIDModels._discretised_pmf(truncated_gen; Δd = 1.0)
-
-    # Horizon rounds 15.5 up to 16.0, giving 16 unit-width bins, so no mass
-    # between the true bound (15.5) and the rounded horizon (16.0) is lost:
-    # the distribution has no density past its own maximum.
-    @test length(pmf) == 16
-    @test isapprox(sum(pmf), 1.0)
-    @test all(>=(0), pmf)
-
-    # A non-unit Δd that also does not divide the bound exactly.
-    truncated_small = truncated(gen, nothing, 15.5)
-    pmf_small = ComposableTuringIDModels._discretised_pmf(
-        truncated_small; Δd = 0.3
-    )
-    # ceil(15.5 / 0.3) = 52, so the horizon is 15.6 and there are 52 bins.
-    @test length(pmf_small) == 52
-    @test isapprox(sum(pmf_small), 1.0)
-    @test all(>=(0), pmf_small)
+    gen_int(d; kwargs...) = Renewal(; generation_time = d, kwargs...).gen_int
+    g = gen_int(Gamma(2.0, 1.0))
+    @test sum(g) ≈ 1
+    @test all(>=(0), g)
+    # Lag 0 is dropped, so a bound of 15 days gives 15 lags.
+    @test length(gen_int(truncated(Gamma(2.0, 1.0); upper = 15))) == 15
+    @test_throws "max_delay = 2" gen_int(Gamma(2.0, 1.0); max_delay = 2)
 end
 
 @testitem "expected_Rt inverts the renewal relationship" begin

@@ -88,10 +88,9 @@ delay PMF, the seam an estimated / time-varying delay grows from.
 
 ## Constructors
 
-  - `ReportingPMF(distribution; D, Δd)` — discretise a continuous reporting-delay
-    distribution into masses with `ComposableRecurrences.delay_masses` (a primary
-    event uniform over `Δd` and an interval of width `Δd`), exactly the path
-    [`LatentDelay`](@ref) uses.
+  - `ReportingPMF(distribution; max_delay, cutoff, width)` — discretise a
+    continuous reporting-delay distribution, with the keywords of
+    [`LatentDelay`](@ref).
   - `ReportingPMF(pmf)` — from a precomputed delay PMF (non-negative, sums to 1).
 
 # Examples
@@ -108,8 +107,9 @@ nothing
   - `pmf`: the reporting-delay PMF `p` (delays `0 … Dmax`, non-negative, sums to
     1); `Dmax = length(pmf) - 1`.
 """
-struct ReportingPMF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
-    "The reporting-delay PMF (delays `0 … Dmax`)."
+struct ReportingPMF{T <: Union{AbstractVector{<:Real}, Convolution}} <:
+    AbstractPriorModel
+    "The reporting-delay PMF, or the operator built from a distribution."
     pmf::T
 
     function ReportingPMF(pmf::T) where {T <: AbstractVector{<:Real}}
@@ -119,19 +119,22 @@ struct ReportingPMF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
         isapprox(sum(pmf), 1) || throw(ArgumentError("Delay PMF must sum to 1"))
         return new{T}(pmf)
     end
+    # The masses of a distribution sum to less than one by the share past the
+    # last lag, so they are held as the operator they build.
+    ReportingPMF(delay::T) where {T <: Convolution} = new{T}(delay)
 end
 
-function ReportingPMF(distribution::C; D = nothing, Δd = 1.0) where {
-        C <: ContinuousDistribution,
-    }
-    return ReportingPMF(_discretised_pmf(distribution; Δd = Δd, D = D))
+function ReportingPMF(distribution::ContinuousDistribution; kwargs...)
+    return ReportingPMF(_delay_operator(distribution; kwargs...))
 end
 
 # The maximum reporting delay carried by the PMF component (delays `0 … Dmax`).
-_pmf_Dmax(c::ReportingPMF) = length(c.pmf) - 1
+_pmf_Dmax(c::ReportingPMF) = length(_masses(c.pmf)) - 1
+_masses(pmf::AbstractVector) = pmf
+_masses(delay::Convolution) = delay.kernel
 
 @model function as_turing_model(c::ReportingPMF, n::Int)
-    return c.pmf
+    return _masses(c.pmf)
 end
 
 @doc raw"""
@@ -157,10 +160,8 @@ delay is a submodel, an estimated / time-varying delay — and the multinomial-s
 parameterisation — are the seams this grows from (a later phase of the nowcasting
 design).
 
-The default PMF is built with the same `ComposableRecurrences.delay_masses`
-path that [`LatentDelay`](@ref) uses, with a `Uniform(0, Δd)` primary window, so
-the triangle's per-cell means and the right-truncation nowcast share one delay
-kernel.
+A distribution is discretised as [`LatentDelay`](@ref) discretises it, so the
+triangle's per-cell means and the right-truncation nowcast share one delay.
 
 ## Constructors
 
@@ -168,10 +169,9 @@ kernel.
     the PMF (e.g. a [`ReportingPMF`](@ref)); `Dmax` is read from it.
   - `ReportTriangle(error_model, pmf::AbstractVector)` — wrap a precomputed delay
     PMF (non-negative, sums to 1) in the default [`ReportingPMF`](@ref).
-  - `ReportTriangle(error_model, distribution; D, Δd)` — discretise a continuous
-    reporting-delay distribution via double-interval censoring
-    (CensoredDistributions.jl) into a [`ReportingPMF`](@ref), exactly as
-    [`LatentDelay`](@ref).
+  - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` —
+    wrap a continuous reporting-delay distribution in a
+    [`ReportingPMF`](@ref).
 
 ## The `y_t` data contract
 
@@ -225,13 +225,10 @@ function ReportTriangle(
 end
 
 function ReportTriangle(
-        error_model::E, distribution::C; D = nothing,
-        Δd = 1.0
-    ) where {
-        E <: AbstractObservationErrorModel, C <: ContinuousDistribution,
-    }
-    delay_model = ReportingPMF(distribution; D = D, Δd = Δd)
-    return ReportTriangle(error_model, delay_model)
+        error_model::AbstractObservationErrorModel,
+        distribution::ContinuousDistribution; kwargs...
+    )
+    return ReportTriangle(error_model, ReportingPMF(distribution; kwargs...))
 end
 
 # The maximum reporting delay carried by the model, covering delays `0 … Dmax`.

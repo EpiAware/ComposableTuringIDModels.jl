@@ -71,9 +71,10 @@ italy = CSV.read(datapath, DataFrame)
 n = 45
 eventual = italy.confirm[1:n]                 # eventual (complete) totals
 
-reporting_delay = LogNormal(1.6, 0.5)         # mean ≈ 5.6 days
-delay_pmf = ReportingPMF(reporting_delay; D = 10)
-pmf = delay_pmf.pmf                            # delays 0 … Dmax
+# A log-normal delay with every report in by day 10.
+reporting_delay = truncated(LogNormal(1.6, 0.5); upper = 10)
+delay_pmf = ReportingPMF(reporting_delay)
+pmf = delay_pmf.pmf.kernel                     # delays 0 … Dmax
 Dmax = length(pmf) - 1
 nothing # hide
 ```
@@ -140,7 +141,7 @@ The corrections differ from the plain model only in their observation model, so 
 using Accessors
 
 naive_model = IDModel(renewal, error)
-rt_obs = RightTruncate(error, ReportingCDF(reporting_delay; D = 10))
+rt_obs = RightTruncate(error, ReportingCDF(reporting_delay))
 rt_model = @set naive_model.observation_model = rt_obs
 tri_obs = ReportTriangle(error, delay_pmf)
 tri_model = @set naive_model.observation_model = tri_obs

@@ -85,7 +85,7 @@ The delay is therefore rediscretised each draw and estimated jointly with the re
 incubation = LogNormal(1.6, 0.42)   # infection -> symptom onset (fixed)
 reporting = UncertainDelay(         # symptom onset -> report (inferred)
     LogNormal, [Normal(0.58, 0.3), truncated(Normal(0.47, 0.2), 0, Inf)];
-    D = 8.0)
+    max_delay = 8)
 
 observation = LatentDelay(LatentDelay(dayofweek_negbin, incubation), reporting)
 ```
@@ -265,7 +265,7 @@ It is then rediscretised at each time point and applied with a per-time convolut
 ```@example delays
 using Accessors
 drifting = UncertainDelay(
-    LogNormal, [RandomWalk(), truncated(Normal(0.47, 0.2), 0, Inf)]; D = 8.0)
+    LogNormal, [RandomWalk(), truncated(Normal(0.47, 0.2), 0, Inf)]; max_delay = 8)
 tv_observation = @set observation.delay = drifting
 ```
 
