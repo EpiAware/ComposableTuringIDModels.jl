@@ -62,12 +62,14 @@ function CombineLatentModels(models::Union{AbstractVector, Tuple})
     return CombineLatentModels(models, prefixes)
 end
 
+_define_draws(:_draw_combined)
+
 _add_latent(total, latent) = total .+ latent
 
 @model function as_turing_model(
         latent_models::CombineLatentModels, n::ModelShape
     )
-    models = latent_models.models
-    latents ~ to_submodel(_draw_members(models, map(_ -> n, models)), false)
+    models = map(m -> as_turing_model(m, n), latent_models.models)
+    latents ~ to_submodel(_draw_combined(models), false)
     return foldl(_add_latent, latents; init = fill(0.0, n))
 end
