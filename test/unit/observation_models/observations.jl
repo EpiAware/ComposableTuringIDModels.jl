@@ -436,13 +436,50 @@ end
     @test rand(rng, SafeNegativeBinomial(1.0, 1.0)) == 0
 end
 
+@testitem "NegativeBinomialError is accurate down to a Poisson" begin
+    using ComposableTuringIDModels, Distributions, ForwardDiff, Random
+    using DynamicPPL: loglikelihood
+    using Statistics: mean, var
+
+    function score(cf, y, Y)
+        obs = NegativeBinomialError(; cluster_factor = FixedIntercept(cf))
+        return loglikelihood(as_turing_model(obs, [y], [Y]), (;))
+    end
+    for y in (0, 8, 40)
+        poisson = logpdf(Poisson(10.0), y)
+        @test score(0.0, y, 10.0) ≈ poisson
+        for cf in (1.0e-10, 1.0e-6)
+            @test score(cf, y, 10.0) ≈ poisson rtol = 1.0e-8
+            # The slope at small `cf` is `cf * ((y - μ)^2 - y)`.
+            slope = cf * ((y - 10.0)^2 - y)
+            @test ForwardDiff.derivative(c -> score(c, y, 10.0), cf) ≈
+                slope rtol = 1.0e-3
+        end
+    end
+    @test score(0.0, 0, 0.0) == 0
+    @test score(0.1, 0, 0.0) == 0
+    @test score(0.1, 1, 0.0) == -Inf
+    # An ordinary cluster factor scores as `Distributions` does.
+    @test score(0.3, 8, 10.0) ≈
+        logpdf(NegativeBinomial(1 / 0.09, 1 / (1 + 0.09 * 10)), 8)
+
+    Random.seed!(7)
+    for cf in (0.0, 1.0e-9, 1.0e-6, 0.3)
+        draws = [rand(NegativeBinomialMeanClust(10.0, cf^2)) for _ in 1:20_000]
+        @test mean(draws) ≈ 10 rtol = 0.02
+        @test var(draws) ≈ 10 + cf^2 * 100 rtol = 0.06
+    end
+    @test rand(NegativeBinomialMeanClust(1.0e30, 0.01)) isa BigInt
+    for (μ, α) in ((-1.0, 0.1), (NaN, 0.1), (Inf, 0.1), (10.0, NaN))
+        @test_throws DomainError rand(NegativeBinomialMeanClust(μ, α))
+        @test logpdf(NegativeBinomialMeanClust(μ, α), 8) == -Inf
+    end
+end
+
 @testitem "NegativeBinomialMeanClust propagates an invalid cluster factor" begin
     using ComposableTuringIDModels, Distributions, Random
 
-    # `α <= 0` drives a non-positive `r = 1/α` through to
-    # `SafeNegativeBinomial`,
-    # which must still raise a named `DomainError` when sampled, rather than
-    # failing later with an opaque error.
+    # A negative `α` raises a named `DomainError` when sampled.
     err = try
         rand(Random.default_rng(), NegativeBinomialMeanClust(10.0, -0.1))
         nothing
