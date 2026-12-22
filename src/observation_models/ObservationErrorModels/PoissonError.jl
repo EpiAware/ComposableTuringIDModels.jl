@@ -3,6 +3,13 @@
 @doc raw"""
 A Poisson observation-error model.
 
+A count above zero is impossible where the expected value is exactly zero, so
+it scores `-Inf`, and a sampler that starts there fails.
+The usual causes are a delay with no mass at the lag that count needs, or
+infections that have died out.
+Use a delay that covers the lag, or let infections in from outside with
+[`ImportedCases`](@ref).
+
 # Examples
 ```jldoctest PoissonError; output = false
 using ComposableTuringIDModels
