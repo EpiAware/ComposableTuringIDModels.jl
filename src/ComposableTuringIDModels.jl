@@ -29,7 +29,7 @@ module ComposableTuringIDModels
 # write `using ComposableTuringIDModels, Distributions, Turing`.
 # Only the names the package itself uses or extends are imported below.
 
-using DynamicPPL: returned, DynamicPPL, @model, to_submodel, prefix
+using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, returned
 using Turing: Turing, filldist, predict
 using FlexiChains: FlexiChains
 # Loading CensoredDistributions activates the ComposableRecurrences extension
@@ -126,8 +126,8 @@ export IDModel
 export IDProblem
 
 # --- public, not exported ---
-# Generic component names (`IID`, `Renewal`, `Gravity` and so on) are public so a
-# `using` call does not claim them.
+# Generic component names (`IID`, `Renewal`, `Gravity` and so on) are public so
+# a `using` call does not claim them.
 # Import the ones you need, for example `using ComposableTuringIDModels: IID`.
 
 # --- extension points ---
