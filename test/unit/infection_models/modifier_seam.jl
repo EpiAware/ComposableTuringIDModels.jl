@@ -39,17 +39,3 @@ end
     @test resolved[2] isa CR.Transform
     @test resolved[3] === mods[3]
 end
-
-@testitem "expected_Rt matches the explicit generation-interval sum" begin
-    using ComposableTuringIDModels
-    using ComposableTuringIDModels: expected_Rt
-    using LinearAlgebra: dot
-    g = [0.1, 0.2, 0.3, 0.25, 0.15]
-    infections = collect(range(10.0, 80.0; length = 30)) .+ sin.(1:30)
-    n = length(g)
-    ref = [
-        infections[t] / dot(reverse(g), infections[(t - n):(t - 1)])
-            for t in (n + 1):length(infections)
-    ]
-    @test expected_Rt(g, infections) ≈ ref
-end

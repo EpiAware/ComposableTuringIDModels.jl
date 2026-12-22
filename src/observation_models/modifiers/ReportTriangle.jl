@@ -391,7 +391,7 @@ end
         observed[t, d + 1] || continue
         # Expected cell mean: eventual total × reporting-delay PMF at this
         # delay.
-        μ = Y_t[t] * pmf[d + 1] + 1.0e-6
+        μ = float(Y_t[t] * pmf[d + 1])
         y_t[t, d + 1] ~ observation_error(obs_model.error_model, μ, priors...)
     end
     # `expected` is the eventual-total series `Y_t` (uniform contract).

@@ -1043,7 +1043,7 @@ end
         logjoint(as_turing_model(agg, shifted, Y), vi)
 
     # And the log-joint is the sum over the measured windows alone.
-    ref = sum(logpdf.(SafePoisson.(fill(14.0 + 1.0e-6, 3)), [10, 12, 14]))
+    ref = sum(logpdf.(SafePoisson.(fill(14.0, 3)), [10, 12, 14]))
     @test logjoint(mdl, vi) ≈ ref
     # Measuring the fourth window adds its term, so the gap is a real omission.
     full = as_turing_model(agg, fill(13, 28), Y)

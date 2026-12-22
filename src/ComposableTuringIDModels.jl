@@ -133,7 +133,7 @@ export IDProblem
 public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     kernel_matrix, HalfNormal, IID, RandomWalk, AR, MA, Hierarchy,
     Stratify, Replicate, Renewal, Gravity, gravity, Aggregate,
-    InWindow, RepeatEach, RepeatBlock, arma, arima, expected_Rt,
+    InWindow, RepeatEach, RepeatBlock, arma, arima,
     AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
     AbstractObservationModel, AbstractObservationErrorModel,
     AbstractMixingModel,
@@ -206,8 +206,8 @@ include("infection_models/renewal/ImportedCases.jl")
 include("infection_models/renewal/InfectionNoise.jl")
 include("infection_models/Renewal.jl")
 include("infection_models/StochasticRenewal.jl")
-# `utils.jl` defines the `expected_Rt(::Renewal, ...)` method, so it follows
-# `Renewal`.
+# `utils.jl` names both renewal models in a method signature, so it follows
+# them.
 include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
 include("infection_models/modifiers/RecordExpectedInfections.jl")

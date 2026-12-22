@@ -9,9 +9,9 @@ package keeps a **shallow** tree: one root supertype, and directly beneath it a
 small set of *role* supertypes — [`AbstractPriorModel`](@ref),
 [`AbstractInfectionModel`](@ref), [`AbstractObservationModel`](@ref) (and
 [`AbstractObservationErrorModel`](@ref) under the last) — that encode the role a
-component plays. There is no deeper `AbstractTuring*` tree and there are no
-per-concept `generate_*` functions; dispatch happens on the concrete struct
-inside the single generic [`as_turing_model`](@ref).
+component plays.
+Dispatch happens on the concrete struct inside the single generic
+[`as_turing_model`](@ref).
 
 Encoding the role in the type lets the composer and manipulators constrain their
 component slots, so passing a wrong-role component (e.g. an observation model
@@ -142,7 +142,7 @@ end
 # on every entry of a scoring loop; a struct stays inferable.
 struct _ErrorDist{M, P, R}
     obs_model::M
-    pad_Y_t::P
+    Y_t::P
     priors::R
 end
 
