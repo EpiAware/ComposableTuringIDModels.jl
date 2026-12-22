@@ -32,10 +32,9 @@ The latent process is an ARIMA(2,1,1) from [ComposableTimeSeries.jl](https://git
 Differencing makes the level a random walk rather than mean-reverting, which suits a reproduction number that can drift.
 
 ```@example delays
-using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels, Distributions, Random, Turing
 using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: ARIMA, RandomWalk
-using ADTypes: AutoMooncake
 Random.seed!(20240601)
 
 scale_prior = truncated(Normal(0, 0.125); lower = 0)
@@ -149,13 +148,13 @@ using Accessors
 @set problem.data = y_obs[1:28]
 ```
 
-Fitting conditions on the observed reports, differentiating with the recommended [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) backend, described under [Automatic differentiation backend](@ref ad-backends).
+Fitting conditions on the observed reports.
 We draw two chains in parallel with `MCMCThreads()`, which gives a cross-chain ``\hat R``.
 
 ```@example delays
 posterior = as_turing_model(problem)
 chain = sample(
-    posterior, NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
+    posterior, NUTS(0.95),
     MCMCThreads(), 250, 2; progress = false)
 nothing # hide
 ```

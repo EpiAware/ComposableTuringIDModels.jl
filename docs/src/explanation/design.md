@@ -224,21 +224,22 @@ as_turing_model(seeding, 20)().I_seed
 
 The window is returned as `I_seed`, whether it was drawn or decayed, and is not part of `I_t`.
 
-## Inference
+## [Inference](@id inference)
 
 A composed model is an ordinary Turing model.
 Pass observed data instead of `missing` to condition it, then sample.
-We set the automatic-differentiation backend explicitly with `NUTS(; adtype = ...)`.
-[Mooncake](https://chalk-lab.github.io/Mooncake.jl/) is the recommended default for this package, described under [Automatic differentiation backend](@ref ad-backends).
 
 ```julia
-using Turing, Mooncake
-using ADTypes: AutoMooncake
+using Turing
 y = as_turing_model(base, fill(missing, 30), 30)().generated_y_t
 posterior = as_turing_model(base, y, 30)
-chain = sample(posterior, NUTS(; adtype = AutoMooncake(; config = nothing)),
-    MCMCThreads(), 1_000, 2)
+chain = sample(posterior, NUTS(), MCMCThreads(), 1_000, 2)
 ```
+
+Turing differentiates with ForwardDiff unless told otherwise.
+[Mooncake](https://chalk-lab.github.io/Mooncake.jl/) takes one to three minutes to prepare, and is worth it for a long run of a model with about 100 parameters or more.
+Choose it with `using Mooncake` and `NUTS(; adtype = AutoMooncake())`.
+[Choosing a backend](@ref ad-backends) compares the others.
 
 The standard Turing tools all apply unchanged: `rand` for prior draws, `fix` to pin parameters, `condition` to condition on values, and `sample` for inference.
 

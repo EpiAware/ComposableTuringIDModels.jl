@@ -127,7 +127,7 @@ draw(data(comp_df) * mapping(:reference, :count, color = :series) *
 
 ## Three fits
 
-We fit the plain renewal model three ways with NUTS, drawing **two chains** with **1000 warmup** iterations each so the cross-chain ``\hat R`` diagnostic is available, differentiating with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) (see [Automatic differentiation backend](@ref ad-backends)).
+We fit the plain renewal model three ways with NUTS, drawing **two chains** with **1000 warmup** iterations each so the cross-chain ``\hat R`` diagnostic is available, differentiating with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), which is faster than the default for the reporting triangle.
 The naive fit treats the truncated totals as complete, and motivates the problem.
 The [`RightTruncate`](@ref) applies the marginal correction to the same observed-so-far totals.
 The [`ReportTriangle`](@ref) applies the joint correction to the reporting triangle, built through the shared [`define_y_t`](@ref) hook.

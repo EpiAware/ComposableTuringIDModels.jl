@@ -30,11 +30,10 @@ The latent process is a second-order autoregressive model on ``\log R_t`` with a
 Strong autocorrelation in the reproduction number is encoded by a first damping prior concentrated near one, ``\phi_1 \sim \mathrm{Normal}(0.8, 0.05)`` on ``[0,1]``, with a weaker second lag.
 
 ```@example renewal
-using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels, Distributions, Random, Turing
 using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: AR
 using ComposableTuringIDModels: forecast
-using ADTypes: AutoMooncake
 using CairoMakie, Statistics
 Random.seed!(1234)
 
@@ -140,12 +139,12 @@ fig
 Conditioning on the observed counts and sampling with NUTS recovers the posterior.
 We draw two chains in parallel with `MCMCThreads()` so the posterior is well resolved and the cross-chain ``\hat R`` diagnostic is available.
 The slightly raised target acceptance rate keeps the sampler stable on the hierarchical innovation scale.
-We differentiate with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), the recommended backend for this package, described under [Automatic differentiation backend](@ref ad-backends).
+Turing differentiates with ForwardDiff by default, and [Inference](@ref inference) says when another backend is faster.
 
 ```@example renewal
 posterior = as_turing_model(model, y_obs, n)
 chain = sample(
-    posterior, NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
+    posterior, NUTS(0.95),
     MCMCThreads(), 250, 2; progress = false)
 nothing # hide
 ```

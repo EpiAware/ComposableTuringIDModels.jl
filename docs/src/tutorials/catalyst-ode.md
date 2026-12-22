@@ -34,7 +34,7 @@ Catalyst expands these into the SIR drift and generates its Jacobian symbolicall
 
 ```@example catalyst
 using ComposableTuringIDModels, Catalyst, ModelingToolkit, OrdinaryDiffEq
-using Distributions, Random, Turing, LogExpFunctions, ADTypes
+using Distributions, Random, Turing, LogExpFunctions
 using CSV, DataFrames
 Random.seed!(1978)
 
@@ -102,18 +102,16 @@ model = IDModel(sir_process, observation)
 nothing # hide
 ```
 
-!!! warning "Use forward-mode autodiff for the Catalyst model"
-    The rest of these docs recommend Mooncake as the default AD backend, but the Catalyst ODE model samples under **ForwardDiff** today.
-    The hand-coded ODE models sample under the reverse-mode backends once SciMLSensitivity.jl is loaded.
-    The Catalyst extension does not yet, because it remakes the problem with symbolic parameter maps and indexes the solution symbolically, which the reverse backends cannot differentiate.
-    We therefore pass `AutoForwardDiff()` to NUTS explicitly.
+!!! note "Only ForwardDiff works with the Catalyst model"
+    The Catalyst extension remakes the problem with symbolic parameter maps and indexes the solution symbolically, which reverse-mode backends cannot differentiate.
+    ForwardDiff is Turing's default, so there is nothing to set.
 
 Each chain starts from a draw of the prior, because a chain started far from it can get stuck at a much worse fit.
 
 ```@example catalyst
 posterior = as_turing_model(model, y_obs, n)
 chain = sample(
-    posterior, NUTS(0.95; adtype = AutoForwardDiff()),
+    posterior, NUTS(0.95),
     MCMCThreads(), 250, 2;
     initial_params = fill(InitFromPrior(), 2), progress = false)
 nothing # hide
@@ -216,7 +214,7 @@ seir_model = IDModel(
 
 seir_chain = sample(
     as_turing_model(seir_model, y_obs, n),
-    NUTS(0.95; adtype = AutoForwardDiff()),
+    NUTS(0.95),
     MCMCThreads(), 200, 2;
     initial_params = fill(InitFromPrior(), 2), progress = false)
 nothing # hide

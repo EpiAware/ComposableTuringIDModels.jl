@@ -77,15 +77,13 @@ The groups share one shape and differ only through their level and Poisson noise
 ## Fit
 
 Conditioning on the simulated counts and sampling with NUTS recovers the posterior end-to-end.
-We draw two chains in parallel with `MCMCThreads()` and differentiate with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), the recommended backend for this package (see [Automatic differentiation backend](@ref ad-backends)).
+We draw two chains in parallel with `MCMCThreads()`.
 
 ```@example hier
-using Mooncake
-using ADTypes: AutoMooncake
 
 posterior = as_turing_model(model, Ydata)
 chain = sample(
-    posterior, NUTS(0.85; adtype = AutoMooncake(; config = nothing)),
+    posterior, NUTS(0.85),
     MCMCThreads(), 300, 2; progress = false)
 nothing # hide
 ```

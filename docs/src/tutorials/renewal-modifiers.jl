@@ -17,10 +17,9 @@ The generation interval, the reproduction number, the reporting delay and the in
 The last two sections fit models carrying modifiers back to simulated data.
 """
 
-using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels, Distributions, Random, Turing
 using ComposableTuringIDModels: Renewal
 using CairoMakie
-using ADTypes: AutoMooncake
 using DynamicPPL: fix
 using Statistics: quantile
 
@@ -258,7 +257,7 @@ model = IDModel(
 y_obs = sims.seeded.generated_y_t
 chain = sample(
     as_turing_model(model, y_obs, n),
-    NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
+    NUTS(0.95),
     MCMCThreads(), 250, 2; progress = false
 )
 nothing # hide
@@ -319,7 +318,7 @@ What changes is that infections are no longer a deterministic function of the ot
 y_stochastic = sim_stochastic.generated_y_t
 chain_stochastic = sample(
     as_turing_model(stochastic, y_stochastic, n),
-    NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
+    NUTS(0.95),
     MCMCThreads(), 250, 2; progress = false
 )
 nothing # hide

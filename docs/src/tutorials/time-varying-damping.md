@@ -21,8 +21,6 @@ A [`LatentSeries`](@ref) of an `AR(1)` with a `Distribution` for its coefficient
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
 using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: AR, ARIMA, RandomWalk
-using Mooncake
-using ADTypes: AutoMooncake
 Random.seed!(80)
 
 constant = LatentSeries(AR(1); φ = Normal(0.4, 0.1))
@@ -97,7 +95,7 @@ fig
 [`DirectInfections`](@ref) with `transformation = identity` and a fixed zero `initialisation` passes the autoregressive path through as the expected series.
 A [`NormalError`](@ref) with a fixed standard deviation observes it.
 Fitting under NUTS recovers ``\rho_t`` from the chain.
-We draw two chains in parallel with `MCMCThreads()` and differentiate with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/).
+We draw two chains in parallel with `MCMCThreads()`.
 
 ```@example tvdamp
 model = IDModel(
@@ -110,7 +108,7 @@ posterior = as_turing_model(model, z, n)
 # an unrelated edit would otherwise move this fit's numbers.
 Random.seed!(180)
 fit = sample(
-    posterior, NUTS(0.85; adtype = AutoMooncake(; config = nothing)),
+    posterior, NUTS(0.85),
     MCMCThreads(), 300, 2; progress = false)
 ρ_draws = reduce(hcat, vec(fit[@varname(φ.exp_latent)]))     # (n-1) × draws
 nothing # hide

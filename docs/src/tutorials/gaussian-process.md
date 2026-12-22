@@ -126,7 +126,7 @@ fig_sim
 
 ## Fit both GPs and compare
 
-Conditioning on the counts and sampling with NUTS recovers the posterior, differentiated with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), the recommended backend for this package.
+Conditioning on the counts and sampling with NUTS recovers the posterior, differentiated with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), which is much faster than the default for the exact GP.
 The exact GP is fitted to the first 60 days only, because its cost grows with the cube of the series length.
 
 ```@example gp

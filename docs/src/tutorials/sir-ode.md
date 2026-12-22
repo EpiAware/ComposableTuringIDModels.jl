@@ -36,7 +36,6 @@ We use weakly informative priors that keep the basic reproduction number ``R_0 =
 ```@example sir
 using ComposableTuringIDModels, Distributions, Random, Turing, LogExpFunctions
 using ComposableTimeSeries: AR
-using ADTypes: AutoForwardDiff
 using CSV, DataFrames
 Random.seed!(1978)
 
@@ -110,16 +109,15 @@ model = IDModel(sir_process, observation)
 ## Fit
 
 Fitting recovers the SIR parameters from the observed "in bed" counts.
-This page differentiates with **ForwardDiff**, not the package's recommended [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) default.
-The hand-coded ODE models also sample under the reverse-mode backends once [SciMLSensitivity.jl](https://docs.sciml.ai/SciMLSensitivity/stable/) is loaded.
-Forward-mode autodiff suits a system this small, so this page uses it.
+The model has few parameters, so the default ForwardDiff suits it.
+Reverse-mode backends also work once [SciMLSensitivity.jl](https://docs.sciml.ai/SciMLSensitivity/stable/) is loaded.
 We draw two chains in parallel with `MCMCThreads()` so a cross-chain ``\hat R`` is available.
 Each chain starts from a draw of the prior, because a chain started far from it can get stuck at a much worse fit.
 
 ```@example sir
 posterior = as_turing_model(model, y_obs, n)
 chain = sample(
-    posterior, NUTS(0.95; adtype = AutoForwardDiff()),
+    posterior, NUTS(0.95),
     MCMCThreads(), 250, 2;
     initial_params = fill(InitFromPrior(), 2), progress = false)
 nothing # hide
@@ -232,7 +230,7 @@ The ascertainment process adds latent parameters, so we raise the NUTS target ac
 ```@example sir
 stochastic_chain = sample(
     as_turing_model(stochastic_model, y_obs, n),
-    NUTS(0.95; adtype = AutoForwardDiff()),
+    NUTS(0.95),
     MCMCThreads(), 250, 2;
     initial_params = fill(InitFromPrior(), 2), progress = false)
 nothing # hide
