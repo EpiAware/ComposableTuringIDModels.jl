@@ -18,9 +18,10 @@ where the latent model `rt` supplies the (log) reproduction number ``Z_t``, ``g`
 is `transformation`, ``g_i`` is the discrete generation interval, and the
 pre-window infections decay at the growth rate implied by ``\mathcal R_1``. The
 ``R_t`` process is generated *inside* the model, so `as_turing_model` takes a
-[`ModelShape`](@ref) `n` and returns the named tuple `(; I_t, Rt, Z_t, I_seed)` with
-`Rt` the reproduction number, `Z_t` the latent path it is transformed from and
-`I_seed` the seeding window the scan started from, which is not part of `I_t`.
+[`ModelShape`](@ref) `n` and returns the named tuple
+`(; I_t, Rt, Z_t, I_seed)`, with `Rt` the reproduction number, `Z_t` the latent
+path it is transformed from and `I_seed` the seeding window the scan started
+from, which is not part of `I_t`.
 
 The seeding window is deterministic unless `initialisation` is wrapped in a
 [`SeedingPath`](@ref), which estimates the whole run-up instead of decaying a
