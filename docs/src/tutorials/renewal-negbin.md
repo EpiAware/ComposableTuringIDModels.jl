@@ -41,7 +41,7 @@ latent = AR(
     damp = [truncated(Normal(0.8, 0.05), 0, 1),
         truncated(Normal(0.1, 0.05), 0, 1)],
     init = [Normal(0.0, 0.2), Normal(0.0, 0.2)],
-    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.1); lower = 0)))
+    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.125); lower = 0)))
 ```
 
 The infection process needs a discrete generation interval.
@@ -95,7 +95,7 @@ Reported cases are overdispersed counts of the latent infections.
 The prior is placed on the cluster factor ``\sqrt{1/\phi}``, which is roughly the coefficient of variation of the observation noise and so easier to reason about a priori.
 
 ```@example renewal
-obs = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.1); lower = 0))
+obs = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))
 nothing # hide
 ```
 

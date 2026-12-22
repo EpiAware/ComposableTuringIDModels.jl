@@ -194,7 +194,7 @@ end
         contains("ξ"),
         slots(
             InfectionNoise(
-                ; overdispersion = truncated(Normal(0, 0.1); lower = 0)
+                ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
             )
         )
     )

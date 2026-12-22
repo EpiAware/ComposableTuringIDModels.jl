@@ -172,7 +172,7 @@ function _models()
         StochasticRenewal(
             gen_int; rt = RandomWalk(), initialisation = Normal(),
             noise = InfectionNoise(
-                ; overdispersion = truncated(Normal(0, 0.1); lower = 0)
+                ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
             )
         ),
         NegativeBinomialError()
@@ -180,7 +180,7 @@ function _models()
     noncentred_noise = IDModel(
         Renewal(
             gen_int, InfectionNoise(
-                ; overdispersion = truncated(Normal(0, 0.1); lower = 0)
+                ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
             );
             rt = RandomWalk(), initialisation = Normal()
         ),
@@ -523,10 +523,12 @@ function _models()
             generation_time = gen_int, rt = rt_process,
             initialisation = Normal(log(50.0), 0.2),
             mixing = Gravity(
-                patch_pop, patch_dist; α = truncated(Normal(0, 1.0); lower = 0),
+                patch_pop, patch_dist; α = truncated(
+                    Normal(0, 1.25); lower = 0
+                ),
                 β = truncated(
                     Normal(0, 1.0); lower = 0
-                ), γ = truncated(Normal(0, 2.0); lower = 0)
+                ), γ = truncated(Normal(0, 2.51); lower = 0)
             )
         ),
         PoissonError()

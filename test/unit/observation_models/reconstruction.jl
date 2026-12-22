@@ -99,7 +99,7 @@ end
     chain(prior, delay) = LatentDelay(
         Ascertainment(
             NegativeBinomialError(
-                ; cluster_factor = truncated(Normal(0, 0.1); lower = 0)
+                ; cluster_factor = truncated(Normal(0, 0.125); lower = 0)
             ), prior
         ), delay
     )

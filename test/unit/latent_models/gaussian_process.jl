@@ -457,7 +457,7 @@ end
             initialisation = Normal(log(50), 0.1)
         ),
         NegativeBinomialError(
-            cluster_factor = truncated(Normal(0, 0.1); lower = 0)
+            cluster_factor = truncated(Normal(0, 0.125); lower = 0)
         )
     )
     prior = as_turing_model(model, fill(missing, n), n)
@@ -645,7 +645,7 @@ end
             initialisation = Normal(log(50), 0.1)
         ),
         NegativeBinomialError(
-            cluster_factor = truncated(Normal(0, 0.1); lower = 0)
+            cluster_factor = truncated(Normal(0, 0.125); lower = 0)
         )
     )
     prior = as_turing_model(model, fill(missing, n), n)

@@ -25,7 +25,7 @@ struct NegativeBinomialError{S <: PriorLike} <: AbstractObservationErrorModel
 end
 
 function NegativeBinomialError(
-        ; cluster_factor = truncated(Normal(0, 0.01); lower = 0)
+        ; cluster_factor = truncated(Normal(0, 0.0125); lower = 0)
     )
     return NegativeBinomialError(cluster_factor)
 end

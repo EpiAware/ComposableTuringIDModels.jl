@@ -168,7 +168,7 @@ end
     # Scalar prior slots hold the bare distribution (drawn with a native tilde).
     @test NormalError(truncated(Normal(0, 1), 0, Inf)).std isa Distribution
     @test NegativeBinomialError(
-        truncated(Normal(0, 0.1); lower = 0)
+        truncated(Normal(0, 0.125); lower = 0)
     ).cluster_factor isa Distribution
     @test Intercept(; intercept = Normal()).intercept isa Distribution
     @test HierarchicalNormal(

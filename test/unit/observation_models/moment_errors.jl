@@ -8,7 +8,7 @@
 
     # Absolute spread: the sampled `σ` is the standard deviation.
     abs_err = ObservationError(
-        Normal; sd = truncated(Normal(0, 0.1); lower = 0)
+        Normal; sd = truncated(Normal(0, 0.125); lower = 0)
     )
     @test !abs_err.relative
     d = observation_error(abs_err, 100.0, 2.0)
@@ -17,7 +17,7 @@
 
     # Relative spread: it is a coefficient of variation instead.
     rel_err = ObservationError(
-        LogNormal; sd = truncated(Normal(0, 0.1); lower = 0), relative = true
+        LogNormal; sd = truncated(Normal(0, 0.125); lower = 0), relative = true
     )
     @test rel_err.relative
     d = observation_error(rel_err, 100.0, 0.2)
@@ -27,7 +27,7 @@
     # Any family registered for `(:mean, :sd)`, which is the point: a new
     # family is a call, not a new type.
     gamma_err = ObservationError(
-        Gamma; sd = truncated(Normal(0, 0.2); lower = 0), relative = true
+        Gamma; sd = truncated(Normal(0, 0.251); lower = 0), relative = true
     )
     d = observation_error(gamma_err, 50.0, 0.2)
     @test mean(d) ≈ 50.0 rtol = 1.0e-10
@@ -40,7 +40,7 @@ end
     using DynamicPPL: @varname
 
     oe = ObservationError(
-        LogNormal; sd = truncated(Normal(0, 0.2); lower = 0), relative = true
+        LogNormal; sd = truncated(Normal(0, 0.251); lower = 0), relative = true
     )
     mdl = as_turing_model(oe, missing, fill(100.0, 6))
     drawn = rand(Xoshiro(1), mdl)

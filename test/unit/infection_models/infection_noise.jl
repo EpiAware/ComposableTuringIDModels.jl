@@ -114,7 +114,7 @@ end
 
     withprior = Renewal(
         [0.2, 0.3, 0.5], InfectionNoise(
-            ; overdispersion = truncated(Normal(0, 0.1); lower = 0)
+            ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
         );
         rt = RandomWalk(), initialisation = Normal()
     )

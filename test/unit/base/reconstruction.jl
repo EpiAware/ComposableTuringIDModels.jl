@@ -72,29 +72,29 @@
                 ; cluster_factor = c
             ),
             (:cluster_factor,), (
-                truncated(Normal(0, 0.1); lower = 0),
-            ), (truncated(Normal(0, 0.5); lower = 0),),
+                truncated(Normal(0, 0.125); lower = 0),
+            ), (truncated(Normal(0, 0.627); lower = 0),),
         ),
         (
             "NormalError", s -> NormalError(s), (:std,), (
-                truncated(Normal(0, 0.1); lower = 0),
+                truncated(Normal(0, 0.125); lower = 0),
             ),
-            (truncated(Normal(0, 0.5); lower = 0),),
+            (truncated(Normal(0, 0.627); lower = 0),),
         ),
         (
             "LogNormalError", c -> LogNormalError(c), (:cv,),
             (
-                truncated(Normal(0, 0.1); lower = 0),
-            ), (truncated(Normal(0, 0.5); lower = 0),),
+                truncated(Normal(0, 0.125); lower = 0),
+            ), (truncated(Normal(0, 0.627); lower = 0),),
         ),
         (
             "ObservationError", (d, s, r) -> ObservationError(
                 d; sd = s, relative = r
             ),
             (:dist, :sd, :relative), (
-                LogNormal, truncated(Normal(0, 0.1); lower = 0), false,
+                LogNormal, truncated(Normal(0, 0.125); lower = 0), false,
             ),
-            (Gamma, truncated(Normal(0, 0.5); lower = 0), true),
+            (Gamma, truncated(Normal(0, 0.627); lower = 0), true),
         ),
         (
             "FixedIntercept", i -> FixedIntercept(i), (:intercept,), (0.1,),
@@ -125,8 +125,8 @@
                 ; mean = m, std = s
             ),
             (:mean, :std), (
-                0.0, truncated(Normal(0, 0.1); lower = 0),
-            ), (1.0, truncated(Normal(0, 0.5); lower = 0)),
+                0.0, truncated(Normal(0, 0.125); lower = 0),
+            ), (1.0, truncated(Normal(0, 0.627); lower = 0)),
         ),
         (
             "HilbertSpaceGP", (l, s, m, c, k) -> HilbertSpaceGP(;
@@ -136,13 +136,13 @@
             (
                 truncated(
                     Normal(0.0, 0.4), 0.01, Inf
-                ), truncated(Normal(0, 0.1); lower = 0), 20,
+                ), truncated(Normal(0, 0.125); lower = 0), 20,
                 1.5, SqExponentialKernel(),
             ),
             (
                 truncated(
                     Normal(0.0, 0.8), 0.01, Inf
-                ), truncated(Normal(0, 0.5); lower = 0), 30,
+                ), truncated(Normal(0, 0.627); lower = 0), 30,
                 2.0, Matern32Kernel(),
             ),
         ),
@@ -154,13 +154,13 @@
             (
                 truncated(
                     Normal(0.0, 0.4), 0.01, Inf
-                ), truncated(Normal(0, 0.1); lower = 0),
+                ), truncated(Normal(0, 0.125); lower = 0),
                 SqExponentialKernel(), 1.0e-6,
             ),
             (
                 truncated(
                     Normal(0.0, 0.8), 0.01, Inf
-                ), truncated(Normal(0, 0.5); lower = 0),
+                ), truncated(Normal(0, 0.627); lower = 0),
                 Matern52Kernel(), 1.0e-5,
             ),
         ),

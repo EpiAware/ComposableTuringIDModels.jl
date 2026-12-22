@@ -234,9 +234,9 @@ The priors are weakly informative, damping near zero (highly autocorrelated incr
 using Accessors
 
 ascertainment = AR(
-    damp = [truncated(Normal(0, 0.005); lower = 0)],
+    damp = [truncated(Normal(0, 0.00627); lower = 0)],
     init = [Normal(0, 0.001)],
-    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.02); lower = 0)))
+    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.0251); lower = 0)))
 
 stochastic_obs = TransformObservationModel(
     Ascertainment(model = PoissonError(), latent_model = ascertainment),
