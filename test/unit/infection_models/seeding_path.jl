@@ -154,8 +154,10 @@ end
     )
     out = as_turing_model(seeded, 20)()
     # The drawn interval is discretised and lag-0-dropped exactly as a fixed one
-    # with the same horizon, so the window has that interval's length.
-    fixed = Renewal(; generation_time = LogNormal(1.9, 0.5), max_delay = 14)
+    # with the same longest delay, so the window has that interval's length.
+    fixed = Renewal(;
+        generation_time = truncated(LogNormal(1.9, 0.5); upper = 14)
+    )
     @test length(out.I_seed) == length(fixed.gen_int)
     @test all(>(0), out.I_seed)
     @test length(out.I_t) == 20

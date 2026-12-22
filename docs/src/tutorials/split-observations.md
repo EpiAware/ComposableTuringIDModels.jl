@@ -61,7 +61,8 @@ cases = LatentDelay(
         FixedIntercept(log(0.6))),                     # ~60% case ascertainment
     LogNormal(1.6, 0.5))                                # short infection→report delay
 deaths = @set cases.model.latent_model = Intercept(Normal(log(0.015), 0.25))  # ~1.5% IFR
-deaths = @set deaths.delay = LogNormal(2.8, 0.4)    # long infection→death delay
+deaths = @set deaths.delay = truncated(              # long infection→death delay
+    LogNormal(2.8, 0.4); upper = 42)
 
 parallel = SplitObservations((cases = cases, deaths = deaths))
 ```
