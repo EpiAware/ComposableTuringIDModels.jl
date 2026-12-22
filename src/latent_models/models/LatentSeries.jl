@@ -321,6 +321,9 @@ _define_draws(:_draw_series_init)
         )
     )
     steps = n - n_init
+    init_draws ~ to_submodel(
+        _draw_series_init(_init_draws(model.init, blocks)), false
+    )
     drawn ~ to_submodel(
         _draw_series_parameters(_named_draws(model.priors, steps)), false
     )
@@ -332,9 +335,6 @@ _define_draws(:_draw_series_init)
         )
     )
     ϵ_t ~ as_turing_submodel(model.ϵ_t, steps)
-    init_draws ~ to_submodel(
-        _draw_series_init(_init_draws(model.init, blocks)), false
-    )
     start, histories = _start(
         blocks, _align(model.init, init_draws), parameters, nothing
     )
