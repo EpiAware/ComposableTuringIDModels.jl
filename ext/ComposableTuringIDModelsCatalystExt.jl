@@ -44,7 +44,7 @@ using Catalyst: Catalyst, ReactionSystem
 # rather than importing the bare names (keeps the extension's explicit imports
 # public and owner-correct for ExplicitImports).
 using ModelingToolkit: ModelingToolkit
-using OrdinaryDiffEq: ODEProblem, remake
+using SciMLBase: ODEProblem, remake
 using DynamicPPL: DynamicPPL, @model
 using Distributions: Distribution
 
