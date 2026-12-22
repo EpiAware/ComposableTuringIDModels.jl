@@ -86,14 +86,15 @@ One latent process: an ARIMA-style differenced AR.
 ```@example overview
 using ComposableTuringIDModels, Distributions
 using ComposableTuringIDModels: AR
-latent = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
+latent = DiffLatentModel(;
+    model = AR(; init = [Normal(0, 0.1)]), init = [Normal(0.2, 0.1)])
 ```
 
 Fold it into a direct-infections process observed with Poisson noise.
 
 ```@example overview
 poisson_model = IDModel(
-    DirectInfections(; Z = latent, initialisation = Normal()),
+    DirectInfections(; Z = latent, initialisation = Normal(log(20), 0.2)),
     PoissonError())
 ```
 
@@ -106,12 +107,22 @@ negbin_model = swap(
 ```
 
 Each assembly is turned into one Turing model.
-`missing` data simulates from the prior and exposes the generated quantities.
+`missing` data simulates from the prior, and the result holds the infections and the cases.
 
 ```@example overview
-turing_model = as_turing_model(poisson_model, missing, 20)
-(; generated_y_t, I_t, Z_t) = turing_model()
-Z_t
+using CairoMakie, Random
+
+fig = Figure(; size = (760, 300))
+for (i, (title, model)) in enumerate((
+    "Poisson" => poisson_model, "Negative binomial" => negbin_model))
+    Random.seed!(4)    # the same infections in both panels
+    sim = as_turing_model(model, missing, 20)()
+    ax = Axis(fig[1, i]; title, xlabel = "Day", ylabel = "Cases")
+    lines!(ax, 1:20, sim.I_t; color = :purple, label = "infections")
+    scatter!(ax, 1:20, sim.generated_y_t; color = :black, label = "cases")
+    axislegend(ax; position = :rb)
+end
+fig
 ```
 
 ## Where to go next

@@ -113,7 +113,12 @@ datapath = joinpath(pkgdir(ComposableTuringIDModels),
 italy = CSV.read(datapath, DataFrame)
 n = 42
 y_obs = italy.confirm[1:n]
-(n = n, total_cases = sum(y_obs), from = italy.date[1], to = italy.date[n])
+
+using CairoMakie
+fig = Figure(; size = (760, 300))
+ax = Axis(fig[1, 1]; xlabel = "Day", ylabel = "Confirmed cases")
+scatter!(ax, 1:n, y_obs; color = :black)
+fig
 ```
 
 ## Assemble and fit
@@ -152,14 +157,6 @@ chain = sample(
 nothing # hide
 ```
 
-`DayofWeek.std` is the scale of the partially pooled weekday multipliers, namespaced because the ascertainment modifier introduces a named sub-process.
-`cluster_factor` is the negative-binomial overdispersion, and `delay.θ` are the inferred reporting-delay parameters, the `LogNormal` log-mean and log-sd.
-
-```@example delays
-using MCMCChains
-summarystats(chain)
-```
-
 The day-of-week effect, the reporting delay, and the weekly reproduction number were all estimated jointly.
 Any of them can be swapped, fixed, or removed by editing one line of the composition above.
 
@@ -169,7 +166,7 @@ Sampling the same model with [`Prior`](https://turinglang.org/) gives a prior dr
 Overlaying it on the posterior with [PairPlots.jl](https://sefffal.github.io/PairPlots.jl/) shows which parameters the six weeks of Italian data moved.
 
 ```@example delays
-using CairoMakie, PairPlots
+using PairPlots
 
 prior_chain = sample(posterior, Prior(), 1000; progress = false)
 pp_keys = [@varname(diff.damp), @varname(diff.θ),
@@ -184,55 +181,41 @@ The autoregressive damping (`diff.damp`) and moving-average (`diff.θ`) coeffici
 
 ## Posterior trajectories
 
-``R_t = \exp(Z_t)`` and the infections ``I_t`` are generated quantities recovered per draw with `returned`.
-The reports ``y_t`` are scored element-wise, so their posterior-predictive distribution comes from `predict` on the model with the observations set to `missing`.
-Two small helpers reduce the per-draw trajectories to credible bands.
+`predict` on the problem with a blank series draws new reports for each posterior sample, and `returned` gives `Rt`, the infections and the predicted reports for each.
 
-```@setup delays
+One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
+
+```@example delays
 using Statistics
 
-const CI_QS = [0.025, 0.25, 0.5, 0.75, 0.975]
-
-function credible_bands(mat; qs = CI_QS)
-    reduce(hcat, (map(row -> quantile(row, q), eachrow(mat)) for q in qs))
+function ci_ribbon!(ax, ts, paths; color, label)
+    qs = [0.025, 0.25, 0.5, 0.75, 0.975]
+    b = mapslices(row -> quantile(row, qs), paths; dims = 2)
+    band!(ax, ts, b[:, 1], b[:, 5]; color = (color, 0.15))
+    band!(ax, ts, b[:, 2], b[:, 4]; color = (color, 0.3))
+    lines!(ax, ts, b[:, 3]; color = color, linewidth = 2, label = label)
 end
-
-function ci_ribbon!(ax, ts, bands; color, label)
-    band!(ax, ts, bands[:, 1], bands[:, 5]; color = (color, 0.15))
-    band!(ax, ts, bands[:, 2], bands[:, 4]; color = (color, 0.3))
-    lines!(ax, ts, bands[:, 3]; color = color, linewidth = 2, label = label)
-end
-
-# Every report is scored, so every predictive entry is there.
-function predictive_bands(pred, n)
-    rows = map(1:n) do i
-        permutedims(vec(pred[@varname(y_t[i])]))
-    end
-    credible_bands(reduce(vcat, rows))
-end
+nothing # hide
 ```
 
 ```@example delays
-gens = vec(returned(posterior, chain))
-Rt = credible_bands(reduce(hcat, (exp.(g.Z_t) for g in gens)))
-
-blank = @set problem.data = Vector{Missing}(missing, n)
-pred = predict(as_turing_model(blank), chain)
-yt = predictive_bands(pred, n)
+blank = as_turing_model(@set problem.data = Vector{Missing}(missing, n))
+draws = vec(returned(blank, predict(blank, chain)))
 
 lead_in = observation_lead_in(observation)
 infection_days = (1 - lead_in):n
 
 fig = Figure(; size = (760, 620))
 ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
-ci_ribbon!(ax1, infection_days, Rt; color = :purple,
+ci_ribbon!(ax1, infection_days, stack(d -> d.Rt, draws); color = :purple,
     label = "posterior median")
 hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
 vlines!(ax1, [0.5]; color = :grey, linestyle = :dot)
 axislegend(ax1; position = :rt)
 ax2 = Axis(fig[2, 1]; xlabel = "Day, numbered from the first report",
     ylabel = "Confirmed cases")
-ci_ribbon!(ax2, 1:n, yt; color = :teal, label = "posterior predictive")
+ci_ribbon!(ax2, 1:n, stack(d -> d.generated_y_t, draws); color = :teal,
+    label = "posterior predictive")
 scatter!(ax2, 1:n, y_obs; color = :black, markersize = 7, label = "observed")
 vlines!(ax2, [0.5]; color = :grey, linestyle = :dot)
 axislegend(ax2; position = :lt)

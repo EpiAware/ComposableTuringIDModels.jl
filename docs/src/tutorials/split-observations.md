@@ -79,8 +79,19 @@ The per-stream data contract is a `NamedTuple` keyed by stream name, and the ret
 n = 70
 sim = as_turing_model(model, (cases = missing, deaths = missing), n)()
 y = sim.generated_y_t
-(total_cases = sum(y.cases), total_deaths = sum(y.deaths),
-    n_cases = length(y.cases), n_deaths = length(y.deaths))
+
+using CairoMakie, Statistics
+
+# Every stream ends on day `n`.
+days(series) = (n - length(series) + 1):n
+
+fig = Figure(; size = (760, 420))
+ax1 = Axis(fig[1, 1]; ylabel = "Cases")
+scatter!(ax1, days(y.cases), y.cases; color = :teal)
+ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Deaths")
+scatter!(ax2, days(y.deaths), y.deaths; color = :firebrick)
+linkxaxes!(ax1, ax2)
+fig
 ```
 
 The two series come back at different lengths.
@@ -92,8 +103,7 @@ Fitting conditions on both streams at once.
 We draw two chains in parallel with `MCMCThreads()`, matching the other tutorials, and differentiate with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), the recommended backend for this package (see [Automatic differentiation backend](@ref ad-backends)).
 
 ```@example split
-ydata = (cases = y.cases, deaths = y.deaths)
-posterior = as_turing_model(model, ydata, n)
+posterior = as_turing_model(model, y, n)
 chain = sample(
     posterior, NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 250, 2; progress = false)
@@ -105,88 +115,44 @@ The deaths stream's estimated IFR intercept (`deaths.Ascertainment.intercept`) i
 The dense case stream pins the shared ``R_t`` process.
 The sparse death stream is observed jointly rather than fit in isolation.
 
-```@example split
-using MCMCChains
-summarystats(chain)
-```
+`predict` on the model with `missing` streams draws new counts for each posterior sample, and `returned` gives each draw's series by stream name.
 
-Summary statistics confirm the parameters converged, but they do not show whether the fit actually tracks the two simulated series.
-Posterior-predictive draws from the same fitted chain, plotted against the simulated counts, close that loop.
-The helpers below turn a `time × draws` matrix into 50% and 95% credible bands and draw a median line with ribbons.
-The `predictive_bands` function walks a named stream's per-index sampled `y_t`, filling any index a stream's delay leaves unscored with `missing`.
-
-```@setup split
-using CairoMakie, Statistics
-
-const CI_QS = [0.025, 0.25, 0.5, 0.75, 0.975]
-
-# time × 5 credible bands from a time × draws matrix
-function credible_bands(mat; qs = CI_QS)
-    reduce(hcat, (map(eachrow(mat)) do row
-        vals = collect(skipmissing(row))
-        isempty(vals) ? missing : quantile(vals, q)
-    end for q in qs))
-end
-
-# median line with 50% and 95% ribbons
-function ci_ribbon!(ax, ts, bands; color, label)
-    keep = findall(!ismissing, view(bands, :, 3))
-    x, b = ts[keep], Float64.(bands[keep, :])
-    band!(ax, x, b[:, 1], b[:, 5]; color = (color, 0.15))
-    band!(ax, x, b[:, 2], b[:, 4]; color = (color, 0.3))
-    lines!(ax, x, b[:, 3]; color = color, linewidth = 2, label = label)
-end
-
-# posterior-predictive bands for one stream's sampled y_t, indexed through a
-# varname-building closure (e.g. `i -> @varname(cases.y_t[i])`)
-function predictive_bands(pred, n, vn)
-    ndraws = length(vec(pred[vn(n)]))
-    rows = map(1:n) do i
-        try
-            permutedims(vec(pred[vn(i)]))
-        catch
-            fill(missing, 1, ndraws)
-        end
-    end
-    credible_bands(reduce(vcat, rows))
-end
-```
-
-`SplitObservations` prefixes each stream's `y_t`, so `predictive_bands` reads `cases.y_t[i]` and `deaths.y_t[i]` off the `predict` chain, the prefixed equivalent of the bare `y_t[i]` the [renewal tutorial](@ref tutorial-renewal) reads from a single-stream model.
+One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
 
 ```@example split
-missmodel = as_turing_model(model, (cases = missing, deaths = missing), n)
-pred = predict(missmodel, chain)
+function ci_ribbon!(ax, ts, paths; color, label)
+    qs = [0.025, 0.25, 0.5, 0.75, 0.975]
+    b = mapslices(row -> quantile(row, qs), paths; dims = 2)
+    band!(ax, ts, b[:, 1], b[:, 5]; color = (color, 0.15))
+    band!(ax, ts, b[:, 2], b[:, 4]; color = (color, 0.3))
+    lines!(ax, ts, b[:, 3]; color = color, linewidth = 2, label = label)
+end
+nothing # hide
+```
 
-# Each stream is scored over its own expected series, so read its bands at its
-# own length. Both end on the same day, so a shared day axis ending at `n`
-# right-aligns them the way the model does.
-cases_days = (n - length(y.cases) + 1):n
-deaths_days = (n - length(y.deaths) + 1):n
-cases_bands = predictive_bands(
-    pred, length(y.cases), i -> @varname(cases.y_t[i]))
-deaths_bands = predictive_bands(
-    pred, length(y.deaths), i -> @varname(deaths.y_t[i]))
+```@example split
+blank = as_turing_model(model, (cases = missing, deaths = missing), n)
+draws = vec(returned(blank, predict(blank, chain)))
 
 fig = Figure(; size = (760, 620))
 ax1 = Axis(fig[1, 1]; ylabel = "Cases")
-ci_ribbon!(ax1, cases_days, cases_bands; color = :teal,
-    label = "posterior predictive")
-scatter!(ax1, cases_days, y.cases; color = :black, markersize = 6,
+ci_ribbon!(ax1, days(y.cases), stack(d -> d.generated_y_t.cases, draws);
+    color = :teal, label = "posterior predictive")
+scatter!(ax1, days(y.cases), y.cases; color = :black, markersize = 6,
     label = "simulated")
 axislegend(ax1; position = :lt)
 ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Deaths")
-ci_ribbon!(ax2, deaths_days, deaths_bands; color = :firebrick,
-    label = "posterior predictive")
-scatter!(ax2, deaths_days, y.deaths; color = :black, markersize = 6,
+ci_ribbon!(ax2, days(y.deaths), stack(d -> d.generated_y_t.deaths, draws);
+    color = :firebrick, label = "posterior predictive")
+scatter!(ax2, days(y.deaths), y.deaths; color = :black, markersize = 6,
     label = "simulated")
 axislegend(ax2; position = :lt)
+linkxaxes!(ax1, ax2)
 fig
 ```
 
-The band covers the simulated series on almost every day for both streams, and both medians track the outbreak's rise and fall rather than sitting flat at the mean.
-The sparser death series (82 simulated deaths against 6576 cases over the same 70 days) still recovers.
-Its band is visibly wider, but it moves with the same underlying trajectory rather than needing its own signal to do so.
+Both medians follow the simulated series.
+The relative uncertainty is larger for deaths, which are far fewer than cases.
 
 ## Cascade: deaths downstream of reported cases
 
@@ -211,10 +177,21 @@ The deaths stream's expected input is the delayed-and-ascertained *expected case
 ```@example split
 cascade_model = IDModel(renewal, cascade)
 cas = as_turing_model(cascade_model, (cases = missing, deaths = missing), n)()
-(cases_expected = length(cas.expected_y_t.cases),
-    deaths_expected = length(cas.expected_y_t.deaths),
-    deaths_per_case = round(
-        sum(cas.expected_y_t.deaths) / sum(cas.expected_y_t.cases), digits = 3))
+
+fig = Figure(; size = (760, 420))
+ax1 = Axis(fig[1, 1]; ylabel = "Cases")
+ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Deaths")
+for (ax, stream, color) in (
+    (ax1, :cases, :teal), (ax2, :deaths, :firebrick))
+    expected, reported = cas.expected_y_t[stream], cas.generated_y_t[stream]
+    lines!(ax, days(expected), expected; color, linewidth = 2,
+        label = "expected")
+    scatter!(ax, days(reported), reported; color = :black, markersize = 6,
+        label = "simulated")
+    axislegend(ax; position = :lt)
+end
+linkxaxes!(ax1, ax2)
+fig
 ```
 
 ## Strata: one stream per age band
@@ -233,7 +210,15 @@ strata_obs = SplitObservations((
 strata_model = IDModel(renewal, strata_obs)
 strata_sim = as_turing_model(
     strata_model, (young = missing, old = missing), n)().generated_y_t
-map(s -> sum(skipmissing(s)), strata_sim)                # totals per band
+
+fig = Figure(; size = (760, 320))
+ax = Axis(fig[1, 1]; xlabel = "Day", ylabel = "Cases")
+for (band, color) in (:young => :teal, :old => :firebrick)
+    scatter!(ax, days(strata_sim[band]), strata_sim[band]; color,
+        label = string(band))
+end
+axislegend(ax; position = :lt)
+fig
 ```
 
 The streams above each observe the *same* infections.
@@ -250,7 +235,7 @@ weighted = SplitObservations(LatentDelay(PoissonError(), LogNormal(1.6, 0.5)), W
 weighted_model = IDModel(renewal, weighted)
 age = as_turing_model(
     weighted_model, (young = missing, old = missing, total = missing), n)()
-map(s -> sum(skipmissing(s)), age.generated_y_t)         # simulated total per band
+nothing # hide
 ```
 
 The aggregate `total` stream sees the summed expected infections of both bands, so its expected series is exactly `young .+ old`.
@@ -261,52 +246,42 @@ Fitting `weighted_model` to its own simulated streams answers that.
 The fit conditions on `young`, `old`, and the aggregate `total` together, exactly as [`SplitObservations`](@ref) conditions on any other named streams.
 
 ```@example split
-weighted_data = (young = age.generated_y_t.young, old = age.generated_y_t.old,
-    total = age.generated_y_t.total)
-weighted_posterior = as_turing_model(weighted_model, weighted_data, n)
+weighted_posterior = as_turing_model(weighted_model, age.generated_y_t, n)
 weighted_chain = sample(
     weighted_posterior, NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 250, 2; progress = false)
 nothing # hide
 ```
 
-`young`, `old`, and `total` are not three independent counts.
-The `total` function is exactly `young + old`, so all three read the same one-stratum ``R_t`` path through fixed, unequal weights rather than each pinning it independently.
-That collinearity makes the ``\epsilon_t`` innovations mix more slowly than the two-stream parallel fit above.
-
-```@example split
-summarystats(weighted_chain)
-```
+`young`, `old`, and `total` all read the same ``R_t`` path through fixed weights.
 
 Posterior-predictive bands per stream, plotted against the simulated counts, show whether the shared infection process and the `W` weights together recover each stratum.
 That includes `total`, which is nowhere in the infection process itself and only assembled from it by `W`.
 
 ```@example split
-weighted_pred = predict(as_turing_model(
-        weighted_model, (young = missing, old = missing, total = missing), n),
-    weighted_chain)
-young_bands = predictive_bands(weighted_pred, n, i -> @varname(young.y_t[i]))
-old_bands = predictive_bands(weighted_pred, n, i -> @varname(old.y_t[i]))
-total_bands = predictive_bands(weighted_pred, n, i -> @varname(total.y_t[i]))
+weighted_blank = as_turing_model(
+    weighted_model, (young = missing, old = missing, total = missing), n)
+weighted_draws = vec(
+    returned(weighted_blank, predict(weighted_blank, weighted_chain)))
 
 fig2 = Figure(; size = (760, 780))
 ax_young = Axis(fig2[1, 1]; ylabel = "Young")
 ax_old = Axis(fig2[2, 1]; ylabel = "Old")
 ax_total = Axis(fig2[3, 1]; ylabel = "Total (young + old)", xlabel = "Day")
-for (ax, bands, obs, color) in (
-        (ax_young, young_bands, age.generated_y_t.young, :teal),
-        (ax_old, old_bands, age.generated_y_t.old, :firebrick),
-        (ax_total, total_bands, age.generated_y_t.total, :purple))
-    ci_ribbon!(ax, 1:n, bands; color = color, label = "posterior predictive")
-    scatter!(ax, 1:n, obs; color = :black, markersize = 6, label = "simulated")
+for (ax, stream, color) in ((ax_young, :young, :teal),
+    (ax_old, :old, :firebrick), (ax_total, :total, :purple))
+    obs = age.generated_y_t[stream]
+    ci_ribbon!(ax, days(obs),
+        stack(d -> d.generated_y_t[stream], weighted_draws);
+        color = color, label = "posterior predictive")
+    scatter!(ax, days(obs), obs; color = :black, markersize = 6,
+        label = "simulated")
 end
 axislegend(ax_young; position = :lt)
 fig2
 ```
 
-Despite the slower mixing, the 95% band covers the simulated counts on almost every day for all three streams, so the many-to-one map is recovered.
-A single shared ``R_t`` path, read through three collinear weighted views of it, is enough to pin that path.
-The `young` function and `old` need no independent signal of their own, and `total` still lands on its simulated series because `W` ties it to the same shared path.
+The fit recovers all three streams from one shared ``R_t`` path.
 
 Here the single renewal process supplied one infection stratum, broadcast through `W`.
 When the strata are genuinely **separate infection processes**, several distinct regions each with its own latent, swap the single infection model for [`CombineInfections`](@ref).
