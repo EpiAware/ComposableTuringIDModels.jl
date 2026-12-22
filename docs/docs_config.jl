@@ -92,9 +92,8 @@ const INDEX_REWRITES = Pair{String, String}[
 # where a plain ```julia fence renders without executing — the same arrangement
 # as the other EpiAware packages.
 #
-# COST: the last block fits `NUTS()` for 1000 draws, which dominates the build
-# time of the home page (minutes, not seconds). The draw count lives in
-# `README.md` and is deliberately not reduced here.
+# COST: the example fits a model with NUTS, which dominates the build time of the
+# home page. The draw count lives in `README.md`.
 const README_EXECUTE = true
 
 # Nothing to omit from the home page: with installation moved to the
