@@ -145,6 +145,7 @@ function _models()
     series_ar = as_turing_model(LatentSeries(TS.AR(2)), n)
     series_ma = as_turing_model(LatentSeries(TS.MA(1)), n)
     series_rw = as_turing_model(LatentSeries(TS.RandomWalk()), n)
+    series_arima = as_turing_model(LatentSeries(TS.ARIMA(2, 1, 1)), n)
     series_varying = as_turing_model(
         LatentSeries(TS.AR(1); φ = RandomWalk()), 8
     )
@@ -712,6 +713,7 @@ function _models()
         ("LatentSeries AR(2) latent logjoint", series_ar),
         ("LatentSeries MA(1) latent logjoint", series_ma),
         ("LatentSeries RandomWalk latent logjoint", series_rw),
+        ("LatentSeries ARIMA(2, 1, 1) latent logjoint", series_arima),
         ("LatentSeries varying AR(1) latent logjoint", series_varying),
     ]
 end

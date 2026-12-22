@@ -40,7 +40,7 @@ end
     mine = [Normal(0.8, 0.05), Normal(0.1, 0.05)]
     changed = LatentSeries(AR(2); φ = mine)
     @test changed.priors == (; φ = mine)
-    @test changed.init == fill(Normal(), 2)
+    @test changed.init == (fill(Normal(), 2),)
 end
 
 @testitem "a LatentSeries coefficient can change over time" begin
@@ -63,7 +63,7 @@ end
     using ComposableTuringIDModels, Distributions
     using ComposableTimeSeries: AR, LocalTrend, chain
     @test_throws "φ" LatentSeries(AR(1); ψ = Normal())
-    @test_throws "AR starts from 2 values" LatentSeries(
+    @test_throws "2 for AR" LatentSeries(
         AR(2); init = [Normal()]
     )
     @test_throws "noise terms" LatentSeries(LocalTrend())
@@ -77,12 +77,12 @@ end
 @testitem "LatentSeries has an inferred log density" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: IID
-    using ComposableTimeSeries: AR, MA, RandomWalk
+    using ComposableTimeSeries: AR, ARIMA, MA, RandomWalk
     using DynamicPPL: LogDensityFunction, LinkAll, getlogjoint_internal
     import LogDensityProblems as LDP
     for latent in (
             LatentSeries(AR(2)), LatentSeries(MA(1)),
-            LatentSeries(RandomWalk()),
+            LatentSeries(RandomWalk()), LatentSeries(ARIMA(2, 1, 1)),
             LatentSeries(AR(1); φ = IID(Normal())),
         )
         f = LogDensityFunction(
@@ -91,4 +91,50 @@ end
         x = fill(0.1, LDP.dimension(f))
         @test isfinite(@inferred LDP.logdensity(f, x))
     end
+end
+
+@testitem "LatentSeries runs an ARIMA from its starting values" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: IID
+    using ComposableTimeSeries: ARIMA
+    using DynamicPPL: fix, VarInfo
+    latent = LatentSeries(ARIMA(2, 1, 1); ϵ_t = IID(Normal()))
+    @test Set(string.(keys(VarInfo(as_turing_model(latent, 10))))) ==
+        Set(["θ", "φ", "ϵ_t", "init1", "init2"])
+
+    φ, θ, ϵ = [0.6, 0.2], 0.5, [0.5, -0.2, 0.3]
+    model = fix(
+        as_turing_model(latent, 6); φ = φ, θ = [θ], ϵ_t = ϵ,
+        init1 = [0.1, 0.2], init2 = [5.0]
+    )
+    # The autoregression starts from two differences and the series from a
+    # level.
+    differences = [0.1, 0.2]
+    for t in eachindex(ϵ)
+        u = ϵ[t] + (t > 1 ? θ * ϵ[t - 1] : 0.0)
+        push!(
+            differences,
+            φ[1] * differences[end] + φ[2] * differences[end - 1] + u
+        )
+    end
+    @test model() ≈ cumsum([5.0; differences])
+end
+
+@testitem "LatentSeries takes the starting values of a chain by block" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTimeSeries: ARIMA, AR, MA, chain
+    given = ([Normal(1, 1), Normal(2, 1)], [Normal(3, 1)])
+    latent = LatentSeries(ARIMA(2, 1, 1); init = given)
+    @test latent.init == (nothing, given...)
+    # The stored form is accepted too, so a rebuild gives the same model.
+    rebuilt = LatentSeries(
+        latent.series, latent.priors, latent.init, latent.ϵ_t
+    )
+    @test rebuilt.init == latent.init
+    @test_throws "2 for AR, then 1 for Differencing" LatentSeries(
+        ARIMA(2, 1, 1); init = [Normal(), Normal()]
+    )
+    # A moving average after an autoregression reads its starting values.
+    after = LatentSeries(chain(AR(2), MA(2; noise = false)))
+    @test length(as_turing_model(after, 9)()) == 9
 end

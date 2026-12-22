@@ -3,13 +3,14 @@
 @doc raw"""
 A latent process that follows a
 [ComposableTimeSeries](https://github.com/EpiAware/ComposableTimeSeries.jl)
-model, such as an autoregression, a moving average or a random walk.
+model, such as an autoregression, a random walk or an ARIMA.
 
 The model `series` gives the equation and the priors here give the rest.
 Every step takes one value of the innovation model `ϵ_t` as its input, so the
 noise scale of `series` is not used.
 
-An autoregression, a moving average and a random walk have default priors.
+Autoregressions, moving averages, random walks and differencing have default
+priors, alone or in a chain.
 Any of them can be replaced by a keyword named after the parameter:
 
 ```julia
@@ -27,6 +28,15 @@ LatentSeries(AR(1); φ = TransformLatentModel(RandomWalk(), x -> tanh.(x)))
 
 The path starts with the values drawn from `init`, one for each past value the
 model needs.
+A model made of several blocks takes a tuple, with an entry for each block that
+needs starting values, in the order they run.
+An ARIMA starts its autoregression from differences, then the series from its
+level:
+
+```julia
+LatentSeries(ARIMA(2, 1, 1); init = ([Normal(), Normal()], [Normal(5, 1)]))
+```
+
 A moving average draws none and takes the innovations before its start as zero.
 
 ## Constructor
@@ -39,7 +49,7 @@ A moving average draws none and takes the innovations before its start as zero.
 
 # Keyword Arguments
 
-  - `init`: the prior for the starting values, standard normal by default.
+  - `init`: the priors for the starting values, standard normal by default.
   - `ϵ_t`: the innovation model. A bare `Distribution` is one draw shared by
     every step, so use [`IID`](@ref) for independent draws.
   - `priors...`: a prior for each parameter of `series`, by name.
@@ -58,7 +68,8 @@ nothing
 
   - `series`: the ComposableTimeSeries model.
   - `priors`: the priors for its parameters, by name.
-  - `init`: the prior for the starting values.
+  - `init`: the priors for the starting values, one entry for each block and
+    `nothing` for a block that draws none.
   - `ϵ_t`: the innovation model.
 """
 struct LatentSeries{
@@ -79,16 +90,16 @@ struct LatentSeries{
             )
         )
         _check_series_priors(series, priors)
-        _check_series_init(init, series)
+        inits = _series_init(series, init)
         wrapped = path_prior(ϵ_t)
         return new{
-            typeof(series), typeof(priors), typeof(init), typeof(wrapped),
-        }(series, priors, init, wrapped)
+            typeof(series), typeof(priors), typeof(inits), typeof(wrapped),
+        }(series, priors, inits, wrapped)
     end
 end
 
 function LatentSeries(
-        series::TS.AbstractBlock; init = fill(Normal(), _n_init(series)),
+        series::TS.AbstractBlock; init = _default_init(series),
         ϵ_t = HierarchicalNormal(), priors...
     )
     return LatentSeries(
@@ -96,20 +107,56 @@ function LatentSeries(
     )
 end
 
-# The default priors for a model's parameters.
-_series_priors(series) = (;)
-function _series_priors(series::TS.AR)
-    φ = fill(truncated(Normal(0.0, 0.05), 0, 1), TS.nhistory(series))
+# The default priors for a model's parameters, from each of its blocks.
+function _series_priors(series)
+    return merge((;), map(_block_priors, TS.blocks(series))...)
+end
+_block_priors(block) = (;)
+function _block_priors(block::TS.AR)
+    φ = fill(truncated(Normal(0.0, 0.05), 0, 1), TS.nhistory(block))
     return (; φ)
 end
-function _series_priors(series::TS.MA)
-    θ = fill(truncated(Normal(0.0, 0.05), -1, 1), TS.nhistory(series))
+function _block_priors(block::TS.MA)
+    θ = fill(truncated(Normal(0.0, 0.05), -1, 1), TS.nhistory(block))
     return (; θ)
 end
 
-# The starting values drawn from `init`.
-_n_init(series) = TS.nhistory(series)
-_n_init(::TS.MA) = 0
+# The starting values each block draws.
+# A moving average starts from innovations of zero, so it draws none.
+_n_init(block) = TS.nhistory(block)
+_n_init(::Union{TS.MA, TS.SeasonalMA}) = 0
+
+# The priors for the starting values, one entry for each block and `nothing` for
+# a block that draws none.
+# Settling this when the model is built puts it in the type, where a run-time
+# order would make the log density infer `Any`.
+function _series_init(series, init)
+    blocks = TS.blocks(series)
+    drawing = filter(b -> _n_init(b) > 0, collect(Any, blocks))
+    given = init isa Tuple ? filter(!isnothing, collect(Any, init)) : Any[init]
+    isempty(drawing) && init === nothing && return map(_ -> nothing, blocks)
+    length(given) == length(drawing) && all(_init_fits.(given, drawing)) ||
+        throw(ArgumentError(_init_message(drawing)))
+    next = Iterators.Stateful(given)
+    return map(b -> _n_init(b) > 0 ? popfirst!(next) : nothing, blocks)
+end
+_init_fits(init, block) = init isa PriorLike
+_init_fits(init::AbstractVector, block) = length(init) == _n_init(block)
+function _init_message(drawing)
+    isempty(drawing) && return "this series draws no starting values, so it " *
+        "takes no `init`"
+    needs = ["$(_n_init(b)) for $(nameof(typeof(b)))" for b in drawing]
+    return "`init` needs a prior for each starting value, in order: " *
+        join(needs, ", then ")
+end
+
+# Standard normal starting values.
+function _default_init(series)
+    return map(TS.blocks(series)) do block
+        n = _n_init(block)
+        return n > 0 ? fill(Normal(), n) : nothing
+    end
+end
 
 function _check_series_priors(series, priors)
     needed = filter(!=(:σ), keys(TS.parameter_space(series)))
@@ -123,22 +170,10 @@ function _check_series_priors(series, priors)
     return nothing
 end
 
-_check_series_init(init, series) = nothing
-function _check_series_init(init::AbstractVector, series)
-    n = _n_init(series)
-    length(init) == n || throw(
-        ArgumentError(
-            "$(nameof(typeof(series))) starts from $n values, so `init` " *
-                "needs one prior for each, but it has $(length(init))"
-        )
-    )
-    return nothing
-end
-
 # Draw a parameter under its own name, so it is `φ` in a chain.
 # A `~` needs the name in the code, so there is one model for each name the
 # models use, and any other name is a prefix.
-for name in (:φ, :θ, :Φ, :Θ)
+for name in (:φ, :θ, :Φ, :Θ, :init, :init1, :init2, :init3, :init4)
     @eval @model function _draw_named(::Val{$(QuoteNode(name))}, prior, n)
         $name ~ as_turing_submodel(prior, n; prefix = true)
         return $name
@@ -175,21 +210,60 @@ _coefficients(prior::AbstractPriorModel, drawn::AbstractVector) =
 _starting_values(drawn::Real) = [drawn]
 _starting_values(drawn::AbstractVector) = drawn
 
-# The history a model starts from, given the drawn starting values.
-_series_history(series, init) = init
-_series_history(::TS.MA, init) = nothing
-# Differences are drawn, and the history is levels.
-function _series_history(series::TS.Differencing, init)
-    series.period == 1 || return init
+# The levels a differencing block starts from, given the drawn differences.
+_levels(block, init) = init
+function _levels(block::TS.Differencing, init)
+    block.period == 1 || return init
     levels = init
-    for _ in 1:(series.d)
+    for _ in 1:(block.d)
         levels = cumsum(levels)
     end
     return levels
 end
 
+# Run the blocks over the starting values.
+#
+# Each block turns `path`, the start of its input, into the start of its output,
+# which begins with its own starting values `init`.
+# This gives the start of the series and the history each block continues from.
+_start(::Tuple{}, ::Tuple{}, parameters, path) = path, ()
+function _start(blocks::Tuple, inits::Tuple, parameters, path)
+    out, history = _start_block(first(blocks), first(inits), parameters, path)
+    start, histories = _start(
+        Base.tail(blocks), Base.tail(inits), parameters, out
+    )
+    return start, (history, histories...)
+end
+
+# With no starting values so far there is nothing to run over.
+_start_block(block, ::Nothing, parameters, ::Nothing) = nothing, nothing
+# A block that draws none continues from the last of its inputs, which matters
+# to a moving average that follows an autoregression.
+function _start_block(block, ::Nothing, parameters, path)
+    k = TS.nhistory(block)
+    inputs = _join(zeros(eltype(path), k), path)
+    out = TS.simulate(block, parameters, nothing; input = path)
+    return out, inputs[(end - k + 1):end]
+end
+function _start_block(block, init, parameters, ::Nothing)
+    levels = _levels(block, _starting_values(init))
+    return levels, levels
+end
+function _start_block(block, init, parameters, path)
+    levels = _levels(block, _starting_values(init))
+    out = _join(
+        levels,
+        TS.simulate(block, parameters, nothing; input = path, history = levels)
+    )
+    return out, out[(end - TS.nhistory(block) + 1):end]
+end
+
+_define_draws(:_draw_series_init)
+
 @model function as_turing_model(model::LatentSeries, n::Int)
-    n_init = _n_init(model.series)
+    series = model.series
+    blocks = TS.blocks(series)
+    n_init = sum(_n_init, blocks)
     n > n_init || throw(
         ArgumentError(
             "n must be longer than the $n_init starting values of the series"
@@ -203,20 +277,52 @@ end
         map(_coefficients, values(model.priors), drawn)
     )
     ϵ_t ~ as_turing_submodel(model.ϵ_t, steps)
-    n_init == 0 && return TS.simulate(
-        model.series, parameters, nothing; input = ϵ_t
+    init_draws ~ to_submodel(
+        _draw_series_init(_init_draws(model.init, blocks)), false
     )
-    init ~ as_turing_submodel(model.init, n_init; prefix = true)
-    history = _series_history(model.series, _starting_values(init))
+    start, histories = _start(
+        blocks, _align(model.init, init_draws), parameters, nothing
+    )
     # No draws are passed, so the series adds no noise of its own.
     path = TS.simulate(
-        model.series, parameters, nothing; input = ϵ_t, history
+        series, parameters, nothing; input = ϵ_t,
+        history = _series_history(histories)
     )
-    return _join(history, path)
+    return _join(start, path)
+end
+
+# A single block takes its own history and a chain a tuple of them.
+_series_history(histories::Tuple) = histories
+_series_history(histories::Tuple{Any}) = only(histories)
+
+# The models that draw the starting values, for the blocks that have any: `init`
+# for one block, and `init1`, `init2`, ... for several.
+@generated function _init_draws(inits::Tuple, blocks::Tuple)
+    drawing = findall(!=(Nothing), fieldtypes(inits))
+    names = length(drawing) == 1 ? [:init] :
+        [Symbol(:init, k) for k in eachindex(drawing)]
+    draws = [
+        :(
+            _draw_named(
+                $(Val(name)), inits[$i], _n_init(blocks[$i])
+            )
+        ) for (name, i) in zip(names, drawing)
+    ]
+    return :(($(draws...),))
+end
+
+# Put the draws back beside their blocks, with `nothing` for the others.
+@generated function _align(inits::Tuple, draws::Tuple)
+    k = 0
+    aligned = map(fieldtypes(inits)) do T
+        T === Nothing ? nothing : :(draws[$(k += 1)])
+    end
+    return :(($(aligned...),))
 end
 
 # `vcat` of a drawn array and a computed one stops Enzyme, which cannot work
 # out the type of its result.
+_join(::Nothing, path) = path
 function _join(first_part::AbstractVector, second_part::AbstractVector)
     k = length(first_part)
     joined = similar(second_part, k + length(second_part))
