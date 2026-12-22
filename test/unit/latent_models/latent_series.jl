@@ -85,13 +85,15 @@ end
 @testitem "LatentSeries has an inferred log density" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: IID
-    using ComposableTimeSeries: AR, ARIMA, MA, RandomWalk
+    using ComposableTimeSeries: AR, ARIMA, Differencing, MA,
+        RandomWalk
     using DynamicPPL: LogDensityFunction, LinkAll, getlogjoint_internal
     import LogDensityProblems as LDP
     for latent in (
             LatentSeries(AR(2)), LatentSeries(MA(1)),
             LatentSeries(RandomWalk()), LatentSeries(ARIMA(2, 1, 1)),
             LatentSeries(AR(1); φ = IID(Normal())),
+            LatentSeries(Differencing(2)),
         )
         f = LogDensityFunction(
             as_turing_model(latent, 8), getlogjoint_internal, LinkAll()
