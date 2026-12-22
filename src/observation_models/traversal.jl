@@ -136,6 +136,20 @@ function _push_components!(out::Vector, model::AbstractObservationModel)
     return out
 end
 
+# The prefixes of the ascertainment layers whose variables sit at the same level
+# as `model`'s own.
+# A named stream or a `PrefixObservationModel` puts everything inside it under
+# its own name, so the walk stops there.
+_layer_prefixes(::SplitObservations) = String[]
+_layer_prefixes(::PrefixObservationModel) = String[]
+function _layer_prefixes(model::AbstractObservationModel)
+    inner = _wrapped_model(model)
+    return inner === nothing ? String[] : _layer_prefixes(inner)
+end
+function _layer_prefixes(model::Ascertainment)
+    return push!(_layer_prefixes(model.model), model.latent_prefix)
+end
+
 @doc raw"""
 Rebuild a component around new wrapped models, returning a new component.
 
