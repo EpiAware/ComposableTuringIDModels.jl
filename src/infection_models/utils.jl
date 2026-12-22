@@ -1,120 +1,7 @@
-# Growth-rate / reproduction-number conversion utilities shared by the
-# infection models.
+# Helpers shared by the infection models.
 
-@doc raw"""
-Exponential growth rate `r` implied by a reproduction number `R₀` and discrete
-generation interval `w`.
-
-Solves ``R_0 \sum_i w_i e^{-r i} = 1`` with `ComposableRecurrences.growth`,
-the inverse of [`r_to_R`](@ref).
-A non-positive or non-finite `R₀` has no growth rate and gives `NaN`.
-
-# Arguments
-
-  - `R₀`: the reproduction number.
-  - `w`: the discrete generation interval weights (or a [`Renewal`](@ref) model,
-    whose generation interval is used).
-
-# Examples
-```jldoctest R_to_r; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: R_to_r
-R_to_r(1.5, [0.2, 0.3, 0.5])
-nothing
-# output
-```
-"""
-function R_to_r(R₀, w::AbstractVector{<:Real})
-    return CR.growth(Recurrence(w), R₀).rate
-end
-
-# The two models carrying a generation interval. They take the same arguments,
-# so the deterministic summaries below serve both.
+# The two models carrying a generation interval.
 const _RenewalModel = Union{Renewal, StochasticRenewal}
-
-# The fixed generation interval of a renewal model, or a clear error when it is
-# inferred.
-# An uncertain interval varies per draw, so there is no single interval for
-# these deterministic summaries to use.
-function _fixed_gen_int(infection::_RenewalModel)
-    infection.gen_int isa AbstractVector && return infection.gen_int
-    throw(
-        ArgumentError(
-            "`R_to_r`/`expected_Rt` need a fixed generation interval, " *
-                "but this model has an inferred (uncertain) generation " *
-                "interval that varies per draw. Summarise the sampled " *
-                "interval per posterior draw instead."
-        )
-    )
-end
-
-# Only the renewal models carry a generation interval, so the model-typed
-# method dispatches on them specifically (the other infection models have no
-# `gen_int`).
-function R_to_r(R₀, infection::_RenewalModel)
-    return R_to_r(R₀, _fixed_gen_int(infection))
-end
-
-@doc raw"""
-Expected reproduction number ``R_t`` from a discrete generation interval and an
-infection series.
-
-```math
-R_t = \frac{I_t}{\sum_{i=1}^{n} I_{t-i} g_i}
-```
-
-# Arguments
-
-  - `gen_int`: the discrete generation interval weights (or a [`Renewal`](@ref)
-    model, whose generation interval is used).
-  - `infections`: the infection series (longer than the generation interval).
-
-# Examples
-```jldoctest expected_Rt; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: expected_Rt
-expected_Rt([0.2, 0.3, 0.5], [100.0, 200, 300, 400, 500])
-nothing
-# output
-```
-"""
-function expected_Rt(gen_int::AbstractVector, infections::Vector{<:Real})
-    n = length(gen_int)
-    n < length(infections) || throw(
-        ArgumentError(
-            "Infections vector must be longer than the " *
-                "generation interval"
-        )
-    )
-    denom_Rt = Convolution(gen_int; lags = 1:n)(infections; start = n + 1)
-    return infections[(n + 1):end] ./ denom_Rt
-end
-
-function expected_Rt(infection::_RenewalModel, infections::Vector{<:Real})
-    return expected_Rt(_fixed_gen_int(infection), infections)
-end
-
-@doc raw"""
-Reproduction number implied by an exponential growth rate `r` and discrete
-generation interval `w`: ``1 / \sum_i w_i e^{-r i}``.
-
-# Arguments
-
-  - `r`: the exponential growth rate.
-  - `w`: the discrete generation interval weights.
-
-# Examples
-```jldoctest r_to_R; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: r_to_R
-r_to_R(0.1, [0.2, 0.3, 0.5])
-nothing
-# output
-```
-"""
-function r_to_R(r, w::AbstractVector)
-    return CR.growth_gain(Recurrence(w), r)
-end
 
 # Shape helpers shared by `Renewal`, `DirectInfections` and `ExpGrowthRate`: how
 # the initial-infections seed and the latent path are read at a `ModelShape`.
@@ -153,12 +40,12 @@ _strata_history(x::Real) = x
 _strata_history(x::AbstractVector) = reshape(x, :, 1)
 
 # The implied initial growth rate from a seed `R_t` and generation interval.
-# A shared interval broadcasts across strata with `Ref(w)`, and a per-stratum
-# interval is read row by row.
-_init_rate(Rt₀::Real, w::AbstractVector) = R_to_r(Rt₀, w)
-_init_rate(Rt₀::AbstractVector, w::AbstractVector) = R_to_r.(Rt₀, Ref(w))
+# A per-stratum interval is read row by row.
+_init_rate(Rt₀, w::AbstractVector) = growth_rate(GrowthRate(w), Rt₀)
 function _init_rate(Rt₀::AbstractVector, w::AbstractMatrix)
-    return [R_to_r(Rt₀[g], view(w, g, :)) for g in eachindex(Rt₀)]
+    return map(eachindex(Rt₀)) do g
+        growth_rate(GrowthRate(view(w, g, :)), Rt₀[g])
+    end
 end
 
 # Everything both renewal models do before their recursions diverge.
