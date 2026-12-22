@@ -28,7 +28,7 @@ nothing
 # output
 ```
 """
-struct SafeNegativeBinomial{T <: Real} <: SafeDiscreteUnivariateDistribution
+struct SafeNegativeBinomial{T <: Real} <: DiscreteUnivariateDistribution
     r::T
     p::T
 
@@ -40,12 +40,13 @@ function SafeNegativeBinomial(r::T, p::T) where {T <: Real}
 end
 SafeNegativeBinomial(r::Real, p::Real) = SafeNegativeBinomial(promote(r, p)...)
 
+Base.eltype(::Type{<:SafeNegativeBinomial}) = SafeInt
+
 _negbin(d::SafeNegativeBinomial) =
     NegativeBinomial(d.r, d.p; check_args = false)
 
 Base.minimum(d::SafeNegativeBinomial) = 0
 Base.maximum(d::SafeNegativeBinomial) = Inf
-Distributions.insupport(d::SafeNegativeBinomial, x::Integer) = x >= 0
 Distributions.params(d::SafeNegativeBinomial) = _negbin(d) |> params
 Distributions.partype(::SafeNegativeBinomial{T}) where {T} = T
 Distributions.succprob(d::SafeNegativeBinomial) = _negbin(d).p
