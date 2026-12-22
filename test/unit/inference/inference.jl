@@ -782,4 +782,9 @@ end
     @test size(fc, 1) == 20
     # The same extension holds when the model's own prior is the wild one.
     @test size(forecast(wild, y, chain, 4), 1) == 20
+    # A draw that is itself infinite has nothing to forecast.
+    wild_chain = sample(
+        as_turing_model(wild, y, T), Prior(), 5; progress = false
+    )
+    @test_throws "infinite infections" forecast(wild, y, wild_chain, 4)
 end

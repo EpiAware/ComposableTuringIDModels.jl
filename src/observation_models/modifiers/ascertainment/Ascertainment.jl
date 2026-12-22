@@ -23,6 +23,10 @@ would have built. `latent_prefix` is the single place the ascertainment's
 variables are named, so a [`PrefixLatentModel`](@ref) put in the slot is
 re-prefixed to it rather than nested under it.
 
+Two ascertainment layers on the same series need different prefixes, because
+their variables would otherwise share names, and a repeated prefix is an
+`ArgumentError`.
+
 # Arguments
 
   - `obs_model`: the [`Ascertainment`](@ref) model.
@@ -74,6 +78,7 @@ struct Ascertainment{
             M <: AbstractObservationModel,
             F <: Function, P <: String,
         }
+        _check_layer_prefix(model, latent_prefix)
         # A bare `Distribution` is wrapped in an `Intercept`, a single constant
         # factor drawn once and broadcast.
         # `PrefixLatentModel` namespaces it under `latent_prefix` so the
@@ -101,6 +106,17 @@ function Ascertainment(;
         latent_prefix::String = "Ascertainment"
     )
     return Ascertainment(model, latent_model, transform, latent_prefix)
+end
+
+function _check_layer_prefix(model, prefix)
+    prefix != "" && prefix in _layer_prefixes(model) || return nothing
+    throw(
+        ArgumentError(
+            "two nested `Ascertainment` layers both use the prefix " *
+                "\"$prefix\", so their variables would share names. Give " *
+                "one of them its own `latent_prefix`."
+        )
+    )
 end
 
 @model function as_turing_model(obs_model::Ascertainment, y_t, Y_t)

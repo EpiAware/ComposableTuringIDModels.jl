@@ -69,39 +69,6 @@ function _count_rand(rng::AbstractRNG, λ)
     return n
 end
 
-# log(1+x) - x, accurate over the reduced range used by `_log1pmx`.
-function _log1pmx_kernel(x::Float64)
-    r = x / (x + 2.0)
-    t = r * r
-    w = @evalpoly(
-        t, 6.66666666666666667e-1, 4.0e-1,
-        2.85714285714285714e-1, 2.22222222222222222e-1, 1.81818181818181818e-1,
-        1.53846153846153846e-1, 1.33333333333333333e-1, 1.17647058823529412e-1
-    )
-    hxsq = 0.5 * x * x
-    return r * (hxsq + w * t) - hxsq
-end
-
-function _log1pmx(x::Float64)
-    if !(-0.7 < x < 0.9)
-        return log1p(x) - x
-    elseif x > 0.315
-        u = (x - 0.5) / 1.5
-        return _log1pmx_kernel(u) - 9.4534891891835618e-2 - 0.5 * u
-    elseif x > -0.227
-        return _log1pmx_kernel(x)
-    elseif x > -0.4
-        u = (x + 0.25) / 0.75
-        return _log1pmx_kernel(u) - 3.76820724517809274e-2 + 0.25 * u
-    elseif x > -0.6
-        u = (x + 0.5) * 2.0
-        return _log1pmx_kernel(u) - 1.93147180559945309e-1 + 0.5 * u
-    else
-        u = (x + 0.625) / 0.375
-        return _log1pmx_kernel(u) - 3.55829253011726237e-1 + 0.625 * u
-    end
-end
-
 # Procedure F of the Ahrens-Dieter algorithm.
 function _procf(λ, K::SafeInt, s::Float64)
     ω = 0.3989422804014327 / s
@@ -118,7 +85,7 @@ function _procf(λ, K::SafeInt, s::Float64)
         δ = 0.08333333333333333 / K
         δ -= 4.8 * δ^3
         V = (λ - K) / K
-        px = K * _log1pmx(V) - δ
+        px = K * log1pmx(V) - δ
         py = 0.3989422804014327 / sqrt(K)
     end
     X = (K - λ + 0.5) / s
