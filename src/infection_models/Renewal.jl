@@ -18,9 +18,9 @@ where the latent model `rt` supplies the (log) reproduction number ``Z_t``, ``g`
 is `transformation`, ``g_i`` is the discrete generation interval, and the
 pre-window infections decay at the growth rate implied by ``\mathcal R_1``. The
 ``R_t`` process is generated *inside* the model, so `as_turing_model` takes a
-[`ModelShape`](@ref) `n` and returns the named tuple `(; I_t, Z_t, I_seed)` with
-`Z_t` the (log) ``R_t`` path and `I_seed` the seeding window the scan started
-from, which is not part of `I_t`.
+[`ModelShape`](@ref) `n` and returns the named tuple `(; I_t, Rt, Z_t, I_seed)` with
+`Rt` the reproduction number, `Z_t` the latent path it is transformed from and
+`I_seed` the seeding window the scan started from, which is not part of `I_t`.
 
 The seeding window is deterministic unless `initialisation` is wrapped in a
 [`SeedingPath`](@ref), which estimates the whole run-up instead of decaying a
@@ -342,7 +342,7 @@ _first_step(Rt::AbstractMatrix) = Rt[:, 1]
         setup.gen_int, setup.coupling, setup.modifiers
     )
     I_t = renewal(setup.Rt; history = setup.I_seed)
-    return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed)
+    return (; I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed)
 end
 
 @model function with_expected_infections(infection::Renewal, n::ModelShape)
@@ -353,11 +353,17 @@ end
     idx = findfirst(is_noise, setup.modifiers)
     if idx === nothing
         I_t = renewal(setup.Rt; history = setup.I_seed)
-        return (; I_t, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t = I_t)
+        return (;
+            I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed,
+            exp_I_t = I_t,
+        )
     end
     trace_idx = count(m -> !CR.isstateless(m), setup.modifiers[1:idx])
     run = renewal(setup.Rt; history = setup.I_seed, record = CR.Trace())
     raw_exp = run.trace[trace_idx]
     exp_I_t = n isa Int ? vec(raw_exp) : raw_exp
-    return (; I_t = run.y, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t)
+    return (;
+        I_t = run.y, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed,
+        exp_I_t,
+    )
 end
