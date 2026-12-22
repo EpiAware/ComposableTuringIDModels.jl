@@ -61,27 +61,42 @@ chain = sample(Xoshiro(1), posterior, NUTS(0.95), 500; progress = false)
 ```
 
 `returned` gives the quantities behind each posterior draw, including `Rt`.
-Each row below is the day, the posterior median and the 95% interval.
+Each row below is the day, then the lower end, median and upper end of the 95% interval.
 
 ```julia
 draws = vec(returned(posterior, chain))
 Rt = reduce(hcat, [draw.Rt for draw in draws])
-day = [5, 10, 15, 20, 25, 30]
-summary = mapslices(r -> quantile(r, [0.5, 0.025, 0.975]), Rt[day, :]; dims = 2)
-round.([day summary]; digits = 2)
+bands = mapslices(r -> quantile(r, [0.025, 0.5, 0.975]), Rt; dims = 2)
+days = [5, 10, 15, 20, 25, 30]
+round.([days bands[days, :]]; digits = 2)
 ```
 
 ```
 6×4 Matrix{Float64}:
-  5.0  2.2   1.39  3.37
- 10.0  2.15  1.66  2.9
- 15.0  1.87  1.51  2.32
- 20.0  1.25  1.04  1.49
- 25.0  0.81  0.66  0.98
- 30.0  0.66  0.48  0.86
+  5.0  1.39  2.2   3.37
+ 10.0  1.66  2.15  2.9
+ 15.0  1.51  1.87  2.32
+ 20.0  1.04  1.25  1.49
+ 25.0  0.66  0.81  0.98
+ 30.0  0.48  0.66  0.86
 ```
 
-Transmission falls through the outbreak, and `Rt` drops below 1 after the peak in cases.
+`Rt` falls through the outbreak and drops below 1 after cases peak.
+
+```julia
+using AlgebraOfGraphics, CairoMakie
+
+path = (
+    day = 1:30, lower = bands[:, 1], median = bands[:, 2], upper = bands[:, 3],
+)
+draw(
+    data(path) * (
+        mapping(:day, :lower, :upper) * visual(Band; alpha = 0.3) +
+            mapping(:day, :median) * visual(Lines)
+    );
+    axis = (xlabel = "Day", ylabel = "Rt")
+)
+```
 
 ## Swap a part
 
