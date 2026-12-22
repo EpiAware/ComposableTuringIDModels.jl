@@ -191,6 +191,9 @@ rejects it.
     ``L = c S``.
   - `kernel`: the covariance kernel, a `Kernel` (default
     `SqExponentialKernel()`).
+  - `steps`: the number of steps the time axis covers, or `nothing` (the
+    default) for the length of the series. Set it to the fitted length plus the
+    horizon to [`forecast`](@ref) the process.
 
 ## Sampled variables
 
@@ -255,11 +258,13 @@ struct HilbertSpaceGP{
     c::Float64
     "Covariance kernel, a `Kernel`."
     kernel::K
+    "Steps the time axis covers, or `nothing` for the length of the series."
+    steps::Union{Nothing, Int}
 
     function HilbertSpaceGP(
             length_scale::UnivariateDistribution,
             marginal_std::UnivariateDistribution, m::Int, c::Real,
-            kernel::Kernel
+            kernel::Kernel, steps::Union{Nothing, Int}
         )
         m > 0 || throw(
             ArgumentError(
@@ -275,7 +280,7 @@ struct HilbertSpaceGP{
         )
         _check_hyperprior_support(length_scale, marginal_std)
         return new{typeof(length_scale), typeof(marginal_std), typeof(kernel)}(
-            length_scale, marginal_std, m, Float64(c), kernel
+            length_scale, marginal_std, m, Float64(c), kernel, steps
         )
     end
 end
@@ -294,13 +299,15 @@ function HilbertSpaceGP(;
             Normal(0.0, 1.0), 0, Inf
         ),
         m::Int = 20, c::Real = 1.5,
-        kernel::Kernel = SqExponentialKernel()
+        kernel::Kernel = SqExponentialKernel(),
+        steps::Union{Nothing, Int} = nothing
     )
-    return HilbertSpaceGP(length_scale, marginal_std, m, c, kernel)
+    return HilbertSpaceGP(length_scale, marginal_std, m, c, kernel, steps)
 end
 
 @doc raw"""
 Standardise the integer index ``1:n`` to zero mean and unit standard deviation.
+With `steps` it is the first `n` values of the standardised ``1:steps``.
 
 This is the input grid both [`HilbertSpaceGP`](@ref) and [`ExactGP`](@ref) hand
 to their covariance kernel, so a given length scale ``\ell`` means the same
@@ -319,6 +326,10 @@ of a single point is zero.
 
   - `n`: the series length.
 
+# Keyword Arguments
+
+  - `steps`: the length the index is standardised over, `n` by default.
+
 # Examples
 ```jldoctest standardised_index; output = false
 using ComposableTuringIDModels
@@ -328,12 +339,22 @@ nothing
 # output
 ```
 """
-function standardised_index(n::Int)
-    n > 1 || throw(
+function standardised_index(n::Int; steps::Int = n)
+    steps > 1 || throw(
         ArgumentError("n must be greater than 1 to standardise the index")
     )
-    return (collect(1:n) .- Statistics.mean(1:n)) ./ Statistics.std(1:n)
+    n <= steps || throw(
+        ArgumentError(
+            "the series has $n steps but the index covers $steps, so set " *
+                "`steps` to at least $n"
+        )
+    )
+    return (collect(1:n) .- Statistics.mean(1:steps)) ./
+        Statistics.std(1:steps)
 end
+# The number of steps a Gaussian process covers for a series of length `n`.
+_covered_steps(::Nothing, n) = n
+_covered_steps(steps::Int, n) = steps
 
 @doc raw"""
 Build the Hilbert-space GP basis for `n` evenly spaced inputs.
@@ -354,15 +375,16 @@ the GP is composed inside another model. Requires `n > 1` so the standard
 deviation (and hence ``S``) is positive; `n = 1` would give ``S = L = 0`` and a
 basis of `NaN`.
 """
-function hsgp_basis(n::Int, m::Int, c::Real)
+function hsgp_basis(n::Int, m::Int, c::Real; steps::Int = n)
     n > 1 || throw(
         ArgumentError(
             "n must be greater than 1 for a well-defined basis " *
                 "(S > 0)"
         )
     )
-    x = standardised_index(n)
-    S = maximum(abs, x)          # half-range of the standardised inputs
+    x = standardised_index(n; steps)
+    # The half-range of the standardised inputs, which the first one is at.
+    S = abs(first(x))
     L = c * S
     j = collect(1:m)'
     sqrt_λ = (π .* j) ./ (2L)                  # √eigenvalues, 1×m
@@ -389,7 +411,9 @@ end
 # out of the differentiated per-evaluation path.
 function as_turing_model(model::HilbertSpaceGP, n::Int)
     n > 1 || throw(ArgumentError("n must be greater than 1"))
-    Φ, sqrt_λ = hsgp_basis(n, model.m, model.c)
+    Φ, sqrt_λ = hsgp_basis(
+        n, model.m, model.c; steps = _covered_steps(model.steps, n)
+    )
     return _hsgp_model(
         model.kernel, Φ, sqrt_λ, model.m,
         model.length_scale, model.marginal_std

@@ -127,39 +127,41 @@
             ), (1.0, truncated(Normal(0, 0.627); lower = 0)),
         ),
         (
-            "HilbertSpaceGP", (l, s, m, c, k) -> HilbertSpaceGP(;
-                length_scale = l, marginal_std = s, m = m, c = c, kernel = k
+            "HilbertSpaceGP", (l, s, m, c, k, n) -> HilbertSpaceGP(;
+                length_scale = l, marginal_std = s, m = m, c = c, kernel = k,
+                steps = n
             ),
-            (:length_scale, :marginal_std, :m, :c, :kernel),
+            (:length_scale, :marginal_std, :m, :c, :kernel, :steps),
             (
                 truncated(
                     Normal(0.0, 0.4), 0.01, Inf
                 ), truncated(Normal(0, 0.125); lower = 0), 20,
-                1.5, SqExponentialKernel(),
+                1.5, SqExponentialKernel(), nothing,
             ),
             (
                 truncated(
                     Normal(0.0, 0.8), 0.01, Inf
                 ), truncated(Normal(0, 0.627); lower = 0), 30,
-                2.0, Matern32Kernel(),
+                2.0, Matern32Kernel(), 50,
             ),
         ),
         (
-            "ExactGP", (l, s, k, j) -> ExactGP(;
-                length_scale = l, marginal_std = s, kernel = k, jitter = j
+            "ExactGP", (l, s, k, j, n) -> ExactGP(;
+                length_scale = l, marginal_std = s, kernel = k, jitter = j,
+                steps = n
             ),
-            (:length_scale, :marginal_std, :kernel, :jitter),
+            (:length_scale, :marginal_std, :kernel, :jitter, :steps),
             (
                 truncated(
                     Normal(0.0, 0.4), 0.01, Inf
                 ), truncated(Normal(0, 0.125); lower = 0),
-                SqExponentialKernel(), 1.0e-6,
+                SqExponentialKernel(), 1.0e-6, nothing,
             ),
             (
                 truncated(
                     Normal(0.0, 0.8), 0.01, Inf
                 ), truncated(Normal(0, 0.627); lower = 0),
-                Matern52Kernel(), 1.0e-5,
+                Matern52Kernel(), 1.0e-5, 50,
             ),
         ),
         (

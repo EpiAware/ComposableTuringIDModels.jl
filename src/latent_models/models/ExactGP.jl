@@ -55,6 +55,9 @@ per-evaluation work.
     `SqExponentialKernel()`).
   - `jitter`: relative diagonal nugget ``\tau`` for a stable Cholesky factor
     (default `1e-6`); the amount added is ``\tau\sigma^2``.
+  - `steps`: the number of steps the time axis covers, or `nothing` (the
+    default) for the length of the series. Set it to the fitted length plus the
+    horizon to [`forecast`](@ref) the process.
 
 ## Sampled variables
 
@@ -117,15 +120,18 @@ struct ExactGP{
     kernel::K
     "Relative Cholesky nugget: the amount added is ``\\tau\\sigma^2``."
     jitter::Float64
+    "Steps the time axis covers, or `nothing` for the length of the series."
+    steps::Union{Nothing, Int}
 
     function ExactGP(
             length_scale::UnivariateDistribution,
-            marginal_std::UnivariateDistribution, kernel::Kernel, jitter::Real
+            marginal_std::UnivariateDistribution, kernel::Kernel, jitter::Real,
+            steps::Union{Nothing, Int}
         )
         jitter > 0 || throw(ArgumentError("jitter must be greater than 0"))
         _check_hyperprior_support(length_scale, marginal_std)
         return new{typeof(length_scale), typeof(marginal_std), typeof(kernel)}(
-            length_scale, marginal_std, kernel, Float64(jitter)
+            length_scale, marginal_std, kernel, Float64(jitter), steps
         )
     end
 end
@@ -137,9 +143,10 @@ function ExactGP(;
         marginal_std::UnivariateDistribution = truncated(
             Normal(0.0, 1.0), 0, Inf
         ),
-        kernel::Kernel = SqExponentialKernel(), jitter::Real = 1.0e-6
+        kernel::Kernel = SqExponentialKernel(), jitter::Real = 1.0e-6,
+        steps::Union{Nothing, Int} = nothing
     )
-    return ExactGP(length_scale, marginal_std, kernel, jitter)
+    return ExactGP(length_scale, marginal_std, kernel, jitter, steps)
 end
 
 # Inner Turing model over a prebuilt input grid.
@@ -175,7 +182,7 @@ end
 # is hoisted out of the inner `@model`.
 function as_turing_model(model::ExactGP, n::Int)
     n > 1 || throw(ArgumentError("n must be greater than 1"))
-    x = standardised_index(n)
+    x = standardised_index(n; steps = _covered_steps(model.steps, n))
     return _exact_gp_model(
         model.kernel, x, model.jitter,
         model.length_scale, model.marginal_std

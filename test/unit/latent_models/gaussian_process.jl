@@ -627,6 +627,8 @@ end
     @test maximum(abs, standardised_index(400)) > maximum(abs, x)
     # n = 1 has zero standard deviation and would give a NaN grid.
     @test_throws ArgumentError standardised_index(1)
+    @test standardised_index(10; steps = 40) == x[1:10]
+    @test_throws "to at least 41" standardised_index(41; steps = 40)
 end
 
 @testitem "ExactGP composes into a renewal and recovers the latent" tags = [:sample] begin

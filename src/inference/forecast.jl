@@ -46,9 +46,14 @@ extended latent trajectories per draw.
 
 The extension is exact for the package's non-centred processes because their
 future innovations are independent of the fitted history. A latent whose *stored*
-stream is itself jointly correlated across time (e.g. an exact-GP `MvNormal`)
+stream is itself jointly correlated across time
 would instead need its tail drawn conditional on the history; `forecast` detects
 that generically and errors rather than returning a mis-calibrated forecast.
+
+It also throws an `ArgumentError` if the fitted part of the infections changes
+over the longer series. A [`HilbertSpaceGP`](@ref) or [`ExactGP`](@ref) scales
+time by the length of the series, so fit it with `steps` set to at least the
+fitted length plus the horizon.
 
 A draw whose infections grow to infinity over the horizon has no observations to
 simulate, so `forecast` throws an `ArgumentError`.
@@ -109,12 +114,42 @@ function forecast(
     # fails and nothing but the latent draws is read from it.
     latent_model = _latent_prior_model(model, y_t, n)
     extended = _extend_latent_draws(rng, latent_model, chain)
+    n_fit = _series_shape(
+        model, _obs_data_shape(model.observation_model, y, n_time)
+    )
+    _assert_fit_kept(model.infection_model, chain, n_fit, extended, n)
     return predict(rng, fc_model, extended)
 end
 function forecast(
         model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)
     )
     return forecast(default_rng(), model, y, chain, horizon; future)
+end
+
+# The forecast continues a fitted path only if the path is the same over the
+# longer series.
+# One that scales with the length of the series, such as a Gaussian process, is
+# not, and the first draw is enough to show it.
+function _assert_fit_kept(infection_model, chain, n_fit, extended, n)
+    fitted = _first_infections(infection_model, chain, n_fit)
+    replayed = _first_infections(infection_model, extended, n)
+    d = ndims(fitted)
+    kept = selectdim(replayed, d, axes(fitted, d))
+    all(isapprox.(fitted, kept; rtol = 1.0e-6, nans = true)) && return nothing
+    throw(
+        ArgumentError(
+            "forecast: the fitted infections change when the series is made " *
+                "longer, so they cannot be continued. A Gaussian process " *
+                "scales time by the length of the series: fit it with " *
+                "`steps = $(last(n))` or more. A ConcatLatentModels moves its " *
+                "splits and cannot be forecast."
+        )
+    )
+end
+
+function _first_infections(infection_model, chain, n)
+    first_draw = chain[iter = 1:1, chain = 1:1]
+    return only(returned(as_turing_model(infection_model, n), first_draw)).I_t
 end
 
 # `model` with a check that each draw's infections can be observed.
