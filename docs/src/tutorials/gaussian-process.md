@@ -23,12 +23,12 @@ Both are latent models in their own right, so giving one a series length returns
 ```@example gp
 using ComposableTuringIDModels, Distributions, Random
 using ComposableTuringIDModels: Renewal
-using ComposableTuringIDModels: standardised_index
 using ComposableTuringIDModels: kernel_matrix, SqExponentialKernel
 Random.seed!(202)
 
-hsgp = HilbertSpaceGP(m = 20, c = 1.5)
-exact = ExactGP()
+length_scale = truncated(Normal(0, 14); lower = 1)
+hsgp = HilbertSpaceGP(; length_scale)
+exact = ExactGP(; length_scale)
 
 using CairoMakie
 fig = Figure(; size = (760, 300))
@@ -43,10 +43,13 @@ fig
 ```
 
 Both sample a length scale ``\ell`` and a marginal standard deviation ``\sigma``.
+The length scale is in time steps, days here, and is about how long the path takes to change direction.
+It has no default, because it depends on the setting.
+This prior expects ``R_t`` to change over one to three weeks, as behaviour and control measures do, and rules out changes from one day to the next.
 [`HilbertSpaceGP`](@ref) then draws ``m`` standard-normal basis weights ``\beta``, and [`ExactGP`](@ref) draws ``n`` weights ``z`` that it pushes through the Cholesky factor of the full covariance.
 Both are non-centred parameterisations, which NUTS handles well.
 
-The basis depends only on `n`, `m` and `c`, so [`as_turing_model`](@ref) builds it before returning the model and only the matrix-vector product is differentiated.
+The basis depends on no parameter, so only the matrix-vector product is differentiated.
 The exact GP rebuilds and differentiates its covariance and Cholesky factor on every evaluation, which is why it is slower.
 
 ## Kernels and accuracy
@@ -61,16 +64,16 @@ using LinearAlgebra
 using Turing: fix
 
 function covariance_error(ℓ, m; n = 40)
-    K_true = kernel_matrix(SqExponentialKernel(), standardised_index(n), ℓ)
-    basis = as_turing_model(HilbertSpaceGP(; m), n)
+    K_true = kernel_matrix(SqExponentialKernel(), 1:n, ℓ)
+    basis = as_turing_model(HilbertSpaceGP(; length_scale, m), n)
     paths = stack(β -> fix(basis, (ℓ = ℓ, σ = 1.0, β = β))(),
         eachcol(Matrix(1.0I, m, m)))
     return norm(paths * paths' - K_true) / norm(K_true)
 end
 
-ℓs = 0.05:0.025:1.0
+ℓs = 1:0.25:15
 fig = Figure(; size = (760, 320))
-ax = Axis(fig[1, 1]; xlabel = "Length scale ℓ",
+ax = Axis(fig[1, 1]; xlabel = "Length scale ℓ (days)",
     ylabel = "Relative covariance error", yscale = log10)
 for (m, color) in zip((10, 20, 60), (:teal, :purple, :darkorange))
     lines!(ax, ℓs, covariance_error.(ℓs, m); color, linewidth = 2,
@@ -82,7 +85,7 @@ fig
 
 A short length scale needs more basis functions, because the basis cannot resolve wiggles finer than ``2L/m``.
 A long one feels the ``[-L, L]`` boundary and needs a wider `c`, which more basis functions do not fix.
-The default ``\ell`` prior puts about a third of its mass below 0.2, so a fit that settles on a short length scale wants a larger `m` than the default 20.
+A series of 40 days with a length scale below 3 days wants more than the default 20 functions.
 
 ## Simulate from an exact GP
 
@@ -104,8 +107,8 @@ id_model(latent) = IDModel(Renewal(; generation_time = si, rt = latent,
         initialisation = Normal(log(50), 0.1)), obs)
 
 Random.seed!(10)
-sim = fix(as_turing_model(id_model(ExactGP()), fill(missing, n), n),
-    (ℓ = 0.55, σ = 0.55))()
+sim = fix(as_turing_model(id_model(exact), fill(missing, n), n),
+    (ℓ = 11.0, σ = 0.55))()
 y_obs = sim.generated_y_t
 
 fig_sim = Figure(; size = (760, 480))
@@ -190,6 +193,36 @@ fig
 ```
 
 The two fits agree where they overlap, and both follow the simulated ``R_t``.
+
+## Forecast
+
+The exact GP was fitted to the first 60 days, so [`forecast`](@ref) can be compared with the 10 days that followed.
+It keeps each fitted path and draws the days after it from the process given that path.
+
+```@example gp
+using ComposableTuringIDModels: forecast
+
+fc = forecast(id_model(exact), y_obs[1:n_exact], exact_chain, n - n_exact)
+fc_draws = vec(returned(as_turing_model(id_model(exact), missing, n), fc))
+ahead = (n_exact + 1):n
+
+fig = Figure(; size = (760, 620))
+ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
+ci_ribbon!(ax1, 1:n, stack(d -> d.Rt, fc_draws); color = :purple,
+    label = "ExactGP")
+lines!(ax1, 1:n, sim.Rt; color = :black, linewidth = 2, linestyle = :dash,
+    label = "truth")
+vlines!(ax1, [n_exact + 0.5]; color = :grey, linestyle = :dash)
+axislegend(ax1; position = :rt)
+ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases")
+ci_ribbon!(ax2, ahead, stack(d -> d.generated_y_t[ahead], fc_draws);
+    color = :purple, label = "forecast")
+scatter!(ax2, 1:n, y_obs; color = :black, markersize = 7, label = "observed")
+axislegend(ax2; position = :lt)
+fig
+```
+
+The basis functions of [`HilbertSpaceGP`](@ref) depend on how many days they cover, so to forecast it, fit it with `steps` set to the fitted days plus the horizon.
 
 ## Cost
 

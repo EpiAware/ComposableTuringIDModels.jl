@@ -146,22 +146,21 @@
             ),
         ),
         (
-            "ExactGP", (l, s, k, j, n) -> ExactGP(;
-                length_scale = l, marginal_std = s, kernel = k, jitter = j,
-                steps = n
+            "ExactGP", (l, s, k, j) -> ExactGP(;
+                length_scale = l, marginal_std = s, kernel = k, jitter = j
             ),
-            (:length_scale, :marginal_std, :kernel, :jitter, :steps),
+            (:length_scale, :marginal_std, :kernel, :jitter),
             (
                 truncated(
                     Normal(0.0, 0.4), 0.01, Inf
                 ), truncated(Normal(0, 0.125); lower = 0),
-                SqExponentialKernel(), 1.0e-6, nothing,
+                SqExponentialKernel(), 1.0e-6,
             ),
             (
                 truncated(
                     Normal(0.0, 0.8), 0.01, Inf
                 ), truncated(Normal(0, 0.627); lower = 0),
-                Matern52Kernel(), 1.0e-5, 50,
+                Matern52Kernel(), 1.0e-5,
             ),
         ),
         (

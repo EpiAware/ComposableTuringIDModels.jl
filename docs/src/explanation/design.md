@@ -53,8 +53,9 @@ using DynamicPPL: DebugUtils, VarInfo
 
 renewal(rt) = Renewal(;
     generation_time = [0.3, 0.4, 0.3], rt = rt, initialisation = Normal())
+gp = HilbertSpaceGP(; length_scale = truncated(Normal(0, 7); lower = 1))
 bare = as_turing_model(
-    IDModel(renewal(HilbertSpaceGP()), NormalError()), fill(10.0, 20), 20)
+    IDModel(renewal(gp), NormalError()), fill(10.0, 20), 20)
 keys(VarInfo(bare))
 ```
 
@@ -72,7 +73,7 @@ The [`PrefixLatentModel`](@ref) wraps a latent process so its variables are name
 ```@example prefixing
 prefixed = as_turing_model(
     IDModel(
-        renewal(PrefixLatentModel(; model = HilbertSpaceGP(), prefix = "gp")),
+        renewal(PrefixLatentModel(; model = gp, prefix = "gp")),
         NormalError()
     ), fill(10.0, 20), 20)
 keys(VarInfo(prefixed))

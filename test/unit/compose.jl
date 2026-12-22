@@ -276,11 +276,13 @@ end
     using ComposableTimeSeries: RandomWalk, AR, MA
     using ComposableTuringIDModels: Intercept
     using DynamicPPL: DebugUtils
+    length_scale = truncated(Normal(0, 10); lower = 1)
     # Pins that only the Gaussian processes collide, and only on `σ`.
     latents = (
         LatentSeries(RandomWalk()), LatentSeries(AR(1)), LatentSeries(MA(1)),
         IID(Normal()), Intercept(Normal()),
-        HierarchicalNormal(), HilbertSpaceGP(; m = 5), ExactGP(),
+        HierarchicalNormal(), HilbertSpaceGP(; length_scale, m = 5),
+        ExactGP(; length_scale),
     )
     # `BinomialError` needs a trials series, so it is out of the sweep.
     errors = (PoissonError(), NegativeBinomialError(), NormalError())

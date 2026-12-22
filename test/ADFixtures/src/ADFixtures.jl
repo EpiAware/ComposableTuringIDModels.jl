@@ -79,15 +79,15 @@ function _models()
     rw = as_turing_model(LatentSeries(RandomWalk()), n)
     ar = as_turing_model(LatentSeries(AR(1)), n)
     arima = as_turing_model(LatentSeries(ARIMA(2, 1, 1)), n)
-    hsgp = as_turing_model(HilbertSpaceGP(; m = 8), n)
+    hsgp = as_turing_model(HilbertSpaceGP(; length_scale = Gamma(2, 3), m = 8), n)
     hsgp_matern = as_turing_model(
-        HilbertSpaceGP(; m = 8, kernel = Matern52Kernel()), n
+        HilbertSpaceGP(; length_scale = Gamma(2, 3), m = 8, kernel = Matern52Kernel()), n
     )
     # The exact GP the Hilbert-space model approximates. Its gradient runs
     # through `kernelmatrix` and a `cholesky(Symmetric(...))` of a matrix built
     # from the sampled `ℓ`/`σ` — the most AD-sensitive path of the two GPs, and
     # the one the Gaussian-process case study drives under Mooncake.
-    exactgp = as_turing_model(ExactGP(), n)
+    exactgp = as_turing_model(ExactGP(; length_scale = Gamma(2, 3)), n)
     # Moving-average: exercises the causal `Convolution` of the innovations
     # with `[1; θ]`.
     ma = as_turing_model(LatentSeries(MA(1)), 8)
@@ -96,7 +96,7 @@ function _models()
     hier = as_turing_model(HierarchicalNormal(), 8)
     # A Gaussian process as the second differences of a series.
     diffgp = as_turing_model(
-        LatentSeries(Differencing(2); ϵ_t = HilbertSpaceGP(; m = 8)), 8
+        LatentSeries(Differencing(2); ϵ_t = HilbertSpaceGP(; length_scale = Gamma(2, 3), m = 8)), 8
     )
     # Day-of-week broadcast: a `TransformLatentModel` (7·softmax) inner process
     # repeated across a 7-day period (`RepeatEach`).
