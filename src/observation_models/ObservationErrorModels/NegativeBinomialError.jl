@@ -9,6 +9,9 @@ time-varying, overdispersion). It is drawn through the single
 [`as_turing_submodel`](@ref) seam and read per time point via `at`, so a process
 makes the overdispersion time-varying with no other change.
 
+A count above zero scores `-Inf` where the expected value is exactly zero, as
+for [`PoissonError`](@ref).
+
 # Examples
 ```jldoctest NegativeBinomialError; output = false
 using ComposableTuringIDModels, Distributions
