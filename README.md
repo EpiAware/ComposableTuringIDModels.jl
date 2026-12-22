@@ -26,60 +26,82 @@
 
 ## Getting started
 
-You assemble a model from parts, and `ComposableTuringIDModels` turns the assembly into a single Turing model you can simulate from and fit.
-Each part is itself a model, joined through the generic `as_turing_model` constructor.
-
-Compose a model: an ARIMA-style latent process (a differenced AR) folded into a direct-infections process, observed with Poisson error.
+Estimate the reproduction number from daily case counts.
 
 ```julia
-using ComposableTuringIDModels, Distributions, Turing
-using ComposableTuringIDModels: AR
+using ComposableTuringIDModels, Distributions, Random, Turing
+using ComposableTuringIDModels: Renewal
+
+cases = [
+    2, 1, 3, 4, 3, 5, 8, 6, 9, 12, 14, 15, 21, 24, 28,
+    30, 33, 38, 36, 39, 37, 35, 36, 31, 29, 26, 25, 20, 19, 16,
+]
 model = IDModel(
-    DirectInfections(;
-        Z = DiffLatentModel(; model = AR(), init = [Normal(), Normal()]),
-        initialisation = Normal()),
-    PoissonError())
+    Renewal(; generation_time = Gamma(6.5, 0.62)), NegativeBinomialError()
+)
 ```
 
-Build a Turing model; `missing` observations simulate from the prior.
+```
+IDModel
+├─ infection: Renewal
+│  └─ rt: RandomWalk
+│     └─ ϵ_t: HierarchicalNormal
+└─ observation: NegativeBinomialError
+```
+
+A model has two parts.
+The infection part is a renewal process whose log reproduction number follows a random walk, unless you give it another process.
+The observation part says how cases vary around infections.
+
+`as_turing_model` joins the model to the data and gives a Turing model, which Turing samples.
 
 ```julia
-n = 30
-prior_model = as_turing_model(model, missing, n)
+posterior = as_turing_model(model, cases)
+chain = sample(Xoshiro(1), posterior, NUTS(0.95), 500; progress = false)
 ```
 
-Sample from the prior and inspect the generated quantities.
+`returned` gives the quantities behind each posterior draw, including `Rt`.
+Each row below is the day, the posterior median and the 95% interval.
 
 ```julia
-draw = rand(prior_model)
-(; generated_y_t, I_t, Z_t) = prior_model()
+draws = vec(returned(posterior, chain))
+Rt = reduce(hcat, [draw.Rt for draw in draws])
+day = [5, 10, 15, 20, 25, 30]
+summary = mapslices(r -> quantile(r, [0.5, 0.025, 0.975]), Rt[day, :]; dims = 2)
+round.([day summary]; digits = 2)
 ```
 
-Condition on data and run inference.
-
-```julia
-using StatsBase
-posterior_model = as_turing_model(model, generated_y_t, n)
-chain = sample(posterior_model, NUTS(), 1_000)
-summarystats(chain)
 ```
+6×4 Matrix{Float64}:
+  5.0  2.2   1.39  3.37
+ 10.0  2.15  1.66  2.9
+ 15.0  1.87  1.51  2.32
+ 20.0  1.25  1.04  1.49
+ 25.0  0.81  0.66  0.98
+ 30.0  0.66  0.48  0.86
+```
+
+Transmission falls through the outbreak, and `Rt` drops below 1 after the peak in cases.
 
 ## Swap a part
 
-Because every part is interchangeable, the same swap-in/swap-out pattern applies throughout.
-Replace `PoissonError()` with `NegativeBinomialError()`, wrap the observation in a `LatentDelay`, or change the latent process — without touching the rest of the model.
-
-Same infection process, two observation assumptions.
+Each part can be changed without touching the other.
+Here reports arrive after a delay, and the counts are Poisson.
 
 ```julia
-latent = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
-infections = DirectInfections(; Z = latent, initialisation = Normal())
-
-poisson_model = IDModel(infections, PoissonError())
-negbin_model = IDModel(infections, NegativeBinomialError())
+delayed = IDModel(
+    model.infection_model, LatentDelay(PoissonError(), LogNormal(1.0, 0.4))
+)
 ```
 
-That is the point: you compare modelling assumptions by swapping parts, not by rewriting models.
+```
+IDModel
+├─ infection: Renewal
+│  └─ rt: RandomWalk
+│     └─ ϵ_t: HierarchicalNormal
+└─ observation: LatentDelay
+   └─ model: PoissonError
+```
 
 ## Related packages
 
