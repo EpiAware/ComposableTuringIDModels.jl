@@ -14,6 +14,9 @@ Unlike the count error families ([`PoissonError`](@ref),
 **count** — the expected series passed to `BinomialError` is the success
 **probability** ``p_t \in [0, 1]`` (e.g. a prevalence, test-positivity, or
 ascertainment proportion).
+A value outside that range is an error.
+A probability of exactly zero makes any success impossible, and one of exactly
+one any failure, so such data score `-Inf` as for [`PoissonError`](@ref).
 
 ## The number-of-trials `N` comes from the data
 
@@ -108,9 +111,8 @@ end
     # observed successes below.
     N = y_t.N
 
-    # `Y_t` is the success probability; clamp away from 0/1 to avoid a
-    # degenerate likelihood, mirroring the count families' `Y_t .+ 1e-6` nudge.
-    p_t = clamp.(Y_t, 1.0e-6, 1 - 1.0e-6)
+    # `Y_t` is the success probability.
+    p_t = float.(Y_t)
 
     # The successes always arrive in a `NamedTuple` field, so they are never a
     # model argument DynamicPPL copies.
@@ -138,4 +140,18 @@ end
     return (; y_t, expected = Y_t)
 end
 
-observation_error(::BinomialError, p_t, N_t) = Binomial(N_t, p_t)
+# A probability of one can round to just above it, for example on passing
+# through a delay whose masses sum to `1 + eps()`.
+const _PROBABILITY_TOL = 1.0e-8
+
+function observation_error(::BinomialError, p_t, N_t)
+    -_PROBABILITY_TOL <= p_t <= 1 + _PROBABILITY_TOL || throw(
+        DomainError(
+            p_t,
+            "BinomialError: each expected value is a success probability, so " *
+                "it must be between 0 and 1. Map the series onto that range " *
+                "first, for example with a `TransformObservationModel`."
+        )
+    )
+    return Binomial(N_t, clamp(p_t, zero(p_t), one(p_t)))
+end

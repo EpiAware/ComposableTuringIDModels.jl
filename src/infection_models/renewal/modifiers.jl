@@ -38,6 +38,8 @@ A step that keeps state also defines `ComposableRecurrences.init`, which gives
 the starting state.
 ComposableRecurrences differentiates the step itself, so a modifier needs no
 pullback of its own.
+To check a type of your own, test it against
+`ComposableRecurrences.PieceInterface`.
 A new kind of step-level behaviour that draws its parameters is such a type
 returned by a renewal modifier.
 
