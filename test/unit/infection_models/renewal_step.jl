@@ -142,18 +142,18 @@ end
     # modifier: the two compose in either constructor form.
     renewal = Renewal(
         Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-        D_gen = 15.0, rt = RandomWalk(), initialisation = Normal(log(50), 0.2)
+        max_delay = 15, rt = RandomWalk(), initialisation = Normal(log(50), 0.2)
     )
     @test renewal.gen_int isa AbstractVector
     @test sum(renewal.gen_int) ≈ 1
     @test only(renewal.modifiers) isa SusceptibleDepletion
     # One discretisation path: the interval matches the modifier-free model's,
     # so a modifier does not force a second discretisation outside the package.
-    base = Renewal(; generation_time = Gamma(2, 1.5), D_gen = 15.0)
+    base = Renewal(; generation_time = Gamma(2, 1.5), max_delay = 15)
     @test renewal.gen_int == base.gen_int
     # The keyword form takes the same modifiers.
     kw = Renewal(;
-        generation_time = Gamma(2, 1.5), D_gen = 15.0,
+        generation_time = Gamma(2, 1.5), max_delay = 15,
         modifiers = SusceptibleDepletion(1000.0), rt = RandomWalk(),
         initialisation = Normal(log(50), 0.2)
     )
@@ -170,7 +170,7 @@ end
     using DynamicPPL: fix
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0
+        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; max_delay = 14
     )
     # The interval is drawn per draw and the recurrence built from it and the
     # modifiers.

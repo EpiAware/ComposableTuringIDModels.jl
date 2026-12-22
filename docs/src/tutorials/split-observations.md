@@ -63,7 +63,8 @@ cases = LatentDelay(
     LogNormal(1.6, 0.5))                        # short infection→report delay
 # An infection-fatality ratio near 1.5%.
 deaths = @set cases.model.latent_model = Intercept(Normal(log(0.015), 0.25))
-deaths = @set deaths.delay = LogNormal(2.8, 0.4)    # long infection→death delay
+# A long delay from infection to death, up to six weeks.
+deaths = @set deaths.delay = truncated(LogNormal(2.8, 0.4); upper = 42)
 
 parallel = SplitObservations((cases = cases, deaths = deaths))
 ```

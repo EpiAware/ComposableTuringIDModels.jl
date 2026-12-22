@@ -589,7 +589,7 @@ end
     # extension leaves it untouched.
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 10.0
+        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; max_delay = 10
     )
     model = IDModel(
         Renewal(;

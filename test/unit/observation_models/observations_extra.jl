@@ -187,13 +187,13 @@ end
     nonmono = ReportingCDF([0.6, 0.2, 0.9])
     @test as_turing_model(nonmono, 3)() == [0.6, 0.2, 0.9]
 
-    # The distribution constructor builds the CDF from the released-CD
-    # double-interval-censored PMF (the LatentDelay path): cumulative,
-    # non-decreasing, ending at 1.
+    # The distribution constructor accumulates the masses `LatentDelay` uses:
+    # non-decreasing, and complete past the longest delay.
     cd = ReportingCDF(truncated(Normal(5.0, 2.0), 0.0, Inf))
-    F = as_turing_model(cd, 10)()
+    F = as_turing_model(cd, 20)()
     @test issorted(F)
-    @test isapprox(F[end], 1.0)
+    @test F[length(cd.cdf)] >= 1 - 1.0e-3
+    @test F[end] == 1
     @test all(0 .<= F .<= 1 + 1.0e-8)
 end
 
@@ -417,9 +417,9 @@ end
     @test as_turing_model(pm, 10)() == [
         0.5, 0.3, 0.2,
     ]   # n is ignored (PMF by delay)
-    # The distribution constructor builds the PMF via the released-CD path.
+    # A distribution's PMF leaves out at most the default `cutoff` of it.
     pmd = ReportingPMF(truncated(Normal(2.0, 1.0), 0.0, Inf))
-    @test isapprox(sum(as_turing_model(pmd, 5)()), 1.0)
+    @test 1 - 1.0e-3 <= sum(as_turing_model(pmd, 5)()) < 1
     # A PMF that does not sum to 1 / is negative is rejected.
     @test_throws Exception ReportingPMF([0.5, 0.3])
     @test_throws Exception ReportingPMF([-0.1, 0.6, 0.5])
@@ -593,7 +593,7 @@ end
     using ComposableTuringIDModels: AbstractObservationModel
     u = UncertainDelay(
         LogNormal,
-        [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0
+        [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; max_delay = 20
     )
     @test u isa ComposableTuringIDModels.AbstractPriorModel
     obs = LatentDelay(NegativeBinomialError(), u)
@@ -602,7 +602,8 @@ end
     # draws.
     @test_throws ArgumentError UncertainDelay(
         LogNormal,
-        [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = nothing
+        [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)];
+        max_delay = nothing
     )
     # The fixed-PMF constructors are unaffected (no regression).
     @test LatentDelay(
@@ -612,21 +613,37 @@ end
         AbstractObservationModel
 end
 
-@testitem "LatentDelay takes D from a truncated distribution's own support" begin
+@testitem "a delay distribution runs to its bound or its cutoff" begin
     using ComposableTuringIDModels, Distributions
-    # A caller who has already truncated the delay distribution (finite
-    # support) should not need to repeat the horizon as a separate `D`
-    # keyword — the truncation bound is used directly.
-    dist = truncated(Normal(5.0, 2.0), 0.0, 15.0)
-    bounded = LatentDelay(NegativeBinomialError(), dist)
-    explicitD = LatentDelay(NegativeBinomialError(), dist; D = 15.0)
-    @test length(bounded.delay) == length(explicitD.delay) == 15
-    @test isapprox(bounded.delay, explicitD.delay; atol = 1.0e-12)
+    using ComposableRecurrences: delay_masses
+    function masses(d; kwargs...)
+        return LatentDelay(PoissonError(), d; kwargs...).delay.kernel
+    end
 
-    # An unbounded (or only lower-truncated) distribution is unaffected: it
-    # still falls back to the quantile-derived horizon, shorter than 15 here.
-    unbounded = truncated(Normal(5.0, 2.0), 0.0, Inf)
-    @test length(LatentDelay(NegativeBinomialError(), unbounded).delay) == 10
+    # A truncated delay runs to its bound.
+    bounded = truncated(Normal(5.0, 2.0), 0.0, 15.0)
+    @test length(masses(bounded)) == 16
+    @test sum(masses(bounded)) ≈ 1
+
+    # Any other delay leaves out at most `cutoff`, and what it leaves out is
+    # not spread over the delays kept.
+    d = LogNormal(1.6, 0.5)
+    for cutoff in (1.0e-3, 0.05)
+        m = masses(d; cutoff)
+        @test 1 - cutoff <= sum(m) < 1
+        @test m == delay_masses(d, length(m))
+    end
+    @test masses(d; max_delay = 60) == masses(d)
+    @test_throws "max_delay = 10" masses(d; max_delay = 10)
+    @test length(masses(d; max_delay = 10, cutoff = 0.1)) == 11
+    @test length(masses(d; width = 7)) < length(masses(d))
+    @test_throws ArgumentError masses(Normal(5.0, 2.0))
+
+    # The other delay components discretise a distribution in the same way.
+    @test ReportingPMF(d).pmf.kernel == masses(d)
+    @test ReportingCDF(d).cdf == cumsum(masses(d))
+    # A PMF given as a vector still has to sum to one.
+    @test_throws "sum to 1" LatentDelay(PoissonError(), masses(d))
 end
 
 @testitem "UncertainDelay samples a valid delay PMF per draw" begin
@@ -634,13 +651,14 @@ end
     Random.seed!(101)
     u = UncertainDelay(
         LogNormal,
-        [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 15.0
+        [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; max_delay = 15
     )
-    # Each prior draw builds a normalised, non-negative PMF of constant length.
+    # Each prior draw builds a non-negative PMF of constant length. A draw with
+    # delays past `max_delay` loses them, so the masses sum to at most one.
     lens = Int[]
     for _ in 1:20
         pmf = as_turing_model(u)()
-        @test isapprox(sum(pmf), 1.0)
+        @test 0 < sum(pmf) <= 1 + 1.0e-8
         @test all(>=(0), pmf)
         push!(lens, length(pmf))
     end
@@ -663,14 +681,15 @@ end
     t = 1:n
     Y_t = 800.0 .* exp.(-((t .- 32) ./ 10.0) .^ 2) .+ 5.0
     μ0, σ0 = 1.5, 0.4
-    truth = LatentDelay(PoissonError(), LogNormal(μ0, σ0); D = 20.0)
+    truth = LatentDelay(PoissonError(), LogNormal(μ0, σ0); max_delay = 20)
     y = as_turing_model(truth, missing, Y_t)().y_t
 
     fit = LatentDelay(
         PoissonError(),
         UncertainDelay(
             LogNormal,
-            [Normal(1.1, 0.4), truncated(Normal(0.6, 0.3), 0, Inf)]; D = 20.0
+            [Normal(1.1, 0.4), truncated(Normal(0.6, 0.3), 0, Inf)];
+            max_delay = 20
         )
     )
     chain = sample(
@@ -750,7 +769,7 @@ end
     # whose sdlog carries a constant prior.
     utv = UncertainDelay(
         LogNormal,
-        [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 8.0
+        [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; max_delay = 8
     )
     @test utv isa AbstractPriorModel
     @test _delay_timevarying(utv) == true
@@ -761,7 +780,7 @@ end
     n = 15
     kernels = as_turing_model(utv, n)()
     @test length(kernels) == n
-    @test all(k -> isapprox(sum(k), 1.0), kernels)
+    @test all(k -> 0 < sum(k) <= 1 + 1.0e-8, kernels)
     @test all(k -> all(>=(0), k), kernels)
     @test all(k -> length(k) == length(first(kernels)), kernels)
     @test !all(k -> k ≈ first(kernels), kernels)
@@ -802,7 +821,7 @@ end
     Random.seed!(82)
     # A process-parameter (time-varying) reporting delay composed with a renewal
     # model. The gradient must flow through the per-time discretisation
-    # (`_discretised_pmf`) and the time-indexed convolution.
+    # (`delay_masses`) and the time-indexed convolution.
     model = IDModel(
         Renewal(;
             generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
@@ -812,7 +831,8 @@ end
             NegativeBinomialError(),
             UncertainDelay(
                 LogNormal,
-                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 6.0
+                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
+                max_delay = 6
             )
         )
     )
@@ -846,7 +866,8 @@ end
             PoissonError(),
             UncertainDelay(
                 LogNormal,
-                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 5.0
+                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
+                max_delay = 5
             )
         )
     )

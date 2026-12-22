@@ -144,7 +144,7 @@ end
     Random.seed!(266)
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0
+        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; max_delay = 14
     )
     # No interval is baked, so the seeding window's length comes from the
     # lag-dropped interval drawn per iteration.
@@ -154,8 +154,10 @@ end
     )
     out = as_turing_model(seeded, 20)()
     # The drawn interval is discretised and lag-0-dropped exactly as a fixed one
-    # with the same horizon, so the window has that interval's length.
-    fixed = Renewal(; generation_time = LogNormal(1.9, 0.5), D_gen = 14.0)
+    # with the same longest delay, so the window has that interval's length.
+    fixed = Renewal(;
+        generation_time = truncated(LogNormal(1.9, 0.5); upper = 14)
+    )
     @test length(out.I_seed) == length(fixed.gen_int)
     @test all(>(0), out.I_seed)
     @test length(out.I_t) == 20

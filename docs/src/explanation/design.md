@@ -181,7 +181,7 @@ The discretisation keywords stay available alongside the modifiers, which keeps 
 
 ```@example design
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-    D_gen = 15.0, rt = RandomWalk())
+    max_delay = 15, rt = RandomWalk())
 ```
 
 See [Renewal modifiers](@ref renewal-modifiers) for what each contributes to a fitted model.

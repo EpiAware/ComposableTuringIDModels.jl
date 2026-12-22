@@ -60,7 +60,7 @@ using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
-    cdf, ccdf, logcdf, logccdf, invlogcdf, pdf, logpdf, quantile,
+    cdf, ccdf, logcdf, logccdf, pdf, logpdf, quantile,
     params, mean, var, std, mode, skewness, kurtosis,
     product_distribution
 using Statistics: Statistics
@@ -167,7 +167,6 @@ include("base/prettyprinting.jl")
 include("utils/SafeInt.jl")
 include("utils/SafePoisson.jl")
 include("utils/SafeNegativeBinomial.jl")
-include("utils/censored_pmf.jl")
 include("utils/draw_each.jl")
 
 # --- latent models ---

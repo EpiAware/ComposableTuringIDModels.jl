@@ -10,7 +10,7 @@
     err = PoissonError()
     wrappers = [
         LatentDelay(err, [0.5, 0.3, 0.2]),
-        LatentDelay(err, Gamma(2.0, 1.0); D = 5.0),
+        LatentDelay(err, Gamma(2.0, 1.0); max_delay = 10),
         Ascertainment(err, FixedIntercept(0.1)),
         Ascertainment(err, Normal(0.0, 0.1)),
         Ascertainment(err, FixedIntercept(0.1); latent_prefix = ""),
@@ -121,7 +121,7 @@ end
     @test varnames(derived) == varnames(built)
     @test Symbol("Ascertainment.intercept") in Symbol.(varnames(built))
     @test derived.model.latent_model isa PrefixLatentModel
-    @test derived.delay == built.delay
+    @test derived.delay.kernel == built.delay.kernel
 end
 
 @testitem "a prior slot widens whatever the prefix leaves behind" begin
