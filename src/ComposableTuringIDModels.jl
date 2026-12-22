@@ -207,7 +207,8 @@ include("infection_models/renewal/ImportedCases.jl")
 include("infection_models/renewal/InfectionNoise.jl")
 include("infection_models/Renewal.jl")
 include("infection_models/StochasticRenewal.jl")
-# `utils.jl` names both renewal models in a method signature, so it follows them.
+# `utils.jl` names both renewal models in a method signature, so it follows
+# them.
 include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
 include("infection_models/modifiers/RecordExpectedInfections.jl")
