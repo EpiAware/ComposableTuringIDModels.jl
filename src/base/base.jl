@@ -152,7 +152,7 @@ end
 # on every entry of a scoring loop; a struct stays inferable.
 struct _ErrorDist{M, P, R}
     obs_model::M
-    pad_Y_t::P
+    Y_t::P
     priors::R
 end
 

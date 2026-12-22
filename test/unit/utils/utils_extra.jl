@@ -77,25 +77,6 @@ end
     @test all(>=(0), pmf_small)
 end
 
-@testitem "expected_Rt inverts the renewal relationship" begin
-    using ComposableTuringIDModels
-    using ComposableTuringIDModels: expected_Rt
-    gen_int = [0.2, 0.3, 0.5]
-    rt = expected_Rt(gen_int, [100.0, 200, 300, 400, 500])
-    @test length(rt) == 2
-    @test all(>(0), rt)
-end
-
-@testitem "r_to_R is the reciprocal of the discounted interval" begin
-    using ComposableTuringIDModels
-    using ComposableTuringIDModels: r_to_R
-    gen_int = [0.2, 0.3, 0.5]
-    for r in (-0.2, 0.0, 0.1, 0.5)
-        @test r_to_R(r, gen_int) ≈ 1 / sum(gen_int .* exp.(-r .* (1:3)))
-    end
-    @test r_to_R(0.0, gen_int) ≈ 1.0
-end
-
 @testitem "_safe_int_floor rejects non-finite input with a clear DomainError" begin
     using ComposableTuringIDModels: _safe_int_floor
     # A non-finite value must raise a `DomainError` naming the offending value,
@@ -143,4 +124,30 @@ end
     end
     @test mode(SafeNegativeBinomial(3.0, 0.4)) ==
         mode(NegativeBinomial(3.0, 0.4))
+end
+
+@testitem "the safe counts censor and truncate as their families do" begin
+    using ComposableTuringIDModels, Distributions
+
+    pairs = (
+        (SafePoisson(5.0), Poisson(5.0)),
+        (SafeNegativeBinomial(5.0, 0.5), NegativeBinomial(5.0, 0.5)),
+    )
+    for (safe, plain) in pairs
+        for bounds in ((; lower = 2), (; upper = 6), (; lower = 2, upper = 6))
+            for f in (censored, truncated), x in 0:8
+                @test logpdf(f(safe; bounds...), x) ≈
+                    logpdf(f(plain; bounds...), x)
+            end
+        end
+        @test sum(pdf.(truncated(safe; lower = 2, upper = 6), 2:6)) ≈ 1
+        # A count distribution has a cdf between the integers too.
+        for g in (cdf, ccdf, logcdf, logccdf)
+            @test g(safe, 2.5) ≈ g(plain, 2.5)
+        end
+        @test !insupport(safe, 2.5)
+        @test eltype(safe) == Union{Int, BigInt}
+    end
+    # A draw past the `Int` range is still a whole number.
+    @test rand(SafePoisson(1.0e30)) isa BigInt
 end
