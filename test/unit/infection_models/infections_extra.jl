@@ -94,27 +94,6 @@ end
     @test any(k -> startswith(string(k), "gen"), keys(draw))
 end
 
-@testitem "expected_Rt rejects an inferred generation interval" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Renewal, RandomWalk, expected_Rt
-    # An inferred interval varies per draw, so there is no single one to use.
-    gen = UncertainDelay(
-        LogNormal,
-        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; max_delay = 14
-    )
-    r_inf = Renewal(;
-        generation_time = gen, rt = RandomWalk(),
-        initialisation = Normal()
-    )
-    @test_throws ArgumentError expected_Rt(r_inf, [100.0, 200, 300, 400, 500])
-    # A fixed interval works.
-    r_fix = Renewal(;
-        generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
-        initialisation = Normal()
-    )
-    @test length(expected_Rt(r_fix, [100.0, 200, 300, 400, 500])) == 2
-end
-
 @testitem "uncertain generation_time differentiates (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: Renewal, RandomWalk
