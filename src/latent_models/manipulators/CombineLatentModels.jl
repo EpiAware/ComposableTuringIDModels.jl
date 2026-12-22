@@ -62,6 +62,8 @@ function CombineLatentModels(models::Union{AbstractVector, Tuple})
     return CombineLatentModels(models, prefixes)
 end
 
+_define_draws(:_draw_combined)
+
 # `CombineLatentModels` wraps whatever its member models return, so it serves
 # both a length-`n` path and an `(n_strata, n_time)` shape.
 # The two methods below delegate to one shared `@model`, which avoids a dispatch
@@ -69,8 +71,8 @@ end
 _add_latent(total, latent) = total .+ latent
 
 @model function _combine_latents(latent_models::CombineLatentModels, n)
-    models = latent_models.models
-    latents ~ to_submodel(_draw_members(models, map(_ -> n, models)), false)
+    models = map(m -> as_turing_model(m, n), latent_models.models)
+    latents ~ to_submodel(_draw_combined(models), false)
     return foldl(_add_latent, latents; init = fill(0.0, n))
 end
 function as_turing_model(latent_models::CombineLatentModels, n::Int)
