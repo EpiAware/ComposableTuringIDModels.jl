@@ -442,7 +442,7 @@ end
 
 @testitem "HilbertSpaceGP composes into a renewal and recovers the latent" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, HalfNormal
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: InitFromPrior
     using Statistics: cor, mean
     Random.seed!(13)
@@ -456,7 +456,9 @@ end
             rt = HilbertSpaceGP(m = 12),
             initialisation = Normal(log(50), 0.1)
         ),
-        NegativeBinomialError(cluster_factor = HalfNormal(0.1))
+        NegativeBinomialError(
+            cluster_factor = truncated(Normal(0, 0.125); lower = 0)
+        )
     )
     prior = as_turing_model(model, fill(missing, n), n)
     sim = fix(prior, (ℓ = 0.5, σ = 0.5))()
@@ -629,7 +631,7 @@ end
 
 @testitem "ExactGP composes into a renewal and recovers the latent" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, HalfNormal
+    using ComposableTuringIDModels: Renewal
     using DynamicPPL: InitFromPrior
     using Statistics: cor, mean
     Random.seed!(15)
@@ -642,7 +644,9 @@ end
             generation_time = Gamma(6.5, 0.62), rt = ExactGP(),
             initialisation = Normal(log(50), 0.1)
         ),
-        NegativeBinomialError(cluster_factor = HalfNormal(0.1))
+        NegativeBinomialError(
+            cluster_factor = truncated(Normal(0, 0.125); lower = 0)
+        )
     )
     prior = as_turing_model(model, fill(missing, n), n)
     sim = fix(prior, (ℓ = 0.5, σ = 0.5))()
