@@ -101,9 +101,10 @@ function _split_expected(Y_t::StrataMap, names)
 end
 
 @doc raw"""
-SplitObservations one expected series into several named observation streams — the single
-observation-composition construct for **parallel**, **cascade**, and
-**data-driven strata** composition.
+Split one expected series into several named observation streams.
+
+The streams can run in **parallel**, as a **cascade**, or as **data-driven
+strata**.
 
 Each stream is a full [`AbstractObservationModel`](@ref) (a bare error family or
 a delay / ascertainment / truncation pipeline). `SplitObservations` feeds every stream the

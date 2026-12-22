@@ -5,9 +5,9 @@
 Apply a reporting delay to an underlying observation model.
 
 The expected observations are convolved with the delay PMF before being passed
-to the wrapped `model`. `LatentDelay` shortens the expected
-observation vector by the length of the delay PMF to avoid fitting to partially
-observed data.
+to the wrapped `model`.
+Only time points with a full delay window are kept, so a delay PMF `pmf`
+shortens the expected series by `length(pmf) - 1`.
 
 The delay composes through the same constant-vs-process seam as every other
 parameter, so it can be **fixed** (a known PMF, or a continuous distribution
