@@ -50,18 +50,14 @@ end
 
 _prefix_name(::PrefixLatentModel{M, P, S}) where {M, P, S} = Val(S)
 
-# `PrefixLatentModel` wraps whatever its inner model returns, so it serves both
-# a length-`n` path and an `(n_strata, n_time)` shape.
-# The two methods below delegate to one shared `@model`, which avoids a dispatch
-# ambiguity against the `AbstractPriorModel`/`Dims{2}` guard.
-@model function _prefix_latent(model::PrefixLatentModel, n)
+@model function as_turing_model(
+        model::PrefixLatentModel, n::ModelShape
+    )
     submodel ~ to_submodel(
         prefix(as_turing_model(model.model, n), _prefix_name(model)), false
     )
     return submodel
 end
-as_turing_model(model::PrefixLatentModel, n::Int) = _prefix_latent(model, n)
-as_turing_model(model::PrefixLatentModel, n::Dims{2}) = _prefix_latent(model, n)
 
 # Widen a raw prior into a path and namespace it under `prefix`, for the
 # components that own a prefix slot and store the prior already wrapped.

@@ -62,20 +62,12 @@ function CombineLatentModels(models::Union{AbstractVector, Tuple})
     return CombineLatentModels(models, prefixes)
 end
 
-# `CombineLatentModels` wraps whatever its member models return, so it serves
-# both a length-`n` path and an `(n_strata, n_time)` shape.
-# The two methods below delegate to one shared `@model`, which avoids a dispatch
-# ambiguity against the `AbstractPriorModel`/`Dims{2}` guard.
 _add_latent(total, latent) = total .+ latent
 
-@model function _combine_latents(latent_models::CombineLatentModels, n)
+@model function as_turing_model(
+        latent_models::CombineLatentModels, n::ModelShape
+    )
     models = latent_models.models
     latents ~ to_submodel(_draw_members(models, map(_ -> n, models)), false)
     return foldl(_add_latent, latents; init = fill(0.0, n))
-end
-function as_turing_model(latent_models::CombineLatentModels, n::Int)
-    return _combine_latents(latent_models, n)
-end
-function as_turing_model(latent_models::CombineLatentModels, n::Dims{2})
-    return _combine_latents(latent_models, n)
 end
