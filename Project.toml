@@ -6,6 +6,7 @@ license = "Apache-2.0"
 
 [deps]
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
+ComposableTimeSeries = "c9820dea-cbf3-45c8-b407-826debc66822"
 ComposableRecurrences = "4e7e49c6-d082-4112-9a58-49588f39a74b"
 ConstructionBase = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
@@ -36,6 +37,7 @@ ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
 
 [sources]
+ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "cdc9ad1009811a70135bf03da4faeef4de4e3dea"}
 ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "fad6f88fbe1afb0d41c8de34ccb47edfef2d3974"}
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "11b245c05d8397dd1991707abc979eb473efadeb"}
 ReproductionNumber = {url = "https://github.com/EpiAware/ReproductionNumber.jl", rev = "a0584233331b6ae2996b12631b9d5cb18e1a0281"}
@@ -47,6 +49,7 @@ ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 [compat]
 Catalyst = "16, 17.0"
 CensoredDistributions = "0.3"
+ComposableTimeSeries = "0.1"
 ComposableRecurrences = "0.3"
 ConstructionBase = "1.6.0"
 ConvolvedDistributions = "0.5"

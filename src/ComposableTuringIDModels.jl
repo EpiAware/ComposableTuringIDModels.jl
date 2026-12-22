@@ -41,6 +41,10 @@ using CensoredDistributions: CensoredDistributions
 using ComposableRecurrences: ComposableRecurrences, Recurrence, Convolution,
     TimeVarying, PerStratum, Pairwise
 const CR = ComposableRecurrences
+# `LatentSeries` runs these blocks. Their names clash with other packages, so
+# they are qualified through `TS`.
+using ComposableTimeSeries: ComposableTimeSeries
+const TS = ComposableTimeSeries
 # `Accessors` and `rewrap` rebuild a component through
 # `ConstructionBase.constructorof`. No component here declares one. `rewrap`'s
 # docstring says what a derived field needs instead.
@@ -117,6 +121,7 @@ export IDModel
 
 # --- inference orchestration ---
 export IDProblem
+export LatentSeries
 
 # --- public, not exported ---
 # Generic component names (`AR`, `Renewal`, `Gravity` and so on) are public so a
@@ -174,6 +179,7 @@ include("latent_models/models/IID.jl")
 include("latent_models/models/HierarchicalNormal.jl")
 include("latent_models/models/RandomWalk.jl")
 include("latent_models/models/AR.jl")
+include("latent_models/models/LatentSeries.jl")
 include("latent_models/models/MA.jl")
 include("latent_models/kernels.jl")
 include("latent_models/models/HilbertSpaceGP.jl")
