@@ -40,7 +40,7 @@ struct NormalError{S <: PriorLike} <: AbstractObservationErrorModel
     std::S
 end
 
-NormalError(; std = HalfNormal(0.1)) = NormalError(std)
+NormalError(; std = truncated(Normal(0, 0.125); lower = 0)) = NormalError(std)
 
 @model function generate_observation_error_priors(
         obs_model::NormalError, y_t, Y_t

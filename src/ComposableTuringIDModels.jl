@@ -47,8 +47,8 @@ const CR = ComposableRecurrences
 using ConstructionBase: ConstructionBase
 using LinearAlgebra: cholesky, Symmetric, I
 using LogExpFunctions: softmax, xexpy, log1pexp, log1pmx
-using OrdinaryDiffEq: SciMLBase, ODEProblem, ODEFunction, solve, remake,
-    AutoVern7, Rodas5P
+using OrdinaryDiffEqRosenbrock: Rodas5P
+using OrdinaryDiffEqVerner: AutoVern7
 using Random: AbstractRNG, randexp, default_rng
 
 # `ReportTriangle` accepts reports as a long-form table of rows.
@@ -70,6 +70,7 @@ using Statistics: Statistics
 # and `valid_moments` is the per-family predicate that says whether it can.
 using ReparameterisedDistributions: reparameterise, to_native, valid_moments
 using ReproductionNumber: growth_rate, GrowthRate
+using SciMLBase: SciMLBase, ODEProblem, ODEFunction, solve, remake
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel
@@ -132,7 +133,7 @@ export IDProblem
 # collide with common packages (`Null`, `Intercept`, `forecast`, and the
 # kernels the Gaussian processes accept).
 public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
-    kernel_matrix, HalfNormal, IID, RandomWalk, AR, MA, Hierarchy,
+    kernel_matrix, IID, RandomWalk, AR, MA, Hierarchy,
     Stratify, Replicate, Renewal, Gravity, gravity, Aggregate,
     InWindow, RepeatEach, RepeatBlock, arma, arima,
     AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
@@ -163,7 +164,6 @@ include("base/moments.jl")
 include("base/prettyprinting.jl")
 
 # --- utilities and distributions ---
-include("utils/HalfNormal.jl")
 include("utils/SafeInt.jl")
 include("utils/SafePoisson.jl")
 include("utils/SafeNegativeBinomial.jl")

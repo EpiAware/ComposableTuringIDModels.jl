@@ -41,7 +41,7 @@ Both corrections wrap the same composed renewal model as the [renewal tutorial](
 
 ```@example nowcast
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
-using ComposableTuringIDModels: AR, HalfNormal, Renewal
+using ComposableTuringIDModels: AR, Renewal
 using ComposableTuringIDModels: define_y_t
 using ADTypes: AutoMooncake
 using CSV, DataFrames
@@ -52,10 +52,10 @@ adt = AutoMooncake(; config = nothing)
 latent = AR(
     damp = [truncated(Normal(0.8, 0.05), 0, 1)],
     init = [Normal(0.0, 0.25)],
-    ϵ_t = HierarchicalNormal(std = HalfNormal(0.1)))
+    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.125); lower = 0)))
 renewal = Renewal(; generation_time = Gamma(1.4, 1 / 0.38),
     rt = latent, initialisation = Normal(log(1.0), 1.0))
-error = NegativeBinomialError(cluster_factor = HalfNormal(0.1))
+error = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))
 nothing # hide
 ```
 
