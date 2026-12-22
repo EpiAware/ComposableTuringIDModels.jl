@@ -28,12 +28,13 @@
 end
 
 @testitem "the renewal recurrence matches a hand-written renewal loop" setup = [RenewalReference] begin
-    using ComposableTuringIDModels: renewal_recurrence, R_to_r
+    using ComposableTuringIDModels: renewal_recurrence
+    using ReproductionNumber: GrowthRate, growth_rate
     import ComposableRecurrences as CR
     using LinearAlgebra: I
     g = [0.2, 0.3, 0.5]
     Rt = [1.5, 1.2, 1.0, 0.8, 1.1, 1.3]
-    r = R_to_r(first(Rt), g)
+    r = growth_rate(GrowthRate(g), first(Rt))
     window = CR.exponential_history(5.0, r, length(g))
     # The window decays into the seed at the growth rate implied by R_1.
     @test window ≈ 5.0 .* exp.(-r .* [2, 1, 0])
@@ -247,10 +248,10 @@ end
 
 @testitem "the scan's expectation stops at the first modifier that draws" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: r_to_R, Renewal, IID
+    using ComposableTuringIDModels: Renewal, IID
     using DynamicPPL: DynamicPPL, @model, fix
     import ComposableRecurrences as CR
-    import ComposableTuringIDModels: is_noise, with_expected_infections, r_to_R
+    import ComposableTuringIDModels: is_noise, with_expected_infections
 
     # A drawing modifier stubbed to a fixed doubling, so the three series it
     # separates are exact: the bare force of infection, the incidence after

@@ -3,7 +3,8 @@
 
 @testitem "the default seeding window decays a level and is returned as I_seed" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Renewal, R_to_r
+    using ComposableTuringIDModels: Renewal
+    using ReproductionNumber: GrowthRate, growth_rate
     using DynamicPPL: fix
     gen_int = [0.2, 0.3, 0.5]
     renewal = Renewal(;
@@ -11,7 +12,7 @@
         initialisation = Normal()
     )
     out = fix(as_turing_model(renewal, 10), (init_incidence = log(10.0),))()
-    r = R_to_r(1.5, gen_int)
+    r = growth_rate(GrowthRate(gen_int), 1.5)
     @test out.I_seed ≈ 10.0 .* exp.(-r .* [2, 1, 0])
     # The window ends at the level it was seeded from, and is not part of `I_t`.
     @test last(out.I_seed) ≈ 10.0
