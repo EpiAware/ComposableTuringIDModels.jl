@@ -262,12 +262,14 @@ _starting_values(drawn::Real) = [drawn]
 _starting_values(drawn::AbstractVector) = drawn
 
 # The levels a differencing block starts from, given the drawn differences.
+# They are summed in a new vector whatever the order, as a type that depends on
+# the order stops Enzyme.
 _levels(block, init) = init
 function _levels(block::TS.Differencing, init)
-    block.period == 1 || return init
-    levels = init
-    for _ in 1:(block.d)
-        levels = cumsum(levels)
+    levels = copyto!(similar(init), init)
+    block.period == 1 || return levels
+    for _ in 1:(block.d), i in 2:length(levels)
+        levels[i] += levels[i - 1]
     end
     return levels
 end
