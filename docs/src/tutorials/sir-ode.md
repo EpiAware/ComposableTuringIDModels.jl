@@ -255,8 +255,7 @@ axislegend(ax)
 fig
 ```
 
-The SIR model is an approximation to the real transmission dynamics, so here the stochastic ascertainment process soaks up systematic departures from the SIR mean.
-That guards the mechanistic ``R_0`` against bias, the reason [chatzilena2019contemporary](@citet) introduce it.
+The two estimates agree here, so allowing for drift in reporting changes little for this outbreak.
 
 ## References
 

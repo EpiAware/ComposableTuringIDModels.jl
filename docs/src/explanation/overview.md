@@ -120,7 +120,7 @@ for (i, (title, model)) in enumerate((
     ax = Axis(fig[1, i]; title, xlabel = "Day", ylabel = "Cases")
     lines!(ax, 1:20, sim.I_t; color = :purple, label = "infections")
     scatter!(ax, 1:20, sim.generated_y_t; color = :black, label = "cases")
-    axislegend(ax; position = :rb)
+    i == 2 && Legend(fig[1, 3], ax)
 end
 fig
 ```

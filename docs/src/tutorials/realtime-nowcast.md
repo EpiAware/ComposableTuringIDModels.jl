@@ -205,7 +205,7 @@ ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.right_truncate); color = :seagreen,
 ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.report_triangle); color = :steelblue,
     label = "report-triangle")
 hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
-axislegend(ax1; position = :lb, nbanks = 2)
+axislegend(ax1; position = :rt, nbanks = 2)
 
 ax2 = Axis(fig[2, 1]; ylabel = "Eventual cases (nowcast)")
 vspan!(ax2, n - 6, n; color = (:grey, 0.15))
