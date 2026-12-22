@@ -99,9 +99,9 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.05
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.05
 ```
 
 ```julia
@@ -144,7 +144,7 @@ R0 = β ./ γ
 ```
 
 ```ansi
-(β = 1.867324717832803, γ = 0.4780890014471898, R0 = 3.9075796869031696)
+(β = 1.8673247178328032, γ = 0.4780890014471898, R0 = 3.907579686903169)
 ```
 
 ## Prior versus posterior
@@ -305,7 +305,7 @@ asc_std = vec(stochastic_chain[@varname(Ascertainment.std)])
 ```
 
 ```ansi
-(R0 = 3.837392463541627, ascertainment_sigma = 0.048159223260790515)
+(R0 = 3.837392463541627, ascertainment_sigma = 0.0481592232607905)
 ```
 
 Because the deterministic model is the $\kappa_t = 0$ special case, the two fits are directly comparable on this real outbreak.
@@ -315,7 +315,7 @@ Because the deterministic model is the $\kappa_t = 0$ special case, the two fits
 ```
 
 ```ansi
-(deterministic_R0 = 3.9075796869031696, stochastic_R0 = 3.837392463541627)
+(deterministic_R0 = 3.907579686903169, stochastic_R0 = 3.837392463541627)
 ```
 
 The SIR model is an approximation to the real transmission dynamics, so here the stochastic ascertainment process soaks up systematic departures from the SIR mean. That guards the mechanistic $R_0$ against bias, the reason [Chatzilena _et al._ [6]](/reference/references#chatzilena2019contemporary) introduce it.

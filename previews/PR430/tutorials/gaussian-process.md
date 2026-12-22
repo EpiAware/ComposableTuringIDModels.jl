@@ -171,7 +171,7 @@ score(f) = (days = f.n, cor = round(f.cor, digits = 2),
 ```
 
 ```ansi
-(hsgp = (days = 70, cor = 0.99, rmse = 0.047, seconds = 51.1), exact = (days = 60, cor = 0.99, rmse = 0.047, seconds = 291.7))
+(hsgp = (days = 70, cor = 0.99, rmse = 0.046, seconds = 49.4), exact = (days = 60, cor = 0.99, rmse = 0.047, seconds = 275.5))
 ```
 
 Both fits recover the simulated $\log R_t$ over the days they cover, and the posterior-trajectory figure below shows them agreeing where they overlap and following the simulated rise, peak and turn-over. The exact GP is fit to `n_ex` days rather than all `n` because its $O(n^3)$ factorisation at the full length would dominate the cost of building this page.
@@ -198,7 +198,7 @@ round(grad.exact / grad.hsgp; sigdigits = 2)
 ```
 
 ```ansi
-4.4
+7.7
 ```
 
 The exact GP costs more per gradient even on the shorter series, and the gap widens with series length, which is why the approximation exists.

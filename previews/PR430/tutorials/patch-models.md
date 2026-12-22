@@ -43,7 +43,7 @@ end
 
 ```julia
 Random.seed!(11)
-independent = Renewal(gen_int; rt = Replicate(walk),
+independent = Renewal(gen_int; rt = Replicate(walk; n_strata),
     initialisation = Normal(log(50.0), 0.2))
 sim_ind = as_turing_model(independent, (n_strata, n_time))()
 patch_lines(exp.(sim_ind.Z_t); ylabel = "Rₜ",
@@ -162,11 +162,9 @@ chain = sample(
 [36m[1m└ [22m[39m  ϵ = 0.0125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 9 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 5 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 14 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 

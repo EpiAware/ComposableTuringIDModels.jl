@@ -92,7 +92,7 @@ post_mean = vec(mean(level_draws; dims = 2))
 ```
 
 ```ansi
-(true_levels = [0.18, -0.23, 0.48, -0.14, -1.09, 0.8, -0.27, 0.26], posterior_means = [0.2, -0.16, 0.49, -0.11, -1.14, 0.8, -0.33, 0.25], correlation = 0.998)
+(true_levels = [0.18, -0.23, 0.48, -0.14, -1.09, 0.8, -0.27, 0.26], posterior_means = [0.19, -0.16, 0.49, -0.11, -1.13, 0.79, -0.33, 0.25], correlation = 0.998)
 ```
 
 The posterior per-group levels line up with the simulated truth.

@@ -163,31 +163,29 @@ complete_post, complete_chain = fits.complete
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.00625
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.0125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.025
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0125
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 3 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.003125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.00625
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.003125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.00625
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
 ## Recent Rt
@@ -207,7 +205,7 @@ map(fit -> recent_Rt(fit.post, fit.chain), fits)
 ```
 
 ```ansi
-(naive = 0.3, right_truncate = 0.9, report_triangle = 0.88, complete = 0.91)
+(naive = 0.3, right_truncate = 0.9, report_triangle = 0.89, complete = 0.91)
 ```
 
 ## Posterior prediction, nowcast, and Rt
@@ -287,25 +285,25 @@ summarystats(tri_chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       0.1224   0.2791     1.0223  -0.3838  0.1292   0.5964          [90m│[39m
-[90m│[39m  damp          0.7936   0.0557     1.3176  0.7183   0.7827   0.9163          [90m│[39m
-[90m│[39m  ρ             0.7936   0.0557     1.3176  0.7183   0.7827   0.9163          [90m│[39m
-[90m│[39m  std           0.3271   0.0293     1.1832  0.2759   0.3301   0.3703          [90m│[39m
-[90m│[39m  ϵ_t[1]        2.9008   0.7406  …  1.0548  1.6569   2.9120   4.1262          [90m│[39m
-[90m│[39m  ϵ_t[2]        -0.0714  0.5810     1.0742  -1.0314  -0.0972  0.8526          [90m│[39m
-[90m│[39m  ϵ_t[3]        1.2136   0.4928     1.0463  0.4065   1.2062   2.0732          [90m│[39m
-[90m│[39m  ϵ_t[4]        -0.4169  0.4510     1.0508  -1.1432  -0.4024  0.2772          [90m│[39m
-[90m│[39m  ϵ_t[5]        -0.3702  0.4011     0.9993  -0.9900  -0.3751  0.2467          [90m│[39m
+[90m│[39m  init[1]       0.0707   0.2423     1.0097  -0.3217  0.0555   0.4999          [90m│[39m
+[90m│[39m  damp          0.7940   0.0332     1.0508  0.7413   0.7935   0.8478          [90m│[39m
+[90m│[39m  ρ             0.7940   0.0332     1.0508  0.7413   0.7935   0.8478          [90m│[39m
+[90m│[39m  std           0.3543   0.0324     1.0818  0.3032   0.3531   0.4069          [90m│[39m
+[90m│[39m  ϵ_t[1]        2.8007   0.6253  …  1.0635  1.8011   2.7519   3.8671          [90m│[39m
+[90m│[39m  ϵ_t[2]        -0.0342  0.5318     1.0127  -0.9173  -0.0335  0.8613          [90m│[39m
+[90m│[39m  ϵ_t[3]        1.0699   0.4343     1.0119  0.3311   1.0783   1.7111          [90m│[39m
+[90m│[39m  ϵ_t[4]        -0.4076  0.3833     1.0166  -1.0537  -0.3921  0.1983          [90m│[39m
+[90m│[39m  ϵ_t[5]        -0.3833  0.4075     1.0277  -1.0547  -0.3802  0.2972          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[38]       -0.8462  0.1033     1.0892  -1.0492  -0.8372  -0.6989         [90m│[39m
-[90m│[39m  ϵ_t[39]       -0.0106  0.1076     1.2819  -0.1834  -0.0145  0.1613          [90m│[39m
-[90m│[39m  ϵ_t[40]       0.5393   0.1019     1.0398  0.3975   0.5246   0.7460          [90m│[39m
-[90m│[39m  ϵ_t[41]       -0.0927  0.1277  …  1.0376  -0.3008  -0.0922  0.1052          [90m│[39m
-[90m│[39m  ϵ_t[42]       -0.1377  0.1784     1.0115  -0.4310  -0.1432  0.1521          [90m│[39m
-[90m│[39m  ϵ_t[43]       0.0007   0.4207     1.0348  -0.6907  0.0139   0.6371          [90m│[39m
-[90m│[39m  ϵ_t[44]       -0.2211  1.0463     1.0244  -1.9228  -0.2567  1.3634          [90m│[39m
-[90m│[39m  init_incide…  2.9434   0.2557     1.0794  2.5045   2.9430   3.3431          [90m│[39m
-[90m│[39m  cluster_fac…  0.0083   0.0064  …  1.0812  0.0004   0.0075   0.0203          [90m│[39m
+[90m│[39m  ϵ_t[38]       -0.7801  0.0972     1.0233  -0.9394  -0.7746  -0.6285         [90m│[39m
+[90m│[39m  ϵ_t[39]       0.0003   0.0719     1.0267  -0.1148  0.0018   0.1138          [90m│[39m
+[90m│[39m  ϵ_t[40]       0.4955   0.1044     1.0236  0.3333   0.4834   0.6661          [90m│[39m
+[90m│[39m  ϵ_t[41]       -0.0820  0.1012  …  1.0122  -0.2518  -0.0878  0.0942          [90m│[39m
+[90m│[39m  ϵ_t[42]       -0.1588  0.1353     1.0309  -0.3640  -0.1656  0.0630          [90m│[39m
+[90m│[39m  ϵ_t[43]       0.0947   0.3588     1.0109  -0.5019  0.1226   0.6501          [90m│[39m
+[90m│[39m  ϵ_t[44]       -0.1279  0.9544     1.0206  -1.6841  -0.1261  1.4894          [90m│[39m
+[90m│[39m  init_incide…  2.9238   0.1885     1.0219  2.6005   2.9387   3.2058          [90m│[39m
+[90m│[39m  cluster_fac…  0.0096   0.0060  …  1.0214  0.0009   0.0089   0.0201          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 

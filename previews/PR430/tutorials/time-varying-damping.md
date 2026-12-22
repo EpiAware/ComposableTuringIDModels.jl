@@ -131,7 +131,7 @@ fit = sample(
 ```
 
 ```ansi
-(correlation_with_truth = 0.73,)
+(correlation_with_truth = 0.74,)
 ```
 
 The posterior median damping path tracks the true ramp, including the sign change.

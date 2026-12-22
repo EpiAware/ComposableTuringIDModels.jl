@@ -118,11 +118,11 @@ chain = sample(
 [36m[1m└ [22m[39m  ϵ = 0.0125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 15 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 3 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 6 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 7 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 21 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
@@ -152,25 +152,25 @@ summarystats(chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       -0.0159  0.1977     1.0164  -0.3586  -0.0025  0.2982          [90m│[39m
-[90m│[39m  init[2]       0.2931   0.1475     1.0014  0.0458   0.2927   0.5275          [90m│[39m
-[90m│[39m  damp[1]       0.7868   0.0425     1.0055  0.7151   0.7852   0.8601          [90m│[39m
-[90m│[39m  damp[2]       0.0868   0.0408     1.0038  0.0192   0.0873   0.1588          [90m│[39m
-[90m│[39m  std           0.0688   0.0255  …  1.0011  0.0354   0.0648   0.1196          [90m│[39m
-[90m│[39m  ϵ_t[1]        0.4380   0.9681     1.0058  -1.2298  0.4921   2.0203          [90m│[39m
-[90m│[39m  ϵ_t[2]        0.3901   0.9788     0.9991  -1.1432  0.4089   2.0428          [90m│[39m
-[90m│[39m  ϵ_t[3]        0.4829   1.0414     1.0030  -1.2328  0.5223   2.1711          [90m│[39m
-[90m│[39m  ϵ_t[4]        0.3525   0.9829     1.0007  -1.2013  0.3711   1.9354          [90m│[39m
+[90m│[39m  init[1]       -0.0031  0.2006     1.0029  -0.3261  0.0099   0.2933          [90m│[39m
+[90m│[39m  init[2]       0.2869   0.1491     1.0012  0.0189   0.2952   0.5109          [90m│[39m
+[90m│[39m  damp[1]       0.7894   0.0423     1.0122  0.7212   0.7890   0.8622          [90m│[39m
+[90m│[39m  damp[2]       0.0877   0.0392     1.0019  0.0256   0.0863   0.1551          [90m│[39m
+[90m│[39m  std           0.0681   0.0271  …  1.0049  0.0338   0.0633   0.1176          [90m│[39m
+[90m│[39m  ϵ_t[1]        0.4683   0.9484     1.0200  -0.9864  0.4679   2.0042          [90m│[39m
+[90m│[39m  ϵ_t[2]        0.4517   0.9200     1.0078  -1.0111  0.4106   1.8976          [90m│[39m
+[90m│[39m  ϵ_t[3]        0.4465   1.0876     1.0368  -1.3273  0.4965   2.2097          [90m│[39m
+[90m│[39m  ϵ_t[4]        0.3443   1.0435     1.0130  -1.3966  0.3385   2.0003          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[105]      -0.0656  1.0423  …  1.0123  -1.6825  -0.0712  1.5301          [90m│[39m
-[90m│[39m  ϵ_t[106]      -0.0559  0.9570     0.9976  -1.6042  -0.0490  1.5249          [90m│[39m
-[90m│[39m  ϵ_t[107]      -0.0127  0.9203     0.9970  -1.5220  -0.0004  1.4720          [90m│[39m
-[90m│[39m  ϵ_t[108]      0.0563   1.0486     0.9986  -1.5685  0.0542   1.6666          [90m│[39m
-[90m│[39m  ϵ_t[109]      0.0429   1.0067     0.9989  -1.5733  0.0354   1.6346          [90m│[39m
-[90m│[39m  init_incide…  4.6505   0.0922  …  1.0004  4.4926   4.6523   4.7995          [90m│[39m
-[90m│[39m  cases.clust…  0.1876   0.0157     1.0134  0.1647   0.1860   0.2146          [90m│[39m
-[90m│[39m  deaths.Asce…  -4.0865  0.0625     1.0068  -4.1857  -4.0855  -3.9849         [90m│[39m
-[90m│[39m  deaths.clus…  0.1141   0.0796     1.0154  0.0092   0.1051   0.2565          [90m│[39m
+[90m│[39m  ϵ_t[105]      -0.0561  0.9441  …  1.0076  -1.4973  -0.0527  1.3549          [90m│[39m
+[90m│[39m  ϵ_t[106]      -0.0171  1.0080     1.0009  -1.6462  -0.0201  1.6447          [90m│[39m
+[90m│[39m  ϵ_t[107]      -0.0429  0.9675     1.0015  -1.7590  -0.0381  1.5632          [90m│[39m
+[90m│[39m  ϵ_t[108]      0.0223   1.0619     1.0220  -1.6615  0.0169   1.6633          [90m│[39m
+[90m│[39m  ϵ_t[109]      -0.0391  0.9187     1.0016  -1.5820  -0.0407  1.4495          [90m│[39m
+[90m│[39m  init_incide…  4.6560   0.0982  …  1.0058  4.4942   4.6578   4.8156          [90m│[39m
+[90m│[39m  cases.clust…  0.1873   0.0176     1.0137  0.1608   0.1856   0.2198          [90m│[39m
+[90m│[39m  deaths.Asce…  -4.0921  0.0649     1.0052  -4.1988  -4.0922  -3.9854         [90m│[39m
+[90m│[39m  deaths.clus…  0.1230   0.0768     0.9999  0.0136   0.1122   0.2463          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -250,7 +250,7 @@ cas = as_turing_model(cascade_model, (cases = missing, deaths = missing), n)()
 ```
 
 ```ansi
-(cases_expected = 87, deaths_expected = 70, deaths_per_case = 0.01)
+(cases_expected = 87, deaths_expected = 70, deaths_per_case = 0.017)
 ```
 
 ## Strata: one stream per age band
@@ -272,7 +272,7 @@ map(s -> sum(skipmissing(s)), strata_sim)                # totals per band
 ```
 
 ```ansi
-(young = 10818, old = 5881)
+(young = 21212, old = 11547)
 ```
 
 The streams above each observe the _same_ infections. When the streams instead draw on a **weighted mix** of infections, one band, another band, and a summed total, the same `SplitObservations` carries an `observation-strata × infection-strata` weight matrix, and a single **template** model is replicated once per data stream. Here, `SplitObservations(template, W)` projects the infection series reaching it through `W`, so it composes inside an `IDModel` like any other observation model. The infections come from the modelled process, not a hand-built series. One weight matrix covers the one-to-one (an identity map), many-to-one (an aggregation row summing infection strata into one stream), and many-to-many (a general matrix) infection → observation cases.
@@ -289,7 +289,7 @@ map(s -> sum(skipmissing(s)), age.generated_y_t)         # simulated total per b
 ```
 
 ```ansi
-(young = 684, old = 297, total = 922)
+(young = 2174, old = 887, total = 3016)
 ```
 
 The aggregate `total` stream sees the summed expected infections of both bands, so its expected series is exactly `young .+ old`.
@@ -307,14 +307,14 @@ weighted_chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0013671875000000001
+[36m[1m└ [22m[39m  ϵ = 0.00078125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.025
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 5 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[36m[1m└ [22m[39m  ϵ = 0.00625
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 19 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 7 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 20 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
@@ -343,25 +343,25 @@ summarystats(weighted_chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       -0.0014  0.1917     1.0362  -0.3013  0.0085   0.3151          [90m│[39m
-[90m│[39m  init[2]       -0.1375  0.1609     0.9980  -0.3997  -0.1483  0.1361          [90m│[39m
-[90m│[39m  damp[1]       0.8134   0.0440     0.9999  0.7409   0.8164   0.8787          [90m│[39m
-[90m│[39m  damp[2]       0.1151   0.0426     0.9990  0.0472   0.1132   0.1832          [90m│[39m
-[90m│[39m  std           0.1602   0.0514  …  0.9990  0.0851   0.1550   0.2541          [90m│[39m
-[90m│[39m  ϵ_t[1]        -0.4206  0.9105     1.0005  -1.9679  -0.4095  0.9677          [90m│[39m
-[90m│[39m  ϵ_t[2]        -0.3689  0.9355     1.0059  -2.0178  -0.3700  1.2426          [90m│[39m
-[90m│[39m  ϵ_t[3]        -0.3212  0.8727     1.0072  -1.7515  -0.3153  1.1602          [90m│[39m
-[90m│[39m  ϵ_t[4]        -0.1393  0.8843     1.0005  -1.5594  -0.1597  1.3617          [90m│[39m
+[90m│[39m  init[1]       -0.0792  0.1549     1.6712  -0.2909  -0.1093  0.2488          [90m│[39m
+[90m│[39m  init[2]       -0.5358  0.6844     2.2323  -1.3434  -0.7045  0.3345          [90m│[39m
+[90m│[39m  damp[1]       0.7471   0.0413     2.0471  0.7104   0.7236   0.8292          [90m│[39m
+[90m│[39m  damp[2]       0.2601   0.1936     2.2323  0.0156   0.3253   0.4602          [90m│[39m
+[90m│[39m  std           0.2170   0.0500  …  1.7195  0.1236   0.2381   0.2763          [90m│[39m
+[90m│[39m  ϵ_t[1]        1.1066   0.8851     2.1311  -0.6827  1.5706   1.9921          [90m│[39m
+[90m│[39m  ϵ_t[2]        0.6610   0.7228     2.0080  -0.8004  0.9671   1.5805          [90m│[39m
+[90m│[39m  ϵ_t[3]        -0.4812  1.0594     2.2246  -1.3212  -1.3048  1.5165          [90m│[39m
+[90m│[39m  ϵ_t[4]        0.0935   0.6087     1.8900  -0.9560  0.0628   1.2000          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[76]       -0.0500  1.1192     0.9985  -2.0375  0.0014   1.7326          [90m│[39m
-[90m│[39m  ϵ_t[77]       -0.0036  1.1059     1.0000  -1.7164  -0.0437  1.8553          [90m│[39m
-[90m│[39m  ϵ_t[78]       0.0491   0.9043     1.0070  -1.4919  0.0416   1.5431          [90m│[39m
-[90m│[39m  ϵ_t[79]       -0.0031  0.9885     1.0091  -1.7128  0.0269   1.5841          [90m│[39m
-[90m│[39m  ϵ_t[80]       0.0257   0.9357  …  1.0031  -1.5013  -0.0075  1.5549          [90m│[39m
-[90m│[39m  ϵ_t[81]       0.0028   0.9764     1.0186  -1.7332  0.0328   1.6283          [90m│[39m
-[90m│[39m  ϵ_t[82]       0.0896   0.9868     1.0200  -1.4508  0.1174   1.6187          [90m│[39m
-[90m│[39m  ϵ_t[83]       -0.0292  0.9616     0.9988  -1.7450  -0.0210  1.6052          [90m│[39m
-[90m│[39m  init_incide…  4.5705   0.0950     0.9989  4.4160   4.5716   4.7300          [90m│[39m
+[90m│[39m  ϵ_t[76]       0.1342   0.8339     1.8267  -1.6329  0.4339   1.3289          [90m│[39m
+[90m│[39m  ϵ_t[77]       -0.4633  0.6632     2.1115  -1.5598  -0.6118  0.8677          [90m│[39m
+[90m│[39m  ϵ_t[78]       0.6220   1.2923     2.2218  -1.8292  1.6673   1.6793          [90m│[39m
+[90m│[39m  ϵ_t[79]       0.0883   0.9181     1.9855  -1.7152  0.7180   0.7284          [90m│[39m
+[90m│[39m  ϵ_t[80]       -0.7107  0.8135  …  2.1016  -1.7224  -1.0718  1.0349          [90m│[39m
+[90m│[39m  ϵ_t[81]       0.1988   0.7787     2.0095  -1.3893  0.4933   1.2376          [90m│[39m
+[90m│[39m  ϵ_t[82]       -0.2326  0.7206     1.8212  -1.5144  -0.2620  1.0853          [90m│[39m
+[90m│[39m  ϵ_t[83]       -0.9462  1.1205     2.1570  -1.7838  -1.7741  1.2676          [90m│[39m
+[90m│[39m  init_incide…  3.0018   1.6374     2.2344  1.2894   2.8635   4.7810          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 

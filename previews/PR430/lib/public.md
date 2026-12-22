@@ -585,7 +585,7 @@ nothing
 
 ## Fields
 
-  - `models`: the vector of latent models (prefix-wrapped where a prefix is set).
+  - `models`: the tuple of latent models (prefix-wrapped where a prefix is set).
   - `prefixes`: the vector of prefixes, one per model.
 
 ## `ConcatLatentModels`
@@ -614,7 +614,7 @@ nothing
 
 ## Fields
 
-  - `models`: the vector of latent models (prefix-wrapped where a prefix is set).
+  - `models`: the tuple of latent models (prefix-wrapped where a prefix is set).
   - `no_models`: the number of models in the collection.
   - `dimension_adaptor`: maps `(n, no_models)` to a vector of segment lengths.
   - `prefixes`: the vector of prefixes, one per model.
@@ -902,7 +902,7 @@ Stratified, each stratum an independent growth-rate path:
 
 ```jldoctest ExpGrowthRate; output = false
 using ComposableTuringIDModels: Replicate, RandomWalk
-strat = ExpGrowthRate(; rt = Replicate(RandomWalk()), initialisation = Normal())
+strat = ExpGrowthRate(; rt = Replicate(RandomWalk(); n_strata = 3), initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
 nothing
 # output
@@ -2416,16 +2416,21 @@ so the variables of stratum `g` never collide with stratum `h`, and stacks the
 results into a `n_strata × n_time` matrix. There is no cross-stratum
 relationship: every stratum's path is independent of every other's.
 
-As with [`Stratify`](@ref), the stratum count is **not** a field of the
-struct: it arrives through the shape argument, so one `Replicate` serves any
-panel width.
+The stratum count `n_strata` is part of the model, as a field and in its type,
+and the shape given to `as_turing_model` must agree with it.
+Holding it in the type lets the draws be written out one per stratum, which
+keeps the variable names `stratum1`, `stratum2`, … and lets the compiler infer
+a concrete type for the model.
+Up to `_MAX_UNROLLED_STRATA` strata are written out that way, and more fall back
+to a loop that works but is not type stable.
 
 Two uses:
 
-  - on its own, in a strata slot, e.g. `rt = Replicate(RandomWalk())` gives
-    `n_strata` fully independent `R_t` paths with no shared structure at all;
+  - on its own, in a strata slot, e.g.
+    `rt = Replicate(RandomWalk(); n_strata = 3)` gives three fully independent
+    `R_t` paths with no shared structure at all;
   - in [`Stratify`](@ref)'s `across` slot, e.g.
-    `Stratify(RandomWalk(), Replicate(RandomWalk()))` gives per-stratum
+    `Stratify(RandomWalk(), Replicate(RandomWalk(); n_strata = 3))` gives per-stratum
     deviations that vary in time rather than a single constant per-stratum
     offset — see [`across_shape`](@ref), which `Replicate` overrides to draw
     the full `(n_strata, n_time)` shape.
@@ -2438,14 +2443,14 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 ## Fields
 
   - `model`: the path model drawn independently for each stratum.
+  - `n_strata`: the number of strata.
 
 # Examples
 ```jldoctest Replicate; output = false
 using ComposableTuringIDModels, Distributions
 using ComposableTuringIDModels: Replicate, RandomWalk
-# 3 fully independent random-walk paths over a 20-step time axis; the strata
-# count arrives through the shape, not a field.
-rep = Replicate(RandomWalk())
+# 3 fully independent random-walk paths over a 20-step time axis.
+rep = Replicate(RandomWalk(); n_strata = 3)
 size(as_turing_model(rep, (3, 20))())
 nothing
 # output
