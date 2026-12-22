@@ -616,7 +616,9 @@ end
 @testitem "a delay distribution runs to its bound or its cutoff" begin
     using ComposableTuringIDModels, Distributions
     using ComposableRecurrences: delay_masses
-    masses(d; kwargs...) = LatentDelay(PoissonError(), d; kwargs...).delay.kernel
+    function masses(d; kwargs...)
+        return LatentDelay(PoissonError(), d; kwargs...).delay.kernel
+    end
 
     # A truncated delay runs to its bound.
     bounded = truncated(Normal(5.0, 2.0), 0.0, 15.0)
@@ -686,7 +688,8 @@ end
         PoissonError(),
         UncertainDelay(
             LogNormal,
-            [Normal(1.1, 0.4), truncated(Normal(0.6, 0.3), 0, Inf)]; max_delay = 20
+            [Normal(1.1, 0.4), truncated(Normal(0.6, 0.3), 0, Inf)];
+            max_delay = 20
         )
     )
     chain = sample(
@@ -828,7 +831,8 @@ end
             NegativeBinomialError(),
             UncertainDelay(
                 LogNormal,
-                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; max_delay = 6
+                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
+                max_delay = 6
             )
         )
     )
@@ -862,7 +866,8 @@ end
             PoissonError(),
             UncertainDelay(
                 LogNormal,
-                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; max_delay = 5
+                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
+                max_delay = 5
             )
         )
     )
