@@ -457,6 +457,30 @@ end
     @test_throws ArgumentError forecast(model, fill(5, 10), :chain, 0)
 end
 
+@testitem "forecast takes its random numbers as the first argument" tags = [:sample] begin
+    using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTimeSeries: ComposableTimeSeries, RandomWalk
+    using ComposableTuringIDModels: forecast
+    @test forecast === ComposableTimeSeries.forecast
+    model = IDModel(
+        DirectInfections(;
+            Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)
+        ), PoissonError()
+    )
+    y = fill(5, 10)
+    problem = IDProblem(model, y)
+    chain = sample(
+        Xoshiro(1), as_turing_model(model, y), Prior(), 5; progress = false
+    )
+    ahead(fc) = vec(fc[@varname(y_t[12])])
+    first_draw = ahead(forecast(Xoshiro(2), model, y, chain, 3))
+    @test ahead(forecast(Xoshiro(2), model, y, chain, 3)) == first_draw
+    @test ahead(forecast(Xoshiro(2), problem, chain, 3)) == first_draw
+    @test_throws "unsupported keyword argument" forecast(
+        model, y, chain, 3; rng = Xoshiro(2)
+    )
+end
+
 @testitem "forecast extends a RandomWalk model over the horizon" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
     using ComposableTimeSeries: RandomWalk
