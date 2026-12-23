@@ -1,120 +1,89 @@
-# Tests for `Stratify`: adding a strata axis to a shared latent path by
-# broadcasting a once-over-time draw against a once-over-strata (or
-# once-over-both) draw, plus the `across_shape` extension point and the
-# path-model guard it and every other strata-shaped call relies on.
+# `Stratify` and `Replicate`: paths over strata and time.
 
-@testitem "Stratify constructs and wraps a bare Distribution slot" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Stratify, Hierarchy
-    using ComposableTimeSeries: RandomWalk
-    using ComposableTuringIDModels: AbstractPriorModel, Intercept
-    s = Stratify(LatentSeries(RandomWalk()), Hierarchy())
-    @test s isa Stratify
-    @test s isa AbstractPriorModel
-    @test s.combine === (+)
-    # A bare `Distribution` in either slot is auto-wrapped in an `Intercept`,
-    # the same PATH convention used elsewhere.
+@testitem "Stratify joins a shared path and an effect of each stratum" setup = [Common] begin
+    strat = Stratify(walk(), Hierarchy())
+    @test strat isa C.AbstractPriorModel
+    @test strat.combine === (+)
+    # A distribution is one draw for the path.
     wrapped = Stratify(Normal(0, 1), Normal(0, 2))
     @test wrapped.shared isa Intercept
     @test wrapped.across isa Intercept
+
+    two, three = FixedIntercept(2.0), FixedIntercept(3.0)
+    @test simulate(Stratify(two, three), (3, 4)) == fill(5.0, 3, 4)
+    @test simulate(Stratify(two, three; combine = *), (2, 5)) == fill(6.0, 2, 5)
 end
 
-@testitem "Stratify broadcasts shared and across via combine" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Stratify
-    # Fully deterministic (no random draws), so the broadcast arithmetic is
-    # checked exactly rather than statistically.
-    default = Stratify(FixedIntercept(1.0), FixedIntercept(2.0))
-    out = as_turing_model(default, (3, 4))()
-    @test out == fill(3.0, 3, 4)   # default combine is `+`
-
-    mult = Stratify(FixedIntercept(2.0), FixedIntercept(3.0); combine = *)
-    outm = as_turing_model(mult, (2, 5))()
-    @test outm == fill(6.0, 2, 5)
-end
-
-@testitem "across_shape: stratum count, or the full shape for Replicate" begin
-    using ComposableTuringIDModels
-    using ComposableTuringIDModels: Hierarchy, Replicate
-    using ComposableTimeSeries: RandomWalk
-    # `across_shape` is public but not exported, so it is imported by name.
+@testitem "an effect across strata is constant or changes over time" setup = [Common] begin
     using ComposableTuringIDModels: across_shape
-    @test across_shape(Hierarchy(), (4, 10)) == 4
-    @test across_shape(FixedIntercept(0.0), (4, 10)) == 4
-    @test across_shape(
-        Replicate(LatentSeries(RandomWalk()); n_strata = 4), (4, 10)
-    ) ==
-        (4, 10)
-end
 
-@testitem "a vector across is time-constant; Replicate varies over time" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, Hierarchy, Replicate
-    using ComposableTimeSeries: RandomWalk
-    Random.seed!(601)
-    # `Hierarchy` draws once per stratum (across_shape ⇒ n_strata), so the gap
-    # between two strata's rows is the same at every time point.
-    constant_offset = Stratify(LatentSeries(RandomWalk()), Hierarchy())
-    out1 = as_turing_model(constant_offset, (3, 15))()
-    diffs1 = out1[1, :] .- out1[2, :]
-    @test all(x -> isapprox(x, diffs1[1]; atol = 1.0e-8), diffs1)
-
-    Random.seed!(602)
-    # `Replicate` spans both axes (across_shape ⇒ full shape), so the gap
-    # varies over time instead of staying fixed.
-    time_varying_offset = Stratify(
-        LatentSeries(RandomWalk()), Replicate(
-            LatentSeries(RandomWalk()); n_strata = 3
-        )
-    )
-    out2 = as_turing_model(time_varying_offset, (3, 15))()
-    diffs2 = out2[1, :] .- out2[2, :]
-    @test !all(x -> isapprox(x, diffs2[1]; atol = 1.0e-6), diffs2)
-end
-
-@testitem "across_shape is a third-party extension point" begin
-    using ComposableTuringIDModels, Distributions, Random, Turing
-    using ComposableTuringIDModels: Replicate, Stratify
-    using ComposableTimeSeries: RandomWalk
-    using ComposableTuringIDModels: across_shape, AbstractPriorModel
-    Random.seed!(603)
-    # A user-defined `across` model, added here rather than in the package:
-    # it needs the full `(n_strata, n_time)` shape, exactly like `Replicate`,
-    # and adds its own `across_shape` method to say so. `Stratify` picks it
-    # up unchanged — mirrors the "the pre-scan seam takes any modifier"
-    # extension test for `AbstractRenewalModifier` in imported_cases.jl.
-    struct TimeVaryingAcross{M} <: AbstractPriorModel
+    # A model from outside the package says that it spans both axes.
+    struct Varying{M} <: C.AbstractPriorModel
         model::M
     end
-    ComposableTuringIDModels.across_shape(::TimeVaryingAcross, n::Dims{2}) = n
-    Turing.@model function ComposableTuringIDModels.as_turing_model(
-            m::TimeVaryingAcross, n::Dims{2}
-        )
+    C.across_shape(::Varying, n::Dims{2}) = n
+    @model function C.as_turing_model(m::Varying, n::Dims{2})
         out ~ as_turing_submodel(m.model, n)
         return out
     end
 
-    @test across_shape(
-        TimeVaryingAcross(
-            Replicate(LatentSeries(RandomWalk()); n_strata = 4)
-        ), (4, 10)
-    ) == (4, 10)
-
-    strat = Stratify(
-        LatentSeries(RandomWalk()), TimeVaryingAcross(
-            Replicate(LatentSeries(RandomWalk()); n_strata = 3)
+    Random.seed!(601)
+    n = (3, 15)
+    replicate = Replicate(walk(); n_strata = 3)
+    for (across, shape) in (
+            (Hierarchy(), 3), (FixedIntercept(0.0), 3), (replicate, n),
+            (Varying(replicate), n),
         )
-    )
-    out = as_turing_model(strat, (3, 15))()
-    @test size(out) == (3, 15)
-    diffs = out[1, :] .- out[2, :]
-    @test !all(x -> isapprox(x, diffs[1]; atol = 1.0e-6), diffs)
+        @test across_shape(across, n) == shape
+        path = simulate(Stratify(walk(), across), n)
+        @test size(path) == n
+        gap = path[1, :] .- path[2, :]
+        @test all(≈(gap[1]; atol = 1.0e-8), gap) == (shape == 3)
+    end
 end
 
-@testitem "a path model at a strata shape errors, naming Stratify" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: IID
-    using ComposableTimeSeries: RandomWalk
-    @test_throws "Stratify" as_turing_model(LatentSeries(RandomWalk()), (3, 10))
+@testitem "a path model refuses a strata shape and names Stratify" setup = [Common] begin
+    @test_throws "Stratify" as_turing_model(walk(), (3, 10))
     @test_throws "Stratify" as_turing_model(IID(Normal()), (2, 5))
+end
+
+@testitem "Replicate draws a path for each stratum" setup = [Common] begin
+    using Statistics
+
+    Random.seed!(604)
+    rep = Replicate(walk(); n_strata = 3)
+    @test rep isa C.AbstractPriorModel
+    @test rep.model isa LatentSeries
+    @test Replicate(Normal(0, 1); n_strata = 2).model isa Intercept
+    @test_throws ArgumentError Replicate(walk(); n_strata = 0)
+    @test_throws DimensionMismatch as_turing_model(rep, (4, 12))
+
+    # Strata are written out up to 16 and drawn in blocks beyond that.
+    for strata in (3, 20)
+        model = as_turing_model(
+            Replicate(walk(); n_strata = strata), (strata, 6)
+        )
+        @test size(model()) == (strata, 6)
+        @test prefixes(model) ==
+            Set(string.("stratum", 1:strata))
+    end
+
+    # The strata share nothing.
+    draws = stack(simulate(rep, (3, 8)) for _ in 1:400)
+    @test mean(t -> abs(cor(draws[1, t, :], draws[2, t, :])), 1:8) < 0.15
+end
+
+@testitem "collections of up to 16 models infer a concrete type" setup = [Common] begin
+    for model in (
+            as_turing_model(Replicate(walk(); n_strata = 10), (10, 6)),
+            as_turing_model(CombineLatentModels(fill(walk(), 8)), 6),
+            as_turing_model(
+                CombineInfections(fill(Renewal([0.2, 0.3, 0.5]), 8)), 6
+            ),
+        )
+        args = Tuple{typeof(model), typeof(VarInfo(model))}
+        @test isconcretetype(
+            only(Base.return_types(DynamicPPL.evaluate!!, args))
+        )
+    end
 end
