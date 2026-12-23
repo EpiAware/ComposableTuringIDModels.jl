@@ -268,7 +268,9 @@ end
     r = 0.1
     growing(obs, y, n) = as_turing_model(
         IDModel(
-            ExpGrowthRate(; rt = FixedIntercept(r), initialisation = FixedIntercept(1.0)),
+            ExpGrowthRate(;
+                rt = FixedIntercept(r), initialisation = FixedIntercept(1.0)
+            ),
             obs
         ), y, n
     )

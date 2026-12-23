@@ -5,7 +5,8 @@
 # vector, zero where not present.
 # The predictions are the last windows, as in every other observation chain.
 # There are fewer than the present windows when a delay leaves the first ones
-# uncovered, which stay at zero, and more when the series starts before the data.
+# uncovered, which stay at zero, and more when the series starts before the
+# data.
 function _return_aggregate(pred_obs, idx, n)
     k = min(length(pred_obs), length(idx))
     agg_obs = zeros(eltype(pred_obs), n)
