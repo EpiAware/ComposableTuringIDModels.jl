@@ -24,16 +24,24 @@ end
 end
 
 @testitem "SafePoisson and SafeNegativeBinomial reject non-finite rates" begin
-    using ComposableTuringIDModels, Distributions, Random
-    Random.seed!(140)
-    # A non-finite `SafePoisson` rate must raise a `DomainError`.
-    @test_throws DomainError rand(SafePoisson(Inf))
-    @test_throws DomainError rand(SafePoisson(NaN))
-    # `SafeNegativeBinomial` samples through an inner `SafePoisson` whose rate
-    # is a Gamma mixing draw. Degenerate `r`/`p` make that draw non-finite, so
-    # it reaches the same guard.
-    @test_throws DomainError rand(SafeNegativeBinomial(Inf, 0.5))
-    @test_throws DomainError rand(SafeNegativeBinomial(1.0, 0.0))
+    using ComposableTuringIDModels, Distributions
+    # The message says the value is not finite, for `NaN` as well as `Inf`.
+    for d in (
+            SafePoisson(Inf), SafePoisson(NaN),
+            SafeNegativeBinomial(Inf, 0.5), SafeNegativeBinomial(NaN, 0.5),
+            SafeNegativeBinomial(1.0, NaN), NegativeBinomialMeanClust(NaN, 0.1),
+            NegativeBinomialMeanClust(Inf, 0.1),
+            NegativeBinomialMeanClust(10.0, NaN),
+        )
+        @test_throws ["DomainError", "non-finite"] rand(d)
+    end
+    # A finite value out of range is named as such.
+    @test_throws "non-negative" rand(SafePoisson(-1.0))
+    @test_throws "success probability" rand(SafeNegativeBinomial(1.0, 0.0))
+    @test_throws "mean must not" rand(NegativeBinomialMeanClust(-1.0, 0.1))
+    @test_throws "cluster factor must not" rand(
+        NegativeBinomialMeanClust(10.0, -0.1)
+    )
 end
 
 @testitem "quantile and mode reject non-finite parameters, not just rand" begin

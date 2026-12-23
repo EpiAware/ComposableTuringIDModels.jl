@@ -71,6 +71,7 @@ end
 # A negative binomial count is a Poisson count whose rate is a gamma draw.
 # `SafePoisson` draws the count, so a large rate does not overflow an `Int`.
 function Base.rand(rng::AbstractRNG, d::SafeNegativeBinomial)
+    _require_finite_params(d, "rand(::SafeNegativeBinomial, ...)")
     return rand(rng, SafePoisson(_count_rate(rng, d.dist)))
 end
 
@@ -98,16 +99,12 @@ end
 # distribution is to a Poisson, where `p` would round to one.
 function _count_rate(rng::AbstractRNG, d::Reparameterised{NegativeBinomial})
     μ, α = params(d)
-    isfinite(μ) && μ >= zero(μ) || throw(
-        DomainError(
-            μ, "SafeNegativeBinomial: the mean must be finite and not negative."
-        )
+    μ >= zero(μ) || throw(
+        DomainError(μ, "SafeNegativeBinomial: the mean must not be negative.")
     )
-    isfinite(α) && α >= zero(α) || throw(
+    α >= zero(α) || throw(
         DomainError(
-            α,
-            "SafeNegativeBinomial: the cluster factor must be finite and " *
-                "not negative."
+            α, "SafeNegativeBinomial: the cluster factor must not be negative."
         )
     )
     # With no overdispersion, or too little to invert, the count is a Poisson.

@@ -135,6 +135,7 @@ function _ad_rand(rng::AbstractRNG, λ)
 end
 
 function Base.rand(rng::AbstractRNG, d::SafePoisson)
+    _require_finite_for_int(d.λ, "rand(::SafePoisson, ...)")
     d.λ >= zero(d.λ) || throw(
         DomainError(d.λ, "SafePoisson: λ (the mean) must be non-negative.")
     )
