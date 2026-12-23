@@ -255,3 +255,86 @@ end
     C.daily_slots(::Doubled) = (:model,)
     @test fit(windowed)().Z_t == [0, 0, 0, 2, 2, 0, 0]
 end
+
+@testitem "every reporting window is filled from before the data" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+    using ComposableTuringIDModels: Aggregate, forecast
+    using Random: Xoshiro
+    using Statistics: mean
+    using Turing: Prior, sample
+
+    # Infections that grow by a tenth a day, so a window ending on day `t` is
+    # known whatever day the model starts on.
+    r = 0.1
+    growing(obs, y, n) = as_turing_model(
+        IDModel(
+            ExpGrowthRate(;
+                rt = FixedIntercept(r), initialisation = FixedIntercept(1.0)
+            ),
+            obs
+        ), y, n
+    )
+    function window(obs, t, length)
+        # Infections on day `t` count from the first modelled day.
+        start = observation_lead_in(obs)
+        return sum(exp(1.0 + r * (s + start)) for s in (t - length + 1):t)
+    end
+    delay = [0.0, 0.3, 0.7]
+    y = zeros(Int, 28)
+    y[7:7:28] .= (9, 20, 40, 80)
+    for (inner, share) in (
+            PoissonError() => 1.0,
+            LatentDelay(PoissonError(), delay) =>
+                sum(delay .* exp.(-7r .* (0:2))),
+        )
+        obs = Aggregate(inner, [0, 0, 0, 0, 0, 0, 7])
+        means = [share * window(obs, t, 7) for t in 7:7:28]
+        model = growing(obs, y, 28)
+        @test model().expected_y_t[7:7:28] ≈ means
+        # Every window is scored.
+        @test loglikelihood(model, (;)) ≈
+            sum(logpdf.(Poisson.(means), y[7:7:28]))
+    end
+
+    # Irregular windows, three days to day 2 and five to day 5 of each five,
+    # with a delay in days outside and one in windows inside.
+    outside = [0.2, 0.5, 0.3]
+    uneven = LatentDelay(
+        Aggregate(LatentDelay(PoissonError(), delay), [0, 3, 0, 0, 5]), outside
+    )
+    starts = Dict(2 => 3, 0 => 5)
+    delayed(t) = sum(
+        outside[k + 1] * window(uneven, t - k, starts[mod(t, 5)]) for k in 0:2
+    )
+    ends = [t for t in -10:12 if mod(t, 5) in (0, 2)]
+    by_hand = map(findall(>(0), ends)) do i
+        sum(delay[k + 1] * delayed(ends[i - k]) for k in 0:2)
+    end
+    reported = growing(uneven, missing, 12)().expected_y_t
+    @test findall(>(0), reported) == [2, 5, 7, 10, 12]
+    @test reported[[2, 5, 7, 10, 12]] ≈ by_hand
+
+    # A forecast carries the same windows on, however far the data got.
+    large = IDModel(
+        ExpGrowthRate(;
+            rt = FixedIntercept(r), initialisation = Normal(14.0, 1.0e-8)
+        ), uneven
+    )
+    none = zeros(Int, 12)
+    chain = sample(
+        Xoshiro(1), as_turing_model(large, none, 12), Prior(), 5;
+        progress = false
+    )
+    fc = forecast(Xoshiro(2), large, none, chain, 8)
+    draws = reduce(hcat, vec(fc[@varname(y_t)]))
+    ahead = [t for t in -10:20 if mod(t, 5) in (0, 2)]
+    expected = map(findall(>(0), ahead)) do i
+        exp(13) * sum(delay[k + 1] * delayed(ahead[i - k]) for k in 0:2)
+    end
+    @test vec(mean(draws; dims = 2)) ≈ expected rtol = 0.01
+
+    # The first report comes on day 3 and covers seven days.
+    early = Aggregate(PoissonError(), [0, 0, 7, 0, 0, 0, 0])
+    @test growing(early, missing, 14)().expected_y_t[[3, 10]] ≈
+        [window(early, 3, 7), window(early, 10, 7)]
+end

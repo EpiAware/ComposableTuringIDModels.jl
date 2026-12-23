@@ -35,16 +35,18 @@ end
         ReportTriangle(PoissonError(), fill(1 / 3, 3))
     ) == 0
 
-    # An aggregation applied to a delayed series is on the time axis, so it
-    # passes the lead-in through. A delay applied INSIDE one consumes reporting
-    # windows drawn from the series the aggregation already has, so the series
-    # does not lengthen and the lead-in in time points is zero.
+    # A delay outside an aggregation is in days. One inside is in windows, so it
+    # needs the days of that many windows before the data.
     weekly = [0, 0, 0, 0, 0, 0, 7]
     @test observation_lead_in(
         LatentDelay(Aggregate(PoissonError(), weekly), pmf)
     ) == 4
     @test observation_lead_in(Aggregate(PoissonError(), weekly)) == 0
-    @test observation_lead_in(Aggregate(delayed, weekly)) == 0
+    @test observation_lead_in(Aggregate(delayed, weekly)) == 4 * 7
+    # A window that reaches back before day 1 needs those days too.
+    @test observation_lead_in(Aggregate(PoissonError(), [0, 0, 7])) == 4
+    @test observation_lead_in(Aggregate(delayed, [0, 0, 7])) == 4 * 3 + 4
+    @test observation_lead_in(Aggregate(PoissonError(), [3, 0, 0, 5])) == 2
 
     # Streams of a SplitObservations run in parallel: the shared lead-in, not
     # their sum.
@@ -485,15 +487,15 @@ end
     # right-aligning to it, so a shorter series is a call that fails.
     @test !data_fits(weekly, fill(10, n - 1), n)
 
-    # A delay INSIDE the aggregation costs scored windows rather than series
-    # length: it consumes the leading windows, which go unpredicted.
+    # A delay inside the aggregation reads two windows before the data, so the
+    # series is two weeks longer and every window is scored.
     nested = Aggregate(
         LatentDelay(PoissonError(), fill(1 / 3, 3)), [0, 0, 0, 0, 0, 0, 7]
     )
     inner = data_requirements(nested, fill(10, n), n)
-    @test inner.series_length == n
+    @test inner.series_length == n + 14
     @test inner[:y_t].n_required == n
-    @test inner[:y_t].n_scored == 4 - 2
+    @test inner[:y_t].n_scored == 4
     @test data_fits(inner)
 
     # A delay in front of the aggregation lengthens the series, not the data.
@@ -622,8 +624,7 @@ end
 
     weekly = Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
 
-    # An aggregation is the end of the calendar walk: it consumes reporting
-    # windows rather than time points, so it adds no lead-in of its own.
+    # Whole weeks from day 1 need no days before the data.
     @test observation_lead_in(weekly) == 0
 
     r = data_requirements(weekly, fill(10, 28), 28)
