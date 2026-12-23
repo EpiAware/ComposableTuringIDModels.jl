@@ -2,7 +2,9 @@
     Random.seed!(51)
     Y = fill(20.0, 14)
     # A bare distribution is one draw shared by every day.
-    constant = Ascertainment(PoissonError(), Normal(0.0, 0.1))
+    constant = Ascertainment(;
+        model = PoissonError(), latent_model = Normal(0.0, 0.1)
+    )
     @test constant.latent_model isa C.AbstractPriorModel
     ratio = simulate(constant, missing, Y).expected ./ Y
     @test all(≈(first(ratio)), ratio)
@@ -11,8 +13,8 @@
     varying = Ascertainment(PoissonError(), walk())
     @test !allequal(simulate(varying, missing, Y).expected)
     # The effect goes through `transform`.
-    fixed = Ascertainment(;
-        model = NegativeBinomialError(), latent_model = FixedIntercept(0.1),
+    fixed = Ascertainment(
+        NegativeBinomialError(), FixedIntercept(0.1);
         transform = (Y_t, x) -> Y_t .* x
     )
     @test simulate(fixed, missing, Y).expected ≈ 0.1 .* Y
