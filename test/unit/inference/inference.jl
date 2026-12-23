@@ -454,3 +454,14 @@ end
     )
     @test size(forecast(stepping, y, fit(stepping, y, 5), h), 1) == 5
 end
+
+@testitem "Wren fits a problem" begin
+    # Wren needs a version of FlexiChains that Turing does not accept, so its
+    # tests run in an environment of their own.
+    env = joinpath(@__DIR__, "..", "..", "wren")
+    julia = `$(Base.julia_cmd()) --startup-file=no --project=$env`
+    setup = "using Pkg; Pkg.instantiate()"
+    @test success(pipeline(`$julia -e $setup`; stdout, stderr))
+    tests = joinpath(env, "runtests.jl")
+    @test success(pipeline(`$julia $tests`; stdout, stderr))
+end

@@ -28,15 +28,19 @@ TransformVariables = "84d833dd-6860-57f9-a1a7-6da5db126cff"
 [weakdeps]
 Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
 ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+Wren = "bcabdda7-19af-429b-97ac-a6b557ca0f6c"
 
 [extensions]
 ComposableTuringIDModelsCatalystExt = ["Catalyst", "ModelingToolkit"]
 ComposableTuringIDModelsEnzymeExt = "Enzyme"
 ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
+ComposableTuringIDModelsWrenExt = ["Wren", "EnzymeCore", "LogDensityProblems"]
 
 [sources]
 ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc"}
@@ -62,11 +66,13 @@ Distributions = "0.25.128"
 DocStringExtensions = "0.9.5, 0.10"
 DynamicPPL = "0.42.1"
 Enzyme = "0.13"
+EnzymeCore = "0.8"
 EpiAwareADTools = "0.2.5"
 FlexiChains = "0.6.13, 0.7"
 ForwardDiff = "1"
 LinearAlgebra = "1.11, 1.12, 1.13"
 LogExpFunctions = "0.3.29, 1.0"
+LogDensityProblems = "2"
 ModelingToolkit = "11"
 Mooncake = "0.5.45"
 OrdinaryDiffEqRosenbrock = "2"
@@ -78,6 +84,7 @@ SciMLBase = "3"
 Statistics = "1.11, 1.12, 1.13"
 Tables = "1.13.0"
 TransformVariables = "0.8"
+Wren = "0.3.3"
 julia = "1.12"
 
 [workspace]
