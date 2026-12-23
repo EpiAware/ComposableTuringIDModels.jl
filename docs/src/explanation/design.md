@@ -248,7 +248,11 @@ The `n` passed to `as_turing_model` is the number of **observations**.
 That is not always the length of the infection series behind it.
 Every [`LatentDelay`](@ref) in an observation chain convolves the expected series with a delay PMF and returns a series shorter by `length(pmf) - 1`.
 
-The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and hands the observation model exactly `n` expected values, so every observation is scored.
+The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and leaves `n` expected values to compare with the observations after the delays, so every observation is scored.
+When streams have different delays, a stream with a shorter one has more expected values than observations, and the last `n` are used.
+
+Effects that count days start at the first observation, whatever the delays.
+This holds for a [`broadcast_dayofweek`](@ref), [`broadcast_weekly`](@ref) or [`broadcast_window`](@ref) effect and for the segments of a [`ConcatLatentModels`](@ref).
 The [`observation_lead_in`](@ref) function reads the number off an assembled model, and [`data_requirements`](@ref) reports what a caller must supply:
 
 ```@example design

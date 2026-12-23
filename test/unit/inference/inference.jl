@@ -906,3 +906,111 @@ end
         @test_throws "`Z` ($name)" forecast(model, y, chain, h)
     end
 end
+
+@testitem "forecast gives final counts when the data are truncated" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL, Random
+    using Statistics: mean
+    using Turing: Prior, sample
+    using ComposableTuringIDModels: Stratify, forecast
+
+    # The final count is a million a day, large enough that Poisson noise is
+    # 0.1% of it.
+    flat = DirectInfections(;
+        Z = FixedIntercept(0.0), initialisation = Normal(log(1.0e6), 1.0e-6)
+    )
+    truncate = RightTruncate(PoissonError(), [0.2, 0.7, 1.0])
+    n, h = 10, 4
+    reported = 1.0e6 .* [ones(8); 0.7; 0.2]
+    final = fill(1.0e6, h)
+    counts = round.(Int, reported)
+    rng = Xoshiro(1)
+    draws(chain, name) = reduce(hcat, vec(chain[name]))
+    fit(model, y) = sample(
+        rng, as_turing_model(model, y), Prior(), 5; progress = false
+    )
+
+    model = IDModel(flat, truncate)
+    fc = forecast(rng, model, counts, fit(model, counts), h)
+    @test all(
+        isapprox.(draws(fc, @varname(y_t)), [reported; final]; rtol = 0.01)
+    )
+
+    # A truncated stream beside one that is not.
+    two = DirectInfections(;
+        Z = Stratify(FixedIntercept(0.0), FixedIntercept(0.0)),
+        initialisation = flat.initialisation
+    )
+    streams = IDModel(
+        two, SplitObservations((admissions = truncate, tests = PoissonError()))
+    )
+    y = (admissions = counts, tests = fill(10^6, n))
+    both = forecast(rng, streams, y, fit(streams, y), h)
+    @test all(
+        isapprox.(
+            draws(both, @varname(admissions.y_t)), [reported; final];
+            rtol = 0.01
+        )
+    )
+    @test all(isapprox.(draws(both, @varname(tests.y_t)), 1.0e6; rtol = 0.01))
+
+    # A triangle, given as counts by reference day and delay.
+    triangle = IDModel(flat, ReportTriangle(PoissonError(), [0.2, 0.5, 0.3]))
+    cells = round.(Int, 1.0e6 .* repeat([0.2 0.5 0.3], n))
+    whole = forecast(rng, triangle, cells, fit(triangle, cells), h)
+    y_t = first(whole[@varname(y_t)])
+    @test size(y_t) == (n + h, 3)
+    @test all(isapprox.(vec(sum(y_t; dims = 2)), 1.0e6; rtol = 0.01))
+end
+
+@testitem "forecast continues effects from the first observation" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL, Random
+    using ComposableTimeSeries: RandomWalk
+    using Statistics: mean
+    using Turing: Prior, sample
+    using ComposableTuringIDModels: forecast
+
+    # The seven days of a week have means of 1 to 7 million, and the delay adds
+    # three days before the first observation.
+    counting = TransformLatentModel(
+        FixedIntercept(0.0), x -> float.(1:length(x))
+    )
+    week = Ascertainment(
+        PoissonError(), broadcast_dayofweek(counting; link = identity),
+        (x, y) -> x .* y, "DayofWeek"
+    )
+    model = IDModel(
+        DirectInfections(;
+            Z = broadcast_weekly(
+                LatentSeries(
+                    RandomWalk(); init = Normal(log(1.0e6), 1.0e-6),
+                    ϵ_t = FixedIntercept(0.0)
+                )
+            ),
+            initialisation = Normal(0, 1.0e-6)
+        ),
+        LatentDelay(week, [0.0, 0.0, 0.0, 1.0])
+    )
+    Random.seed!(2)
+    n, h = 10, 6
+    y = fill(10^6, n)
+    fit = sample(
+        Xoshiro(1), as_turing_model(model, y, n), Prior(), 5; progress = false
+    )
+    fc = forecast(model, y, fit, h)
+    draws = reduce(hcat, vec(fc[@varname(y_t)]))
+    @test vec(mean(draws; dims = 2)) ≈ 1.0e6 .* mod1.(1:(n + h), 7) rtol = 0.01
+
+    # The fitted infections are kept where the weeks step.
+    stepping = IDModel(
+        DirectInfections(;
+            Z = broadcast_weekly(LatentSeries(RandomWalk())),
+            initialisation = Normal(3, 0.1)
+        ),
+        model.observation_model
+    )
+    chain = sample(
+        Xoshiro(1), as_turing_model(stepping, y, n), Prior(), 5;
+        progress = false
+    )
+    @test size(forecast(stepping, y, chain, h), 1) == 5
+end
