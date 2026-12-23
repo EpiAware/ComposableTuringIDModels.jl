@@ -197,3 +197,22 @@ end
     )
     @test_throws "death" as_turing_model(unknown, missing, fill(10.0, 20))
 end
+
+@testitem "counts are not left out when no tree is drawn" setup = [Common, Records] begin
+    extension = Base.get_extension(
+        C, :ComposableTuringIDModelsComposedDistributionsExt
+    )
+    @model function no_tree(score)
+        @addlogprob! score
+        return nothing
+    end
+    events = ObservedEvents(
+        report_delay, (report = PoissonError(),); max_delay = 5
+    )
+    counted(score) = as_turing_model(
+        events, extension._EventData(no_tree(score), (report = fill(9, 15),)),
+        fill(10.0, 20)
+    )
+    @test loglikelihood(counted(-Inf), (;)) == -Inf
+    @test_throws "no tree was returned" loglikelihood(counted(-1.0), (;))
+end

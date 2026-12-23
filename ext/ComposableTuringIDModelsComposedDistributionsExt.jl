@@ -10,7 +10,7 @@ using ComposedDistributions: AbstractComposedDistribution, TruncatedTree,
     event_names
 using DistributionsInference: estimated_rows, to_turing
 using Distributions: logpdf
-using DynamicPPL: @addlogprob!, @model, to_submodel
+using DynamicPPL: @addlogprob!, @model, getloglikelihood, hasacc, to_submodel
 using LoweredDistributions: Expectation, lower
 using Tables: columntable
 
@@ -77,12 +77,27 @@ end
 
 @model function _observed_events(m, counts, y_t, Y_t)
     tree ~ to_submodel(y_t.drawn, false)
-    # The parameters drawn do not give a tree, and have no density.
-    tree === nothing && return (; y_t = y_t.counts, expected = nothing, tree)
+    if tree === nothing
+        _check_no_density(__varinfo__)
+        return (; y_t = y_t.counts, expected = nothing, tree)
+    end
     inner ~ to_submodel(
         _delayed_counts(tree, counts, m.max_delay, y_t.counts, Y_t), false
     )
     return (; inner.y_t, inner.expected, tree)
+end
+
+# Parameters without a density give no tree, and the counts have nothing to add.
+# A tree missing anywhere else would leave the counts out of the density.
+function _check_no_density(varinfo)
+    hasacc(varinfo, Val(:LogLikelihood)) || return nothing
+    getloglikelihood(varinfo) == -Inf || throw(
+        ArgumentError(
+            "the parameters of the event tree have a density but no tree was " *
+                "returned, so the counts cannot be scored"
+        )
+    )
+    return nothing
 end
 
 function _delayed_counts(tree, counts, max_delay, y_t, Y_t)

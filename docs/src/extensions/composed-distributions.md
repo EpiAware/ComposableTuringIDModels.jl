@@ -8,6 +8,47 @@ The extension fits an event tree to counts by day, to individual records such as
 The tree comes from ComposedDistributions and holds the delays between events and the chance of each outcome.
 Its parameters are drawn once, so counts and records inform the same delays.
 
+## Counts
+
+Onset to report is a tree with one delay.
+The parameters with a prior are estimated.
+
+```@example records
+using ComposableTuringIDModels, ComposedDistributions, DistributionsInference
+using ComposableTimeSeries: RandomWalk
+using Distributions, LoweredDistributions, Random, Statistics, Turing
+
+tree = sequential(:onset_report => uncertain(LogNormal(1.0, 0.5);
+    mu = Normal(1, 1), sigma = truncated(Normal(0, 1); lower = 0)))
+nothing # hide
+```
+
+Take a growing outbreak, seen up to day 20, where the delay has a log mean of 1.6 and a log standard deviation of 0.5.
+
+```@example records
+rng = Xoshiro(1)
+cut_off = 20
+growth = exp.(0.15 .* (0:cut_off))
+onset = rand(rng, Categorical(growth ./ sum(growth)), 400) .- 1
+delay = rand(rng, LogNormal(1.6, 0.5), 400)
+report = floor.(Int, onset .+ rand(rng, 400) .+ delay)
+by_day = [count(==(d), report) for d in 0:cut_off]
+```
+
+Name an observation model for each event that is counted.
+The infections of an [`IDModel`](@ref) are then the first event of the tree, here the onsets, and each count is that series delayed along the tree.
+
+```@example records
+infections = DirectInfections(; Z = LatentSeries(RandomWalk()),
+    initialisation = Normal(1, 1))
+model = IDModel(infections,
+    ObservedEvents(tree, (report = PoissonError(),); max_delay = 20))
+rand(Xoshiro(3), as_turing_model(model, (report = by_day,), cut_off + 1))
+```
+
+`max_delay` is the longest delay kept, in days, and the infections start that many days before the first count.
+The delay is drawn as `events.onset_report.mu` and `events.onset_report.sigma`.
+
 ## Records
 
 How a case comes to be in the data decides which tree to give:
@@ -26,27 +67,9 @@ A list of reported cases given to `ObservedEvents(tree)` is fitted without an er
 
 ### Example
 
-Onset to report is a tree with one delay.
-The parameters with a prior are estimated.
+The same outbreak gives both kinds of list.
 
 ```@example records
-using ComposableTuringIDModels, ComposedDistributions, DistributionsInference
-using Distributions, LoweredDistributions, Random, Statistics, Turing
-
-tree = sequential(:onset_report => uncertain(LogNormal(1.0, 0.5);
-    mu = Normal(1, 1), sigma = truncated(Normal(0, 1); lower = 0)))
-nothing # hide
-```
-
-Take a growing outbreak, seen up to day 20, where the delay has a log mean of 1.6 and a log standard deviation of 0.5.
-
-```@example records
-rng = Xoshiro(1)
-cut_off = 20
-growth = exp.(0.15 .* (0:cut_off))
-onset = rand(rng, Categorical(growth ./ sum(growth)), 400) .- 1
-delay = rand(rng, LogNormal(1.6, 0.5), 400)
-report = floor.(Int, onset .+ rand(rng, 400) .+ delay)
 reported = report .<= cut_off
 
 followed = (; onset, report = ifelse.(reported, report, missing),
@@ -75,23 +98,14 @@ The first two are close to 1.6, and the last is too low.
 
 ## Counts and records
 
-To score counts as well, name an observation model for each event that is counted.
-The infections of an [`IDModel`](@ref) are then the first event of the tree, here the onsets, and each count is that series delayed along the tree.
+Counts and records are given together, and the delay has one pair of parameters for both.
 
 ```@example records
-using ComposableTimeSeries: RandomWalk
-
-model = IDModel(
-    DirectInfections(; Z = LatentSeries(RandomWalk()),
-        initialisation = Normal(1, 1)),
+model = IDModel(infections,
     ObservedEvents(at_report, (report = PoissonError(),); max_delay = 20))
-by_day = [count(==(d), report) for d in 0:cut_off]
 both = as_turing_model(model, (report = by_day, records = listed), cut_off + 1)
 rand(Xoshiro(3), both)
 ```
-
-The delay has one pair of parameters, `events.onset_report.mu` and `events.onset_report.sigma`.
-`max_delay` is the longest delay kept in the counts, in days, and the infections start that many days before the first count.
 
 Someone who is in both the counts and the records is used twice, which makes the estimates look more certain than they are.
 Here every record is also in the counts, so a real analysis would leave one of them out or split the cases between the two.
