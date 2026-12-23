@@ -47,7 +47,7 @@ Modifiers apply in the order given.
 Each modifier's sampled variables are prefixed by its **position** in the
 modifier tuple, `modifier_<i>`, so two modifiers of the same kind cannot
 collide on a variable name — in
-`Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal()))` the
+`Renewal(generation_time, SusceptibleDepletion(N), ImportedCases(Normal()))` the
 importation rate is `modifier_2.import_rates`. Inserting or reordering a
 modifier therefore renames the variables of every modifier after it.
 """
@@ -92,7 +92,7 @@ with population size ``N`` = `pop_size` and ``S_0 = N``.
 The fraction is floored because a large force of infection can take more than
 the pool holds, leaving ``S`` negative for the rest of the run.
 Adding it to a renewal gives a renewal process with a fixed population and
-susceptible depletion, e.g. `Renewal(gen_int, SusceptibleDepletion(N))`.
+susceptible depletion, e.g. `Renewal(generation_time, SusceptibleDepletion(N))`.
 
 `pop_size` is a scalar for one series, and a per-stratum vector for a
 stratified renewal.

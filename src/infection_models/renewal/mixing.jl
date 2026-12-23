@@ -57,22 +57,23 @@ end
 # The interval runs lag 1 first, as ComposableRecurrences takes it.
 # A `strata × lags` interval is one row per stratum.
 # A `strata × strata × lags` coupling carries a generation interval per pair
-# of strata (see `pairwise_gen_int`), so it is the kernel and the shared
+# of strata (see `pairwise_generation_time`), so it is the kernel and the shared
 # interval only sets the seeding window: its length and decay rate.
-_renewal_kernel(gen_int::AbstractVector) = gen_int
-_renewal_kernel(gen_int::AbstractMatrix) = PerStratum(gen_int)
+_renewal_kernel(interval::AbstractVector) = interval
+_renewal_kernel(interval::AbstractMatrix) = PerStratum(interval)
 
 @doc raw"""
 Build the ComposableRecurrences `Recurrence` for a renewal process from a
 generation interval, a resolved coupling and a tuple of resolved modifiers.
 
-A vector `gen_int` is shared across strata, a `strata × lags` matrix gives one
-interval per stratum, and a `strata × strata × lags` coupling supplies one
-generation interval per ordered pair of strata (see [`pairwise_gen_int`](@ref)).
+A vector `generation_time` is shared across strata, a `strata × lags` matrix
+gives one interval per stratum, and a `strata × strata × lags` coupling supplies
+one generation interval per ordered pair of strata (see
+[`pairwise_generation_time`](@ref)).
 
 # Arguments
 
-  - `gen_int`: discrete generation interval vector or `strata × lags` matrix.
+  - `generation_time`: discrete generation interval vector or `strata × lags` matrix.
   - `coupling`: resolved coupling operator (e.g. `I`, a matrix, or a 3-D array).
   - `modifiers`: tuple of resolved ComposableRecurrences modifiers.
 
@@ -85,20 +86,20 @@ nothing
 # output
 ```
 """
-function renewal_recurrence(gen_int, coupling, modifiers)
+function renewal_recurrence(interval, coupling, modifiers)
     return Recurrence(
-        _renewal_kernel(gen_int); coupling = coupling, modifiers = modifiers
+        _renewal_kernel(interval); coupling = coupling, modifiers = modifiers
     )
 end
 
 function renewal_recurrence(
-        gen_int, coupling::AbstractArray{<:Any, 3}, modifiers
+        interval, coupling::AbstractArray{<:Any, 3}, modifiers
     )
-    size(coupling, 3) == _n_lags(gen_int) || throw(
+    size(coupling, 3) == _n_lags(interval) || throw(
         DimensionMismatch(
             "the pairwise mixing array has $(size(coupling, 3)) lags but " *
                 "the generation interval, which sets the seeding window, " *
-                "has $(_n_lags(gen_int))"
+                "has $(_n_lags(interval))"
         )
     )
     return Recurrence(Pairwise(coupling); modifiers = modifiers)

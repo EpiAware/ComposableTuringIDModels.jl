@@ -154,16 +154,16 @@ Lags are indexed forwards, so `[:, :, 1]` is lag 1.
     used for every pair.
 
 # Examples
-```jldoctest pairwise_gen_int; output = false
+```jldoctest pairwise_generation_time; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: pairwise_gen_int
+using ComposableTuringIDModels: pairwise_generation_time
 K = [0.9 0.1; 0.05 0.95]
-size(pairwise_gen_int(K, [0.2, 0.3, 0.5]))
+size(pairwise_generation_time(K, [0.2, 0.3, 0.5]))
 nothing
 # output
 ```
 """
-function pairwise_gen_int(K::AbstractMatrix, G::AbstractArray{<:Any, 3})
+function pairwise_generation_time(K::AbstractMatrix, G::AbstractArray{<:Any, 3})
     size(G)[1:2] == size(K) || throw(
         DimensionMismatch("`G` must be $(size(K)) x lags to match `K`")
     )
@@ -173,9 +173,9 @@ function pairwise_gen_int(K::AbstractMatrix, G::AbstractArray{<:Any, 3})
     return K .* G
 end
 
-function pairwise_gen_int(K::AbstractMatrix, g::AbstractVector)
+function pairwise_generation_time(K::AbstractMatrix, g::AbstractVector)
     _assert_pmf(g)
-    return pairwise_gen_int(
+    return pairwise_generation_time(
         K, repeat(reshape(g, 1, 1, :), size(K, 1), size(K, 2))
     )
 end
