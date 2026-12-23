@@ -89,9 +89,29 @@ end
     using ComposableTuringIDModels, Distributions
     using ForwardDiff: derivative
     for count in (SafePoisson, μ -> NegativeBinomialMeanClust(μ, 0.1))
-        @test logpdf(count(-5.0), 0) == logpdf(count(-5.0), 3) == -Inf
-        @test pdf(count(-5.0), 0) == 0
+        for μ in (-5.0, -20.0, -1.0e-8), k in (0, 3)
+            @test logpdf(count(μ), k) == -Inf
+            @test pdf(count(μ), k) == 0
+            @test isfinite(derivative(m -> logpdf(count(m), k), -μ))
+        end
         @test logpdf(count(0.0), 0) == 0
         @test derivative(μ -> logpdf(count(μ), 0), 1.0) < 0
+    end
+end
+
+@testitem "a path below zero infections is rejected and not favoured" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+
+    level(x) = DirectInfections(;
+        Z = FixedIntercept(x), transformation = identity,
+        initialisation = FixedIntercept(0.0)
+    )
+    score(x, error) = loglikelihood(
+        as_turing_model(IDModel(level(x), error), zeros(Int, 5), 5), (;)
+    )
+    counts = NegativeBinomialError(; cluster_factor = FixedIntercept(0.3))
+    for error in (PoissonError(), counts)
+        @test score(-2.0, error) == -Inf
+        @test isfinite(score(2.0, error))
     end
 end

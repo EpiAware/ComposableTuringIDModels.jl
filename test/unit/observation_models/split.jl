@@ -207,6 +207,90 @@ end
     @test_throws Exception as_turing_model(template, y_wrong, M)()
 end
 
+@testitem "SplitObservations has an inferred log density at any stream count" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Replicate
+    using ComposableTimeSeries: RandomWalk
+    using DynamicPPL: LogDensityFunction, LinkAll, getlogjoint_internal
+    import LogDensityProblems as LDP
+    logdensity(model) = LogDensityFunction(
+        model, getlogjoint_internal, LinkAll()
+    )
+    error_model = NegativeBinomialError()
+    # Streams are written out up to 16 and drawn in blocks beyond that.
+    for k in (1, 3, 16, 17, 40)
+        infections = DirectInfections(;
+            Z = Replicate(LatentSeries(RandomWalk()); n_strata = k),
+            initialisation = Normal()
+        )
+        y_t = repeat(1:k, 1, 4)
+        names = Tuple(Symbol.("group", 1:k))
+        streams = NamedTuple{names}(ntuple(_ -> error_model, k))
+        template = logdensity(
+            as_turing_model(
+                IDModel(infections, SplitObservations(error_model)), y_t
+            )
+        )
+        named = logdensity(
+            as_turing_model(
+                IDModel(infections, SplitObservations(streams)),
+                NamedTuple{names}(Tuple(eachrow(y_t))), (k, 4)
+            )
+        )
+        x = collect(range(-0.5, 0.5; length = LDP.dimension(template)))
+        value = @inferred LDP.logdensity(template, x)
+        @test isfinite(value)
+        @test value === @inferred LDP.logdensity(named, x)
+    end
+end
+
+@testitem "a SplitObservations cascade has an inferred log density" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTimeSeries: RandomWalk
+    using DynamicPPL: LogDensityFunction, LinkAll, getlogjoint_internal
+    import LogDensityProblems as LDP
+    # A delay around the split and another inside each of its streams.
+    # Enzyme forward can return a wrong gradient when this infers `Any`.
+    delay = [0.5, 0.3, 0.2]
+    infections = DirectInfections(;
+        Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
+    # Streams are written out up to 16 and drawn in blocks beyond that.
+    for k in (1, 2, 16, 17)
+        names = Tuple(Symbol.("group", 1:k))
+        stream = LatentDelay(
+            Ascertainment(NegativeBinomialError(), FixedIntercept(log(0.5))),
+            delay
+        )
+        streams = NamedTuple{names}(ntuple(_ -> stream, k))
+        y_t = NamedTuple{names}(ntuple(i -> fill(i, 10), k))
+        density = LogDensityFunction(
+            as_turing_model(
+                IDModel(
+                    infections, LatentDelay(SplitObservations(streams), delay)
+                ), y_t, 10
+            ), getlogjoint_internal, LinkAll()
+        )
+        x = collect(range(-0.5, 0.5; length = LDP.dimension(density)))
+        @test isfinite(@inferred LDP.logdensity(density, x))
+    end
+end
+
+@testitem "SplitObservations keeps every stream of a long template in order" begin
+    using ComposableTuringIDModels
+    k = 40
+    y_t = repeat(1:k, 1, 4)
+    model = as_turing_model(
+        SplitObservations(NegativeBinomialError()), y_t, fill(5.0, k, 4)
+    )
+    names = Symbol.("group", 1:k)
+    @test string.(collect(keys(rand(model)))) ==
+        string.(names, ".cluster_factor")
+    out = model()
+    @test collect(keys(out.y_t)) == names
+    @test all(i -> out.y_t[i] == fill(i, 4), 1:k)
+end
+
 @testitem "a strata SplitObservations with a weight map simulates with no data" begin
     using ComposableTuringIDModels, Distributions, Random
     using ComposableTuringIDModels: Stratify, Hierarchy, IID

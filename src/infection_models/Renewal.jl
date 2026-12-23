@@ -224,16 +224,17 @@ struct Renewal{
 
     function Renewal(
             gen_int::GenerationTime, transformation::F, rt,
-            initialisation::S, mixing::K, modifiers::M
-        ) where {F <: Function, S <: PriorLike, K, M <: Tuple}
+            initialisation::PriorLike, mixing::K, modifiers::M
+        ) where {F <: Function, K, M <: Tuple}
         # `rt` is a length-`n` path slot, so a bare `Distribution` is wrapped in
         # an `Intercept` rather than left as a scalar.
         # This runs here rather than in the keyword constructor so the
         # positional form cannot bypass it. See `rewrap`'s docstring.
         path = path_prior(rt)
         interval = _renewal_gen_int(gen_int)
-        return new{typeof(interval), F, typeof(path), S, K, M}(
-            interval, transformation, path, initialisation, mixing, modifiers
+        seed = _concrete_prior(initialisation)
+        return new{typeof(interval), F, typeof(path), typeof(seed), K, M}(
+            interval, transformation, path, seed, mixing, modifiers
         )
     end
 end
