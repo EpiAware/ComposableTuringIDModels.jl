@@ -44,6 +44,11 @@ predictive; the fitted latent path is unchanged either way, because `y_t` never
 feeds back into it. Pass the chain to `DynamicPPL.returned` to recover the
 extended latent trajectories per draw.
 
+A forecast gives final counts.
+With a [`RightTruncate`](@ref) the days of the data keep the share reported by
+the last of them, and the days of the horizon are reported in full.
+With a [`ReportTriangle`](@ref) every delay of every reference day is given.
+
 The extension is exact for the package's non-centred processes because their
 future innovations are independent of the fitted history. A latent whose
 *stored* stream is itself correlated across time would need its tail drawn
@@ -99,7 +104,7 @@ function forecast(
     )
     horizon ≥ 1 ||
         throw(ArgumentError("horizon must be ≥ 1, got $horizon"))
-    n_time = _series_time_length(y)
+    n_time = _series_time_length(model.observation_model, y)
     # The forecast model sees no observations.
     # Conditioning on the in-sample data cannot change the horizon, because
     # `y_t` never feeds back into the latent path.
@@ -107,6 +112,7 @@ function forecast(
     shape = _obs_data_shape(model.observation_model, y, n_time + horizon)
     _check_observation_count(model, y_blank, shape)
     y_t = concrete_observations(y_blank)
+    model = _with_final_counts(model, horizon)
     n = _series_shape(model, shape)
     fitted = _from_first_observation(model, n_time)
     model = _from_first_observation(model, n_time + horizon)
@@ -200,6 +206,27 @@ const _EXPECTED_CAP = 1.0e9
 _finite_expected(x::Real) =
     isnan(x) ? zero(x) : clamp(x, zero(x), oftype(x, _EXPECTED_CAP))
 
+# The reporting completeness of a series and its horizon, where the data end at
+# the last day before the horizon.
+struct _FinalCounts{C <: AbstractPriorModel} <: AbstractPriorModel
+    cdf_model::C
+    horizon::Int
+end
+
+# The curve is by age, so the days of the horizon, which are the most recent,
+# come first.
+@model function as_turing_model(m::_FinalCounts, n::Int)
+    completeness ~ as_turing_submodel(m.cdf_model, n - m.horizon)
+    return vcat(ones(eltype(completeness), m.horizon), completeness)
+end
+
+function _with_final_counts(model::IDModel, horizon)
+    return swap(model) do obs
+        obs isa RightTruncate || return obs
+        return RightTruncate(obs.model, _FinalCounts(obs.cdf_model, horizon))
+    end
+end
+
 # A wholly unobserved series shaped like `y`.
 # The stream names of a `NamedTuple` are what tells a data-driven
 # `SplitObservations` which
@@ -219,6 +246,9 @@ _blank_series(y::NamedTuple, n_time) = map(v -> _blank_series(v, n_time), y)
 # through `future`, keyed by field for a single stream or by stream and then
 # field for a `SplitObservations`.
 function _forecast_series(model::IDModel, y, n_time, horizon, future)
+    # A triangle is sized by the expected series, so `missing` blanks it.
+    _data_contract(_consumer(model.observation_model)).shape === :triangle &&
+        return missing
     y isa NamedTuple || return _blank_series(y, n_time + horizon)
     requirements = data_requirements(model.observation_model, y, n_time)
     if length(requirements) == 1 && requirements[1].name === :y_t
