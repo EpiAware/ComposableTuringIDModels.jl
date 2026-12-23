@@ -11,8 +11,8 @@
     varying = Ascertainment(PoissonError(), walk())
     @test !allequal(simulate(varying, missing, Y).expected)
     # The effect goes through `transform`.
-    fixed = Ascertainment(
-        NegativeBinomialError(), FixedIntercept(0.1);
+    fixed = Ascertainment(;
+        model = NegativeBinomialError(), latent_model = FixedIntercept(0.1),
         transform = (Y_t, x) -> Y_t .* x
     )
     @test simulate(fixed, missing, Y).expected ≈ 0.1 .* Y

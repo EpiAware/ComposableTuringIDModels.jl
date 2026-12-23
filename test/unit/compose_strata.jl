@@ -60,6 +60,12 @@
     model = IDModel(pooled, SplitObservations(counts, [1.0 1.0 1.0]))
     out = simulate(model, missing, (3, 12))
     @test out.expected_y_t.group1 ≈ vec(sum(out.I_t; dims = 1))
+    # It gives the number of infection strata too, which is otherwise that of
+    # the streams.
+    @test C.infection_strata(model.observation_model, 1) == 3
+    for obs in (counts, SplitObservations(counts))
+        @test C.infection_strata(obs, 4) == 4
+    end
 
     @test_throws DimensionMismatch SplitObservations(
         named((:a, :b)), [1.0 0.0 0.0]
