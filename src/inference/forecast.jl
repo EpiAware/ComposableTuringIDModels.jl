@@ -369,9 +369,6 @@ end
 # which leaves parameters on an axis the horizon does not grow alone.
 # The time-axis length is not used as a heuristic, because an innovation stream
 # is typically shorter than the series it drives.
-#
-# This reaches into the FlexiChains storage `predict` consumes.
-# A public length-extension API there would replace it.
 
 # One prior draw of the forecast model, keyed by `VarName` so a chain entry can
 # be looked up directly.
@@ -380,33 +377,43 @@ function _prior_draw(rng::AbstractRNG, fc_model)
 end
 
 function _extend_latent_draws(rng::AbstractRNG, fc_model, chain)
-    extended = deepcopy(chain)
-    data = extended._data
     # A `:=` generated quantity is stored as a parameter but is recomputed by
     # `predict`, so it is not a model input and a prior draw never yields one.
     # The same draw is the first of the batch `_assert_factorised` needs, so
     # the guard costs no extra model evaluation.
     probe = _prior_draw(rng, fc_model)
-    resized = Dict{FlexiChains.Parameter, Int}()
-    for key in keys(data)
-        key isa FlexiChains.Parameter && haskey(probe, key.name) || continue
-        sample = data[key][1, 1]
-        sample isa AbstractVector && (resized[key] = length(sample))
+    fit_lengths = Dict{Any, Int}()
+    for name in FlexiChains.parameters(chain)
+        haskey(probe, name) || continue
+        value = first(chain[FlexiChains.Parameter(name)])
+        value isa AbstractVector && (fit_lengths[name] = length(value))
     end
-    isempty(resized) && return extended
-    _assert_factorised(rng, fc_model, resized, probe)
-    ni, nc = size(chain)
-    for j in 1:nc, i in 1:ni
-        prior = _prior_draw(rng, fc_model)
-        for (key, fit_len) in resized
-            full = prior[key.name]
-            length(full) > fit_len || continue
-            data[key][i, j] = vcat(
-                data[key][i, j], full[(fit_len + 1):end]
-            )
-        end
+    isempty(fit_lengths) && return chain
+
+    _assert_factorised(rng, fc_model, fit_lengths, probe)
+
+    grown = [
+        name for (name, fit_len) in fit_lengths
+            if length(probe[name]) > fit_len
+    ]
+    isempty(grown) && return chain
+    # One prior draw for each draw in the chain, so the streams of one draw
+    # take their tails from the same prior draw.
+    priors = [_prior_draw(rng, fc_model) for _ in 1:prod(size(chain))]
+    return FlexiChains.transform_values(
+        chain, map(name -> _splice_tail(name, priors), grown)...
+    )
+end
+
+# Append to each draw of `name` the tail of the matching prior draw.
+# `transform_values` visits the draws in the same order for every parameter.
+function _splice_tail(name, priors)
+    draw = Ref(0)
+    extend = function (head)
+        full = priors[draw[] += 1][name]
+        return vcat(head, full[(length(head) + 1):end])
     end
-    return extended
+    return FlexiChains.Parameter(name) => extend
 end
 
 # Splicing an independent prior tail onto the fitted head is exact only when the
@@ -417,13 +424,13 @@ end
 # batch of prior draws and refused rather than silently mis-forecast.
 const _FORECAST_INDEP_TOL = 0.5
 
-function _assert_factorised(rng::AbstractRNG, fc_model, resized, first_draw)
+function _assert_factorised(rng::AbstractRNG, fc_model, fit_lengths, first_draw)
     n_probe = 256
     draws = [first_draw; [_prior_draw(rng, fc_model) for _ in 2:n_probe]]
-    for (key, fit_len) in resized
-        full_len = length(draws[1][key.name])
+    for (name, fit_len) in fit_lengths
+        full_len = length(draws[1][name])
         full_len > fit_len || continue
-        mat = reduce(vcat, (permutedims(d[key.name]) for d in draws))
+        mat = reduce(vcat, (permutedims(d[name]) for d in draws))
         head = vec(Statistics.mean(view(mat, :, 1:fit_len); dims = 2))
         tail = vec(
             Statistics.mean(
@@ -439,7 +446,7 @@ function _assert_factorised(rng::AbstractRNG, fc_model, resized, first_draw)
         )
         corr < _FORECAST_INDEP_TOL || throw(
             ArgumentError(
-                "forecast: latent stream `$(key.name)` is correlated across " *
+                "forecast: latent stream `$(name)` is correlated across " *
                     "the forecast boundary (|corr| ≈ " *
                     "$(round(corr; digits = 2))), so extending it with " *
                     "independent prior draws would be incorrect. " *
