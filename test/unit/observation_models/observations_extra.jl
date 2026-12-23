@@ -1129,6 +1129,7 @@ end
 @testitem "a reporting delay with priors is estimated" begin
     using ComposableTuringIDModels, Distributions, DynamicPPL, Random
     using ComposableTimeSeries: RandomWalk
+    using Statistics: mean
     import ComposableTuringIDModels as C
 
     Random.seed!(5)
@@ -1158,6 +1159,26 @@ end
     )
     estimated = as_turing_model(ReportTriangle(PoissonError(), steady), y, Y)
     @test loglikelihood(estimated, known) ≈ loglikelihood(fixed, (;))
+
+    # Both also match sums written out by hand, with each mass averaged over
+    # the time within the day of the first event.
+    within = ((1:2000) .- 0.5) ./ 2000
+    by_hand(d) = mean(
+        u -> cdf(LogNormal(θ...), d + 1 - u) -
+            (d >= u ? cdf(LogNormal(θ...), d - u) : 0.0), within
+    )
+    p = by_hand.(0:6)
+    cells = y.counts
+    @test loglikelihood(estimated, known) ≈ sum(
+        logpdf(Poisson(Y[t] * p[d + 1]), cells[t, d + 1])
+            for t in 1:n, d in 0:6
+    ) rtol = 1.0e-6
+    reported = [sum(p[1:min(n - t + 1, 7)]) for t in 1:n]
+    totals = round.(Int, Y .* reported)
+    @test loglikelihood(
+        as_turing_model(RightTruncate(PoissonError(), steady), totals, Y),
+        known
+    ) ≈ sum(logpdf.(Poisson.(Y .* reported), totals)) rtol = 1.0e-6
 
     # A process as a parameter gives each reference day its own delay.
     drifting = UncertainDelay(
