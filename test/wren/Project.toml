@@ -1,0 +1,39 @@
+[deps]
+ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
+CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
+ComposableRecurrences = "4e7e49c6-d082-4112-9a58-49588f39a74b"
+ComposableTimeSeries = "c9820dea-cbf3-45c8-b407-826debc66822"
+ComposableTuringIDModels = "cbebd14a-101c-4997-a79f-d008ad7c07b2"
+ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
+Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
+DynamicPPL = "366bfd00-2699-11ea-058f-f148b4cae6d8"
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
+OptimizationOptimJL = "36348300-93cb-4f02-beb5-3c3902f8871e"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+ReproductionNumber = "97945c65-b3c0-46ba-a2f9-046b627fc8a2"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+Wren = "bcabdda7-19af-429b-97ac-a6b557ca0f6c"
+
+[sources]
+ComposableTuringIDModels = {path = "../.."}
+CensoredDistributions = {rev = "11b245c05d8397dd1991707abc979eb473efadeb", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
+ComposableRecurrences = {rev = "fad6f88fbe1afb0d41c8de34ccb47edfef2d3974", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
+ComposableTimeSeries = {rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
+ConvolvedDistributions = {rev = "04d394132e301e66549b4786d29f1f9f543fc8c5", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "dc0b80ba6d99fb5573e045e7b71f4aa4bbee81b4", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+ReproductionNumber = {rev = "a0584233331b6ae2996b12631b9d5cb18e1a0281", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
+
+[compat]
+ADTypes = "1"
+Distributions = "0.25"
+DynamicPPL = "0.42"
+Enzyme = "0.13"
+ForwardDiff = "1"
+Optimization = "5"
+OptimizationOptimJL = "0.4"
+Wren = "0.3.3"
+julia = "1.12"
