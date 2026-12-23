@@ -112,7 +112,7 @@ function _expected_counts(
     ) where {ks}
     whole = _whole_tree(tree)
     first_event = first(event_names(whole))
-    delays = lower(whole, Expectation; max_delay)
+    delays = lower(whole, Expectation; max_delay, cutoff = nothing)
     return NamedTuple{ks}(
         map(ks) do event
             event === first_event && return Y_t[(max_delay + 1):end]

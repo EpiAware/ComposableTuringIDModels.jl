@@ -18,8 +18,9 @@ It is drawn once, and the counts and the records are both scored with it.
 `counts` names an observation model for each event that is counted.
 The expected series the model is given is that of the first event of the tree, and
 the expected count of a later event is that series delayed along the tree.
-`max_delay` is the longest delay kept, from the first event to any other, so set
-it beyond the longest delay the priors make likely.
+`max_delay` is the longest delay kept, from the first event to any other.
+The share of a delay past it is left out, so set it beyond the longest delay the
+priors make likely.
 
 Someone who is in both the counts and the records is used twice.
 
