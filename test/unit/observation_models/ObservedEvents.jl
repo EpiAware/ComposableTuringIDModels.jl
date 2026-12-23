@@ -226,7 +226,8 @@ end
         return nothing
     end
     events = ObservedEvents(
-        report_delay, (report = PoissonError(),); max_delay = 5, cutoff = nothing
+        report_delay, (report = PoissonError(),);
+        max_delay = 5, cutoff = nothing
     )
     counted(score) = as_turing_model(
         events, extension._EventData(no_tree(score), (report = fill(9, 15),)),
