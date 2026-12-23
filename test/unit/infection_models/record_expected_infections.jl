@@ -6,17 +6,20 @@
 
 @testitem "RecordExpectedInfections records a model that draws nothing" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, Renewal
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     gen_int = [0.2, 0.3, 0.5]
     models = (
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         Renewal(;
-            generation_time = gen_int, rt = RandomWalk(),
+            generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         Renewal(
             gen_int, SusceptibleDepletion(500.0);
-            rt = RandomWalk(), initialisation = Normal()
+            rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
     )
     for model in models
@@ -51,17 +54,20 @@ end
 
 @testitem "wrapping renames no sampled variable" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, Renewal
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo
     gen_int = [0.2, 0.3, 0.5]
     models = (
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         Renewal(
             gen_int, SusceptibleDepletion(500.0), InfectionNoise();
-            rt = RandomWalk(), initialisation = Normal()
+            rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
         StochasticRenewal(
-            gen_int; rt = RandomWalk(), initialisation = Normal()
+            gen_int; rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
     )
     for model in models
@@ -75,10 +81,11 @@ end
 
 @testitem "a stratified renewal reports one expectation per stratum" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk
+    using ComposableTuringIDModels: Renewal, Stratify
+    using ComposableTimeSeries: RandomWalk
     model = Renewal(
         [0.2, 0.3, 0.5], SusceptibleDepletion(500.0);
-        rt = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        rt = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
         initialisation = Normal(log(50.0), 0.0)
     )
     out = as_turing_model(RecordExpectedInfections(model), (2, 20))(Xoshiro(13))
@@ -88,13 +95,14 @@ end
 
 @testitem "exp_I_t comes back from a chain" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(482)
     model = IDModel(
         RecordExpectedInfections(
             Renewal(
                 [0.2, 0.3, 0.5], SusceptibleDepletion(1000.0);
-                rt = RandomWalk(), initialisation = Normal()
+                rt = LatentSeries(RandomWalk()), initialisation = Normal()
             )
         ),
         PoissonError()

@@ -31,7 +31,7 @@ read per step with [`at`](@ref) exactly as a shared rate is.
 `importation_rate` is a per-step parameter slot holding the **unconstrained**
 rate ``\tilde\iota_t``, read at step ``t`` with [`at`](@ref): a bare
 `Distribution` is one unknown constant shared across time, a
-`Vector{<:Distribution}` or a latent process (e.g. a [`RandomWalk`](@ref)) is a
+`Vector{<:Distribution}` or a latent process (e.g. a `RandomWalk`) is a
 length-`n` path. The modifier maps whatever it gets onto the positive rate
 ``\iota_t`` with its own `transformation` ``g`` (default `exp`), so importation
 is positive by construction and *any* latent process can drive it — a
@@ -52,7 +52,7 @@ in the renewal's modifier tuple, so its posterior is read from a chain as
 
 ```julia
 model = Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal());
-    rt = RandomWalk(), initialisation = Normal())
+    rt = LatentSeries(RandomWalk()), initialisation = Normal())
 # `modifier_2` because importation is the second modifier; `exp` puts the
 # draws back on the scale of imports per unit time.
 exp.(vec(chain[@varname(modifier_2.import_rates)]))

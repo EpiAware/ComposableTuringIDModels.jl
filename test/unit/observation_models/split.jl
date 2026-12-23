@@ -209,7 +209,8 @@ end
 
 @testitem "a strata SplitObservations with a weight map simulates with no data" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(453)
     # The map's rows are the streams, so a simulation names them the way a
     # data matrix with that many rows would, without needing the matrix.
@@ -224,7 +225,9 @@ end
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
-                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+                LatentSeries(RandomWalk()), Hierarchy(
+                    ; across = IID(Normal(0, 0.5))
+                )
             ),
             initialisation = Normal(log(20), 0.2)
         ),
@@ -242,16 +245,20 @@ end
 
 @testitem "CombineInfections composes with SplitObservations for a many-to-many mapping" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(452)
     # Two distinct infection processes ("different many"), mapped onto three
     # observation streams (their own two plus a combined total) by a weight
     # matrix — many-to-many with a non-square map.
     north = DirectInfections(
-        ; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2)
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal(
+            log(50.0), 0.2
+        )
     )
     south = DirectInfections(
-        ; Z = RandomWalk(), initialisation = Normal(log(30.0), 0.2)
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal(
+            log(30.0), 0.2
+        )
     )
     inf = CombineInfections([north, south], ["north", "south"])
     W = [1.0 0.0; 0.0 1.0; 1.0 1.0]   # north, south, and their sum
@@ -268,14 +275,16 @@ end
 
 @testitem "SplitObservations(template, map) projects infection strata inside a composed model" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(89)
     # The weight map lives in the observation model, so the strata come from the
     # composed infection process at run time (not a hand-built matrix).
     W = reshape([0.7, 0.3, 1.0], 3, 1)          # young, old, and their total
     weighted = SplitObservations(PoissonError(), W)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         weighted
     )
     out = as_turing_model(
@@ -306,7 +315,8 @@ end
 
 @testitem "SplitObservations composes with a renewal model and samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Random, Turing
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(88)
     gen_int = [0.2, 0.3, 0.5]
     n = 25
@@ -328,7 +338,7 @@ end
     )
     model = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ), obs
     )
@@ -353,7 +363,8 @@ end
 
 @testitem "SplitObservations cascade composes with a renewal model and samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Random, Turing
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(90)
     gen_int = [0.2, 0.3, 0.5]
     n = 25
@@ -376,7 +387,7 @@ end
     )
     model = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ), cascade
     )
@@ -393,7 +404,8 @@ end
 
 @testitem "SplitObservations strata composes with a renewal model and samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Random, Turing
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(91)
     gen_int = [0.2, 0.3, 0.5]
     n = 25
@@ -417,7 +429,7 @@ end
     )
     model = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ), strata
     )

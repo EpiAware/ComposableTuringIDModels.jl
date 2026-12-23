@@ -6,7 +6,8 @@
 
 @testitem "wired params: Distribution ⇒ scalar, process ⇒ length-n path" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, MA, TransformLatentModel
+    using ComposableTuringIDModels: TransformLatentModel
+    using ComposableTimeSeries: RandomWalk, MA
     Random.seed!(1)
     # count the RVs a slot draws under its own namespace prefix
     nkeys(m, pre) = count(k -> startswith(string(k), pre), keys(rand(m)))
@@ -24,7 +25,7 @@
         as_turing_model(
             NegativeBinomialError(;
                 cluster_factor =
-                    RandomWalk()
+                    LatentSeries(RandomWalk())
             ), missing, fill(10.0, 20)
         ),
         "cluster_factor"
@@ -36,7 +37,7 @@
     ) == 1
     # A standard deviation must stay positive, so the process is a random walk
     # on the log scale.
-    log_std = TransformLatentModel(RandomWalk(), x -> exp.(x))
+    log_std = TransformLatentModel(LatentSeries(RandomWalk()), x -> exp.(x))
     @test nkeys(
         as_turing_model(
             NormalError(; std = log_std), missing,
@@ -53,26 +54,35 @@
     ) > 1
 
     # MA.θ (order-1 coefficient)
-    @test nkeys(as_turing_model(MA(), 30), "θ") == 1
-    @test nkeys(as_turing_model(MA(; θ = RandomWalk()), 20), "θ") > 1
+    @test nkeys(as_turing_model(LatentSeries(MA(1)), 30), "θ") == 1
+    @test nkeys(
+        as_turing_model(
+            LatentSeries(MA(1); θ = LatentSeries(RandomWalk())), 20
+        ),
+        "θ"
+    ) > 1
 end
 
 @testitem "wired params: process prior yields a length-n path" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, MA
+    using ComposableTimeSeries: RandomWalk, MA
     Random.seed!(2)
     # HierarchicalNormal with a (positive) time-varying scale returns length n
-    tv_scale = TransformLatentModel(RandomWalk(), x -> exp.(x))
+    tv_scale = TransformLatentModel(LatentSeries(RandomWalk()), x -> exp.(x))
     @test length(
         as_turing_model(HierarchicalNormal(; std = tv_scale), 15)()
     ) == 15
     # MA(1) with a time-varying coefficient returns length n
-    @test length(as_turing_model(MA(; θ = RandomWalk()), 15)()) == 15
+    @test length(
+        as_turing_model(
+            LatentSeries(MA(1); θ = LatentSeries(RandomWalk())), 15
+        )()
+    ) == 15
 end
 
 @testitem "time-varying observation-error params differentiate (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI
@@ -95,15 +105,19 @@ end
     # time-varying negative-binomial overdispersion
     @test grad_finite(
         IDModel(
-            DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
-            NegativeBinomialError(; cluster_factor = RandomWalk())
+            DirectInfections(
+                ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+            ),
+            NegativeBinomialError(; cluster_factor = LatentSeries(RandomWalk()))
         ), 10
     )
     # time-varying Gaussian observation noise (kept positive by a log transform)
-    tv_sd = TransformLatentModel(RandomWalk(), x -> exp.(x))
+    tv_sd = TransformLatentModel(LatentSeries(RandomWalk()), x -> exp.(x))
     @test grad_finite(
         IDModel(
-            DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+            DirectInfections(
+                ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+            ),
             NormalError(; std = tv_sd)
         ), 10
     )
@@ -111,7 +125,7 @@ end
 
 @testitem "time-varying latent params differentiate (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk, MA
+    using ComposableTimeSeries: RandomWalk, MA
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI
@@ -126,8 +140,10 @@ end
         all(isfinite, grad)
     end
     # time-varying innovation scale (stochastic volatility)
-    tv_scale = TransformLatentModel(RandomWalk(), x -> exp.(x))
+    tv_scale = TransformLatentModel(LatentSeries(RandomWalk()), x -> exp.(x))
     @test grad_finite(as_turing_model(HierarchicalNormal(; std = tv_scale), 12))
     # time-varying MA(1) coefficient
-    @test grad_finite(as_turing_model(MA(; θ = RandomWalk()), 12))
+    @test grad_finite(
+        as_turing_model(LatentSeries(MA(1); θ = LatentSeries(RandomWalk())), 12)
+    )
 end

@@ -34,12 +34,12 @@ z ~ as_turing_submodel(inner_model, n)
 Pass `prefix = true` to namespace a slot.
 
 Every component speaks the same `as_turing_model` protocol, so components nest freely.
-An [`AR`](@ref) process can carry a [`HierarchicalNormal`](@ref) error model, a [`DiffLatentModel`](@ref) can wrap that `AR` to produce an ARIMA-style process, and that whole latent process can be folded into a [`DirectInfections`](@ref) model observed with a [`NegativeBinomialError`](@ref).
+A [`LatentSeries`](@ref) of an ARIMA can take its innovations from a [`HierarchicalNormal`](@ref), and that whole latent process can be folded into a [`DirectInfections`](@ref) model observed with a [`NegativeBinomialError`](@ref).
 
 ## Parameter names, and prefixing where they clash
 
 A component names its own parameters for what they are rather than for which component owns them.
-An initial value is `init`, a damping coefficient is `damp`, a marginal standard deviation is `σ`.
+An initial value is `init`, an autoregressive coefficient is `φ`, a marginal standard deviation is `σ`.
 Names stay short because a component knows nothing about what it will be composed with, and a self-describing name would be wrong as soon as the same component appeared twice.
 
 The cost is that two components can want the same name.
@@ -78,15 +78,11 @@ prefixed = as_turing_model(
 keys(VarInfo(prefixed))
 ```
 
-```@example prefixing
-DebugUtils.check_model(prefixed; error_on_failure = false)
-```
-
 The Gaussian process's hyperparameters are now `gp.ℓ` and `gp.σ`, and the error model keeps its own `σ`.
 A chain reads each by its own path, `chain[@varname(gp.σ)]`, and a value is pinned the same way with `fix(prefixed, (gp = (σ = 0.2,),))`.
 
 Components that compose several children of the same kind prefix them already, so nothing needs adding there.
-The [`CombineLatentModels`](@ref) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](@ref) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](@ref) namespaces the process it differences under `diff`, and [`SplitObservations`](@ref) prefixes each observation stream by its name.
+The [`CombineLatentModels`](@ref) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](@ref) uses `Concat.1`, `Concat.2`, and [`SplitObservations`](@ref) prefixes each observation stream by its name.
 
 ## The latent is folded into the infection model
 
@@ -106,10 +102,10 @@ When they share almost everything, derive one from the other.
 
 ```@example design
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: AR, Renewal
-using ComposableTuringIDModels: RandomWalk
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: AR, RandomWalk
 base = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 ```
 
@@ -127,7 +123,7 @@ A printed tree labels each branch with the `_model` suffix trimmed, so the `infe
 
 ```@example design
 using Accessors
-autoregressive = @set base.infection_model.Z = AR()
+autoregressive = @set base.infection_model.Z = LatentSeries(AR(1))
 ```
 
 The target does not have to be an observation model, and it does not have to be a whole component.
@@ -154,9 +150,10 @@ The `@set` macro goes through `ConstructionBase.constructorof`, which a componen
 ## Composing recurrences
 
 The recurrences that drive the time series run on [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl).
-A [`Renewal`](@ref) is a `Recurrence` whose kernel is the generation interval and whose gain is ``R_t``, an [`AR`](@ref) is a `Recurrence` driven by its innovations, and a [`LatentDelay`](@ref) is a causal `Convolution`.
+A [`Renewal`](@ref) is a `Recurrence` whose kernel is the generation interval and whose gain is ``R_t``, and a [`LatentDelay`](@ref) is a causal `Convolution`.
 Each operator brings its own gradient rules.
-A [`RandomWalk`](@ref) and the growth path of an [`ExpGrowthRate`](@ref) are unit lag-1 `Recurrence`s.
+The growth path of an [`ExpGrowthRate`](@ref) is a unit lag-1 `Recurrence`.
+Autoregressions, moving averages, random walks and differencing come from [ComposableTimeSeries.jl](https://github.com/EpiAware/ComposableTimeSeries.jl), and [`LatentSeries`](@ref) gives them priors.
 A new recursion is written as a `Recurrence`, or as a renewal modifier, so the package keeps no scan machinery of its own.
 
 Within the renewal family the recurrence's modifiers compose.
@@ -167,7 +164,8 @@ Passing the modifier to [`Renewal`](@ref) composes it onto the recurrence.
 ```@example design
 gen_int = [0.2, 0.3, 0.5]
 
-depleting = Renewal(gen_int, SusceptibleDepletion(1000.0); rt = RandomWalk())
+depleting = Renewal(gen_int, SusceptibleDepletion(1000.0);
+    rt = LatentSeries(RandomWalk()))
 ```
 
 A scan is a deterministic function, so a modifier that needs *sampled* parameters, an importation rate say, draws them before the scan runs.
@@ -177,7 +175,7 @@ The [`ImportedCases`](@ref) is the worked example, and modifiers apply in the or
 
 ```@example design
 seeded = Renewal(gen_int, SusceptibleDepletion(1000.0),
-    ImportedCases(Normal(0.0, 1.0)); rt = RandomWalk())
+    ImportedCases(Normal(0.0, 1.0)); rt = LatentSeries(RandomWalk()))
 ```
 
 The generation time is a slot like any other, so a modifier composes onto a continuous generation time the constructor discretises for you.
@@ -185,7 +183,7 @@ The discretisation keywords stay available alongside the modifiers, which keeps 
 
 ```@example design
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-    D_gen = 15.0, rt = RandomWalk())
+    max_delay = 15, rt = LatentSeries(RandomWalk()))
 ```
 
 See [Renewal modifiers](@ref renewal-modifiers) for what each contributes to a fitted model.
@@ -199,7 +197,7 @@ Wrapping an infection model in a [`RecordExpectedInfections`](@ref) tracks it as
 ```@example design
 recording = RecordExpectedInfections(
     Renewal(gen_int, SusceptibleDepletion(1000.0), InfectionNoise();
-        rt = RandomWalk()))
+        rt = LatentSeries(RandomWalk())))
 as_turing_model(recording, 20)().exp_I_t[1:3]
 ```
 
@@ -217,8 +215,9 @@ By default `initialisation` is a level at ``t_0``, one value decaying backwards 
 Wrapping a process in a [`SeedingPath`](@ref) estimates that run-up instead, so the data inform its shape rather than ``\mathcal R_1`` fixing it.
 
 ```@example design
-seeding = Renewal(; generation_time = gen_int, rt = RandomWalk(),
-    initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
+seeding = Renewal(; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
+    initialisation = SeedingPath(
+        LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(seeding, 20)().I_seed
 ```
 
@@ -248,7 +247,11 @@ The `n` passed to `as_turing_model` is the number of **observations**.
 That is not always the length of the infection series behind it.
 Every [`LatentDelay`](@ref) in an observation chain convolves the expected series with a delay PMF and returns a series shorter by `length(pmf) - 1`.
 
-The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and hands the observation model exactly `n` expected values, so every observation is scored.
+The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and leaves `n` expected values to compare with the observations after the delays, so every observation is scored.
+When streams have different delays, a stream with a shorter one has more expected values than observations, and the last `n` are used.
+
+Effects that count days start at the first observation, whatever the delays.
+This holds for a [`broadcast_dayofweek`](@ref), [`broadcast_weekly`](@ref) or [`broadcast_window`](@ref) effect and for the segments of a [`ConcatLatentModels`](@ref).
 The [`observation_lead_in`](@ref) function reads the number off an assembled model, and [`data_requirements`](@ref) reports what a caller must supply:
 
 ```@example design

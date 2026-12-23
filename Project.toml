@@ -6,6 +6,7 @@ license = "Apache-2.0"
 
 [deps]
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
+ComposableTimeSeries = "c9820dea-cbf3-45c8-b407-826debc66822"
 ComposableRecurrences = "4e7e49c6-d082-4112-9a58-49588f39a74b"
 ConstructionBase = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
@@ -22,6 +23,7 @@ ReproductionNumber = "97945c65-b3c0-46ba-a2f9-046b627fc8a2"
 SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+TransformVariables = "84d833dd-6860-57f9-a1a7-6da5db126cff"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [weakdeps]
@@ -38,18 +40,22 @@ ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
 
 [sources]
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "27f1a7789f3e2be8ee176082094fa92686161b59"}
+ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc"}
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "fad6f88fbe1afb0d41c8de34ccb47edfef2d3974"}
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "11b245c05d8397dd1991707abc979eb473efadeb"}
 ReparameterisedDistributions = {url = "https://github.com/EpiAware/ReparameterisedDistributions.jl", rev = "d89d0c673f21abc4a7e18591ef551977623a54b6"}
 ReproductionNumber = {url = "https://github.com/EpiAware/ReproductionNumber.jl", rev = "a0584233331b6ae2996b12631b9d5cb18e1a0281"}
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "04d394132e301e66549b4786d29f1f9f543fc8c5"}
+EpiAwareADTools = {rev = "dc0b80ba6d99fb5573e045e7b71f4aa4bbee81b4", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 
 [extras]
+EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 
 [compat]
 Catalyst = "16, 17.0"
 CensoredDistributions = "0.3"
+ComposableTimeSeries = "0.1"
 ComposableRecurrences = "0.3"
 ConstructionBase = "1.6.0"
 ConvolvedDistributions = "0.5"
@@ -57,6 +63,7 @@ Distributions = "0.25.128"
 DocStringExtensions = "0.9.5, 0.10"
 DynamicPPL = "0.42.1"
 Enzyme = "0.13"
+EpiAwareADTools = "0.2.5"
 FlexiChains = "0.6.13, 0.7"
 ForwardDiff = "1"
 LinearAlgebra = "1.11, 1.12, 1.13"
@@ -71,6 +78,7 @@ ReproductionNumber = "0.1"
 SciMLBase = "3"
 Statistics = "1.11, 1.12, 1.13"
 Tables = "1.13.0"
+TransformVariables = "0.8"
 Turing = "0.46, 0.47, 0.48, 0.49"
 julia = "1.12"
 

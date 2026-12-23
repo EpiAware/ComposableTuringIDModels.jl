@@ -6,19 +6,20 @@
 
 @testitem "the uncoupled path is unchanged by adding a strata axis" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk, Stratify
+    using ComposableTuringIDModels: Renewal, Stratify
+    using ComposableTimeSeries: RandomWalk
     # The single most important guarantee in this file: a one-stratum
     # `Dims{2}` shape must reproduce a plain `Int`-shaped series exactly, so a
     # `Stratify`-driven model with no strata gain never changes existing
     # behaviour.
     gen_int = [0.2, 0.3, 0.5]
     single = Renewal(;
-        generation_time = gen_int, rt = RandomWalk(),
+        generation_time = gen_int, rt = LatentSeries(RandomWalk()),
         initialisation = Normal()
     )
     strat = Renewal(;
         generation_time = gen_int,
-        rt = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        rt = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
         initialisation = Normal()
     )
     n = 20
@@ -34,8 +35,8 @@ end
 
 @testitem "a stratified renewal runs one recursion per stratum" begin
     using ComposableTuringIDModels, Distributions, Random, Statistics
-    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, Hierarchy,
-        IID
+    using ComposableTuringIDModels: Renewal, Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(702)
     gen_int = [0.2, 0.3, 0.5]
     n_strata, n_time = 3, 30
@@ -43,7 +44,7 @@ end
     # a bare Distribution would instead broadcast one shared seed.
     model = Renewal(;
         generation_time = gen_int,
-        rt = Stratify(RandomWalk(), Hierarchy()),
+        rt = Stratify(LatentSeries(RandomWalk()), Hierarchy()),
         initialisation = IID(Normal(log(20.0), 1.0))
     )
     out = as_turing_model(model, (n_strata, n_time))()
@@ -78,16 +79,16 @@ end
 
 @testitem "a Hierarchy-parameterised UncertainDelay pools across strata" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Hierarchy, Renewal, Stratify, RandomWalk,
-        IID
+    using ComposableTuringIDModels: Hierarchy, Renewal, Stratify, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(708)
     gen = UncertainDelay(
         LogNormal,
-        [Hierarchy(), truncated(Normal(0.3, 0.05), 0, Inf)]; D = 10.0
+        [Hierarchy(), truncated(Normal(0.3, 0.05), 0, Inf)]; max_delay = 10
     )
     model = Renewal(;
         generation_time = gen,
-        rt = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        rt = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
         initialisation = IID(Normal(log(20.0), 0.3))
     )
     n_strata, n_time = 3, 15
@@ -99,15 +100,16 @@ end
 
 @testitem "a constant-parameter UncertainDelay is shared by every stratum" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, IID
+    using ComposableTuringIDModels: Renewal, Stratify, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(709)
     gen = UncertainDelay(
         LogNormal,
-        [Normal(1.5, 0.2), truncated(Normal(0.3, 0.05), 0, Inf)]; D = 10.0
+        [Normal(1.5, 0.2), truncated(Normal(0.3, 0.05), 0, Inf)]; max_delay = 10
     )
     model = Renewal(;
         generation_time = gen,
-        rt = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        rt = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
         initialisation = IID(Normal(log(20.0), 0.3))
     )
     n_strata, n_time = 3, 15

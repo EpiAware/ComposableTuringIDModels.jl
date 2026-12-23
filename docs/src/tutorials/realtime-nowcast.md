@@ -41,7 +41,8 @@ Both corrections wrap the same composed renewal model as the [renewal tutorial](
 
 ```@example nowcast
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
-using ComposableTuringIDModels: AR, Renewal
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: define_y_t
 using ADTypes: AutoMooncake
 using CSV, DataFrames
@@ -49,13 +50,14 @@ Random.seed!(20240625)
 
 adt = AutoMooncake(; config = nothing)
 
-latent = AR(
-    damp = [truncated(Normal(0.8, 0.05), 0, 1)],
+scale_prior = truncated(Normal(0, 0.125); lower = 0)
+latent = LatentSeries(
+    AR(1); φ = [truncated(Normal(0.8, 0.05), 0, 1)],
     init = [Normal(0.0, 0.25)],
-    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.125); lower = 0)))
+    ϵ_t = HierarchicalNormal(std = scale_prior))
 renewal = Renewal(; generation_time = Gamma(1.4, 1 / 0.38),
     rt = latent, initialisation = Normal(log(1.0), 1.0))
-error = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+error = NegativeBinomialError(cluster_factor = scale_prior)
 nothing # hide
 ```
 
@@ -71,9 +73,10 @@ italy = CSV.read(datapath, DataFrame)
 n = 45
 eventual = italy.confirm[1:n]                 # eventual (complete) totals
 
-reporting_delay = LogNormal(1.6, 0.5)         # mean ≈ 5.6 days
-delay_pmf = ReportingPMF(reporting_delay; D = 10)
-pmf = delay_pmf.pmf                            # delays 0 … Dmax
+# A log-normal delay with every report in by day 10.
+reporting_delay = truncated(LogNormal(1.6, 0.5); upper = 10)
+delay_pmf = ReportingPMF(reporting_delay)
+pmf = delay_pmf.pmf.kernel                     # delays 0 … Dmax
 Dmax = length(pmf) - 1
 nothing # hide
 ```
@@ -87,11 +90,8 @@ full_triangle = reduce(vcat,
 mask = [t + d <= n for t in 1:n, d in 0:Dmax]
 reported_triangle = full_triangle .* mask
 observed_so_far = vec(sum(reported_triangle, dims = 2))
-(complete_tail = eventual[(end - 4):end],
-    truncated_tail = observed_so_far[(end - 4):end])
+nothing # hide
 ```
-
-The recent days are visibly thinned, the most recent day showing only a fraction of its eventual count.
 
 ## Visualise the data
 
@@ -140,7 +140,7 @@ The corrections differ from the plain model only in their observation model, so 
 using Accessors
 
 naive_model = IDModel(renewal, error)
-rt_obs = RightTruncate(error, ReportingCDF(reporting_delay; D = 10))
+rt_obs = RightTruncate(error, ReportingCDF(reporting_delay))
 rt_model = @set naive_model.observation_model = rt_obs
 tri_obs = ReportTriangle(error, delay_pmf)
 tri_model = @set naive_model.observation_model = tri_obs
@@ -157,115 +157,65 @@ specs = (
         data = define_y_t(tri_obs, reported_triangle, eventual)),
     complete = (model = naive_model, data = eventual))
 
-fits = map(specs) do spec
-    post = as_turing_model(spec.model, spec.data, n)
-    chain = sample(post, NUTS(1000, 0.95; adtype = adt), MCMCThreads(), 250, 2;
+posteriors = map(spec -> as_turing_model(spec.model, spec.data, n), specs)
+chains = map(posteriors) do posterior
+    sample(posterior, NUTS(1000, 0.95; adtype = adt), MCMCThreads(), 250, 2;
         progress = false)
-    (; post, chain)
 end
-
-naive_post, naive_chain = fits.naive
-rt_post, rt_chain = fits.right_truncate
-tri_post, tri_chain = fits.report_triangle
-complete_post, complete_chain = fits.complete
 nothing # hide
-```
-
-## Recent Rt
-
-``R_t = \exp(Z_t)`` is a generated quantity, recovered per draw by re-running the fitted model over the chain with `returned`.
-Averaging it over the most recent window shows the bias and its removal.
-Right-truncation biases the naive recent ``R_t`` *downward*, so the naive value sits below the two corrections, which lift it back up towards the complete-data reference.
-The exact numbers carry Monte Carlo noise on this short run, but the direction repeats.
-
-```@example nowcast
-using Statistics
-
-function recent_Rt(post, chain; window = 7)
-    gens = vec(returned(post, chain))
-    Rt_mean = mean(exp.(g.Z_t) for g in gens)
-    round(mean(Rt_mean[(end - window + 1):end]), digits = 2)
-end
-
-map(fit -> recent_Rt(fit.post, fit.chain), fits)
 ```
 
 ## Posterior prediction, nowcast, and Rt
 
 Three views of the fits share the reference-day axis with the recent window shaded.
-The **``R_t``** panel plots the ``\exp(Z_t)`` bands of all four fits.
-The **nowcast** panel plots the reconstructed eventual totals ``Y_t = I_t`` for the two corrections against the true eventual totals and the truncated observed-so-far.
-The **posterior prediction** panel plots the [`RightTruncate`](@ref) model's posterior-predictive observed-so-far, recovered with `predict` on the same model with the observations set to `missing`, against the data it was fit to.
+The **``R_t``** panel plots all four fits.
+The **nowcast** panel plots the eventual totals ``Y_t = I_t`` under the two corrections against the true eventual totals and the observed-so-far totals.
+The **posterior prediction** panel plots the [`RightTruncate`](@ref) model's predicted observed-so-far totals against the data it was fitted to.
+`returned` gives `Rt` and `I_t` for each posterior draw, and `predict` on the model with `missing` observations draws the new totals.
 
-```@setup nowcast
+One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
+
+```@example nowcast
 using Statistics
 
-const CI_QS = [0.025, 0.25, 0.5, 0.75, 0.975]
-
-# time × 5 credible bands from a time × draws matrix
-function credible_bands(mat; qs = CI_QS)
-    reduce(hcat, (map(eachrow(mat)) do row
-        vals = collect(skipmissing(row))
-        isempty(vals) ? missing : quantile(vals, q)
-    end for q in qs))
+function ci_ribbon!(ax, ts, paths; color, label)
+    qs = [0.025, 0.25, 0.5, 0.75, 0.975]
+    b = mapslices(row -> quantile(row, qs), paths; dims = 2)
+    band!(ax, ts, b[:, 1], b[:, 5]; color = (color, 0.15))
+    band!(ax, ts, b[:, 2], b[:, 4]; color = (color, 0.3))
+    lines!(ax, ts, b[:, 3]; color = color, linewidth = 2, label = label)
 end
-
-# median line with 50% and 95% ribbons
-function ci_ribbon!(ax, ts, bands; color, label)
-    keep = findall(!ismissing, view(bands, :, 3))
-    x, b = ts[keep], Float64.(bands[keep, :])
-    band!(ax, x, b[:, 1], b[:, 5]; color = (color, 0.15))
-    band!(ax, x, b[:, 2], b[:, 4]; color = (color, 0.3))
-    lines!(ax, x, b[:, 3]; color = color, linewidth = 2, label = label)
-end
-
-# generated-quantity bands: stack f(draw) over the chain
-function gen_bands(post, chain, f)
-    gens = vec(returned(post, chain))
-    credible_bands(reduce(hcat, (f(g) for g in gens)))
-end
-
-# posterior-predictive y_t bands from a `predict` chain
-function predictive_bands(pred, n)
-    ndraws = length(vec(pred[@varname(y_t[n])]))
-    rows = map(1:n) do i
-        try
-            permutedims(vec(pred[@varname(y_t[i])]))
-        catch
-            fill(missing, 1, ndraws)
-        end
-    end
-    credible_bands(reduce(vcat, rows))
-end
+nothing # hide
 ```
 
 ```@example nowcast
 ts = 1:n
-Rt_complete = gen_bands(complete_post, complete_chain, g -> exp.(g.Z_t))
-Rt_naive = gen_bands(naive_post, naive_chain, g -> exp.(g.Z_t))
-Rt_rt = gen_bands(rt_post, rt_chain, g -> exp.(g.Z_t))
-Rt_tri = gen_bands(tri_post, tri_chain, g -> exp.(g.Z_t))
+draws = map((posterior, chain) -> vec(returned(posterior, chain)),
+    posteriors, chains)
 
-now_rt = gen_bands(rt_post, rt_chain, g -> g.I_t)
-now_tri = gen_bands(tri_post, tri_chain, g -> g.I_t)
-
-rt_pred = predict(as_turing_model(rt_model, fill(missing, n), n), rt_chain)
-yt = predictive_bands(rt_pred, n)
+blank = as_turing_model(rt_model, missing, n)
+predicted = vec(returned(blank, predict(blank, chains.right_truncate)))
 
 fig = Figure(; size = (780, 820))
 ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
 vspan!(ax1, n - 6, n; color = (:grey, 0.15))
-ci_ribbon!(ax1, ts, Rt_complete; color = :black, label = "complete (reference)")
-ci_ribbon!(ax1, ts, Rt_naive; color = :crimson, label = "naive")
-ci_ribbon!(ax1, ts, Rt_rt; color = :seagreen, label = "right-truncate")
-ci_ribbon!(ax1, ts, Rt_tri; color = :steelblue, label = "report-triangle")
+ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.complete); color = :black,
+    label = "complete (reference)")
+ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.naive); color = :crimson,
+    label = "naive")
+ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.right_truncate); color = :seagreen,
+    label = "right-truncate")
+ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.report_triangle); color = :steelblue,
+    label = "report-triangle")
 hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
-axislegend(ax1; position = :lb, nbanks = 2)
+axislegend(ax1; position = :rt, nbanks = 2)
 
 ax2 = Axis(fig[2, 1]; ylabel = "Eventual cases (nowcast)")
 vspan!(ax2, n - 6, n; color = (:grey, 0.15))
-ci_ribbon!(ax2, ts, now_rt; color = :seagreen, label = "right-truncate")
-ci_ribbon!(ax2, ts, now_tri; color = :steelblue, label = "report-triangle")
+ci_ribbon!(ax2, ts, stack(d -> d.I_t, draws.right_truncate); color = :seagreen,
+    label = "right-truncate")
+ci_ribbon!(ax2, ts, stack(d -> d.I_t, draws.report_triangle);
+    color = :steelblue, label = "report-triangle")
 lines!(ax2, ts, Float64.(eventual); color = :black, linewidth = 2,
     label = "true eventual")
 scatter!(ax2, ts, observed_so_far; color = :grey, markersize = 6,
@@ -274,7 +224,8 @@ axislegend(ax2; position = :lt)
 
 ax3 = Axis(fig[3, 1]; xlabel = "Reference day", ylabel = "Observed-so-far")
 vspan!(ax3, n - 6, n; color = (:grey, 0.15))
-ci_ribbon!(ax3, ts, yt; color = :teal, label = "posterior predictive")
+ci_ribbon!(ax3, ts, stack(d -> d.generated_y_t, predicted); color = :teal,
+    label = "posterior predictive")
 scatter!(ax3, ts, observed_so_far; color = :black, markersize = 6,
     label = "observed")
 axislegend(ax3; position = :lt)
@@ -288,25 +239,19 @@ The posterior-predictive panel confirms the [`RightTruncate`](@ref) fit reproduc
 ## Shared parameters
 
 Neither correction touches the renewal process, so both recover the *same* shared parameters.
-These are the autoregressive damping ``\rho`` (`damp[1]`), the innovation scale ``\sigma`` (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
-
-```@example nowcast
-using MCMCChains
-summarystats(tri_chain)
-```
-
-## Prior versus posterior
+These are the autoregressive damping (`φ[1]`), the innovation scale ``\sigma`` (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
 
 Sampling the reporting-triangle model with [`Prior`](https://turinglang.org/) and overlaying it on the posterior with [PairPlots.jl](https://sefffal.github.io/PairPlots.jl/) confirms the joint correction still identifies the shared parameters from the thinned triangle.
 
 ```@example nowcast
 using PairPlots
 
-prior_chain = sample(tri_post, Prior(), 1000; progress = false)
-pp_keys = [@varname(damp), @varname(std),
+prior_chain = sample(
+    posteriors.report_triangle, Prior(), 1000; progress = false)
+pp_keys = [@varname(φ), @varname(std),
     @varname(cluster_factor), @varname(init_incidence)]
 pairplot(
-    PairPlots.Series(tri_chain[pp_keys]; label = "posterior"),
+    PairPlots.Series(chains.report_triangle[pp_keys]; label = "posterior"),
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 

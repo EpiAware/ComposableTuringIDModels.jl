@@ -153,14 +153,16 @@ end
 
 @testitem "StochasticRenewal resolves an inferred generation interval" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
 
     gen = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        D = 14.0
+        max_delay = 14
     )
     sr = StochasticRenewal(;
-        generation_time = gen, rt = RandomWalk(), initialisation = Normal()
+        generation_time = gen, rt = LatentSeries(
+            RandomWalk()
+        ), initialisation = Normal()
     )
     drawn = rand(Xoshiro(6), as_turing_model(sr, 10))
     names = string.(collect(keys(drawn)))
@@ -202,23 +204,26 @@ end
 
 @testitem "StochasticRenewal runs one series" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
+    using ComposableTuringIDModels: Stratify, Hierarchy
+    using ComposableTimeSeries: RandomWalk
 
     sr = StochasticRenewal(
-        [0.2, 0.3, 0.5]; rt = Stratify(RandomWalk(), Hierarchy())
+        [0.2, 0.3, 0.5]; rt = Stratify(LatentSeries(RandomWalk()), Hierarchy())
     )
     @test_throws ErrorException as_turing_model(sr, (3, 10))
 end
 
 @testitem "StochasticRenewal scores and differentiates as a posterior" begin
     using ComposableTuringIDModels, Distributions, Random, ForwardDiff
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
 
     gen = [0.2, 0.3, 0.5]
     idm = IDModel(
-        StochasticRenewal(gen; rt = RandomWalk(), initialisation = Normal()),
+        StochasticRenewal(
+            gen; rt = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         NegativeBinomialError()
     )
     n = 10
@@ -265,7 +270,8 @@ end
 
 @testitem "the shared setup keeps both renewal models' variable names" begin
     using ComposableTuringIDModels, Distributions, DynamicPPL, Random
-    using ComposableTuringIDModels: RandomWalk, Renewal, Stratify, Hierarchy
+    using ComposableTuringIDModels: Renewal, Stratify, Hierarchy
+    using ComposableTimeSeries: RandomWalk
 
     # Both models draw their setup through one submodel with prefixing off, so
     # every name is the one it carries when the setup is written out inline.
@@ -277,15 +283,17 @@ end
     gen = [0.2, 0.3, 0.5]
     uncertain = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        D = 14.0
+        max_delay = 14
     )
     latent = ["init", "std", "ϵ_t"]
-    seed_path = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))
+    seed_path = SeedingPath(
+        LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))
+    )
     seed_names = [
         "init_incidence.init", "init_incidence.std", "init_incidence.ϵ_t",
     ]
 
-    det(; kwargs...) = Renewal(; rt = RandomWalk(), kwargs...)
+    det(; kwargs...) = Renewal(; rt = LatentSeries(RandomWalk()), kwargs...)
     @test varnames(
         det(; generation_time = gen, initialisation = Normal()), 20
     ) ==
@@ -299,12 +307,14 @@ end
     ) ==
         [latent; "gen.θ"; "init_incidence"]
     @test varnames(
-        Renewal(gen, ImportedCases(Normal(-1, 0.5)); rt = RandomWalk()), 20
+        Renewal(
+            gen, ImportedCases(Normal(-1, 0.5)); rt = LatentSeries(RandomWalk())
+        ), 20
     ) == [latent; "init_incidence"; "modifier_1.import_rates"]
     @test varnames(
         det(;
             generation_time = gen, initialisation = Normal(),
-            rt = Stratify(RandomWalk(), Hierarchy())
+            rt = Stratify(LatentSeries(RandomWalk()), Hierarchy())
         ), (3, 20)
     ) == [
         latent; "across.mean"; "across.group_effects.ϵ_t"; "init_incidence"
@@ -312,7 +322,9 @@ end
 
     n = 12
     I_names = ["I_t[$t]" for t in 1:n]
-    sto(; kwargs...) = StochasticRenewal(; rt = RandomWalk(), kwargs...)
+    sto(; kwargs...) = StochasticRenewal(
+        ; rt = LatentSeries(RandomWalk()), kwargs...
+    )
     @test varnames(
         sto(; generation_time = gen, initialisation = Normal()), n
     ) ==

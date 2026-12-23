@@ -7,7 +7,7 @@ CurrentModule = ComposableTuringIDModels
 Any latent process that implements `as_turing_model(model, n)` and returns a length-`n` path can drive an infection model.
 A Gaussian process (GP) is a prior over functions, so it lets the data pick the shape of a smoothly varying quantity such as ``\log R_t`` subject only to the smoothness the kernel implies.
 Reach for one when the roughness of the path should be learned rather than fixed in advance.
-[`AR`](@ref) and [`RandomWalk`](@ref) are cheaper and usually enough for local smoothing.
+An autoregression or a random walk in a [`LatentSeries`](@ref) is cheaper and usually enough for local smoothing.
 
 The package ships two GP latent models built on the same kernels.
 
@@ -18,7 +18,7 @@ The package ships two GP latent models built on the same kernels.
 
 ## Two GP latent models
 
-Both are latent models in their own right, so giving one a series length returns a length-`n` draw like any other component.
+Both are latent models in their own right, so giving one a series length returns a draw from its prior like any other component.
 
 ```@example gp
 using ComposableTuringIDModels, Distributions, Random
@@ -29,8 +29,17 @@ Random.seed!(202)
 
 hsgp = HilbertSpaceGP(m = 20, c = 1.5)
 exact = ExactGP()
-(hsgp = length(as_turing_model(hsgp, 60)()),
-    exact = length(as_turing_model(exact, 60)()))
+
+using CairoMakie
+fig = Figure(; size = (760, 300))
+for (i, (title, gp)) in enumerate((
+    "HilbertSpaceGP" => hsgp, "ExactGP" => exact))
+    ax = Axis(fig[1, i]; title, xlabel = "Day")
+    for _ in 1:10
+        lines!(ax, as_turing_model(gp, 60)(); color = (:purple, 0.5))
+    end
+end
+fig
 ```
 
 Both sample a length scale ``\ell`` and a marginal standard deviation ``\sigma``.
@@ -38,57 +47,42 @@ Both sample a length scale ``\ell`` and a marginal standard deviation ``\sigma``
 Both are non-centred parameterisations, which NUTS handles well.
 
 The basis depends only on `n`, `m` and `c`, so [`as_turing_model`](@ref) builds it before returning the model and only the matrix-vector product is differentiated.
-The exact GP rebuilds and differentiates its covariance and Cholesky factor on every evaluation, which is where the timing gap below comes from.
+The exact GP rebuilds and differentiates its covariance and Cholesky factor on every evaluation, which is why it is slower.
 
-## Kernels and a check against the exact covariance
+## Kernels and accuracy
 
 A kernel enters [`ExactGP`](@ref) through its Gram matrix and [`HilbertSpaceGP`](@ref) only through its spectral density, so either model takes `SqExponentialKernel` (the default), `Matern32Kernel` or `Matern52Kernel`, in order from smoothest paths to roughest.
 
-Both models are linear in a vector of standard-normal weights, so unit vectors at fixed hyperparameters trace out that map and the Gram matrix of the result is the model's implied prior covariance.
-The check below compares it against the Gram matrix of the same kernel.
+How close the approximation is to the kernel depends on the length scale and on `m`.
+The model is linear in its basis weights, so unit weights trace out that map and give the covariance it implies, which can be compared with the kernel's own.
 
 ```@example gp
 using LinearAlgebra
 using Turing: fix
 
-n0, σ0, ℓ0 = 40, 1.0, 0.3          # ℓ0 is the median of the default prior
-unit(k, j) = [i == j ? 1.0 : 0.0 for i in 1:k]
-gram(cols) = (M = reduce(hcat, cols); M * M')
-relerr(K) = norm(K - K_ref) / norm(K_ref)
-
-K_ref = σ0^2 .* kernel_matrix(
-    SqExponentialKernel(), standardised_index(n0), ℓ0)
-K_exact = gram([fix(as_turing_model(ExactGP(), n0),
-                   (ℓ = ℓ0, σ = σ0, z = unit(n0, j)))() for j in 1:n0])
-K_hsgp = gram([fix(as_turing_model(HilbertSpaceGP(m = 20), n0),
-                  (ℓ = ℓ0, σ = σ0, β = unit(20, j)))() for j in 1:20])
-
-err = (exact = relerr(K_exact), hsgp = relerr(K_hsgp))
-map(e -> round(e, sigdigits = 2), err)
-```
-
-The exact GP matches to the jitter it adds for a stable Cholesky factor, and the basis to two parts in ten thousand.
-
-That accuracy is not uniform in ``\ell``, and the two knobs fail at opposite ends.
-The basis cannot resolve wiggles finer than ``2L/m``, so a short length scale needs a larger `m`.
-A long one instead feels the ``[-L, L]`` boundary and needs a wider `c`, which more basis functions will not fix.
-
-```@example gp
-function hsgp_relerr(ℓ, m)
-    K_true = σ0^2 .* kernel_matrix(
-        SqExponentialKernel(), standardised_index(n0), ℓ)
-    K = gram([fix(as_turing_model(HilbertSpaceGP(m = m), n0),
-                 (ℓ = ℓ, σ = σ0, β = unit(m, j)))() for j in 1:m])
-    return norm(K - K_true) / norm(K_true)
+function covariance_error(ℓ, m; n = 40)
+    K_true = kernel_matrix(SqExponentialKernel(), standardised_index(n), ℓ)
+    basis = as_turing_model(HilbertSpaceGP(; m), n)
+    paths = stack(β -> fix(basis, (ℓ = ℓ, σ = 1.0, β = β))(),
+        eachcol(Matrix(1.0I, m, m)))
+    return norm(paths * paths' - K_true) / norm(K_true)
 end
 
-ℓs = [0.1, 0.2, 0.4, 0.8]
-e20, e60 = hsgp_relerr.(ℓs, 20), hsgp_relerr.(ℓs, 60)
-(ℓ = ℓs, m20 = round.(e20, sigdigits = 2), m60 = round.(e60, sigdigits = 2))
+ℓs = 0.05:0.025:1.0
+fig = Figure(; size = (760, 320))
+ax = Axis(fig[1, 1]; xlabel = "Length scale ℓ",
+    ylabel = "Relative covariance error", yscale = log10)
+for (m, color) in zip((10, 20, 60), (:teal, :purple, :darkorange))
+    lines!(ax, ℓs, covariance_error.(ℓs, m); color, linewidth = 2,
+        label = "m = $m")
+end
+axislegend(ax; position = :rt)
+fig
 ```
 
+A short length scale needs more basis functions, because the basis cannot resolve wiggles finer than ``2L/m``.
+A long one feels the ``[-L, L]`` boundary and needs a wider `c`, which more basis functions do not fix.
 The default ``\ell`` prior puts about a third of its mass below 0.2, so a fit that settles on a short length scale wants a larger `m` than the default 20.
-Raising `m` does nothing at ``\ell = 0.8``, where the boundary factor `c` sets the floor.
 
 ## Simulate from an exact GP
 
@@ -96,13 +90,14 @@ Handing a GP to a [`Renewal`](@ref) as its `rt` process makes it the reproductio
 The generation interval is a ``\mathrm{Gamma}(6.5, 0.62)`` serial interval discretised by [`Renewal`](@ref), and reported cases are overdispersed counts from [`NegativeBinomialError`](@ref).
 
 Passing `missing` observations makes the composed model a prior simulator, `fix` pins the GP hyperparameters to a known length scale, and one seeded draw gives the data.
-The returned quantities include the reported cases `generated_y_t` and the GP path `Z_t`, which is ``\log R_t``.
+The returned quantities include the reported cases `generated_y_t` and the reproduction number `Rt`.
 Seeding at around fifty infections keeps the early counts informative about ``R_t``.
 From a handful, both fits would sit on the prior for the first fortnight and the comparison would measure the seed size.
 
 ```@example gp
 si = Gamma(6.5, 0.62)
-obs = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+obs = NegativeBinomialError(
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0))
 n = 70
 
 id_model(latent) = IDModel(Renewal(; generation_time = si, rt = latent,
@@ -112,19 +107,10 @@ Random.seed!(10)
 sim = fix(as_turing_model(id_model(ExactGP()), fill(missing, n), n),
     (ℓ = 0.55, σ = 0.55))()
 y_obs = sim.generated_y_t
-Z_true = sim.Z_t
-(total_cases = sum(y_obs), peak = maximum(y_obs),
-    Rt_range = round.(extrema(exp.(Z_true)), digits = 2))
-```
-
-The simulated ``R_t`` starts near two, dips, peaks again around day 40 and falls below one near day 50, so the epidemic grows, turns over and declines.
-
-```@example gp
-using CairoMakie
 
 fig_sim = Figure(; size = (760, 480))
 ax_rt = Axis(fig_sim[1, 1]; ylabel = "Reproduction number Rₜ")
-lines!(ax_rt, 1:n, exp.(Z_true); color = :black, linewidth = 2,
+lines!(ax_rt, 1:n, sim.Rt; color = :black, linewidth = 2,
     label = "simulated truth")
 hlines!(ax_rt, [1.0]; color = :grey, linestyle = :dash)
 axislegend(ax_rt; position = :rt)
@@ -138,107 +124,101 @@ fig_sim
 ## Fit both GPs and compare
 
 Conditioning on the counts and sampling with NUTS recovers the posterior, differentiated with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), the recommended backend for this package.
-The helper below fits a chosen GP latent to the first `n_fit` days, times the run, recovers the per-draw ``\log R_t`` with `returned` and scores the posterior mean against the truth.
+The exact GP is fitted to the first 60 days only, because its cost grows with the cube of the series length.
 
 ```@example gp
 using Turing, Mooncake, Statistics
 using ADTypes: AutoMooncake
 
 function fit_gp(latent, n_fit)
-    model = id_model(latent)
-    y = y_obs[1:n_fit]
-    posterior = as_turing_model(model, y, n_fit)
-    n_chains = 2
-    time = @elapsed chain = sample(posterior,
+    posterior = as_turing_model(id_model(latent), y_obs[1:n_fit], n_fit)
+    return sample(posterior,
         NUTS(0.9; adtype = AutoMooncake(; config = nothing)),
-        MCMCThreads(), 300, n_chains;
-        initial_params = fill(InitFromPrior(), n_chains), progress = false)
-    gen = vec(returned(posterior, chain))
-    Z = reduce(hcat, (g.Z_t for g in gen))          # time × draw
-    Z_mean = vec(mean(Z; dims = 2))
-    Z_ref = Z_true[1:n_fit]
-    (; model, chain, n = n_fit, Z, Z_mean, time, cor = cor(Z_mean, Z_ref),
-        rmse = sqrt(mean((Z_mean .- Z_ref) .^ 2)))
+        MCMCThreads(), 300, 2;
+        initial_params = fill(InitFromPrior(), 2), progress = false)
 end
 
 Random.seed!(1)
-n_ex = 60
-hs = fit_gp(HilbertSpaceGP(m = 20), n)
-Random.seed!(1)
-ex = fit_gp(ExactGP(), n_ex)
-
-score(f) = (days = f.n, cor = round(f.cor, digits = 2),
-    rmse = round(f.rmse, digits = 3), seconds = round(f.time, digits = 1))
-
-(hsgp = score(hs), exact = score(ex))
+n_exact = 60
+hsgp_chain = fit_gp(hsgp, n)
+exact_chain = fit_gp(exact, n_exact)
+nothing # hide
 ```
 
-Both fits recover the simulated ``\log R_t`` over the days they cover, and the posterior-trajectory figure below shows them agreeing where they overlap and following the simulated rise, peak and turn-over.
-The exact GP is fit to `n_ex` days rather than all `n` because its ``O(n^3)`` factorisation at the full length would dominate the cost of building this page.
+## Posterior trajectories
 
-Those wall-clock times are un-warmed two-chain runs over different series lengths, so read them as indicative.
-One gradient of each composed log-density over the same `n_ex` days is the like-for-like comparison, and it is what the sampler pays per leapfrog step.
+`predict` on the model with `missing` observations draws new counts for each posterior sample, and `returned` gives `Rt` and the predicted counts for each.
+
+One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
+
+```@example gp
+function ci_ribbon!(ax, ts, paths; color, label)
+    qs = [0.025, 0.25, 0.5, 0.75, 0.975]
+    b = mapslices(row -> quantile(row, qs), paths; dims = 2)
+    band!(ax, ts, b[:, 1], b[:, 5]; color = (color, 0.15))
+    band!(ax, ts, b[:, 2], b[:, 4]; color = (color, 0.3))
+    lines!(ax, ts, b[:, 3]; color = color, linewidth = 2, label = label)
+end
+nothing # hide
+```
+
+```@example gp
+function posterior_draws(latent, chain, n)
+    blank = as_turing_model(id_model(latent), missing, n)
+    return vec(returned(blank, predict(blank, chain)))
+end
+hsgp_draws = posterior_draws(hsgp, hsgp_chain, n)
+exact_draws = posterior_draws(exact, exact_chain, n_exact)
+
+fig = Figure(; size = (760, 620))
+ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
+ci_ribbon!(ax1, 1:n, stack(d -> d.Rt, hsgp_draws); color = :teal,
+    label = "HilbertSpaceGP")
+ci_ribbon!(ax1, 1:n_exact, stack(d -> d.Rt, exact_draws); color = :purple,
+    label = "ExactGP (first $n_exact days)")
+lines!(ax1, 1:n, sim.Rt; color = :black, linewidth = 2, linestyle = :dash,
+    label = "truth")
+hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
+axislegend(ax1; position = :rt)
+
+ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases")
+ci_ribbon!(ax2, 1:n, stack(d -> d.generated_y_t, hsgp_draws); color = :teal,
+    label = "HilbertSpaceGP posterior predictive")
+scatter!(ax2, 1:n, y_obs; color = :black, markersize = 7, label = "observed")
+axislegend(ax2; position = :lt)
+fig
+```
+
+The two fits agree where they overlap, and both follow the simulated ``R_t``.
+
+## Cost
+
+The sampler pays for one gradient of the log density per leapfrog step.
+That gradient costs more under the exact GP, and the gap widens with series length.
 
 ```@example gp
 using Chairmarks: @b
 using DynamicPPL: LogDensityFunction, VarInfo
 using LogDensityProblems: logdensity_and_gradient
 
-composed(latent, n_fit) = as_turing_model(
-    id_model(latent), y_obs[1:n_fit], n_fit)
-
-function gradient_time(model)
+function gradient_time(latent, n)
+    model = as_turing_model(id_model(latent), fill(100, n), n)
     ldf = LogDensityFunction(model; adtype = AutoMooncake(; config = nothing))
     θ = VarInfo(model)[:]
     return (@b logdensity_and_gradient(ldf, θ)).time
 end
 
-grad = (hsgp = gradient_time(composed(HilbertSpaceGP(m = 20), n_ex)),
-    exact = gradient_time(composed(ExactGP(), n_ex)))
-round(grad.exact / grad.hsgp; sigdigits = 2)
-```
-
-The exact GP costs more per gradient even on the shorter series, and the gap widens with series length, which is why the approximation exists.
-
-## Posterior trajectories
-
-``R_t = \exp(Z_t)`` comes from the returned `Z_t` draws.
-The reported counts are scored element-wise, so their posterior predictive distribution comes from `predict` on the same model with the observations set to `missing`, stacking the `y_t[i]` draws into a time × draws matrix.
-
-```@example gp
-CI_QS = [0.025, 0.25, 0.5, 0.75, 0.975]
-
-# time × 5 credible bands from a time × draws matrix
-credible_bands(mat; qs = CI_QS) = reduce(hcat,
-    (map(row -> quantile(row, q), eachrow(mat)) for q in qs))
-
-# median line with 50% and 95% ribbons
-function ci_ribbon!(ax, ts, b; color, label)
-    band!(ax, ts, b[:, 1], b[:, 5]; color = (color, 0.15))
-    band!(ax, ts, b[:, 2], b[:, 4]; color = (color, 0.3))
-    lines!(ax, ts, b[:, 3]; color = color, linewidth = 2, label = label)
+lengths = [20, 40, 80, 160]
+fig = Figure(; size = (760, 320))
+ax = Axis(fig[1, 1]; xlabel = "Series length (days)",
+    ylabel = "Gradient time (ms)", xscale = log2, yscale = log10,
+    xticks = lengths)
+for (latent, color, label) in (
+    (hsgp, :teal, "HilbertSpaceGP"), (exact, :purple, "ExactGP"))
+    scatterlines!(ax, lengths, 1e3 .* gradient_time.(Ref(latent), lengths);
+        color, label)
 end
-
-ts = 1:n
-fig = Figure(; size = (760, 620))
-ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
-for (fit, color, label) in ((hs, :teal, "HSGP"),
-    (ex, :purple, "exact (first $(n_ex) days)"))
-    ci_ribbon!(ax1, 1:(fit.n), credible_bands(exp.(fit.Z)); color = color,
-        label = label)
-end
-lines!(ax1, ts, exp.(Z_true); color = :black, linewidth = 2,
-    linestyle = :dash, label = "truth")
-hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
-axislegend(ax1; position = :rt)
-
-ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases")
-pred = predict(as_turing_model(hs.model, fill(missing, n), n), hs.chain)
-yt = reduce(vcat, (permutedims(vec(pred[@varname(y_t[i])])) for i in ts))
-ci_ribbon!(ax2, ts, credible_bands(yt); color = :teal,
-    label = "HSGP posterior predictive")
-scatter!(ax2, ts, y_obs; color = :black, markersize = 7, label = "observed")
-axislegend(ax2; position = :lt)
+axislegend(ax; position = :lt)
 fig
 ```
 

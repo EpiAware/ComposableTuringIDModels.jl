@@ -24,10 +24,9 @@ a non-monotonic correction — without changing `RightTruncate`.
 
 ## Constructors
 
-  - `ReportingCDF(distribution; D, Δd)` — discretise a continuous reporting-delay
-    distribution via double-interval censoring (CensoredDistributions.jl) and take
-    the cumulative sum of the resulting PMF, exactly the released-CD path
-    [`LatentDelay`](@ref) uses.
+  - `ReportingCDF(distribution; max_delay, cutoff, width)` — discretise a
+    continuous reporting-delay distribution, with the keywords of
+    [`LatentDelay`](@ref), and take the cumulative sum of its masses.
   - `ReportingCDF(cdf)` — from a precomputed completeness vector by age (in
     `[0, 1]`; need not be monotonic).
 
@@ -63,14 +62,8 @@ struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
     end
 end
 
-function ReportingCDF(distribution::C; D = nothing, Δd = 1.0) where {
-        C <: ContinuousDistribution,
-    }
-    # Build the reporting-delay CDF from the released-CD
-    # double-interval-censored PMF (the same path `LatentDelay` uses), then
-    # accumulate it.
-    pmf = _discretised_pmf(distribution; Δd = Δd, D = D)
-    return ReportingCDF(cumsum(pmf))
+function ReportingCDF(distribution::ContinuousDistribution; kwargs...)
+    return ReportingCDF(cumsum(_delay_operator(distribution; kwargs...).kernel))
 end
 
 @model function as_turing_model(c::ReportingCDF, n::Int)
@@ -119,8 +112,9 @@ submodel slot generalising to it.
   - `RightTruncate(model, cdf_model)` — from an inner observation model and a
     correction component (a latent-role submodel producing the length-`n`
     completeness curve, e.g. a [`ReportingCDF`](@ref)).
-  - `RightTruncate(model, distribution; D, Δd)` — wrap a continuous reporting-delay
-    distribution in the default [`ReportingCDF`](@ref) (the released-CD path).
+  - `RightTruncate(model, distribution; max_delay, cutoff, width)` — wrap a
+    continuous reporting-delay distribution in the default
+    [`ReportingCDF`](@ref).
   - `RightTruncate(model, cdf::AbstractVector)` — wrap a precomputed completeness
     vector in a fixed [`ReportingCDF`](@ref).
 
@@ -156,12 +150,10 @@ struct RightTruncate{M <: AbstractObservationModel, C <: AbstractPriorModel} <:
 end
 
 function RightTruncate(
-        model::M, distribution::C; D = nothing,
-        Δd = 1.0
-    ) where {
-        M <: AbstractObservationModel, C <: ContinuousDistribution,
-    }
-    return RightTruncate(model, ReportingCDF(distribution; D = D, Δd = Δd))
+        model::AbstractObservationModel, distribution::ContinuousDistribution;
+        kwargs...
+    )
+    return RightTruncate(model, ReportingCDF(distribution; kwargs...))
 end
 
 function RightTruncate(model::M, cdf::V) where {
@@ -171,6 +163,7 @@ function RightTruncate(model::M, cdf::V) where {
 end
 
 @model function as_turing_model(obs_model::RightTruncate, y_t, Y_t)
+    _check_one_series(:RightTruncate, Y_t)
     n = length(Y_t)
 
     # Draw the reporting completeness `F` (by age) from the correction submodel.

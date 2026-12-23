@@ -88,6 +88,12 @@ struct InWindow{R <: AbstractUnitRange{<:Integer}} <: AbstractBroadcastRule
     end
 end
 
+function _check_window(window, n)
+    last(window) <= n ||
+        throw(ArgumentError("window $window must lie within 1:$n"))
+    return nothing
+end
+
 # The window is what distinguishes one `InWindow` from another, so it belongs in
 # the label.
 _rule_label(rule::InWindow) =
@@ -97,7 +103,7 @@ broadcast_n(rule::InWindow, n, period) = length(rule.window)
 
 function broadcast_rule(rule::InWindow, latent, n, period)
     w = rule.window
-    last(w) <= n || throw(ArgumentError("window $w must lie within 1:$n"))
+    _check_window(w, n)
     length(latent) == length(w) || throw(
         DimensionMismatch("length(latent) must equal length(window)")
     )

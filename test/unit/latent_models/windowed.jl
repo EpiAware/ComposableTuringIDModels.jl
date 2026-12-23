@@ -24,8 +24,11 @@ end
 
 @testitem "broadcast_window confines an effect to its window" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, IID
-    base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
+    using ComposableTuringIDModels: IID
+    using ComposableTimeSeries: RandomWalk
+    base = LatentSeries(
+        RandomWalk(); init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05))
+    )
     win = 20:30
     outside = setdiff(1:40, win)
 
@@ -57,8 +60,11 @@ end
 
 @testitem "broadcast_window accepts a window touching either end" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, IID
-    base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
+    using ComposableTuringIDModels: IID
+    using ComposableTimeSeries: RandomWalk
+    base = LatentSeries(
+        RandomWalk(); init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05))
+    )
     # This is where a segment-partitioning composition cannot go, because the
     # segment on the untouched side has length zero.
     for win in (1:10, 31:40, 1:40)
@@ -75,10 +81,13 @@ end
 
 @testitem "a windowed process is generated over the window only" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, IID
+    using ComposableTuringIDModels: IID
+    using ComposableTimeSeries: RandomWalk
     # A process member varies within the window and draws its own parameters
     # under the prefix, sized by the window rather than by the series.
-    inner = RandomWalk(; init = Normal(), ϵ_t = IID(Normal(0, 0.1)))
+    inner = LatentSeries(
+        RandomWalk(); init = Normal(), ϵ_t = IID(Normal(0, 0.1))
+    )
     model = CombineLatentModels(
         [FixedIntercept(0.0), broadcast_window(inner, 20:30)], ["", "Window"]
     )
@@ -94,25 +103,30 @@ end
 
 @testitem "broadcast_window shows its window in the model tree" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     tree = sprint(
         show, MIME"text/plain"(), broadcast_window(Normal(1, 0.2), 20:30)
     )
     @test occursin("BroadcastLatentModel(InWindow(20:30))", tree)
     # The label carries the rule for every broadcast model, so two rules that
     # behave differently no longer print the same.
-    weekly = sprint(show, MIME"text/plain"(), broadcast_weekly(RandomWalk()))
+    weekly = sprint(
+        show, MIME"text/plain"(), broadcast_weekly(LatentSeries(RandomWalk()))
+    )
     @test occursin("BroadcastLatentModel(RepeatBlock)", weekly)
 end
 
 @testitem "the from-scratch composition matches broadcast_window" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, IID
+    using ComposableTuringIDModels: IID
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: Intercept
     # An index-reading transform summed on by `CombineLatentModels` is the
     # route the helper replaces, and the docs still show it. For a constant
     # effect the two give the same path.
-    base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
+    base = LatentSeries(
+        RandomWalk(); init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05))
+    )
     win = 20:30
     helper = CombineLatentModels(
         [base, broadcast_window(FixedIntercept(2.0), win)], ["", "Window"]
@@ -150,11 +164,14 @@ end
 
 @testitem "a windowed effect multiplies under an exp transform" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk, IID
+    using ComposableTuringIDModels: IID
+    using ComposableTimeSeries: RandomWalk
     # `CombineLatentModels` sums, so a multiplicative window is the same
     # composition in log space. The documented form is asserted here rather
     # than left as a claim on the page.
-    base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
+    base = LatentSeries(
+        RandomWalk(); init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05))
+    )
     win = 20:30
     multiplied = TransformLatentModel(
         CombineLatentModels(

@@ -4,6 +4,11 @@
 Build a [`BroadcastLatentModel`](@ref) for a day-of-week effect: a transformed
 inner model repeated across a 7-day period.
 
+Day 1 of the effect is the first observation in an [`IDModel`](@ref), and the
+first step of the series in a model used by itself.
+The days a delay adds before the first observation carry the same weekly pattern
+back.
+
 # Arguments
 
   - `model`: the inner latent model.
@@ -13,8 +18,8 @@ inner model repeated across a 7-day period.
 # Examples
 ```jldoctest broadcast_dayofweek; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk
-broadcast_dayofweek(RandomWalk())
+using ComposableTimeSeries: RandomWalk
+broadcast_dayofweek(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
@@ -29,6 +34,11 @@ end
 @doc raw"""
 Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
 
+A week starts at the first observation in an [`IDModel`](@ref), and at the first
+step of the series in a model used by itself.
+The days a delay adds before the first observation are split into weeks back from
+it, so the earliest week can be short.
+
 # Arguments
 
   - `model`: the inner latent model.
@@ -36,8 +46,8 @@ Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
 # Examples
 ```jldoctest broadcast_weekly; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk
-broadcast_weekly(RandomWalk())
+using ComposableTimeSeries: RandomWalk
+broadcast_weekly(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
@@ -56,7 +66,9 @@ A bare `Distribution` is wrapped in an [`Intercept`](@ref), giving one estimated
 A [`FixedIntercept`](@ref) gives a known constant.
 A process gives an effect that varies within the window, generated over `length(window)` steps rather than over the whole series.
 
-Windows touching either end of the series are ordinary cases here.
+The window counts from the first observation in an [`IDModel`](@ref), and from the first step of the series in a model used by itself.
+It is zero on the days a delay adds before the first observation.
+Windows touching either end of the observations are ordinary cases here.
 
 # Arguments
 
@@ -66,8 +78,9 @@ Windows touching either end of the series are ordinary cases here.
 # Examples
 ```jldoctest broadcast_window; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk, IID
-base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
+using ComposableTuringIDModels: IID
+using ComposableTimeSeries: RandomWalk
+base = LatentSeries(RandomWalk(); init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
 windowed = CombineLatentModels([base, broadcast_window(Normal(1, 0.2), 20:30)])
 rand(as_turing_model(windowed, 40))
 nothing

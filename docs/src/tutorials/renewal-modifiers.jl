@@ -53,9 +53,10 @@ That is a [`LatentDelay`](@ref) wrapped around a [`NegativeBinomialError`](@ref)
 """
 
 delay = [0.1, 0.4, 0.3, 0.2]
-obs = LatentDelay(
-    NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0)), delay
+negbin = NegativeBinomialError(;
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0)
 )
+obs = LatentDelay(negbin, delay)
 
 md"""
 ## Three models
@@ -129,19 +130,6 @@ The plain renewal grows exponentially without bound.
 Susceptible depletion turns that growth over, because as susceptibles are used up the effective reproduction number falls below one and incidence peaks and declines.
 Importation keeps seeding the epidemic instead of leaving it to grow from the initial incidence alone.
 That front-loads it, so it peaks earlier and higher and spends the susceptible pool sooner.
-"""
-
-function summarise(sim)
-    return (;
-        peak_day = argmax(sim.I_t),
-        peak = round(maximum(sim.I_t); digits = 1),
-        final = round(last(sim.I_t); digits = 1),
-    )
-end
-map(summarise, (depleting = sims.depleting, seeded = sims.seeded))
-
-md"""
-Late incidence in the seeded run is therefore the lower of the two, its epidemic already past.
 
 Importation also stops a process from dying out altogether.
 With ``R_t = 0.8`` and no susceptible depletion the plain process decays away, while a seeded one levels off where importation and decay balance, at ``\iota / (1 - R_t) = 10`` infections per day here.
@@ -281,41 +269,44 @@ Exponentiating the draws puts it back on the scale of infections per day, where 
 """
 
 import_draws = exp.(vec(chain[@varname(modifier_2.import_rates)]))
-(
-    posterior = round.(quantile(import_draws, [0.05, 0.5, 0.95]), digits = 2),
-    truth = 2.0,
-)
-
-md"""
-The posterior predictive then tracks the simulated series.
-`y_t` is indexed on the reported series, which runs `1:n`.
-`obs_days` puts those reports back on the infection process's day axis for the plot.
-"""
-
-pred = predict(as_turing_model(model, fill(missing, n), n), chain)
-y_draws(i) = Float64.(vec(pred[@varname(y_t[i])]))
-quantiles(i) = quantile(y_draws(i), [0.05, 0.5, 0.95])
-bands = reduce(hcat, map(quantiles, 1:n))
 
 fig4 = Figure(; size = (760, 300))
 ax5 = Axis(
-    fig4[1, 1]; xlabel = "Day", ylabel = "Reported cases",
+    fig4[1, 1]; xlabel = "Imported infections per day", ylabel = "Density"
+)
+density!(ax5, import_draws; color = (:teal, 0.4), label = "posterior")
+vlines!(ax5, [2.0]; color = :black, linestyle = :dash, label = "simulated")
+axislegend(ax5; position = :rt)
+fig4
+
+md"""
+`predict` on the model with `missing` observations draws new reports for each posterior sample, and `returned` gives each draw's reported series.
+`obs_days` puts those reports on the infection process's day axis.
+"""
+
+blank = as_turing_model(model, missing, n)
+draws = vec(returned(blank, predict(blank, chain)))
+bands = mapslices(
+    row -> quantile(row, [0.05, 0.5, 0.95]),
+    stack(d -> max.(d.generated_y_t, 1), draws); dims = 2
+)
+
+fig5 = Figure(; size = (760, 300))
+ax6 = Axis(
+    fig5[1, 1]; xlabel = "Day", ylabel = "Reported cases",
     yscale = log10
 )
-band!(
-    ax5, obs_days, max.(bands[1, :], 1), max.(bands[3, :], 1);
-    color = (:teal, 0.25)
-)
+band!(ax6, obs_days, bands[:, 1], bands[:, 3]; color = (:teal, 0.25))
 lines!(
-    ax5, obs_days, max.(bands[2, :], 1); color = :teal, linewidth = 2,
+    ax6, obs_days, bands[:, 2]; color = :teal, linewidth = 2,
     label = "posterior predictive"
 )
 scatter!(
-    ax5, obs_days, max.(y_obs, 1); color = :black,
+    ax6, obs_days, max.(y_obs, 1); color = :black,
     markersize = 7, label = "simulated"
 )
-axislegend(ax5; position = :lt)
-fig4
+axislegend(ax6; position = :rt)
+fig5
 
 md"""
 ## Fitting the stochastic renewal
@@ -333,46 +324,38 @@ chain_stochastic = sample(
 )
 nothing # hide
 
-infection_draws(i) = Float64.(vec(chain_stochastic[@varname(I_t[i])]))
-infection_bands = reduce(
-    hcat, [quantile(infection_draws(i), [0.05, 0.5, 0.95]) for i in inf_days]
+infection_bands = mapslices(
+    row -> quantile(row, [0.05, 0.5, 0.95]),
+    stack(vec(chain_stochastic[:I_t])); dims = 2
 )
 
-fig5 = Figure(; size = (760, 300))
-ax6 = Axis(
-    fig5[1, 1]; xlabel = "Day", ylabel = "Infections Iₜ", yscale = log10
+fig6 = Figure(; size = (760, 300))
+ax7 = Axis(
+    fig6[1, 1]; xlabel = "Day", ylabel = "Infections Iₜ", yscale = log10
 )
 band!(
-    ax6, inf_days, infection_bands[1, :], infection_bands[3, :];
+    ax7, inf_days, infection_bands[:, 1], infection_bands[:, 3];
     color = (:teal, 0.25)
 )
 lines!(
-    ax6, inf_days, infection_bands[2, :]; color = :teal, linewidth = 2,
+    ax7, inf_days, infection_bands[:, 2]; color = :teal, linewidth = 2,
     label = "posterior"
 )
 lines!(
-    ax6, inf_days, sim_stochastic.I_t; color = :black, linewidth = 2,
+    ax7, inf_days, sim_stochastic.I_t; color = :black, linewidth = 2,
     label = "simulated"
 )
-axislegend(ax6; position = :lt)
-fig5
+axislegend(ax7; position = :lt)
+fig6
 
 md"""
 The simulated path sits inside the 90% interval on most days.
-"""
 
-covered = count(
-    i -> infection_bands[1, i] <= sim_stochastic.I_t[i] <= infection_bands[3, i],
-    eachindex(inf_days)
-)
-(; covered, days = length(inf_days))
-
-md"""
 ## Summary
 
 Each extension is one positional argument on [`Renewal`](@ref), and none of them changes the observation model, the latent process, or the fitting code.
 Each draws whatever it does not know through the same seam every other component uses.
-The importation rate can therefore be a fixed constant, an unknown constant, or a time-varying process such as a [`RandomWalk`](@ref).
+The importation rate can therefore be a fixed constant, an unknown constant, or a time-varying process such as a `RandomWalk`.
 In every case the prior is on the log scale.
 
 Stochastic infections are the one extension with a second form.

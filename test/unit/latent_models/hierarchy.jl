@@ -56,9 +56,10 @@ end
 
 @testitem "RandomWalk across gives correlated neighbouring group effects" begin
     using ComposableTuringIDModels, Distributions, Random, Statistics
-    using ComposableTuringIDModels: Hierarchy, RandomWalk, IID
+    using ComposableTuringIDModels: Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(384)
-    h_rw = Hierarchy(Dirac(0.0), RandomWalk())
+    h_rw = Hierarchy(Dirac(0.0), LatentSeries(RandomWalk()))
     h_iid = Hierarchy(Dirac(0.0), IID(Normal(0.0, 1.0)))
     G = 6
     reps = 3000
@@ -93,7 +94,8 @@ end
 
 @testitem "Hierarchy drives a per-group quantity in a stacked composed model" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
-    using ComposableTuringIDModels: RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     using Turing: to_submodel, returned
     Random.seed!(388)
     # A FULL composed model (IDModel: infection + observation) whose per-group
@@ -101,7 +103,9 @@ end
     # read from the data matrix (its columns), NOT stored on any component.
     idmodel = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2)
+            Z = LatentSeries(RandomWalk()), initialisation = Normal(
+                log(50.0), 0.2
+            )
         ),
         PoissonError()
     )

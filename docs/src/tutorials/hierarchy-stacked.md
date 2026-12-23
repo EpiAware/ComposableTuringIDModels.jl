@@ -17,29 +17,30 @@ The group dimension threads from the data and the group prior is namespaced by t
 
 ## The composed model
 
-The shared epidemic is a [`DirectInfections`](@ref) process carrying a [`RandomWalk`](@ref) latent, observed with a [`PoissonError`](@ref).
+The shared epidemic is a [`DirectInfections`](@ref) process carrying a random walk, observed with a [`PoissonError`](@ref).
 The [`Stratify`](@ref) puts a per-group level on that latent.
 Every group shares the same random walk, offset by its own log-level ``\ell_g``, so each group's infection curve is the shared curve scaled by ``e^{\ell_g}``.
 Those per-group levels are partially pooled with a [`Hierarchy`](@ref), supplied as `Stratify`'s `across` slot.
 
 ```@example hier
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
-using ComposableTuringIDModels: Hierarchy, IID, Stratify, RandomWalk
+using ComposableTuringIDModels: Hierarchy, IID, Stratify
+using ComposableTimeSeries: RandomWalk
 using Turing: returned
 Random.seed!(77)
 
 hierarchy = Hierarchy(; mean = Normal(0.0, 0.5), across = IID(Normal(0.0, 0.5)))
 model = IDModel(
-    DirectInfections(; Z = Stratify(RandomWalk(), hierarchy),
+    DirectInfections(; Z = Stratify(LatentSeries(RandomWalk()), hierarchy),
         initialisation = Normal(log(50.0), 0.2)),
     SplitObservations(PoissonError()))
 ```
 
 The grouping dimension is **not** a field of any component.
 Passing `as_turing_model(model, Y)` reads `n_groups` and `n_time` from the shape of the data matrix `Y`, where rows are groups and columns are time.
-The `n_groups` function goes to the [`Hierarchy`](@ref) through `Stratify`'s `across` slot, and `n_time` to the shared random walk, the same way a series length is passed to `as_turing_model(latent, n)`.
+`n_groups` goes to the [`Hierarchy`](@ref) through `Stratify`'s `across` slot, and `n_time` to the shared random walk, the same way a series length is passed to `as_turing_model(latent, n)`.
 
-The group prior carries its own innovations (the [`IID`](@ref) `across` process samples an `ϵ_t`), which under the prefix-off submodel convention would collide with the infection [`RandomWalk`](@ref)'s own `ϵ_t`.
+The group prior carries its own innovations (the [`IID`](@ref) `across` process samples an `ϵ_t`), which under the prefix-off submodel convention would collide with the infection `RandomWalk`'s own `ϵ_t`.
 The [`Stratify`](@ref) prefixes its `across` slot automatically so the two never collide, and [`SplitObservations`](@ref) prefixes each group's observation with `group<g>`.
 The `Stratify`'s `combine` argument maps a group's level and the shared path onto that group's row of the latent matrix.
 By default this is additive, ``Z_{g,t} = \text{shared}_t + \ell_g``.
@@ -51,7 +52,7 @@ Passing an all-`missing` matrix makes the model a prior simulator.
 We simulate eight groups over 24 time steps.
 Only the *relative* group levels are identified.
 Adding a constant to every group's level and subtracting it from the shared path gives the same ``Z_t``, so the two are confounded.
-The comparison below is between relative levels.
+We therefore compare relative levels.
 
 ```@example hier
 n_time, n_groups = 24, 8
@@ -61,11 +62,17 @@ Ydata = Float64.(reduce(vcat,
     [permutedims(sim.generated_y_t[Symbol(:group, g)]) for g in 1:n_groups]))
 group_level(Z) = vec(mean(Z; dims = 2)) .- mean(Z)
 true_levels = group_level(sim.Z_t)
-(n_time = n_time, n_groups = n_groups,
-    true_levels = round.(true_levels, digits = 2))
+
+using CairoMakie
+fig = Figure(; size = (760, 320))
+ax = Axis(fig[1, 1]; xlabel = "Day", ylabel = "Cases")
+series!(ax, 1:n_time, Ydata; labels = ["Group $g" for g in 1:n_groups],
+    color = :tab10)
+Legend(fig[1, 2], ax)
+fig
 ```
 
-The rows of `Ydata` differ only through the per-group level and Poisson noise.
+The groups share one shape and differ only through their level and Poisson noise.
 
 ## Fit
 
@@ -83,21 +90,11 @@ chain = sample(
 nothing # hide
 ```
 
-The relative per-group levels are recovered per draw from the generated `Z_t` with `returned`, then compared with the simulated truth.
+`returned` gives the generated `Z_t` for each posterior draw, and from it the relative level of each group.
 
 ```@example hier
 level_draws = reduce(hcat,
     [group_level(g.Z_t) for g in vec(returned(posterior, chain))])
-post_mean = vec(mean(level_draws; dims = 2))
-(true_levels = round.(true_levels, digits = 2),
-    posterior_means = round.(post_mean, digits = 2),
-    correlation = round(cor(true_levels, post_mean), digits = 3))
-```
-
-The posterior per-group levels line up with the simulated truth.
-
-```@example hier
-using CairoMakie
 qs = [quantile(level_draws[g, :], [0.1, 0.5, 0.9]) for g in 1:n_groups]
 lo = getindex.(qs, 1)
 md = getindex.(qs, 2)
@@ -113,8 +110,8 @@ scatter!(ax, true_levels, md; color = :seagreen, markersize = 12)
 fig
 ```
 
-Each group's credible interval covers the ``y = x`` line, so the partially pooled per-group levels are recovered inside a full composed panel.
-Swapping `across = RandomWalk()` in the [`Hierarchy`](@ref) would instead pool *neighbouring* groups (correlated ordered strata).
+The intervals are 80% credible intervals, and most cross the ``y = x`` line.
+Swapping `across = LatentSeries(RandomWalk())` in the [`Hierarchy`](@ref) would instead pool *neighbouring* groups (correlated ordered strata).
 Swapping `Stratify`'s `across` slot for a bare [`IID`](@ref) or a `Distribution` would drop the shared level for independent per-group levels, each with no other change.
 
 When the groups are genuinely **separate** infection processes rather than one shared curve, several distinct regions each with its own latent, see [`CombineInfections`](@ref) instead.
