@@ -302,16 +302,6 @@ function _split_expected(m::SplitObservations, Y_t, names)
     return _split_expected(StrataMap(strata, m.map), names)
 end
 
-# The named branch is a `Tuple` rather than a `Vector`, because
-# differently-typed streams infer a packed `Union` eltype Enzyme's type analysis
-# rejects.
-function _split_models(m::SplitObservations, names)
-    if m.streams isa NamedTuple
-        return Tuple(m.streams[Symbol(nm)] for nm in names)
-    end
-    return [m.streams for _ in names]
-end
-
 # A `NamedTuple` splits by name and an `AbstractMatrix` by row, matching
 # `_split_names`'s matrix branch.
 # Anything else is shared to every stream.
@@ -335,65 +325,80 @@ function _split_y_t(names, y_t::AbstractMatrix)
 end
 _split_y_t(names, y_t) = [y_t for _ in names]
 
-# Named streams are drawn as straight-line code, one prefixed submodel per
-# stream, generated for up to `_MAX_NAMED_STREAMS` streams.
-# Each stream is prefixed by its name as a type (`Val`), not a run-time
-# `Symbol`:
-# a `VarName` whose type depends on a run-time value makes the tilde statements
-# type-unstable, and Enzyme's reverse-mode type analysis rejects the `Union`.
-# A loop or a recursion that returns the draws through nested submodels meets
-# the same wall one level later, as a returned value Enzyme cannot give a
-# shadow.
-const _MAX_NAMED_STREAMS = 8
+_define_draws(:_draw_streams)
 
-for N in 1:_MAX_NAMED_STREAMS
-    draws = [
-        :(
-            $(Symbol(:res, i)) ~ to_submodel(
-                prefix(
-                    as_turing_model(models[$i], yt[$i], expected_in[$i]),
-                    Val(ks[$i])
-                ), false
-            )
-        ) for i in 1:N
-    ]
-    ys = [:($(Symbol(:res, i)).y_t) for i in 1:N]
-    exps = [:($(Symbol(:res, i)).expected) for i in 1:N]
-    @eval @model function _split_named(
-            m::SplitObservations, y_t, Y_t, ::Val{$N}
-        )
-        names = _split_names(m, y_t)
-        ks = keys(m.streams)
-        models = values(m.streams)
-        expected_in = _named_expected(m, names, ks, Y_t)
-        yt = _named_y(names, ks, y_t)
-        $(draws...)
-        return (;
-            y_t = NamedTuple{ks}(($(ys...),)),
-            expected = NamedTuple{ks}(($(exps...),)),
-        )
-    end
+# A template is drawn as named streams, one copy per stream of the data.
+# The names a `NamedTuple` gives are part of its type, so they are read there.
+function as_turing_model(
+        m::SplitObservations{<:AbstractObservationModel}, y_t, Y_t
+    )
+    names = Val(Tuple(Symbol.(_split_names(m, y_t))))
+    return as_turing_model(_name_template(m, names), y_t, Y_t)
+end
+function as_turing_model(
+        m::SplitObservations{<:AbstractObservationModel},
+        y_t::NamedTuple{ks}, Y_t
+    ) where {ks}
+    return as_turing_model(_name_template(m, Val(ks)), y_t, Y_t)
 end
 
-# Named streams are drawn as the straight-line code above, whether or not they
-# share a type, up to `_MAX_NAMED_STREAMS` of them.
-# The data-driven template, and more named streams than that, are drawn in a
-# loop, which works but is not type stable.
-# The stream count is part of the `NamedTuple` type, so the choice is made at
-# compile time.
-as_turing_model(m::SplitObservations, y_t, Y_t) = _split_loop(m, y_t, Y_t)
-function as_turing_model(m::SplitObservations{<:NamedTuple}, y_t, Y_t)
-    length(m.streams) <= _MAX_NAMED_STREAMS ||
-        return _split_loop(m, y_t, Y_t)
-    return _split_named(m, y_t, Y_t, Val(length(m.streams)))
+function _name_template(m::SplitObservations, ::Val{ks}) where {ks}
+    streams = NamedTuple{ks}(ntuple(_ -> m.streams, Val(length(ks))))
+    m.map === nothing && return SplitObservations(streams)
+    return SplitObservations(streams, m.map)
+end
+
+# The model that draws the streams is returned itself, because each level of
+# model nesting can stop the compiler inferring the log density.
+function as_turing_model(
+        m::SplitObservations{<:NamedTuple{ks}}, y_t, Y_t
+    ) where {ks}
+    return _draw_streams(
+        Val(length(ks)), _stream_models, (m, y_t, Y_t), _ByStream{ks}()
+    )
+end
+
+function _stream_models(
+        m::SplitObservations{<:NamedTuple{ks}}, y_t, Y_t
+    ) where {ks}
+    expected = _named_expected(m, m.names, Val(ks), Y_t)
+    yt = _named_y(m.names, Val(ks), y_t)
+    models = ntuple(
+        i -> as_turing_model(m.streams[i], yt[i], expected[i]),
+        Val(length(ks))
+    )
+    return _prefix_by_name(models, Val(ks))
+end
+
+# What each stream returns, gathered under its name.
+struct _ByStream{ks} end
+function (::_ByStream{ks})(drawn::Tuple) where {ks}
+    n = Val(length(ks))
+    return (;
+        y_t = NamedTuple{ks}(ntuple(i -> drawn[i].y_t, n)),
+        expected = NamedTuple{ks}(ntuple(i -> drawn[i].expected, n)),
+    )
+end
+
+# Name the rows of a data matrix after the streams of the `SplitObservations`
+# that reads them, so an `IDModel` draws them as named streams.
+_name_rows(::Union{AbstractObservationModel, Nothing}, y_t) = y_t
+_name_rows(m::AbstractObservationModel, y_t::AbstractMatrix) = _name_rows(
+    _wrapped_model(m), y_t
+)
+function _name_rows(m::SplitObservations, y_t::AbstractMatrix)
+    names = _split_names(m, y_t)
+    return NamedTuple{Tuple(Symbol.(names))}(Tuple(_split_y_t(names, y_t)))
 end
 
 # The per-stream data and expected series as tuples with one entry per stream.
 # A `NamedTuple` is read by key, so streams of different types keep their types.
 # Anything else is split into a vector by `_split_y_t` / `_split_expected` and
 # indexed.
-_per_stream(x::NamedTuple, ks) = map(k -> x[k], ks)
-_per_stream(x::AbstractVector, ks) = ntuple(i -> x[i], Val(length(ks)))
+_per_stream(x::NamedTuple, ::Val{ks}) where {ks} = values(NamedTuple{ks}(x))
+_per_stream(x::AbstractVector, ::Val{ks}) where {ks} = ntuple(
+    i -> x[i], Val(length(ks))
+)
 
 function _named_y(names, ks, y_t)
     split = _split_y_t(names, y_t)
@@ -404,31 +409,4 @@ function _named_expected(m::SplitObservations, names, ks, Y_t)
     split = _split_expected(m, Y_t, names)
     by_key = Y_t isa NamedTuple && m.map === nothing
     return _per_stream(by_key ? Y_t : split, ks)
-end
-
-@model function _split_loop(m::SplitObservations, y_t, Y_t)
-    names = _split_names(m, y_t)
-    models = _split_models(m, names)
-    expected_in = _split_expected(m, Y_t, names)
-    yt = _split_y_t(names, y_t)
-
-    ys = Vector{Any}(undef, length(names))
-    exps = Vector{Any}(undef, length(names))
-    for i in eachindex(names)
-        nm = names[i]
-        res ~ to_submodel(
-            prefix(
-                as_turing_model(models[i], yt[i], expected_in[i]),
-                Symbol(nm)
-            ), false
-        )
-        ys[i] = res.y_t
-        exps[i] = res.expected
-    end
-
-    keysyms = Tuple(Symbol.(names))
-    return (;
-        y_t = NamedTuple{keysyms}(Tuple(ys)),
-        expected = NamedTuple{keysyms}(Tuple(exps)),
-    )
 end
