@@ -1,224 +1,79 @@
-@testitem "latent modifiers generate length-n paths" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Intercept
-    Random.seed!(31)
-    n = 10
-    trans = TransformLatentModel(Intercept(Normal(2, 0.2)), x -> exp.(x))
-    @test length(as_turing_model(trans, n)()) == n
-    @test all(>(0), as_turing_model(trans, n)())  # exp transform is positive
+# The models that wrap or join latent models.
 
-    rec = RecordExpectedLatent(FixedIntercept(0.1))
-    @test length(as_turing_model(rec, 5)()) == 5
-end
-
-@testitem "shape-transparent manipulators pass through a (strata, time) shape" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, Hierarchy
-    using ComposableTimeSeries: RandomWalk
-    # `TransformLatentModel`, `PrefixLatentModel`, `RecordExpectedLatent` and
-    # `CombineLatentModels` all wrap whatever their inner model returns, so
-    # each has its own `as_turing_model(m, n::Dims{2})` method delegating to
-    # the same shared `@model` used at `n::Int`. None of the four is ever
-    # called at that shape elsewhere, so each is checked here directly.
-    n = (3, 8)
-    inner() = Stratify(LatentSeries(RandomWalk()), Hierarchy())
+@testitem "latent wrappers keep the shape of what they wrap" setup = [Common] begin
+    using ComposableTuringIDModels: RepeatEach
 
     Random.seed!(311)
-    trans = TransformLatentModel(inner(), x -> exp.(x))
-    @test size(as_turing_model(trans, n)()) == n
-    @test all(>(0), as_turing_model(trans, n)())
+    strata = Stratify(walk(), Hierarchy())
+    for (inner, n) in ((walk(), 8), (IID(Normal()), 8), (strata, (3, 8)))
+        for model in (
+                TransformLatentModel(inner, x -> exp.(x)),
+                PrefixLatentModel(inner, "Test"), RecordExpectedLatent(inner),
+                CombineLatentModels([inner, inner]),
+            )
+            @test size(simulate(model, n)) == Tuple(n)
+        end
+        positive = TransformLatentModel(inner, x -> exp.(x))
+        @test all(>(0), simulate(positive, n))
+        prefixed = as_turing_model(PrefixLatentModel(inner, "Test"), n)
+        @test all(startswith("Test."), variables(prefixed))
+    end
 
-    Random.seed!(312)
-    pm = PrefixLatentModel(inner(), "Strata")
-    @test size(as_turing_model(pm, n)()) == n
-
-    Random.seed!(313)
-    rec = RecordExpectedLatent(inner())
-    @test size(as_turing_model(rec, n)()) == n
-
-    Random.seed!(314)
-    combined = CombineLatentModels([inner(), inner()])
-    @test size(as_turing_model(combined, n)()) == n
+    # A distribution is one draw for the whole path, except in the wrapper that
+    # only renames.
+    for model in (
+            TransformLatentModel(Normal(), exp), RecordExpectedLatent(Normal()),
+            BroadcastLatentModel(Normal(), 7, RepeatEach()),
+            BroadcastLatentModel(
+                Normal(); period = 7, broadcast_rule = RepeatEach()
+            ),
+        )
+        @test model.model isa Intercept
+    end
+    @test PrefixLatentModel(Normal(), "Test").model isa Normal
+    @test TransformLatentModel(
+        [Normal(), Normal()], identity
+    ).model isa Vector{<:Distribution}
 end
 
-@testitem "latent modifiers accept a Distribution / IID / process member" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RepeatEach, IID
-    using ComposableTimeSeries: RandomWalk
-    using ComposableTuringIDModels: Intercept, broadcast_rule
-    Random.seed!(310)
-    n = 5
+@testitem "latent models are summed and joined end to end" setup = [Common] begin
+    parts = [FixedIntercept(1.0), FixedIntercept(2.0), FixedIntercept(4.0)]
+    @test simulate(CombineLatentModels(parts), 10) == fill(7.0, 10)
+    @test simulate(ConcatLatentModels(parts), 10) ==
+        [fill(1.0, 4); fill(2.0, 3); fill(4.0, 3)]
 
-    # A modifier consumes its member as a length-`n` path, so a bare
-    # `Distribution`
-    # given there is auto-wrapped in an `Intercept` (a constant path, one shared
-    # draw broadcast to length `n`) — use `IID`/a process for a varying member.
-    @test TransformLatentModel(Normal(), x -> exp.(x)).model isa Intercept
-    @test RecordExpectedLatent(Normal()).model isa Intercept
-    @test BroadcastLatentModel(Normal(), 7, RepeatEach()).model isa Intercept
-    @test BroadcastLatentModel(
-        Normal(); period = 7,
-        broadcast_rule = RepeatEach()
-    ).model isa Intercept
-    # `PrefixLatentModel` is a transparent naming wrapper (it only renames its
-    # member's variables), so it stores a bare `Distribution` member raw.
-    @test PrefixLatentModel(Normal(), "Test").model isa Distribution
-    @test PrefixLatentModel(; model = Normal(), prefix = "Test").model isa
-        Distribution
-
-    # For a length-n member use IID() (n i.i.d.) or a process; it composes like
-    # a
-    # model and produces a length-n path.
-    trans = TransformLatentModel(IID(Normal()), x -> exp.(x))
-    @test length(as_turing_model(trans, n)()) == n
-    rec = RecordExpectedLatent(IID(Normal()))
-    @test length(as_turing_model(rec, n)()) == n
-    bcast = BroadcastLatentModel(IID(Normal()), 7, RepeatEach())
-    @test length(as_turing_model(bcast, 10)()) == 10
-
-    # A vector of `Distribution`s is stored as the raw vector.
-    vec_member = TransformLatentModel([Normal(), Normal()], identity)
-    @test vec_member.model isa AbstractVector{<:Distribution}
-
-    # A richer prior model is stored unchanged (no double-wrapping).
-    proc = TransformLatentModel(LatentSeries(RandomWalk()), identity)
-    @test proc.model isa LatentSeries
-end
-
-@testitem "PrefixLatentModel prefixes inner variable names" begin
-    using ComposableTuringIDModels, Distributions, Random
-    Random.seed!(32)
-    pm = PrefixLatentModel(; model = HierarchicalNormal(), prefix = "Test")
-    names = string.(collect(keys(rand(as_turing_model(pm, 10)))))
-    @test all(startswith("Test."), names)
-end
-
-@testitem "CombineLatentModels sums components" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using ComposableTimeSeries: AR
-    using ComposableTuringIDModels: Intercept
-    Random.seed!(33)
-    combined = CombineLatentModels(
-        [Intercept(Normal(2, 0.2)), LatentSeries(AR(1))]
-    )
-    out = as_turing_model(combined, 10)()
-    @test length(out) == 10
-    @test all(isfinite, out)
-end
-
-@testitem "ConcatLatentModels concatenates segments" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using ComposableTimeSeries: AR
-    using ComposableTuringIDModels: Intercept
-    Random.seed!(34)
-    combined = ConcatLatentModels(
-        [Intercept(Normal(2, 0.2)), LatentSeries(AR(1))]
-    )
-    out = as_turing_model(combined, 10)()
-    @test length(out) == 10
-    @test all(isfinite, out)
-    # equal_dimensions splits 10 across 2 models as [5, 5].
-    @test ComposableTuringIDModels.equal_dimensions(10, 2) == [5, 5]
-end
-
-@testitem "equal_dimensions always sums to n (>=3 segments)" begin
-    using ComposableTuringIDModels
-    # Regression: the remainder must be distributed across the leading segments,
-    # not dumped onto the first, so the lengths always sum to exactly n. The old
-    # `vcat(ceil(n/m), fill(floor(n/m), m-1))` gave [3,2,2,2]=9 for (10, 4) and
-    # tripped ConcatLatentModels' `sum(dims) == n` check.
-    ed = ComposableTuringIDModels.equal_dimensions
-    @test ed(10, 4) == [3, 3, 2, 2]
-    @test ed(11, 3) == [4, 4, 3]
-    for (n, m) in ((10, 4), (11, 3), (13, 5), (7, 7), (100, 6), (5, 2))
-        dims = ed(n, m)
+    # Lengths differ by at most one, the longer ones first.
+    for (n, m) in ((10, 4), (11, 3), (13, 5), (7, 7), (100, 6), (5, 2), (10, 2))
+        dims = C.equal_dimensions(n, m)
         @test length(dims) == m
         @test sum(dims) == n
-        @test all(>(0), dims)
-        @test maximum(dims) - minimum(dims) <= 1
+        @test issorted(dims; rev = true)
+        @test dims[1] - dims[end] <= 1
     end
 end
 
-@testitem "ConcatLatentModels builds and runs with >=3 segments" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using ComposableTimeSeries: AR, RandomWalk
-    using ComposableTuringIDModels: Intercept
-    Random.seed!(340)
-    # Exercises the default equal_dimensions on a partition with a non-trivial
-    # remainder (10 across 3 -> [4, 3, 3]); previously threw at model build.
-    combined = ConcatLatentModels(
-        [
-            Intercept(Normal(2, 0.2)), LatentSeries(AR(1)),
-            LatentSeries(RandomWalk()),
-        ]
-    )
-    out = as_turing_model(combined, 10)()
-    @test length(out) == 10
-    @test all(isfinite, out)
-    @test ComposableTuringIDModels.equal_dimensions(10, 3) == [4, 3, 3]
-end
+@testitem "broadcasting spreads a short process over the series" setup = [Common] begin
+    using ComposableTuringIDModels: RepeatBlock, RepeatEach, broadcast_rule
 
-@testitem "MA convolves innovations in correct lag order" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: IID
-    using ComposableTimeSeries: MA
-    using DynamicPPL: fix
-    # MA(2): Z_t = ϵ_t + θ1 ϵ_{t-1} + θ2 ϵ_{t-2}, with innovations of zero
-    # before the start.
-    θ = [0.5, 0.2]
-    ϵ = [1.0, 2.0, 3.0, 4.0, 5.0]
-    model = LatentSeries(MA(2); θ = [Normal(), Normal()], ϵ_t = IID(Normal()))
-    ma = fix(as_turing_model(model, 5), (θ = θ, ϵ_t = ϵ))()
-    expected = [
-        1.0,
-        2.0 + 0.5 * 1.0,
-        3.0 + 0.5 * 2.0 + 0.2 * 1.0,
-        4.0 + 0.5 * 3.0 + 0.2 * 2.0,
-        5.0 + 0.5 * 4.0 + 0.2 * 3.0,
-    ]
-    @test ma ≈ expected
-end
-
-@testitem "AR applies damping in correct lag order" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: IID
-    using ComposableTimeSeries: AR
-    using DynamicPPL: fix
-    # ρ[i] multiplies the lag-i term. With ρ = [ρ1, ρ2], init [Z1, Z2] and
-    # zero innovations: Z3 = ρ1 Z2 + ρ2 Z1, Z4 = ρ1 Z3 + ρ2 Z2, …
-    ρ = [0.6, 0.3]
-    init = [0.0, 1.0]        # oldest→newest: Z1 = 0, Z2 = 1
-    model = LatentSeries(
-        AR(2);
-        φ = [Normal(), Normal()], init = [Normal(), Normal()],
-        ϵ_t = IID(Normal())
-    )
-    ar = fix(
-        as_turing_model(model, 5), (init = init, φ = ρ, ϵ_t = zeros(3))
-    )()
-    z3 = 0.6 * 1.0 + 0.3 * 0.0
-    z4 = 0.6 * z3 + 0.3 * 1.0
-    z5 = 0.6 * z4 + 0.3 * z3
-    @test ar ≈ [0.0, 1.0, z3, z4, z5]
-end
-
-@testitem "broadcasting expands a shorter process to length n" begin
-    using ComposableTuringIDModels, Random
-    using ComposableTuringIDModels: RepeatEach, RepeatBlock
-    using ComposableTimeSeries: RandomWalk
-    using ComposableTuringIDModels: broadcast_rule
-    Random.seed!(35)
-    each = BroadcastLatentModel(LatentSeries(RandomWalk()), 7, RepeatEach())
-    @test length(as_turing_model(each, 10)()) == 10
-    block = BroadcastLatentModel(LatentSeries(RandomWalk()), 3, RepeatBlock())
-    @test length(as_turing_model(block, 10)()) == 10
-    # Rule behaviour.
     @test broadcast_rule(RepeatEach(), [1, 2], 5, 2) == [1, 2, 1, 2, 1]
     @test broadcast_rule(RepeatBlock(), [1, 2], 4, 2) == [1, 1, 2, 2]
-    @test length(
-        as_turing_model(broadcast_dayofweek(LatentSeries(RandomWalk())), 14)()
-    ) == 14
-    @test length(
-        as_turing_model(broadcast_weekly(LatentSeries(RandomWalk())), 14)()
-    ) == 14
+
+    Random.seed!(35)
+    for (model, n, period) in (
+            (BroadcastLatentModel(walk(), 7, RepeatEach()), 14, 7),
+            (broadcast_dayofweek(walk()), 14, 7),
+        )
+        path = simulate(model, n)
+        @test length(path) == n
+        @test path[1:period] == path[(period + 1):end]
+    end
+    for (model, block) in (
+            (BroadcastLatentModel(walk(), 3, RepeatBlock()), 3),
+            (broadcast_weekly(walk()), 7),
+        )
+        path = simulate(model, 2block + 1)
+        @test length(path) == 2block + 1
+        @test allequal(path[1:block])
+        @test allequal(path[(block + 1):(2block)])
+    end
 end

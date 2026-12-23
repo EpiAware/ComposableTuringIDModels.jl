@@ -1,8 +1,8 @@
 # Tests for the moment-matching core: the closed-form fast paths, the guards
 # that keep an invalid moment pair off `rand` and `quantile`, and the soft cap.
 
-@testitem "the fast draw agrees with the generic moment-matched path" begin
-    using ComposableTuringIDModels, Distributions, ReparameterisedDistributions
+@testitem "the fast draw agrees with the generic moment-matched path" setup = [Common] begin
+    using ReparameterisedDistributions
     import ComposableTuringIDModels: _moment_draw
 
     # `_moment_draw` short-circuits the generic construct-then-quantile path
@@ -22,8 +22,8 @@
     end
 end
 
-@testitem "the closed-form draw keeps the tails the generic path loses" begin
-    using ComposableTuringIDModels, Distributions, ReparameterisedDistributions
+@testitem "the closed-form draw keeps the tails the generic path loses" setup = [Common] begin
+    using ReparameterisedDistributions
     import ComposableTuringIDModels: _moment_draw
 
     # The generic path round-trips through `cdf` then `quantile`, and the round
@@ -50,8 +50,7 @@ end
     @test _moment_draw(Gamma, m, s, 9.0) == Inf
 end
 
-@testitem "invalid moments score -Inf and refuse to be drawn" begin
-    using ComposableTuringIDModels, Distributions
+@testitem "invalid moments score -Inf and refuse to be drawn" setup = [Common] begin
     import ComposableTuringIDModels: _moment_dist
 
     # Scoring and sampling want opposite things here. `logpdf` must be `-Inf`
@@ -66,7 +65,7 @@ end
     for (family, m, s) in invalid
         d = _moment_dist(family, m, s)
         @test logpdf(d, 3.0) == -Inf
-        @test_throws ArgumentError rand(d)
+        @test_throws "cannot produce a value" rand(d)
     end
 
     # The log-scale conversion squares `sd / mean`, which overflows to `Inf`
@@ -81,8 +80,7 @@ end
     @test isfinite(logpdf(_moment_dist(LogNormal, 1.0, 0.1 * big), 3.0))
 end
 
-@testitem "an invalid draw is NaN rather than a DomainError" begin
-    using ComposableTuringIDModels, Distributions
+@testitem "an invalid draw is NaN rather than a DomainError" setup = [Common] begin
     import ComposableTuringIDModels: _moment_draw
 
     # `quantile` raises on an invalid pair exactly as `rand` does, so the
@@ -97,8 +95,7 @@ end
     @test _moment_draw(LogNormal, 10.0, 1.0, 0.0) ≈ 10.0 / sqrt(1.01)
 end
 
-@testitem "the soft cap holds and does not overflow" begin
-    using ComposableTuringIDModels
+@testitem "the soft cap holds and does not overflow" setup = [Common] begin
     import ComposableTuringIDModels: _softplus, _soft_upper
 
     # `soft_upper(x, u, k) = u - softplus(u - x, k)`, tracking `x` well below
@@ -121,8 +118,8 @@ end
     @test _softplus(0.3, 10.0) ≈ log1p(exp(3.0)) / 10.0
 end
 
-@testitem "the moment core is type stable and gradient safe" begin
-    using ComposableTuringIDModels, Distributions, ForwardDiff
+@testitem "the moment core is type stable and gradient safe" setup = [Common] begin
+    using ForwardDiff
     import ComposableTuringIDModels: _moment_draw, _moment_dist
 
     for family in (Normal, LogNormal)
@@ -148,9 +145,7 @@ end
     @test isfinite(g)
 end
 
-@testitem "a family is a type, checked where it is passed" begin
-    using ComposableTuringIDModels, Distributions
-
+@testitem "a family is a type, checked where it is passed" setup = [Common] begin
     # An instance handed in place of the family would otherwise be stored and
     # fail deep inside the moment solve, so it is rejected at the constructor.
     @test_throws ArgumentError InfectionNoise(; dist = LogNormal(0.0, 1.0))

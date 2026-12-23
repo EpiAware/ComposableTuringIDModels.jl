@@ -1,69 +1,44 @@
-@testitem "SIRParams and SEIRParams sample (u0, p)" begin
-    using ComposableTuringIDModels, OrdinaryDiffEq, Distributions, Random
-    Random.seed!(61)
-    sir = SIRParams(
-        tspan = (0.0, 30.0),
-        infectiousness = LogNormal(log(0.3), 0.05),
-        recovery_rate = LogNormal(log(0.1), 0.05),
-        initial_prop_infected = Beta(1, 99)
-    )
-    u0, p = as_turing_model(sir, nothing)()
-    @test length(u0) == 3
-    @test length(p) == 2
-    @test isapprox(sum(u0), 1.0; atol = 1.0e-8)
+# Infections from the solution of an ordinary differential equation.
 
-    seir = SEIRParams(
-        tspan = (0.0, 30.0),
+@testsnippet Compartments begin
+    using LogExpFunctions: softplus
+    using OrdinaryDiffEq
+
+    rates = (;
         infectiousness = LogNormal(log(0.3), 0.05),
-        incubation_rate = LogNormal(log(0.1), 0.05),
         recovery_rate = LogNormal(log(0.1), 0.05),
-        initial_prop_infected = Beta(1, 99)
+        initial_prop_infected = Beta(1, 99),
     )
-    u0s, ps = as_turing_model(seir, nothing)()
-    @test length(u0s) == 4
-    @test length(ps) == 3
-    @test isapprox(sum(u0s), 1.0; atol = 1.0e-8)
+    sir(; tspan = (0.0, 30.0)) = SIRParams(; tspan, rates...)
+    seir(; tspan = (0.0, 30.0)) = SEIRParams(;
+        tspan, incubation_rate = LogNormal(log(0.1), 0.05), rates...
+    )
 end
 
-@testitem "ODEProcess solves the SIR model into an infection series" begin
-    using ComposableTuringIDModels, OrdinaryDiffEq, Distributions,
-        LogExpFunctions, Random
-    Random.seed!(62)
-    sir = SIRParams(
-        tspan = (0.0, 100.0),
-        infectiousness = LogNormal(log(0.3), 0.05),
-        recovery_rate = LogNormal(log(0.1), 0.05),
-        initial_prop_infected = Beta(1, 99)
-    )
-    N = 1000.0
-    proc = ODEProcess(
-        params = sir,
-        sol2infs = sol -> softplus.(N .* sol[2, :]),
+@testitem "the ODE models draw where they start and their rates" setup = [Common, Compartments] begin
+    for (params, states, names) in (
+            (sir(), 3, ["β", "γ"]), (seir(), 4, ["β", "α", "γ"]),
+        )
+        model = as_turing_model(params, nothing)
+        u0, p = model(Xoshiro(61))
+        @test length(u0) == states
+        @test sum(u0) ≈ 1
+        @test length(p) == length(names)
+        @test names ⊆ variables(model)
+    end
+end
+
+@testitem "an ODEProcess solves its model into infections" setup = [Common, Compartments] begin
+    process = ODEProcess(;
+        params = sir(; tspan = (0.0, 100.0)),
+        sol2infs = sol -> softplus.(1000.0 .* sol[2, :]),
         solver_options = Dict(:saveat => 1.0)
     )
-    out = as_turing_model(proc, nothing)()
+    model = as_turing_model(process, nothing)
+    out = model(Xoshiro(62))
     @test length(out.I_t) == 101
     @test all(>=(0), out.I_t)
-    # An ODE process exposes no separate latent path.
+    # It has no latent path.
     @test isnothing(out.Z_t)
-end
-
-@testitem "ODEProcess samples its parameters from the prior" begin
-    using ComposableTuringIDModels, OrdinaryDiffEq, Distributions,
-        LogExpFunctions, Random
-    Random.seed!(63)
-    sir = SIRParams(
-        tspan = (0.0, 50.0),
-        infectiousness = LogNormal(log(0.3), 0.05),
-        recovery_rate = LogNormal(log(0.1), 0.05),
-        initial_prop_infected = Beta(1, 99)
-    )
-    proc = ODEProcess(
-        params = sir, sol2infs = sol -> 1000.0 .* sol[2, :],
-        solver_options = Dict(:saveat => 1.0)
-    )
-    draw = rand(as_turing_model(proc, nothing))
-    names = string.(collect(keys(draw)))
-    @test "β" in names
-    @test "γ" in names
+    @test ["β", "γ"] ⊆ variables(model)
 end
