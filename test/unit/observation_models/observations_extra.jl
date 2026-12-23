@@ -1144,7 +1144,9 @@ end
 
 @testitem "a delay given day by day says how many PMFs it needs" begin
     using ComposableTuringIDModels, Distributions
-    flat = DirectInfections(; Z = FixedIntercept(0.0), initialisation = Dirac(3.0))
+    flat = DirectInfections(;
+        Z = FixedIntercept(0.0), initialisation = Dirac(3.0)
+    )
     model(n) = IDModel(flat, LatentDelay(PoissonError(), fill([0.5, 0.5], n)))
     @test_throws "10 are needed but 9 were given" as_turing_model(
         model(9), fill(3, 9)
