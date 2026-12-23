@@ -163,3 +163,70 @@ end
     draws = vec(mean(reduce(hcat, vec(fc[@varname(y_t)])); dims = 2))
     @test draws ≈ 7.0e6 .* [1, 2, 3, 4, 1] rtol = 0.01
 end
+
+@testitem "only what runs over days counts from the first observation" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+    using ComposableTuringIDModels: AbstractComposableModel,
+        AbstractPriorModel, AbstractRenewalModifier, Hierarchy, Stratify,
+        daily_slots
+    using InteractiveUtils: subtypes
+    import ComposableTuringIDModels as C
+
+    # An effect across four strata is placed by stratum whatever the days.
+    Z_t(across, n) = as_turing_model(
+        IDModel(
+            DirectInfections(;
+                Z = Stratify(FixedIntercept(0.0), Hierarchy(Dirac(0.0), across)),
+                initialisation = Dirac(1.0)
+            ),
+            PoissonError()
+        ),
+        missing, (4, n)
+    )().Z_t
+    effect = FixedIntercept(1.0)
+    for n in (3, 10)
+        @test Z_t(broadcast_window(effect, 2:3), n)[:, end] == [0, 1, 1, 0]
+        halves = ConcatLatentModels([FixedIntercept(0.0), effect])
+        @test Z_t(halves, n)[:, end] == [0, 0, 1, 1]
+    end
+
+    # Every component of the package says which of its fields run over days.
+    function leaves(T, acc = [])
+        for S in subtypes(T)
+            isabstracttype(S) && (leaves(S, acc); continue)
+            parentmodule(S) === C && push!(acc, S)
+        end
+        return acc
+    end
+    # These count for themselves, or are wrappers put on afterwards.
+    counting = (:BroadcastLatentModel, :ConcatLatentModels, :Aggregate)
+    default = which(daily_slots, Tuple{Any})
+    undeclared = [
+        nameof(T) for S in (AbstractComposableModel, AbstractRenewalModifier)
+            for T in leaves(S)
+            if which(daily_slots, Tuple{T}) === default &&
+                !(nameof(T) in counting) &&
+                !startswith(string(nameof(T)), "_")
+    ]
+    @test isempty(undeclared)
+
+    # A component from outside the package has to say so too, once it matters.
+    struct Doubled{M} <: AbstractPriorModel
+        model::M
+    end
+    @model function C.as_turing_model(m::Doubled, n::Int)
+        x ~ as_turing_submodel(m.model, n)
+        return 2 .* x
+    end
+    fit(Z) = as_turing_model(
+        IDModel(
+            DirectInfections(; Z, initialisation = Dirac(0.0)),
+            LatentDelay(PoissonError(), [0.0, 0.0, 1.0])
+        ), missing, 5
+    )
+    @test fit(Doubled(effect))().Z_t == fill(2.0, 7)
+    windowed = Doubled(broadcast_window(effect, 2:3))
+    @test_throws "daily_slots(::Doubled)" fit(windowed)
+    C.daily_slots(::Doubled) = (:model,)
+    @test fit(windowed)().Z_t == [0, 0, 0, 2, 2, 0, 0]
+end

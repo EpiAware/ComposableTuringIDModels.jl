@@ -42,6 +42,95 @@ function _align_rule(rule::InWindow, period, before, observations)
     return InWindow(rule.window .+ (before + extra)), extra
 end
 
+@doc raw"""
+The fields of a component that hold something running over the days of the
+series, as a `Tuple` of names.
+
+An effect that counts days, such as [`broadcast_dayofweek`](@ref), starts at the
+first observation of an [`IDModel`](@ref).
+It is found by following these fields down from the model.
+A field that runs over something else is left out: strata, the windows of a
+seeding path, the ages of a reporting curve, or a single level.
+
+A component of your own needs a method only if it can hold such an effect.
+Without one, a model that has an effect inside the component raises an error.
+
+# Arguments
+
+  - `model`: a component of a model.
+
+# Examples
+```jldoctest daily_slots; output = false
+using ComposableTuringIDModels
+ComposableTuringIDModels.daily_slots(PrefixLatentModel(FixedIntercept(0.1), "a"))
+# output
+(:model,)
+```
+"""
+daily_slots(model) = nothing
+
+daily_slots(::IDModel) = (:infection_model, :observation_model)
+
+daily_slots(::Union{ExactGP, FixedIntercept, HilbertSpaceGP, IID}) = ()
+daily_slots(::Union{Intercept, Null, SeedingPath, ReportingPMF}) = ()
+# Both parts are drawn once for each group.
+daily_slots(::Hierarchy) = ()
+daily_slots(::HierarchicalNormal) = (:std,)
+daily_slots(::LatentSeries) = (:priors, :ϵ_t)
+daily_slots(
+    ::Union{
+        PrefixLatentModel, RecordExpectedLatent, Replicate,
+        TransformLatentModel,
+    }
+) = (:model,)
+daily_slots(::CombineLatentModels) = (:models,)
+# `across` has one value for each stratum, unless it asks for the full shape.
+daily_slots(model::Stratify) = across_shape(model.across, (1, 1)) isa Tuple ?
+    (:shared, :across) : (:shared,)
+daily_slots(::UncertainDelay) = (:params,)
+daily_slots(::ReportingCDF) = (:cdf,)
+
+daily_slots(::Union{CatalystODEParams, Gravity, SEIRParams, SIRParams}) = ()
+daily_slots(::ODEProcess) = ()
+daily_slots(::DirectInfections) = (:Z,)
+daily_slots(::ExpGrowthRate) = (:rt,)
+daily_slots(::Renewal) = (:rt, :modifiers)
+daily_slots(::StochasticRenewal) = (:rt, :modifiers, :noise)
+daily_slots(::CombineInfections) = (:models,)
+daily_slots(::RecordExpectedInfections) = (:model,)
+daily_slots(::ImportedCases) = (:importation_rate,)
+daily_slots(::InfectionNoise) = (:overdispersion,)
+daily_slots(::SusceptibleDepletion) = ()
+
+daily_slots(::Union{BinomialError, PoissonError}) = ()
+daily_slots(::LogNormalError) = (:cv,)
+daily_slots(::NegativeBinomialError) = (:cluster_factor,)
+daily_slots(::NormalError) = (:std,)
+daily_slots(::ObservationError) = (:sd,)
+daily_slots(::Ascertainment) = (:model, :latent_model)
+daily_slots(::LatentDelay) = (:model, :delay)
+daily_slots(
+    ::Union{
+        PrefixObservationModel, RecordExpectedObs, TransformObservationModel,
+    }
+) = (:model,)
+daily_slots(::ReportTriangle) = (:error_model, :delay_model)
+# A reporting curve is by age, unless it is built from a delay for each day.
+daily_slots(model::RightTruncate) = _by_day(model.cdf_model) ?
+    (:model, :cdf_model) : (:model,)
+_by_day(::ReportingCDF) = true
+_by_day(cdf_model) = false
+daily_slots(::SplitObservations) = (:streams,)
+
+# Whether anything in `x` counts days.
+_counts_days(x) = false
+_counts_days(::Union{BroadcastLatentModel, ConcatLatentModels, Aggregate}) =
+    true
+_counts_days(x::Union{Tuple, NamedTuple, AbstractVector}) =
+    any(_counts_days, x)
+_counts_days(x::Union{AbstractComposableModel, AbstractRenewalModifier}) =
+    any(i -> _counts_days(getfield(x, i)), 1:fieldcount(typeof(x)))
+
 _from_first_observation(x, observations) = x
 function _from_first_observation(
         x::Union{Tuple, NamedTuple, AbstractVector}, observations
@@ -71,11 +160,30 @@ function _from_first_observation(
         model::Union{AbstractComposableModel, AbstractRenewalModifier},
         observations
     )
-    n = fieldcount(typeof(model))
-    fields = ntuple(i -> getfield(model, i), Val(n))
-    new = map(x -> _from_first_observation(x, observations), fields)
+    slots = daily_slots(model)
+    if slots === nothing
+        _counts_days(model) && _throw_unknown_slots(model)
+        return model
+    end
+    names = fieldnames(typeof(model))
+    fields = ntuple(i -> getfield(model, i), Val(length(names)))
+    new = map(names, fields) do name, x
+        name in slots ? _from_first_observation(x, observations) : x
+    end
     all(splat(===), zip(fields, new)) && return model
     return ConstructionBase.constructorof(typeof(model))(new...)
+end
+function _throw_unknown_slots(model)
+    name = nameof(typeof(model))
+    throw(
+        ArgumentError(
+            "a $name holds an effect or an aggregation that counts days, and " *
+                "does not say which of its fields run over the days of the " *
+                "series. Define " *
+                "`ComposableTuringIDModels.daily_slots(::$name)` to return " *
+                "their names, such as `(:model,)`."
+        )
+    )
 end
 # An aggregation reads its windows from the first observation, and what is inside
 # it counts windows.
@@ -100,5 +208,3 @@ function _from_first_observation(model::Aggregate, observations)
         Aggregate(inner, model.aggregation), observations
     )
 end
-# A seeding path has its own steps, before the ones counted here.
-_from_first_observation(model::SeedingPath, observations) = model

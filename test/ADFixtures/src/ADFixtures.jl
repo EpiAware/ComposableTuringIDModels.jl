@@ -232,6 +232,23 @@ function _models()
         ),
         LatentDelay(NegativeBinomialError(), [0.3, 0.4, 0.3])
     )
+    # An effect inside an aggregation, which counts windows.
+    aggregate_effect = IDModel(
+        DirectInfections(;
+            Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
+        LatentDelay(
+            Aggregate(
+                Ascertainment(
+                    PoissonError(),
+                    broadcast_weekly(LatentSeries(RandomWalk())),
+                    (x, y) -> x .* exp.(y), "Window"
+                ),
+                [0, 0, 3]
+            ),
+            [0.3, 0.4, 0.3]
+        )
+    )
     # Effects counted from the first observation, which come after the days the
     # delay adds: a reproduction number that changes each week and a day-of-week
     # effect on reporting.
@@ -642,6 +659,10 @@ function _models()
         (
             "Renewal+LatentDelay posterior",
             as_turing_model(latdelay, y_latdelay, n),
+        ),
+        (
+            "DirectInfections+Aggregate effect by window posterior",
+            as_turing_model(aggregate_effect, fill(4, 24), 24),
         ),
         (
             "Renewal+weekly effects from the first observation posterior",

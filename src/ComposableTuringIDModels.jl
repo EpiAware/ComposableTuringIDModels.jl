@@ -158,7 +158,7 @@ public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     resolve_coupling, resolve_modifiers, renewal_recurrence,
     with_expected_infections,
     MissingObservations, AbstractBroadcastRule,
-    at, path_prior,
+    at, path_prior, daily_slots,
     wrapped_models, observation_components, rewrap, swap
 
 # --- core architecture ---
@@ -238,10 +238,9 @@ include("observation_models/modifiers/RecordExpectedObs.jl")
 include("observation_models/modifiers/TransformObservationModel.jl")
 include("observation_models/SplitObservations.jl")
 
-include("first_observation.jl")
-
 # --- composition ---
 include("compose.jl")
+include("first_observation.jl")
 
 # Included after the composition so it can dispatch on `IDModel` as well as on
 # every observation component.

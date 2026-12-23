@@ -220,6 +220,15 @@ end
     return vcat(ones(eltype(completeness), m.horizon), completeness)
 end
 
+# The curve covers the data alone.
+_by_day(m::_FinalCounts) = _by_day(m.cdf_model)
+function _from_first_observation(m::_FinalCounts, observations)
+    return _FinalCounts(
+        _from_first_observation(m.cdf_model, observations - m.horizon),
+        m.horizon
+    )
+end
+
 function _with_final_counts(model::IDModel, n_time, horizon)
     return IDModel(
         model.infection_model,
