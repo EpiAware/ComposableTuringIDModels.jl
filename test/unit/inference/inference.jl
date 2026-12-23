@@ -457,6 +457,30 @@ end
     @test_throws ArgumentError forecast(model, fill(5, 10), :chain, 0)
 end
 
+@testitem "forecast takes its random numbers as the first argument" tags = [:sample] begin
+    using ComposableTuringIDModels, Distributions, Turing, Random
+    using ComposableTimeSeries: ComposableTimeSeries, RandomWalk
+    using ComposableTuringIDModels: forecast
+    @test forecast === ComposableTimeSeries.forecast
+    model = IDModel(
+        DirectInfections(;
+            Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)
+        ), PoissonError()
+    )
+    y = fill(5, 10)
+    problem = IDProblem(model, y)
+    chain = sample(
+        Xoshiro(1), as_turing_model(model, y), Prior(), 5; progress = false
+    )
+    ahead(fc) = vec(fc[@varname(y_t[12])])
+    first_draw = ahead(forecast(Xoshiro(2), model, y, chain, 3))
+    @test ahead(forecast(Xoshiro(2), model, y, chain, 3)) == first_draw
+    @test ahead(forecast(Xoshiro(2), problem, chain, 3)) == first_draw
+    @test_throws "unsupported keyword argument" forecast(
+        model, y, chain, 3; rng = Xoshiro(2)
+    )
+end
+
 @testitem "forecast extends a RandomWalk model over the horizon" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
     using ComposableTimeSeries: RandomWalk
@@ -874,4 +898,57 @@ end
     for (fitted, ahead) in zip(infections(chain, n), infections(fc, n + h))
         @test ahead[1:n] ≈ fitted
     end
+end
+
+@testitem "forecast continues effects from the first observation" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL, Random
+    using ComposableTimeSeries: RandomWalk
+    using Statistics: mean
+    using Turing: Prior, sample
+    using ComposableTuringIDModels: forecast
+
+    # The seven days of a week have means of 1 to 7 million, and the delay adds
+    # three days before the first observation.
+    counting = TransformLatentModel(
+        FixedIntercept(0.0), x -> float.(1:length(x))
+    )
+    week = Ascertainment(
+        PoissonError(), broadcast_dayofweek(counting; link = identity),
+        (x, y) -> x .* y, "DayofWeek"
+    )
+    model = IDModel(
+        DirectInfections(;
+            Z = broadcast_weekly(
+                LatentSeries(
+                    RandomWalk(); init = Normal(log(1.0e6), 1.0e-6),
+                    ϵ_t = FixedIntercept(0.0)
+                )
+            ),
+            initialisation = Normal(0, 1.0e-6)
+        ),
+        LatentDelay(week, [0.0, 0.0, 0.0, 1.0])
+    )
+    Random.seed!(2)
+    n, h = 10, 6
+    y = fill(10^6, n)
+    fit = sample(
+        Xoshiro(1), as_turing_model(model, y, n), Prior(), 5; progress = false
+    )
+    fc = forecast(model, y, fit, h)
+    draws = reduce(hcat, vec(fc[@varname(y_t)]))
+    @test vec(mean(draws; dims = 2)) ≈ 1.0e6 .* mod1.(1:(n + h), 7) rtol = 0.01
+
+    # The fitted infections are kept where the weeks step.
+    stepping = IDModel(
+        DirectInfections(;
+            Z = broadcast_weekly(LatentSeries(RandomWalk())),
+            initialisation = Normal(3, 0.1)
+        ),
+        model.observation_model
+    )
+    chain = sample(
+        Xoshiro(1), as_turing_model(stepping, y, n), Prior(), 5;
+        progress = false
+    )
+    @test size(forecast(stepping, y, chain, h), 1) == 5
 end

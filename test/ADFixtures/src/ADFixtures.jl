@@ -260,6 +260,22 @@ function _models()
         ),
         LatentDelay(NegativeBinomialError(), [0.3, 0.4, 0.3])
     )
+    # Effects counted from the first observation, which come after the days the
+    # delay adds: a reproduction number that changes each week and a day-of-week
+    # effect on reporting.
+    weekly = IDModel(
+        Renewal(
+            ; generation_time = gen_int,
+            rt = broadcast_weekly(LatentSeries(RandomWalk())),
+            initialisation = Normal()
+        ),
+        SplitObservations(
+            (
+                cases = ascertainment_dayofweek(PoissonError()),
+                deaths = LatentDelay(PoissonError(), [0.3, 0.4, 0.3]),
+            )
+        )
+    )
     # Uncertain reporting delay: the delay parameters are prior slots, so the
     # pmf is rediscretised per draw. Differentiates through the discretisation.
     udelay = IDModel(
@@ -494,6 +510,7 @@ function _models()
     y_nowcast_udelay = sim(nowcast_udelay, n, 141)
     y_triangle_tvdelay = sim(triangle_tvdelay, n, 142)
     y_latdelay = sim(latdelay, n, 107)
+    y_weekly = (cases = fill(3, 14), deaths = fill(2, 14))
     y_udelay = sim(udelay, n, 108)
     y_tvdelay = sim(tvdelay, n, 109)
     y_ugen = sim(ugen, n, 110)
@@ -663,6 +680,10 @@ function _models()
         (
             "Renewal+LatentDelay posterior",
             as_turing_model(latdelay, y_latdelay, n),
+        ),
+        (
+            "Renewal+weekly effects from the first observation posterior",
+            as_turing_model(weekly, y_weekly, 14),
         ),
         (
             "Renewal+UncertainLatentDelay posterior",
