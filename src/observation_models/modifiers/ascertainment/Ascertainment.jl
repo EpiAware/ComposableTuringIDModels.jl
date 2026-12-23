@@ -120,6 +120,7 @@ function _check_layer_prefix(model, prefix)
 end
 
 @model function as_turing_model(obs_model::Ascertainment, y_t, Y_t)
+    _check_one_series(:Ascertainment, Y_t)
     expected_obs_mod ~ as_turing_submodel(obs_model.latent_model, length(Y_t))
     expected_obs = obs_model.transform(Y_t, expected_obs_mod)
     inner ~ as_turing_submodel(obs_model.model, y_t, expected_obs)
