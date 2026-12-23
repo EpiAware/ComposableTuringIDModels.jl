@@ -50,9 +50,9 @@ end
 
 # Everything both renewal models do before their recursions diverge.
 #
-# Called through `to_submodel(..., false)`, which keeps `Z_t`, `gen`,
-# `init_incidence`, `coupling` and `modifiers` at the names they carry when
-# drawn inline.
+# Called through `to_submodel(..., false)`, which keeps `Z_t`,
+# `generation_time`, `init_incidence`, `coupling` and `modifiers` at the names
+# they carry when drawn inline.
 @model function _renewal_setup(infection::_RenewalModel, n::ModelShape)
     Z_t ~ as_turing_submodel(infection.rt, n)
     Rt = infection.transformation.(Z_t)
@@ -60,13 +60,14 @@ end
     # An inferred generation interval is sampled through the single seam, with
     # the lag-0 bin dropped and the remainder renormalised per draw, so the
     # gradient flows through the discretisation.
-    if infection.gen_int isa AbstractPriorModel
-        gen ~ as_turing_submodel(
-            infection.gen_int, _gen_int_shape(n)...; prefix = true
+    if infection.generation_time isa AbstractPriorModel
+        generation_time ~ as_turing_submodel(
+            infection.generation_time, _generation_time_shape(n)...;
+            prefix = true
         )
-        gen_int = _drop_lag_zero(gen)
+        interval = _drop_lag_zero(generation_time)
     else
-        gen_int = infection.gen_int
+        interval = infection.generation_time
     end
 
     # The `initialisation` slot is either a level at ``t_0`` or a whole seeding
@@ -76,7 +77,7 @@ end
     if infection.initialisation isa SeedingPath
         init_incidence ~ as_turing_submodel(
             infection.initialisation.model,
-            _seeding_shape(n, _n_lags(gen_int)); prefix = true
+            _seeding_shape(n, _n_lags(interval)); prefix = true
         )
     else
         init_incidence ~ as_turing_submodel(
@@ -97,14 +98,14 @@ end
     if infection.initialisation isa SeedingPath
         I_seed = infection.transformation.(init_incidence)
         n_seed = _n_lags(I_seed)
-        @assert n_seed == _n_lags(gen_int) "a `SeedingPath` must draw one " *
+        @assert n_seed == _n_lags(interval) "a `SeedingPath` must draw one " *
             "value per generation-interval lag, but it drew $(n_seed) for " *
-            "$(_n_lags(gen_int)) lags"
+            "$(_n_lags(interval)) lags"
     else
         I₀ = infection.transformation.(_seed(init_incidence, n))
         I_seed = CR.exponential_history(
-            I₀, _init_rate(_first_step(Rt), gen_int), _n_lags(gen_int)
+            I₀, _init_rate(_first_step(Rt), interval), _n_lags(interval)
         )
     end
-    return (; Z_t, Rt, gen_int, coupling, modifiers, I_seed)
+    return (; Z_t, Rt, interval, coupling, modifiers, I_seed)
 end

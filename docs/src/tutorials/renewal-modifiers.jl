@@ -35,13 +35,13 @@ Fixing ``\log R_t`` with a [`FixedIntercept`](@ref) keeps the comparison clean.
 Any difference between the runs below is the modifiers' doing rather than a different draw of the reproduction number.
 """
 
-gen_int = [0.2, 0.3, 0.3, 0.2]
+generation_time = [0.2, 0.3, 0.3, 0.2]
 n = 60
 pop_size = 2_000.0
 
 function renewal(modifiers...)
     return Renewal(
-        gen_int, modifiers...;
+        generation_time, modifiers...;
         rt = FixedIntercept(log(1.3)), initialisation = Normal()
     )
 end
@@ -140,7 +140,8 @@ function subcritical(modifiers...)
         as_turing_model(
             IDModel(
                 Renewal(
-                    gen_int, modifiers...; rt = FixedIntercept(log(0.8)),
+                    generation_time, modifiers...;
+                    rt = FixedIntercept(log(0.8)),
                     initialisation = Normal()
                 ),
                 obs
@@ -224,7 +225,7 @@ Reach for it first, and for the modifier when a non-centred draw is wanted or wh
 
 stochastic = IDModel(
     StochasticRenewal(
-        gen_int,
+        generation_time,
         SusceptibleDepletion(pop_size),
         ImportedCases(FixedIntercept(log(2.0)));
         rt = FixedIntercept(log(1.3)), initialisation = Normal(),

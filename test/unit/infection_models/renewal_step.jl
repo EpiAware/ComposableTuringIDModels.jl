@@ -59,16 +59,17 @@ end
     # A distribution is made into the same interval with or without them.
     interval = Renewal(;
         generation_time = Gamma(2, 1.5), max_delay = 15
-    ).gen_int
+    ).generation_time
     @test sum(interval) ≈ 1
-    @test Renewal(Gamma(2, 1.5), depletion; max_delay = 15).gen_int == interval
+    positional = Renewal(Gamma(2, 1.5), depletion; max_delay = 15)
+    @test positional.generation_time == interval
 
     # An estimated interval is drawn each time under its own name.
     estimated = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
         max_delay = 14
     )
-    @test Renewal(estimated).gen_int isa UncertainDelay
+    @test Renewal(estimated).generation_time isa UncertainDelay
     level = (; rt = FixedIntercept(log(2.0)), initialisation = Dirac(log(10.0)))
     for generation_time in (g, Gamma(2, 1.5), estimated)
         run(modifiers...) = as_turing_model(

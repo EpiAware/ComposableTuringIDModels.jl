@@ -28,7 +28,7 @@ A stratified renewal needs one draw per stratum per step, which this does not pr
 
 ## Fields
 
-  - `gen_int`: the discrete generation interval, or the pmf-producing prior
+  - `generation_time`: the discrete generation interval, or the pmf-producing prior
     model when it is inferred.
   - `transformation`: the transformation between the unconstrained and
     constrained domains (default `exp`).
@@ -76,7 +76,7 @@ struct StochasticRenewal{
         G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple, N,
     } <: AbstractInfectionModel
     "Discrete generation interval, or a pmf prior model when inferred."
-    gen_int::G
+    generation_time::G
     "Transformation between unconstrained and constrained domains."
     transformation::F
     "Latent process model generating the (log) reproduction number."
@@ -93,11 +93,12 @@ struct StochasticRenewal{
     # The derived fields are settled here, as `Renewal` settles its own, so no
     # construction path can bypass them. See `rewrap`'s docstring.
     function StochasticRenewal(
-            gen_int::GenerationTime, transformation::F, rt, initialisation::S,
+            generation_time::GenerationTime, transformation::F, rt,
+            initialisation::S,
             mixing::K, modifiers::M, noise::N
         ) where {F <: Function, S <: PriorLike, K, M <: Tuple, N}
         path = path_prior(rt)
-        interval = _renewal_gen_int(gen_int)
+        interval = _renewal_generation_time(generation_time)
         return new{typeof(interval), F, typeof(path), S, K, M, N}(
             interval, transformation, path, initialisation, mixing,
             modifiers, noise
@@ -111,9 +112,11 @@ function StochasticRenewal(;
         mixing = I, max_delay = nothing,
         cutoff = 1.0e-3, width = 1, noise = InfectionNoise()
     )
-    gen_int = _renewal_gen_int(generation_time; max_delay, cutoff, width)
+    interval = _renewal_generation_time(
+        generation_time; max_delay, cutoff, width
+    )
     return StochasticRenewal(
-        gen_int, transformation, rt, initialisation,
+        interval, transformation, rt, initialisation,
         mixing, _modifier_tuple(modifiers), noise
     )
 end
@@ -163,12 +166,12 @@ end
     ξ ~ to_submodel(_noise_overdispersion(infection.noise, n), false)
 
     renewal = renewal_recurrence(
-        setup.gen_int, setup.coupling, setup.modifiers
+        setup.interval, setup.coupling, setup.modifiers
     )
     state = renewal(;
         history = setup.I_seed, stop = 0, record = CR.Resume()
     ).state
-    n_lags = _n_lags(setup.gen_int)
+    n_lags = _n_lags(setup.interval)
     step1 = CR.advance!(renewal, state, setup.Rt; stop = 1)
     ι1 = only(step1.y)
     I_t = Vector{typeof(ι1)}(undef, n)
