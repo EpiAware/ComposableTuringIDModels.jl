@@ -353,13 +353,21 @@ end
 function as_turing_model(
         m::SplitObservations{<:NamedTuple{ks}}, y_t, Y_t
     ) where {ks}
+    return _draw_streams(
+        Val(length(ks)), _stream_models, (m, y_t, Y_t), _ByStream{ks}()
+    )
+end
+
+function _stream_models(
+        m::SplitObservations{<:NamedTuple{ks}}, y_t, Y_t
+    ) where {ks}
     expected = _named_expected(m, m.names, Val(ks), Y_t)
     yt = _named_y(m.names, Val(ks), y_t)
     models = ntuple(
         i -> as_turing_model(m.streams[i], yt[i], expected[i]),
         Val(length(ks))
     )
-    return _draw_streams(_prefix_by_name(models, Val(ks)), _ByStream{ks}())
+    return _prefix_by_name(models, Val(ks))
 end
 
 # What each stream returns, gathered under its name.

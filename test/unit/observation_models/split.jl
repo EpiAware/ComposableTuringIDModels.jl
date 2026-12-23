@@ -244,6 +244,38 @@ end
     end
 end
 
+@testitem "a SplitObservations cascade has an inferred log density" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTimeSeries: RandomWalk
+    using DynamicPPL: LogDensityFunction, LinkAll, getlogjoint_internal
+    import LogDensityProblems as LDP
+    # A delay around the split and another inside each of its streams.
+    # Enzyme forward can return a wrong gradient when this infers `Any`.
+    delay = [0.5, 0.3, 0.2]
+    infections = DirectInfections(;
+        Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
+    # Streams are written out up to 16 and drawn in blocks beyond that.
+    for k in (1, 2, 16, 17)
+        names = Tuple(Symbol.("group", 1:k))
+        stream = LatentDelay(
+            Ascertainment(NegativeBinomialError(), FixedIntercept(log(0.5))),
+            delay
+        )
+        streams = NamedTuple{names}(ntuple(_ -> stream, k))
+        y_t = NamedTuple{names}(ntuple(i -> fill(i, 10), k))
+        density = LogDensityFunction(
+            as_turing_model(
+                IDModel(
+                    infections, LatentDelay(SplitObservations(streams), delay)
+                ), y_t, 10
+            ), getlogjoint_internal, LinkAll()
+        )
+        x = collect(range(-0.5, 0.5; length = LDP.dimension(density)))
+        @test isfinite(@inferred LDP.logdensity(density, x))
+    end
+end
+
 @testitem "SplitObservations keeps every stream of a long template in order" begin
     using ComposableTuringIDModels
     k = 40
