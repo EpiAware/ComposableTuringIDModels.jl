@@ -193,9 +193,28 @@ end
         report_delay, (records = PoissonError(),); max_delay = 5
     )
     unknown = ObservedEvents(
-        report_delay, (death = PoissonError(),); max_delay = 5
+        report_delay, (death = PoissonError(),); max_delay = 20
     )
-    @test_throws "death" as_turing_model(unknown, missing, fill(10.0, 20))
+    @test_throws "death" as_turing_model(unknown, missing, fill(10.0, 30))
+
+    # A `max_delay` that leaves out much of the delay is refused, unless that is
+    # asked for.
+    short(; kwargs...) = as_turing_model(
+        ObservedEvents(report_delay, counts; max_delay = 5, kwargs...),
+        missing, fill(10.0, 20)
+    )
+    @test_throws "leaves out" short()
+    @test length(short(; cutoff = nothing)().y_t.report) == 15
+    # A drawn delay is not checked, because a sampler tries very long ones.
+    counted = as_turing_model(
+        ObservedEvents(report_delay, counts; max_delay = 20),
+        (report = fill(1, 10),), fill(10.0, 30)
+    )
+    wide = fix(
+        counted, @varname(events.onset_report.mu) => 4.0,
+        @varname(events.onset_report.sigma) => 2.0
+    )
+    @test isfinite(log_joint(wide))
 end
 
 @testitem "counts are not left out when no tree is drawn" setup = [Common, Records] begin
@@ -207,7 +226,7 @@ end
         return nothing
     end
     events = ObservedEvents(
-        report_delay, (report = PoissonError(),); max_delay = 5
+        report_delay, (report = PoissonError(),); max_delay = 5, cutoff = nothing
     )
     counted(score) = as_turing_model(
         events, extension._EventData(no_tree(score), (report = fill(9, 15),)),

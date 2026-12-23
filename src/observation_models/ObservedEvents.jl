@@ -19,8 +19,11 @@ It is drawn once, and the counts and the records are both scored with it.
 The expected series the model is given is that of the first event of the tree, and
 the expected count of a later event is that series delayed along the tree.
 `max_delay` is the longest delay kept, from the first event to any other.
-The share of a delay past it is left out, so set it beyond the longest delay the
-priors make likely.
+The share of a delay past it is left out.
+It is an error if that is more than `cutoff` for the delays as they are written
+in the tree.
+The delays drawn in a fit are not checked, so set `max_delay` beyond the longest
+delay the priors make likely.
 
 Someone who is in both the counts and the records is used twice.
 
@@ -60,6 +63,8 @@ An event is known to its day, so day 3 means from 3 up to 4.
 # Keyword Arguments
 
   - `max_delay`: the longest delay kept in days, needed with `counts`.
+  - `cutoff`: the largest share of a delay that `max_delay` may leave out, 0.001
+    by default, or `nothing` for any share.
 
 # Examples
 ```julia
@@ -75,8 +80,8 @@ as_turing_model(events, (records = table,), missing)
 
 # Counts of reports as well, from 30 days of expected onsets.
 events = ObservedEvents(truncated(tree; on = :report),
-    (report = NegativeBinomialError(),); max_delay = 14)
-as_turing_model(events, (report = fill(9, 16), records = table), fill(10.0, 30))
+    (report = NegativeBinomialError(),); max_delay = 21)
+as_turing_model(events, (report = fill(9, 9), records = table), fill(10.0, 30))
 ```
 
 ## Fields
@@ -84,8 +89,9 @@ as_turing_model(events, (report = fill(9, 16), records = table), fill(10.0, 30))
   - `tree`: the event tree.
   - `counts`: the observation models of the counted events, or `nothing`.
   - `max_delay`: the longest delay kept, or `nothing` without counts.
+  - `cutoff`: the largest share of a delay that may be left out.
 """
-struct ObservedEvents{T, C <: Union{SplitObservations, Nothing}, D} <:
+struct ObservedEvents{T, C <: Union{SplitObservations, Nothing}, D, P} <:
     AbstractObservationModel
     "The event tree."
     tree::T
@@ -93,17 +99,21 @@ struct ObservedEvents{T, C <: Union{SplitObservations, Nothing}, D} <:
     counts::C
     "The longest delay kept, or `nothing` without counts."
     max_delay::D
+    "The largest share of a delay that may be left out."
+    cutoff::P
 end
 
-ObservedEvents(tree) = ObservedEvents(tree, nothing, nothing)
-function ObservedEvents(tree, counts::NamedTuple; max_delay::Int)
+ObservedEvents(tree) = ObservedEvents(tree, nothing, nothing, nothing)
+function ObservedEvents(
+        tree, counts::NamedTuple; max_delay::Int, cutoff = 1.0e-3
+    )
     max_delay >= 0 || throw(
         ArgumentError("max_delay must not be negative; got $max_delay")
     )
     haskey(counts, :records) && throw(
         ArgumentError("`records` is the name of the table of records")
     )
-    return ObservedEvents(tree, SplitObservations(counts), max_delay)
+    return ObservedEvents(tree, SplitObservations(counts), max_delay, cutoff)
 end
 
 # One expected series feeds every event, so the streams are not strata.

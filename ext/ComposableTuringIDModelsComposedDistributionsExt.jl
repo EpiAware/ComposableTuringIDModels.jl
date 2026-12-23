@@ -7,8 +7,8 @@ module ComposableTuringIDModelsComposedDistributionsExt
 using ComposableTuringIDModels: ComposableTuringIDModels, ObservedEvents,
     as_turing_model, concrete_observations, _delayed, _prepare_data
 using ComposedDistributions: AbstractComposedDistribution, TruncatedTree,
-    event_names
-using DistributionsInference: estimated_rows, to_turing
+    event_names, group_records
+using DistributionsInference: estimated_rows, reconstruct_rows, to_turing
 using Distributions: logpdf
 using DynamicPPL: @addlogprob!, @model, getloglikelihood, hasacc, to_submodel
 using LoweredDistributions: Expectation, lower
@@ -27,9 +27,10 @@ end
 function ComposableTuringIDModels._prepare_data(m::_TreeEvents, y_t)
     names = event_names(m.tree)
     _check_counts(names, m.counts)
-    groups = _has_records(y_t) ? _grouped_records(names, y_t.records) : ()
+    _check_cutoff(m)
+    records = _has_records(y_t) ? _records(m.tree, y_t.records) : nothing
     counts = concrete_observations(_counts(m.counts, y_t))
-    return _EventData(_draw_tree(m.tree, groups), counts)
+    return _EventData(_draw_tree(m.tree, records), counts)
 end
 
 _has_records(y_t) = false
@@ -52,12 +53,25 @@ function _check_counts(names, counts)
     return nothing
 end
 
-function _draw_tree(tree, groups)
-    isempty(estimated_rows(tree)) && return _known_tree(tree, groups)
-    return to_turing(tree, groups; prefix = :events, loglik = _score_records)
+# Checked once, with the delays as they are written in the tree.
+# A sampler tries some very long delays, so an error for each draw would stop
+# most fits.
+_check_cutoff(::ObservedEvents{<:Any, Nothing}) = nothing
+function _check_cutoff(m)
+    m.cutoff === nothing && return nothing
+    rows = estimated_rows(m.tree)
+    tree = isempty(rows) ? m.tree :
+        reconstruct_rows(m.tree, reduce(vcat, [row.value for row in rows]))
+    lower(_whole_tree(tree), Expectation; m.max_delay, m.cutoff)
+    return nothing
 end
-@model function _known_tree(tree, groups)
-    @addlogprob! _score_records(tree, groups)
+
+function _draw_tree(tree, records)
+    isempty(estimated_rows(tree)) && return _known_tree(tree, records)
+    return to_turing(tree, records; prefix = :events, loglik = _score_records)
+end
+@model function _known_tree(tree, records)
+    @addlogprob! _score_records(tree, records)
     return tree
 end
 
@@ -123,51 +137,31 @@ end
 _whole_tree(tree) = tree
 _whole_tree(tree::TruncatedTree) = tree.tree
 
-function _score_records(tree, groups)
-    return sum(group -> _score_group(tree, group), groups; init = 0.0)
-end
+_score_records(tree, ::Nothing) = 0.0
+_score_records(tree, records) = logpdf(tree, records)
 
-function _score_group(tree, (; records, n))
-    return sum(i -> n[i] * logpdf(tree, records[i]), eachindex(records))
-end
-
-# The rows of a table as records of the tree, in one group for each set of
-# missing events, so that the records of a group have one type.
-# Days are counted from the first event of the record, as only the time between
-# events matters, and records that are then the same are scored once.
-function _grouped_records(names, table)
+# The rows of a table as records of the tree, sorted by which dates are missing
+# and with repeats counted.
+function _records(tree, table)
+    names = event_names(tree)
     columns = columntable(table)
     _check_columns(names, columns)
     events = map(name -> columns[name], names)
     rows = eachindex(first(events))
     n = get(columns, :n, fill(1, length(rows)))
-    records = [_record(names, events, columns.cut_off, i) for i in rows]
-    return Tuple(
-        map(unique(typeof.(records))) do R
-            of_type = findall(r -> r isa R, records)
-            distinct = unique(records[of_type])
-            (;
-                records = R[r for r in distinct],
-                n = [
-                    float(sum(n[i] for i in of_type if records[i] === r))
-                        for r in distinct
-                ],
-            )
-        end
-    )
+    records = NamedTuple[]
+    for i in rows
+        # The cut-off day is covered to its end.
+        record = (;
+            NamedTuple{names}(map(days -> _day(days[i]), events))...,
+            interval = 1.0, obs_time = float(columns.cut_off[i] + 1),
+        )
+        append!(records, fill(record, n[i]))
+    end
+    return group_records(tree, records)
 end
-
-function _record(names, events, cut_off, i)
-    origin = first(events)[i]
-    days = map(c -> _since(origin, c[i]), events)
-    # The cut-off day is covered to its end.
-    return (;
-        NamedTuple{names}(days)..., interval = 1.0,
-        obs_time = float(cut_off[i] - origin + 1),
-    )
-end
-_since(origin, day) = float(day - origin)
-_since(origin, ::Missing) = missing
+_day(day) = float(day)
+_day(::Missing) = missing
 
 function _check_columns(names, columns)
     wanted = (names..., :cut_off)

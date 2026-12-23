@@ -47,6 +47,7 @@ rand(Xoshiro(3), as_turing_model(model, (report = by_day,), cut_off + 1))
 ```
 
 `max_delay` is the longest delay kept, in days, and the infections start that many days before the first count.
+A `max_delay` that leaves out more than 0.001 of a delay, as it is written in the tree, is an error, and the keyword `cutoff` changes that share.
 The delay is drawn as `events.onset_report.mu` and `events.onset_report.sigma`.
 
 ## Records

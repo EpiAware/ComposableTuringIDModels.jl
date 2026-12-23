@@ -449,11 +449,11 @@
             (err, [1.0 1.0]), (err2, [0.5 0.5]),
         ),
         (
-            "ObservedEvents", (t, c, d) -> ObservedEvents(t, c, d), (
-                :tree, :counts, :max_delay,
+            "ObservedEvents", (t, c, d, p) -> ObservedEvents(t, c, d, p), (
+                :tree, :counts, :max_delay, :cutoff,
             ),
-            (LogNormal(1.0, 0.5), SplitObservations((report = err,)), 14),
-            (LogNormal(2.0, 0.5), SplitObservations((report = err2,)), 21),
+            (LogNormal(1.0, 0.5), SplitObservations((report = err,)), 14, 0.1),
+            (LogNormal(2.0, 0.5), SplitObservations((report = err2,)), 21, 0.2),
         ),
         (
             "IDModel", (i, o) -> IDModel(i, o), (
