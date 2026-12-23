@@ -1262,3 +1262,40 @@ end
     sim = as_turing_model(obs, (; y = missing, N), p)()
     @test all(iszero, sim.y_t[setdiff(1:14, (7, 14))])
 end
+
+@testitem "a model with an estimated reporting delay has an inferred log density" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
+    using DynamicPPL: LogDensityFunction
+    using LogDensityProblems: dimension, logdensity
+
+    spread = truncated(Normal(0.4, 0.2), 0, Inf)
+    steady = UncertainDelay(LogNormal, [Normal(1.0, 0.3), spread]; max_delay = 6)
+    drifting = UncertainDelay(
+        LogNormal, [LatentSeries(RandomWalk()), spread]; max_delay = 6
+    )
+    infections = Renewal(;
+        generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk())
+    )
+    # Enzyme forward can be wrong without an error when this is not inferred.
+    for reporting in (steady, drifting)
+        truncated_counts = RightTruncate(NegativeBinomialError(), reporting)
+        for obs in (
+                truncated_counts, ReportTriangle(PoissonError(), reporting),
+                LatentDelay(ascertainment_dayofweek(truncated_counts), steady),
+            )
+            simulated = as_turing_model(IDModel(infections, obs), missing, 10)()
+            f = LogDensityFunction(
+                as_turing_model(
+                    IDModel(infections, obs), simulated.generated_y_t, 10
+                )
+            )
+            @test only(
+                Base.return_types(
+                    logdensity, typeof.((f, zeros(dimension(f))))
+                )
+            ) == Float64
+        end
+    end
+end

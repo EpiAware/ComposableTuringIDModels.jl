@@ -322,7 +322,7 @@ Sample a **constant-parameter** [`UncertainDelay`](@ref) over an axis,
 returning the same pmf at every point.
 
 Every parameter is a `Distribution` (uncertain but constant), so one pmf is
-drawn — through the no-`n` method above — and copied across the axis. This is
+drawn and copied across the axis. This is
 what lets a stratified renewal's generation-interval slot take a fully
 constant `UncertainDelay`: drawn at `n_strata`, every stratum gets the same
 (uncertain) interval, with no new component. Give one of the parameters a
@@ -333,7 +333,11 @@ this one.
 @model function as_turing_model(
         u::UncertainDelay{P, F, T, false}, n::Int
     ) where {P, F, T}
-    pmf ~ to_submodel(as_turing_model(u), false)
+    # Drawn here and not through the method above, because one more model inside
+    # another stops Julia inferring the log density.
+    θ ~ Distributions.ProductDistribution(u.params)
+    θs = _static_tuple(θ, Val(length(u.params)))
+    pmf = _drawn_masses(u, θs)
     return [pmf for _ in 1:n]
 end
 
