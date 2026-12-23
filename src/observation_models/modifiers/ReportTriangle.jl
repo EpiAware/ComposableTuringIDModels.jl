@@ -166,6 +166,11 @@ With an [`UncertainDelay`](@ref) it is estimated from the triangle, and its
 parameters are named `delay.…` in a chain.
 If one of those parameters is a process, each reference day has its own delay.
 
+The delay is not rescaled to add up to one by its longest delay.
+Any share past it is missing from the triangle but still counted in `Y_t`, so a
+long delay that is cut short gives a higher total than a rescaled one would.
+Truncate a fixed distribution to rescale it.
+
 A distribution is discretised as [`LatentDelay`](@ref) discretises it, so the
 triangle's per-cell means and the right-truncation nowcast share one delay.
 
