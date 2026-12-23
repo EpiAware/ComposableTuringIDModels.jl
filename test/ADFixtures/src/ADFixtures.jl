@@ -597,6 +597,10 @@ function _models()
         ),
         PoissonError()
     )
+    # The same strata, each observed as a stream of one template.
+    patch_template = IDModel(
+        patch_pooled.infection_model, SplitObservations(PoissonError())
+    )
     patch_mixk = IDModel(
         Renewal(;
             generation_time = gen_int, rt = rt_process,
@@ -765,6 +769,12 @@ function _models()
         (
             "Renewal+StratifiedRt posterior",
             as_turing_model(patch_pooled, y_pooled, strat_panel),
+        ),
+        (
+            "Renewal+SplitObservations template posterior",
+            as_turing_model(
+                patch_template, reshape(y_pooled, strat_panel), strat_panel
+            ),
         ),
         (
             "Renewal+FixedMixingK posterior",
