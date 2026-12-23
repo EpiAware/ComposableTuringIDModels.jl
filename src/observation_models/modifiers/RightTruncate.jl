@@ -163,6 +163,7 @@ function RightTruncate(model::M, cdf::V) where {
 end
 
 @model function as_turing_model(obs_model::RightTruncate, y_t, Y_t)
+    _check_one_series(:RightTruncate, Y_t)
     n = length(Y_t)
 
     # Draw the reporting completeness `F` (by age) from the correction submodel.
