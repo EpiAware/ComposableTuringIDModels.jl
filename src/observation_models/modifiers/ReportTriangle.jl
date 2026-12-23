@@ -223,7 +223,7 @@ nothing
 # output
 ```
 """
-@kwdef struct ReportTriangle{
+struct ReportTriangle{
         E <: AbstractObservationErrorModel,
         D <: AbstractPriorModel,
     } <: AbstractObservationModel
@@ -239,6 +239,13 @@ nothing
         _pmf_Dmax(delay_model)
         return new{E, D}(error_model, delay_model)
     end
+end
+
+function ReportTriangle(;
+        error_model::AbstractObservationErrorModel,
+        delay_model::AbstractPriorModel
+    )
+    return ReportTriangle(error_model, delay_model)
 end
 
 function ReportTriangle(
