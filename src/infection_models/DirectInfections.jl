@@ -73,9 +73,10 @@ struct DirectInfections{L <: PriorLike, F <: Function, S <: PriorLike} <:
         # `Z` is a length-`n` PATH slot: a bare `Distribution` is wrapped in an
         # `Intercept` (a constant path), never left as a scalar.
         wrapped = path_prior(Z)
+        seed = _concrete_prior(initialisation)
         return new{
-            typeof(wrapped), typeof(transformation), typeof(initialisation),
-        }(wrapped, transformation, initialisation)
+            typeof(wrapped), typeof(transformation), typeof(seed),
+        }(wrapped, transformation, seed)
     end
 end
 

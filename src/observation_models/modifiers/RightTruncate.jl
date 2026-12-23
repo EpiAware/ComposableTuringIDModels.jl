@@ -16,17 +16,17 @@ delay distribution is non-decreasing, but `ReportingCDF` does **not** require
 monotonicity — a precomputed curve may be non-monotonic, so an over-/under-reporting
 correction that recovers can be expressed.
 
-It is the **fixed-delay** default used by [`RightTruncate`](@ref): the completeness
-is precomputed once and held constant. Because the correction is supplied to
-`RightTruncate` as a submodel, a user can instead pass any latent component that
-produces a length-`n` completeness curve — a flexible non-parametric CDF, or even
-a non-monotonic correction — without changing `RightTruncate`.
+From a distribution or a vector the curve is worked out once and held constant.
+From an [`UncertainDelay`](@ref) it is estimated, and each reference day is read
+off its own delay when that delay changes over time.
 
 ## Constructors
 
   - `ReportingCDF(distribution; max_delay, cutoff, width)` — discretise a
     continuous reporting-delay distribution, with the keywords of
     [`LatentDelay`](@ref), and take the cumulative sum of its masses.
+  - `ReportingCDF(delay::UncertainDelay)` — an estimated delay, whose
+    parameters are named `delay.…` in a chain.
   - `ReportingCDF(cdf)` — from a precomputed completeness vector by age (in
     `[0, 1]`; need not be monotonic).
 
@@ -42,11 +42,12 @@ nothing
 ## Fields
 
   - `cdf`: the reporting-completeness curve by age (`cdf[a + 1]`), in `[0, 1]`
-    (need not be monotonic). Padded with ones up to the requested length when
-    shorter.
+    (need not be monotonic), or the [`UncertainDelay`](@ref) that gives it. A
+    vector is padded with ones up to the requested length when shorter.
 """
-struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
-    "The reporting-completeness CDF by age."
+struct ReportingCDF{T <: Union{AbstractVector{<:Real}, UncertainDelay}} <:
+    AbstractPriorModel
+    "The reporting-completeness CDF by age, or the delay that gives it."
     cdf::T
 
     function ReportingCDF(cdf::T) where {T <: AbstractVector{<:Real}}
@@ -60,6 +61,7 @@ struct ReportingCDF{T <: AbstractVector{<:Real}} <: AbstractPriorModel
         # completeness curve so a user can supply a non-monotonic one.
         return new{T}(cdf)
     end
+    ReportingCDF(delay::T) where {T <: UncertainDelay} = new{T}(delay)
 end
 
 function ReportingCDF(distribution::ContinuousDistribution; kwargs...)
@@ -72,6 +74,20 @@ end
     # Reference days older than the delay's support (age ≥ `nF`) are fully
     # reported, so pad the completeness with ones up to age `n - 1`.
     return nF >= n ? F[1:n] : vcat(F, ones(eltype(F), n - nF))
+end
+
+@model function as_turing_model(c::ReportingCDF{<:UncertainDelay}, n::Int)
+    delay ~ as_turing_submodel(c.cdf, n; prefix = true)
+    return _completeness_by_age(delay, n)
+end
+
+# The share reported so far at each age, from one pmf per reference day.
+# The reference day of age `a` is `n - a`.
+function _completeness_by_age(pmfs, n)
+    return map(0:(n - 1)) do a
+        pmf = pmfs[n - a]
+        sum(@view pmf[1:min(a + 1, end)])
+    end
 end
 
 @doc raw"""
@@ -93,19 +109,13 @@ The modifier mirrors [`Ascertainment`](@ref): it wraps an inner observation mode
 draws a length-`n` correction series from a **submodel**, transforms the
 expected-observation vector, and delegates via `to_submodel(..., false)`. The
 correction `cdf_model` is any component producing a length-`n` completeness curve
-`F` (by age). The default is a fixed [`ReportingCDF`](@ref) built from a reporting
-delay distribution (the released-CD case), but because the correction is a submodel
-a user can supply a flexible non-parametric CDF — or even a non-monotonic
-correction — without changing `RightTruncate`.
+`F` (by age), which need not be monotonic. A [`ReportingCDF`](@ref) builds it
+from a fixed or an estimated reporting delay.
 
 The completeness is indexed by **age**: the most recent reference day (`t = n`,
 age `0`) is scaled by `F[1]` and the oldest (`t = 1`, age `n - 1`) by `F[n]`, so
 the age-indexed series is **reversed** onto the reference-day axis. A
 fully-reported correction (all ones) leaves the inner model unchanged.
-
-This is the **fixed-delay** variant. An estimated / time-varying delay (a latent
-correction with sampled parameters) is a planned follow-up, and is exactly the
-submodel slot generalising to it.
 
 ## Constructors
 
@@ -115,6 +125,8 @@ submodel slot generalising to it.
   - `RightTruncate(model, distribution; max_delay, cutoff, width)` — wrap a
     continuous reporting-delay distribution in the default
     [`ReportingCDF`](@ref).
+  - `RightTruncate(model, delay::UncertainDelay)` — estimate the reporting
+    delay. The counts to date say little about it, so give it informative priors.
   - `RightTruncate(model, cdf::AbstractVector)` — wrap a precomputed completeness
     vector in a fixed [`ReportingCDF`](@ref).
 
@@ -156,6 +168,11 @@ function RightTruncate(
     return RightTruncate(model, ReportingCDF(distribution; kwargs...))
 end
 
+function RightTruncate(model::AbstractObservationModel, delay::UncertainDelay)
+    _check_one_estimated_delay(model)
+    return RightTruncate(model, ReportingCDF(delay))
+end
+
 function RightTruncate(model::M, cdf::V) where {
         M <: AbstractObservationModel, V <: AbstractVector{<:Real},
     }
@@ -185,3 +202,7 @@ end
     inner ~ as_turing_submodel(obs_model.model, y_t, scaled_Y_t)
     return (; y_t = inner.y_t, expected = inner.expected)
 end
+
+_estimates_delay(model::RightTruncate) =
+    model.cdf_model isa ReportingCDF{<:UncertainDelay} ||
+    _estimates_delay(model.model)

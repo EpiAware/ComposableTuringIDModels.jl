@@ -3,20 +3,14 @@
 
 # Scatter the predictions for the present time points back into a length-`n`
 # vector, zero where not present.
-# A `LatentDelay` shortens the window series whichever side of the aggregation
-# it sits on, so there can be fewer predictions than present windows.
-# They are the last windows, matching the right-alignment every other
-# observation chain uses, so the leading windows are left at zero.
+# The predictions are the last windows, as in every other observation chain.
+# There are fewer than the present windows when a delay leaves the first ones
+# uncovered, which stay at zero, and more when the series starts before the
+# data.
 function _return_aggregate(pred_obs, idx, n)
-    k = length(pred_obs)
-    k <= length(idx) || throw(
-        ArgumentError(
-            "The aggregated model returned more predictions ($k) " *
-                "than reporting windows ($(length(idx)))"
-        )
-    )
+    k = min(length(pred_obs), length(idx))
     agg_obs = zeros(eltype(pred_obs), n)
-    agg_obs[idx[(end - k + 1):end]] = pred_obs
+    agg_obs[idx[(end - k + 1):end]] = pred_obs[(end - k + 1):end]
     return agg_obs
 end
 
@@ -34,14 +28,23 @@ back into a full-length vector (zeros elsewhere).
 Because the outermost modifier is applied first, the nesting of a
 [`LatentDelay`](@ref) decides the units the delay is measured in.
 `Aggregate(LatentDelay(model, pmf), aggregation)` sums into windows and then
-convolves, so the delay is in *windows* and the leading windows it consumes go
-unpredicted, while `LatentDelay(Aggregate(model, aggregation), pmf)` delays the
+convolves, so the delay is in *windows*, while `LatentDelay(Aggregate(model, aggregation), pmf)` delays the
 daily series before summing, so the delay is in *time points*.
 
-Either way the delay leaves the head of the series uncovered. A window with no
-expected values left to sum is dropped rather than scored against a zero it
-never measured, so the counts reported for it stay out of the likelihood. A
-window the delay only partially uncovers still has values to sum and is kept.
+An [`IDModel`](@ref) starts its infections early enough to fill every window in
+the data, whether for a delay or for a first window that reaches back before day
+1. The pattern of windows is taken to repeat before the data.
+Used by itself, an `Aggregate` sums what it is given. A window with no expected
+values is not scored, and one partly covered is scored on what is there.
+
+In an [`IDModel`](@ref) the first entry of `aggregation` is for the first
+observation, and an effect inside the aggregation counts windows from the first
+one.
+
+An error model of probabilities, such as a [`BinomialError`](@ref), is refused,
+because a sum of daily probabilities is not one.
+Where the trials are the same every day, a [`TransformObservationModel`](@ref)
+that divides by the length of the window gives the probability over it.
 
 # Arguments
 
@@ -89,6 +92,15 @@ struct Aggregate{
                     "its report covers, so none can be negative"
             )
         )
+        _scores_probability(model) && throw(
+            ArgumentError(
+                "Aggregate sums the expected values of each window, and a " *
+                    "sum of daily probabilities is not a probability. Its " *
+                    "mean over the window needs the trials of each day. Use " *
+                    "a `TransformObservationModel` below the `Aggregate` to " *
+                    "turn each sum into a probability."
+            )
+        )
         present = aggregation .!= 0
         return new{M, A, typeof(present)}(model, aggregation, present)
     end
@@ -105,6 +117,12 @@ function Aggregate(; model::M, aggregation::A) where {
     return Aggregate(model, aggregation)
 end
 
+# Whether the expected values reach an error model as probabilities.
+_scores_probability(::BinomialError) = true
+_scores_probability(::ObservationError{<:Type{<:Beta}}) = true
+_scores_probability(model::AbstractObservationModel) =
+    any(_scores_probability, wrapped_models(model))
+
 # The number of time points in the data, and the data on the reporting days.
 # Data with several fields, such as a binomial's `y` and `N`, is read from each
 # field that has a value per time point.
@@ -116,30 +134,37 @@ _reports(y_t::NamedTuple, present) = map(y_t) do values
     values isa Union{Missing, Number} ? values : values[present]
 end
 
+# The length of the window reported on day `t`, or zero for none.
+# The pattern starts on day 1 and repeats in both directions.
+_window(ag::Aggregate, t) = ag.aggregation[mod1(t, length(ag.aggregation))]
+
+# The days that report a window with expected values to sum, from an expected
+# series that starts `before` days ahead of the data.
+# A window ahead of the data is there for a delay inside the aggregation to
+# read, so it has to be covered in full.
+# One in the data is kept if any of it is covered.
+# With none of it covered its sum would be an exact zero, which says that no
+# counts are expected and not that nothing is known.
+function _covered_windows(ag::Aggregate, n, before)
+    return filter((1 - before):n) do t
+        window = _window(ag, t)
+        window > 0 && (t > 0 || t - window >= -before)
+    end
+end
+
 @model function as_turing_model(ag::Aggregate, y_t, Y_t)
     if ismissing(y_t)
         y_t = Vector{Missing}(missing, length(Y_t))
     end
     n = _n_reports(y_t, Y_t)
-    m = length(ag.aggregation)
-    aggregation = broadcast_rule(RepeatEach(), ag.aggregation, n, m)
-    present = broadcast_rule(RepeatEach(), ag.present, n, m)
-    # An outer modifier can hand over a `Y_t` shorter than `y_t`.
-    # It is right-aligned like every other chain, so it covers the last
-    # `length(Y_t)` time points and the window indices shift by `offset`.
-    # A window reaching back before the start of `Y_t` is clipped, as one
-    # reaching before time 1 already is.
-    offset = n - length(Y_t)
+    present = _present_mask(ag, n)
     idx = findall(present)
-    # A window ending at or before `offset` covers no expected value, so its sum
-    # would be an exact zero meaning "nothing here" rather than "we expect
-    # zero", which is a silent and arbitrarily strong likelihood contribution.
-    # Those leading windows are dropped from the window series instead, so the
-    # error model's right-alignment leaves their counts unscored.
-    # A window only partially covered still has expected values to sum and is
-    # kept.
-    scored = filter(>(offset), idx)
-    !isempty(scored) || throw(
+    # `Y_t` ends on the last day of the data, and `before` is how many days it
+    # starts ahead of the first.
+    # A longer delay outside than the series covers makes it negative.
+    before = length(Y_t) - n
+    scored = _covered_windows(ag, n, before)
+    any(>(0), scored) || throw(
         ArgumentError(
             "Every reporting window ends before the start of the " *
                 "expected observations, so there is nothing to " *
@@ -147,8 +172,9 @@ end
                 "aggregation, or lengthen the series."
         )
     )
-    starts = [max(1, i - aggregation[i] + 1 - offset) for i in scored]
-    agg_Y_t = CR.window_sums(Y_t, starts, scored .- offset)
+    ends = scored .+ before
+    starts = [max(1, e - _window(ag, t) + 1) for (e, t) in zip(ends, scored)]
+    agg_Y_t = CR.window_sums(Y_t, starts, ends)
     inner ~ as_turing_submodel(
         ag.model, _reports(y_t, present), agg_Y_t
     )
