@@ -19,7 +19,7 @@ single aggregation row) and many-to-many (a general `W`).
 
 Each sub-model is **deliberately prefixed** by its `names` entry before being
 sampled as a submodel (like [`SplitObservations`](@ref)): two independent infection
-processes would otherwise collide on variable names (e.g. two [`RandomWalk`](@ref)s
+processes would otherwise collide on variable names (e.g. two `RandomWalk`s
 both naming their innovation `ϵ_t`), so this is one of the components that
 prefixes on purpose rather than following the package's flat, prefix-off
 default.
@@ -39,9 +39,9 @@ models](@ref tutorial-patches) for the couplable case.
 # Examples
 ```jldoctest CombineInfections; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-north = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
-south = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2))
+using ComposableTimeSeries: RandomWalk
+north = DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal(log(50.0), 0.2))
+south = DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal(log(20.0), 0.2))
 model = CombineInfections([north, south], ["north", "south"])
 sim = as_turing_model(model, 12)()
 size(sim.I_t)   # 2 strata x 12 time points

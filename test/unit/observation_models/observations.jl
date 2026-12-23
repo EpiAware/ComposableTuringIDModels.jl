@@ -225,7 +225,7 @@ end
 @testitem "NamedTuple data marginalises blanks, not the caller's array" begin
     using ComposableTuringIDModels, Distributions, Random
     using LogExpFunctions: logistic
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(64)
 
@@ -283,7 +283,7 @@ end
     yc_before = copy(yc)
     composed = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), transformation = logistic,
+            Z = LatentSeries(RandomWalk()), transformation = logistic,
             initialisation = Normal()
         ),
         BinomialError()
@@ -502,13 +502,15 @@ end
 
 @testitem "a gap in fitted data is marginalised out, not sampled" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: MissingObservations
     using DynamicPPL: DynamicPPL, VarInfo, logjoint
     Random.seed!(45)
     model = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+            Z = LatentSeries(
+                RandomWalk()
+            ), initialisation = Normal(log(50), 0.2)
         ),
         NegativeBinomialError()
     )
@@ -552,14 +554,16 @@ end
 
 @testitem "NUTS samples a discrete stream with gaps" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(46)
     # A count observation has no bijector to link, so a sampled gap would make
     # this model unsamplable by NUTS. Marginalising the gaps out leaves only
     # the continuous latents.
     model = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+            Z = LatentSeries(
+                RandomWalk()
+            ), initialisation = Normal(log(50), 0.2)
         ),
         NegativeBinomialError()
     )
@@ -575,12 +579,14 @@ end
 
 @testitem "a gap is filled predictively after fitting, not during" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(47)
     model = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+            Z = LatentSeries(
+                RandomWalk()
+            ), initialisation = Normal(log(50), 0.2)
         ),
         PoissonError()
     )

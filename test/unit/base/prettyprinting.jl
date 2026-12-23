@@ -4,12 +4,13 @@
 
 @testitem "show renders a composed model as a component tree" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
 
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         NegativeBinomialError()
@@ -24,7 +25,7 @@
     @test occursin("├─ infection: Renewal", out)
     @test occursin("└─ observation: NegativeBinomialError", out)
     # The latent slot is recursed into, indented under its infection branch.
-    @test occursin("rt: RandomWalk", out)
+    @test occursin("rt: LatentSeries(RandomWalk)", out)
     @test occursin("│  ", out)   # continuation indentation
 
     # The raw parametric type signature must NOT leak into the display.
@@ -34,13 +35,15 @@ end
 
 @testitem "show recurses through a vector of component children" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: Intercept
 
     # A manipulator holding a vector of latent models exercises the vector
     # branch
     # of the child collector: each element is indexed and recursed into.
-    model = ConcatLatentModels([Intercept(Normal(2, 0.2)), RandomWalk()])
+    model = ConcatLatentModels(
+        [Intercept(Normal(2, 0.2)), LatentSeries(RandomWalk())]
+    )
     out = sprint(show, MIME"text/plain"(), model)
     @test occursin("ConcatLatentModels", out)
     # Each vector element is indexed and recursed into (the models are
@@ -48,7 +51,7 @@ end
     @test occursin("models[1]: PrefixLatentModel", out)
     @test occursin("models[2]: PrefixLatentModel", out)
     @test occursin("model: Intercept", out)
-    @test occursin("model: RandomWalk", out)
+    @test occursin("model: LatentSeries(RandomWalk)", out)
     # A raw-distribution prior slot stays a leaf even inside a vector child.
     @test !occursin("Normal{", out)
 end
@@ -137,15 +140,17 @@ end
 
 @testitem "compact 2-arg show prints only the component name" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
 
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     # The compact form (used inside arrays / `repr`) is a single clean line with
     # no nested parametric type dump.
     @test sprint(show, model) == "IDModel"
-    @test sprint(show, RandomWalk()) == "RandomWalk"
+    @test sprint(show, LatentSeries(RandomWalk())) == "LatentSeries"
     @test !occursin("{", repr(model))
 end

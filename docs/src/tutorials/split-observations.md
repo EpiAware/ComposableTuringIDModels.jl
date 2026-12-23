@@ -42,15 +42,16 @@ Each stream is a full observation model, so its ascertainment can be a fixed fra
 
 ```@example split
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
-using ComposableTuringIDModels: AR, Renewal
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: Intercept
 using ADTypes: AutoMooncake
 using Accessors
 Random.seed!(1234)
 
 scale_prior = truncated(Normal(0, 0.125); lower = 0)
-latent = AR(
-    damp = [truncated(Normal(0.8, 0.05), 0, 1),
+latent = LatentSeries(
+    AR(2); φ = [truncated(Normal(0.8, 0.05), 0, 1),
         truncated(Normal(0.1, 0.05), 0, 1)],
     init = [Normal(0.0, 0.2), Normal(0.0, 0.2)],
     ϵ_t = HierarchicalNormal(std = scale_prior))

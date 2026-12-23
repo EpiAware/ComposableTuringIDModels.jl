@@ -13,8 +13,8 @@ inner model repeated across a 7-day period.
 # Examples
 ```jldoctest broadcast_dayofweek; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk
-broadcast_dayofweek(RandomWalk())
+using ComposableTimeSeries: RandomWalk
+broadcast_dayofweek(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
@@ -36,8 +36,8 @@ Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
 # Examples
 ```jldoctest broadcast_weekly; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk
-broadcast_weekly(RandomWalk())
+using ComposableTimeSeries: RandomWalk
+broadcast_weekly(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
@@ -66,8 +66,9 @@ Windows touching either end of the series are ordinary cases here.
 # Examples
 ```jldoctest broadcast_window; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk, IID
-base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
+using ComposableTuringIDModels: IID
+using ComposableTimeSeries: RandomWalk
+base = LatentSeries(RandomWalk(); init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
 windowed = CombineLatentModels([base, broadcast_window(Normal(1, 0.2), 20:30)])
 rand(as_turing_model(windowed, 40))
 nothing

@@ -15,8 +15,9 @@ So does [observing several streams](@ref tutorial-split), including the weight m
 
 ```@example patches
 using ComposableTuringIDModels, Distributions, Random, Statistics
-using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, RandomWalk,
+using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate,
     Renewal, Gravity, gravity
+using ComposableTimeSeries: RandomWalk
 using CairoMakie
 Random.seed!(2026)
 
@@ -27,7 +28,7 @@ patch_colours = [:steelblue, :darkorange, :seagreen]
 
 # One innovation prior, reused by every stage, so the stages differ only in the
 # layer being added.
-walk = RandomWalk(init = Normal(log(1.15), 0.05),
+walk = LatentSeries(RandomWalk(); init = Normal(log(1.15), 0.05),
     ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.0376); lower = 0)))
 nothing # hide
 ```

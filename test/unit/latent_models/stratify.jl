@@ -5,9 +5,10 @@
 
 @testitem "Stratify constructs and wraps a bare Distribution slot" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
+    using ComposableTuringIDModels: Stratify, Hierarchy
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: AbstractPriorModel, Intercept
-    s = Stratify(RandomWalk(), Hierarchy())
+    s = Stratify(LatentSeries(RandomWalk()), Hierarchy())
     @test s isa Stratify
     @test s isa AbstractPriorModel
     @test s.combine === (+)
@@ -34,22 +35,26 @@ end
 
 @testitem "across_shape: stratum count, or the full shape for Replicate" begin
     using ComposableTuringIDModels
-    using ComposableTuringIDModels: Hierarchy, Replicate, RandomWalk
+    using ComposableTuringIDModels: Hierarchy, Replicate
+    using ComposableTimeSeries: RandomWalk
     # `across_shape` is public but not exported, so it is imported by name.
     using ComposableTuringIDModels: across_shape
     @test across_shape(Hierarchy(), (4, 10)) == 4
     @test across_shape(FixedIntercept(0.0), (4, 10)) == 4
-    @test across_shape(Replicate(RandomWalk(); n_strata = 4), (4, 10)) ==
+    @test across_shape(
+        Replicate(LatentSeries(RandomWalk()); n_strata = 4), (4, 10)
+    ) ==
         (4, 10)
 end
 
 @testitem "a vector across is time-constant; Replicate varies over time" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, Replicate
+    using ComposableTuringIDModels: Stratify, Hierarchy, Replicate
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(601)
     # `Hierarchy` draws once per stratum (across_shape ⇒ n_strata), so the gap
     # between two strata's rows is the same at every time point.
-    constant_offset = Stratify(RandomWalk(), Hierarchy())
+    constant_offset = Stratify(LatentSeries(RandomWalk()), Hierarchy())
     out1 = as_turing_model(constant_offset, (3, 15))()
     diffs1 = out1[1, :] .- out1[2, :]
     @test all(x -> isapprox(x, diffs1[1]; atol = 1.0e-8), diffs1)
@@ -58,7 +63,9 @@ end
     # `Replicate` spans both axes (across_shape ⇒ full shape), so the gap
     # varies over time instead of staying fixed.
     time_varying_offset = Stratify(
-        RandomWalk(), Replicate(RandomWalk(); n_strata = 3)
+        LatentSeries(RandomWalk()), Replicate(
+            LatentSeries(RandomWalk()); n_strata = 3
+        )
     )
     out2 = as_turing_model(time_varying_offset, (3, 15))()
     diffs2 = out2[1, :] .- out2[2, :]
@@ -67,7 +74,8 @@ end
 
 @testitem "across_shape is a third-party extension point" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
-    using ComposableTuringIDModels: Replicate, RandomWalk, Stratify
+    using ComposableTuringIDModels: Replicate, Stratify
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: across_shape, AbstractPriorModel
     Random.seed!(603)
     # A user-defined `across` model, added here rather than in the package:
@@ -87,11 +95,15 @@ end
     end
 
     @test across_shape(
-        TimeVaryingAcross(Replicate(RandomWalk(); n_strata = 4)), (4, 10)
+        TimeVaryingAcross(
+            Replicate(LatentSeries(RandomWalk()); n_strata = 4)
+        ), (4, 10)
     ) == (4, 10)
 
     strat = Stratify(
-        RandomWalk(), TimeVaryingAcross(Replicate(RandomWalk(); n_strata = 3))
+        LatentSeries(RandomWalk()), TimeVaryingAcross(
+            Replicate(LatentSeries(RandomWalk()); n_strata = 3)
+        )
     )
     out = as_turing_model(strat, (3, 15))()
     @test size(out) == (3, 15)
@@ -101,7 +113,8 @@ end
 
 @testitem "a path model at a strata shape errors, naming Stratify" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, IID
-    @test_throws "Stratify" as_turing_model(RandomWalk(), (3, 10))
+    using ComposableTuringIDModels: IID
+    using ComposableTimeSeries: RandomWalk
+    @test_throws "Stratify" as_turing_model(LatentSeries(RandomWalk()), (3, 10))
     @test_throws "Stratify" as_turing_model(IID(Normal()), (2, 5))
 end

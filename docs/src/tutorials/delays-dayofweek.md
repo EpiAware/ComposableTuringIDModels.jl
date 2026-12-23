@@ -28,26 +28,26 @@ where ``\eta`` is the incubation-period pmf, ``\xi`` the reporting-delay pmf, an
 
 ## A weekly latent process
 
-The latent process is an ARIMA(2,1,1), an [`AR`](@ref) and [`MA`](@ref) combination ([`arma`](@ref)) wrapped in a [`DiffLatentModel`](@ref) to difference it once.
+The latent process is an ARIMA(2,1,1) from [ComposableTimeSeries.jl](https://github.com/EpiAware/ComposableTimeSeries.jl), given priors by [`LatentSeries`](@ref).
 Differencing makes the level a random walk rather than mean-reverting, which suits a reproduction number that can drift.
 
 ```@example delays
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
-using ComposableTuringIDModels: RandomWalk, Renewal
-using ComposableTuringIDModels: arma
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: ARIMA, RandomWalk
 using ADTypes: AutoMooncake
 Random.seed!(20240601)
 
 scale_prior = truncated(Normal(0, 0.125); lower = 0)
-arma21 = arma(
-    init = [Normal(0, 0.2), Normal(0, 0.2)],
-    damp = [
+arima211 = LatentSeries(ARIMA(2, 1, 1);
+    φ = [
         truncated(Normal(0.1, 0.2), 0, 1), truncated(Normal(0.1, 0.05), 0, 1)],
     θ = [truncated(Normal(0.0, 0.2), -1, 1)],
+    init = ([Normal(0, 0.2), Normal(0, 0.2)], [Normal(0.3, 0.3)]),
     ϵ_t = HierarchicalNormal(std = scale_prior))
-
-arima211 = DiffLatentModel(; model = arma21, init = [Normal(0.3, 0.3)])
 ```
+
+The first entry of `init` starts the two differences the autoregression needs and the second starts the level.
 
 [`broadcast_weekly`](@ref) makes the process piecewise-constant by week, drawing a new value each week and holding it for seven days.
 This models ``R_t`` as changing weekly rather than daily, which regularises the estimate and cuts the number of latent parameters.
@@ -172,15 +172,15 @@ Overlaying it on the posterior with [PairPlots.jl](https://sefffal.github.io/Pai
 using PairPlots
 
 prior_chain = sample(posterior, Prior(), 1000; progress = false)
-pp_keys = [@varname(diff.damp), @varname(diff.θ),
-    @varname(diff.std), @varname(cluster_factor)]
+pp_keys = [@varname(φ), @varname(θ),
+    @varname(std), @varname(cluster_factor)]
 pairplot(
     PairPlots.Series(chain[pp_keys]; label = "posterior"),
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-The innovation scale ``\sigma`` (`diff.std`) and the negative-binomial overdispersion (`cluster_factor`) tighten under the data.
-The autoregressive damping (`diff.damp`) and moving-average (`diff.θ`) coefficients of the ARIMA process stay close to their weakly informative priors.
+The innovation scale ``\sigma`` (`std`) and the negative-binomial overdispersion (`cluster_factor`) tighten under the data.
+The autoregressive damping (`φ`) and moving-average (`θ`) coefficients of the ARIMA process stay close to their weakly informative priors.
 
 ## Posterior trajectories
 
@@ -245,13 +245,15 @@ The change is again local to the observation model, leaving the infection and la
 We keep the static pattern here and flag the richer variant rather than fit it, because the static pattern is identifiable from six weeks of data and a fully time-varying weekday process would not be.
 
 The reporting *delay* can drift in the same way, through the same seam.
-An [`UncertainDelay`](@ref) parameter is a prior slot like any other, so replacing its constant log-mean prior with a [`RandomWalk`](@ref) makes the delay distribution itself time-varying.
+An [`UncertainDelay`](@ref) parameter is a prior slot like any other, so replacing its constant log-mean prior with a `RandomWalk` makes the delay distribution itself time-varying.
 It is then rediscretised at each time point and applied with a per-time convolution, while the log-scale spread keeps a constant prior.
 
 ```@example delays
 using Accessors
 drifting = UncertainDelay(
-    LogNormal, [RandomWalk(), truncated(Normal(0.47, 0.2), 0, Inf)]; max_delay = 8)
+    LogNormal,
+    [LatentSeries(RandomWalk()), truncated(Normal(0.47, 0.2), 0, Inf)];
+    max_delay = 8)
 tv_observation = @set observation.delay = drifting
 ```
 

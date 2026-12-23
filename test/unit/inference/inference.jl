@@ -1,10 +1,12 @@
 @testitem "IDProblem pairs a model with its data and needs no length" begin
     using ComposableTuringIDModels, Distributions, Random, Accessors
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(71)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     problem = IDProblem(model, Vector{Missing}(missing, 20))
@@ -30,8 +32,10 @@ end
 
 @testitem "IDProblem refuses streams that disagree at construction" begin
     using ComposableTuringIDModels, Distributions, Accessors
-    using ComposableTuringIDModels: RandomWalk
-    infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    using ComposableTimeSeries: RandomWalk
+    infection = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     # Two streams over one infection stratum, so the observation count is read
     # off `cases` and `deaths` can genuinely contradict it.
     obs = SplitObservations(
@@ -69,12 +73,14 @@ end
 
 @testitem "a blank series is a problem awaiting its observations" begin
     using ComposableTuringIDModels, Distributions, Accessors, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(73)
     model = IDModel(
         DirectInfections(
-            ; Z = RandomWalk(), initialisation = Normal(log(20), 0.2)
+            ; Z = LatentSeries(
+                RandomWalk()
+            ), initialisation = Normal(log(20), 0.2)
         ),
         LatentDelay(PoissonError(), fill(1 / 5, 5))
     )
@@ -108,9 +114,11 @@ end
 
 @testitem "IDProblem refuses a bare length in place of its data" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     problem = IDProblem(model, fill(5, 30))
@@ -122,8 +130,11 @@ end
 
 @testitem "IDProblem prints its component tree and a data summary" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, Stratify, IID
-    infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    using ComposableTuringIDModels: Stratify, IID
+    using ComposableTimeSeries: RandomWalk
+    infection = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     model = IDModel(infection, PoissonError())
     render(x) = sprint(show, MIME"text/plain"(), x)
 
@@ -185,7 +196,7 @@ end
 
     stratified = IDModel(
         DirectInfections(;
-            Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+            Z = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
             initialisation = IID(Normal())
         ),
         PoissonError()
@@ -207,8 +218,11 @@ end
 
 @testitem "IDProblem reports its own data requirements" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, Stratify, IID
-    infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    using ComposableTuringIDModels: Stratify, IID
+    using ComposableTimeSeries: RandomWalk
+    infection = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     obs = LatentDelay(PoissonError(), fill(1 / 5, 5))       # lead-in 4
 
     problem = IDProblem(IDModel(infection, obs), fill(10, 30))
@@ -222,7 +236,7 @@ end
     # from the same helper `as_turing_model` builds with.
     stratified = IDModel(
         DirectInfections(;
-            Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+            Z = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
             initialisation = IID(Normal())
         ),
         obs
@@ -349,14 +363,14 @@ end
 @testitem "IDProblem builds a single-series model for a BinomialError" begin
     using ComposableTuringIDModels, Distributions, Random
     using LogExpFunctions: logistic
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(246)
     # `(y, N)` is one stream's counts and its trials, so the infection process
     # is a single unstratified series.
     model = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), transformation = logistic,
+            Z = LatentSeries(RandomWalk()), transformation = logistic,
             initialisation = Normal()
         ),
         BinomialError()
@@ -370,7 +384,7 @@ end
 
 @testitem "IDProblem builds one series for a reporting triangle either way" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: define_y_t
     using DynamicPPL: VarInfo
     Random.seed!(2460)
@@ -380,7 +394,9 @@ end
     N = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
     model = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+            Z = LatentSeries(
+                RandomWalk()
+            ), initialisation = Normal(log(50), 0.2)
         ),
         obs
     )
@@ -397,14 +413,18 @@ end
 
 @testitem "IDProblem resolves a stratified infection process via SplitObservations" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(710)
     T = 12
     # A SplitObservations with a weight map fixes the infection-stratum count at
     # the
     # map's column count, regardless of the (1-stream) data.
     infection = DirectInfections(;
-        Z = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))),
+        Z = Stratify(
+            LatentSeries(RandomWalk()),
+            Hierarchy(; across = IID(Normal(0, 0.5)))
+        ),
         initialisation = Normal(log(20), 0.2)
     )
     Y = Matrix{Union{Missing, Float64}}(missing, 1, T)
@@ -426,10 +446,12 @@ end
 
 @testitem "forecast rejects a non-positive horizon" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     @test_throws ArgumentError forecast(model, fill(5, 10), :chain, 0)
@@ -437,11 +459,13 @@ end
 
 @testitem "forecast extends a RandomWalk model over the horizon" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(101)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)
+        ),
         PoissonError()
     )
     T, h = 15, 6
@@ -497,12 +521,14 @@ end
 
 @testitem "forecast works through an IDProblem and an AR latent" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: AR
+    using ComposableTimeSeries: AR
     using ComposableTuringIDModels: forecast
     Random.seed!(102)
     T, h = 18, 5
     model = IDModel(
-        DirectInfections(; Z = AR(), initialisation = Normal()), PoissonError()
+        DirectInfections(
+            ; Z = LatentSeries(AR(1)), initialisation = Normal()
+        ), PoissonError()
     )
     y = as_turing_model(
         IDProblem(model, Vector{Missing}(missing, T))
@@ -518,12 +544,13 @@ end
 
 @testitem "forecast extends a stratified model given a matrix y" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, IID
+    using ComposableTuringIDModels: Stratify, IID
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(105)
     model = IDModel(
         DirectInfections(;
-            Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+            Z = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
             initialisation = IID(Normal(log(20.0), 0.3))
         ),
         PoissonError()
@@ -554,12 +581,13 @@ end
 
 @testitem "forecast extends a stratified model given a NamedTuple y" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, IID
+    using ComposableTuringIDModels: Stratify, IID
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(106)
     model = IDModel(
         DirectInfections(;
-            Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+            Z = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
             initialisation = IID(Normal(log(20.0), 0.3))
         ),
         SplitObservations((a = PoissonError(), b = PoissonError()))
@@ -580,7 +608,8 @@ end
 
 @testitem "forecast extends a renewal with an inferred generation interval" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(103)
     # An INFERRED generation interval (its distribution parameters carry priors)
@@ -593,7 +622,7 @@ end
     )
     model = IDModel(
         Renewal(;
-            generation_time = gen, rt = RandomWalk(),
+            generation_time = gen, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         PoissonError()
@@ -611,7 +640,8 @@ end
     :sample,
 ] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(104)
     # A `:=` quantity such as a recorded `exp_I_t` is stored as a parameter but
@@ -620,7 +650,9 @@ end
     model = IDModel(
         RecordExpectedInfections(
             Renewal(;
-                generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
+                generation_time = [
+                    0.2, 0.3, 0.5,
+                ], rt = LatentSeries(RandomWalk()),
                 initialisation = Normal()
             )
         ),
@@ -638,15 +670,18 @@ end
     :sample,
 ] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk, Renewal
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: Differencing
     using ComposableTuringIDModels: forecast
     Random.seed!(2024)
-    # An un-damped `DiffLatentModel(RandomWalk())` on `log R_t` is
+    # A twice differenced series on `log R_t` is
     # prior-explosive: incidence can reach `Inf` on some prior draws.
     # `forecast` reads only the latent variables from its prior draws, so an
     # overflowing draw must not reach the observation family, where a
     # non-finite rate is a `DomainError`.
-    diffrt = DiffLatentModel(model = RandomWalk(), init = [Normal(0.0, 0.2)])
+    diffrt = LatentSeries(
+        Differencing(2); init = [Normal(0.0, 0.2), Normal()]
+    )
     ren = Renewal(
         generation_time = Gamma(6.5, 0.62); rt = diffrt,
         initialisation = Normal(log(1.0), 0.1)
@@ -663,11 +698,13 @@ end
 
 @testitem "forecast generates its horizon from the posterior" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(104)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)
+        ),
         PoissonError()
     )
     T, h = 15, 5
@@ -693,13 +730,13 @@ end
 @testitem "the two-argument form reads a reporting triangle and a binomial's shape" begin
     using ComposableTuringIDModels, Distributions, Random
     using LogExpFunctions: logistic
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarInfo
     Random.seed!(374)
     # The three-argument form has the caller state the shape, so only the routes
     # that read it from the data say whether the data is read correctly.
     infection = DirectInfections(;
-        Z = RandomWalk(), initialisation = Normal(log(50), 0.2)
+        Z = LatentSeries(RandomWalk()), initialisation = Normal(log(50), 0.2)
     )
     triangle = IDModel(
         infection, ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])
@@ -709,7 +746,9 @@ end
     @test length(as_turing_model(IDProblem(triangle, N))().Z_t) == 4
 
     prevalence = DirectInfections(;
-        Z = RandomWalk(), transformation = logistic, initialisation = Normal()
+        Z = LatentSeries(
+            RandomWalk()
+        ), transformation = logistic, initialisation = Normal()
     )
     binomial = IDModel(prevalence, BinomialError())
     y = (y = fill(5, 10), N = fill(20, 10))
@@ -725,14 +764,14 @@ end
 @testitem "forecast of a BinomialError takes the horizon's trials from `future`" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
     using LogExpFunctions: logistic
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(273)
     T = 10
     y = (y = fill(20, T), N = fill(1000, T))
     model = IDModel(
         DirectInfections(;
-            Z = RandomWalk(), transformation = logistic,
+            Z = LatentSeries(RandomWalk()), transformation = logistic,
             initialisation = Normal(-3.0, 0.2)
         ),
         BinomialError()
@@ -761,7 +800,7 @@ end
 
 @testitem "forecast draws the prior tail without sampling the observations" begin
     using ComposableTuringIDModels, Distributions, Random, Turing
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(403)
     T = 12
@@ -773,14 +812,18 @@ end
     # the observation sampler that rejects an infinite mean.
     fitted = IDModel(
         DirectInfections(
-            ; Z = RandomWalk(), initialisation = Normal(log(50), 0.1)
+            ; Z = LatentSeries(
+                RandomWalk()
+            ), initialisation = Normal(log(50), 0.1)
         ),
         obs
     )
     chain = sample(as_turing_model(fitted, y, T), Prior(), 20; progress = false)
     wild = IDModel(
         DirectInfections(
-            ; Z = RandomWalk(), initialisation = Normal(800.0, 1.0)
+            ; Z = LatentSeries(
+                RandomWalk()
+            ), initialisation = Normal(800.0, 1.0)
         ),
         obs
     )
@@ -799,7 +842,8 @@ end
 
 @testitem "forecast refuses a path that changes with the length" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: forecast, IID, RandomWalk
+    using ComposableTuringIDModels: forecast, IID
+    using ComposableTimeSeries: RandomWalk
     n, h = 20, 6
     y = fill(20, n)
     function fit(Z)
@@ -821,7 +865,7 @@ end
         @test_throws "`Z` ($name)" forecast(model, y, chain, h)
     end
 
-    model, chain = fit(RandomWalk())
+    model, chain = fit(LatentSeries(RandomWalk()))
     fc = forecast(model, y, chain, h)
     infections(chain, n) = map(
         q -> q.I_t,

@@ -4,10 +4,14 @@
 
 @testitem "CombineInfections constructs and is an AbstractInfectionModel" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: AbstractInfectionModel
-    a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
-    b = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    a = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
+    b = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     model = CombineInfections([a, b])
     @test model isa CombineInfections
     @test model isa AbstractInfectionModel
@@ -19,21 +23,27 @@ end
 
 @testitem "CombineInfections requires at least one model and matching names" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
-    a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    using ComposableTimeSeries: RandomWalk
+    a = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     @test_throws ArgumentError CombineInfections(typeof(a)[])
     @test_throws DimensionMismatch CombineInfections([a], ["x", "y"])
 end
 
 @testitem "CombineInfections stacks independent infection curves" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(901)
     a = DirectInfections(
-        ; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2)
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal(
+            log(50.0), 0.2
+        )
     )
     b = DirectInfections(
-        ; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2)
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal(
+            log(20.0), 0.2
+        )
     )
     model = CombineInfections([a, b], ["north", "south"])
     n = 12
@@ -50,10 +60,14 @@ end
 
 @testitem "CombineInfections prefixes each model so variables never collide" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: VarName
-    a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
-    b = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    a = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
+    b = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     model = CombineInfections([a, b], ["north", "south"])
     mdl = as_turing_model(model, 8)
     draw = rand(mdl)
@@ -64,10 +78,14 @@ end
 
 @testitem "CombineInfections conforms to as_turing_model and prints as a tree" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: implements_infection_interface
-    a = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
-    b = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    a = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
+    b = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     model = CombineInfections([a, b], ["north", "south"])
     @test implements_infection_interface(model)
     s = sprint(show, MIME("text/plain"), model)

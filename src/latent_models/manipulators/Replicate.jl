@@ -19,10 +19,10 @@ a concrete type for the model.
 Two uses:
 
   - on its own, in a strata slot, e.g.
-    `rt = Replicate(RandomWalk(); n_strata = 3)` gives three fully independent
+    `rt = Replicate(LatentSeries(RandomWalk()); n_strata = 3)` gives three fully independent
     `R_t` paths with no shared structure at all;
   - in [`Stratify`](@ref)'s `across` slot, e.g.
-    `Stratify(RandomWalk(), Replicate(RandomWalk(); n_strata = 3))` gives per-stratum
+    `Stratify(LatentSeries(RandomWalk()), Replicate(LatentSeries(RandomWalk()); n_strata = 3))` gives per-stratum
     deviations that vary in time rather than a single constant per-stratum
     offset — see [`across_shape`](@ref), which `Replicate` overrides to draw
     the full `(n_strata, n_time)` shape.
@@ -30,7 +30,7 @@ Two uses:
 The `model` slot takes a raw prior (a bare `Distribution`, or a latent/prior
 model), sampled through [`as_turing_submodel`](@ref); a bare `Distribution` is
 auto-wrapped in an [`Intercept`](@ref) (a constant path), the same PATH
-convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
+convention used elsewhere (e.g. `RandomWalk`'s `ϵ_t`).
 
 ## Fields
 
@@ -40,9 +40,10 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 # Examples
 ```jldoctest Replicate; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Replicate, RandomWalk
+using ComposableTuringIDModels: Replicate
+using ComposableTimeSeries: RandomWalk
 # 3 fully independent random-walk paths over a 20-step time axis.
-rep = Replicate(RandomWalk(); n_strata = 3)
+rep = Replicate(LatentSeries(RandomWalk()); n_strata = 3)
 size(as_turing_model(rep, (3, 20))())
 nothing
 # output
