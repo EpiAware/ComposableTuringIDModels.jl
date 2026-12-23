@@ -6,6 +6,8 @@ A negative binomial distribution that avoids `InexactError` at very large
 means.
 `SafeNegativeBinomial(r, p)` takes the parameters of
 `Distributions.NegativeBinomial`.
+`params` gives the parameters it was built with, so `(r, p)` here, and the mean
+and cluster factor from [`NegativeBinomialMeanClust`](@ref).
 
 The package uses a mean/cluster-factor parameterisation when constructing this
 distribution from an expected count (see
@@ -45,10 +47,7 @@ Base.eltype(::Type{<:SafeNegativeBinomial}) = SafeInt
 
 Base.minimum(d::SafeNegativeBinomial) = 0
 Base.maximum(d::SafeNegativeBinomial) = Inf
-for f in (
-        :params, :partype, :succprob, :failprob, :mean, :var, :std,
-        :skewness, :kurtosis,
-    )
+for f in (:params, :partype, :mean, :var, :std, :skewness, :kurtosis)
     @eval Distributions.$f(d::SafeNegativeBinomial) = Distributions.$f(d.dist)
 end
 for f in (:logpdf, :pdf, :cdf, :ccdf, :logcdf, :logccdf)
@@ -132,8 +131,6 @@ nothing
 ```
 """
 function NegativeBinomialMeanClust(μ, α)
-    # Not validated here, so an out-of-domain value that a proposal reaches
-    # transiently scores `-Inf`. `rand` raises for it instead.
     return SafeNegativeBinomial(
         reparameterise(
             NegativeBinomial; mean = μ, overdispersion = α, check_args = false

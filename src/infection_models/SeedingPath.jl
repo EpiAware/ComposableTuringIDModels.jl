@@ -10,8 +10,8 @@ level.
 stratum) transformed to ``I_0``, with the pre-window incidence decaying at the
 growth rate implied by ``\mathcal R_1``.
 Wrapping a process in `SeedingPath` changes what that slot means. The process is
-drawn at the **window shape** — `len_gen_int` values for a single series,
-`n_strata × len_gen_int` for a stratified renewal (so the process needs a strata
+drawn at the **window shape** — `n_lags` values for a single series,
+`n_strata × n_lags` for a stratified renewal (so the process needs a strata
 axis, e.g. a [`Stratify`](@ref)) — transformed by the renewal's
 `transformation`, and used directly as the initial incidence window. Nothing is
 decayed and no growth rate is implied, so the data inform the shape of the
@@ -64,6 +64,6 @@ function as_turing_model(m::SeedingPath, ::ModelShape)
 end
 
 # The shape a seeding path is drawn at: the incidence window the renewal scan
-# starts from, which is `len_gen_int` values per stratum.
-_seeding_shape(::Int, len_gen_int) = len_gen_int
-_seeding_shape(n::Dims{2}, len_gen_int) = (n[1], len_gen_int)
+# starts from, which is `n_lags` values per stratum.
+_seeding_shape(::Int, n_lags) = n_lags
+_seeding_shape(n::Dims{2}, n_lags) = (n[1], n_lags)
