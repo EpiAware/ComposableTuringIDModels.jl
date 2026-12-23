@@ -183,11 +183,16 @@ CR.trace(::_InfectionNoiseStep, θ, v, s, v′, s′) = (v,)
 is_noise(::InfectionNoise) = true
 is_noise(::_InfectionNoiseStep) = true
 
-# A stratified shape wraps the `IID` in a `Replicate`, which is the answer the
-# shape guard gives any path model asked for a strata axis, so every stratum
-# draws its own block instead of sharing one.
-_noise_raw(::Int) = IID(Normal())
-_noise_raw(n::Dims{2}) = Replicate(IID(Normal()), n[1])
+# One standard normal for each step, or for each stratum at each step.
+# The strata are drawn together, because a `Replicate` holds their number in its
+# type and here that is only known when the model runs, which stops Julia
+# inferring the log density.
+# Steps are the last axis, so a longer series adds its draws at the end and
+# `forecast` can continue the fitted ones.
+@model function _noise_raw(n)
+    ϵ_t ~ as_turing_submodel(IID(Normal()), prod(n))
+    return reshape(ϵ_t, n)
+end
 
 @doc raw"""
 Sample the **non-centred** infection noise ahead of the scan.
@@ -199,14 +204,15 @@ A fixed scalar `overdispersion` costs no parameter.
 The draws are named `I_raw`, prefixed by the modifier's position in the renewal's
 modifier tuple.
 
-A `Dims{2}` shape wraps the [`IID`](@ref) seam in a [`Replicate`](@ref), giving
-a `strata x time` block of standard normals, one per stratum per step, read via
-`TimeVarying(PerStratum(...))`.
+A `Dims{2}` shape draws one standard normal per stratum per step.
 Each stratum therefore gets its own noise about its own expectation, in the same
 way a [`Stratify`](@ref) or [`Replicate`](@ref) rate gives [`ImportedCases`](@ref)
 one exogenous stream per stratum.
-The draws are then named `I_raw.stratum<g>.ϵ_t` under the modifier's position,
-following `Replicate`'s own naming.
+With `G` strata the draws are one vector `I_raw.ϵ_t`, in which entry
+`(t - 1) * G + g` is stratum `g` on day `t` of the renewal, so
+`reshape(draw, G, :)` has a row for each stratum and a column for each day.
+Day 1 of the renewal is [`observation_lead_in`](@ref) days before day 1 of the
+data.
 A process-valued `overdispersion` still draws one path, so wrap it to vary that
 across strata too.
 
@@ -242,7 +248,7 @@ nothing
 ```
 """
 @model function as_turing_model(mod::InfectionNoise, n)
-    I_raw ~ as_turing_submodel(_noise_raw(n), n; prefix = true)
+    I_raw ~ to_submodel(_noise_raw(n), true)
     ξ ~ to_submodel(_noise_overdispersion(mod, n), false)
     return _infection_noise_step(mod, _time_param(ξ), _time_param(I_raw))
 end
