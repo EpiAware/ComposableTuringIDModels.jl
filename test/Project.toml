@@ -40,7 +40,7 @@ ComposableTuringIDModels = {path = ".."}
 ConvolvedDistributions = {rev = "04d394132e301e66549b4786d29f1f9f543fc8c5", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "dc0b80ba6d99fb5573e045e7b71f4aa4bbee81b4", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "db4deb9d6e31811f865c8ecb4c9e0f512c27fb2f", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
-ReparameterisedDistributions = {url = "https://github.com/EpiAware/ReparameterisedDistributions.jl", rev = "d89d0c673f21abc4a7e18591ef551977623a54b6"}
+ReparameterisedDistributions = {url = "https://github.com/EpiAware/ReparameterisedDistributions.jl", rev = "7f7ffa1d387df0d32e454e7718e1bb9368135fc2"}
 ReproductionNumber = {url = "https://github.com/EpiAware/ReproductionNumber.jl", rev = "a0584233331b6ae2996b12631b9d5cb18e1a0281"}
 
 [compat]
