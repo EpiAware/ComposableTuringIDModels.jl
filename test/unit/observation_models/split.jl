@@ -184,3 +184,47 @@ end
         @test size(chain, 1) == 5
     end
 end
+
+@testitem "a triangle for each group is given as plain matrices" setup = [Common] begin
+    using Turing: Prior, sample
+
+    pmf = [0.5, 0.3, 0.2]
+    n = 6
+    counts = [10 * d + t for t in 1:n, d in 0:2]
+    triangle = ReportTriangle(PoissonError(), pmf)
+    infections = direct(; Z = Stratify(walk(), Hierarchy()))
+    matrices = (young = counts, old = 2 .* counts)
+    built = map(N -> C.define_y_t(triangle, N, zeros(n)), matrices)
+    for groups in (
+            SplitObservations(triangle),
+            RecordExpectedObs(SplitObservations(triangle)),
+            SplitObservations((young = triangle, old = triangle)),
+        )
+        model = IDModel(infections, groups)
+        read = as_turing_model(model, matrices)
+        drawn = rand(Xoshiro(1), read)
+        for given in (
+                as_turing_model(model, matrices, (2, n)),
+                as_turing_model(model, built),
+            )
+            @test logjoint(read, drawn) == logjoint(given, drawn)
+        end
+
+        # A forecast draws every cell of the longer triangles.
+        chain = sample(Xoshiro(1), read, Prior(), 2; progress = false)
+        ahead = forecast(Xoshiro(1), model, matrices, chain, 2)
+        @test size(first(ahead[@varname(old.y_t)])) == (n + 2, 3)
+    end
+
+    # A triangle beside a series, which is read by time as before.
+    mixed = IDModel(
+        infections, SplitObservations((young = triangle, old = PoissonError()))
+    )
+    data = (young = counts, old = counts[:, 1])
+    chain = sample(
+        Xoshiro(1), as_turing_model(mixed, data), Prior(), 2; progress = false
+    )
+    ahead = forecast(Xoshiro(1), mixed, data, chain, 2)
+    @test size(first(ahead[@varname(young.y_t)])) == (n + 2, 3)
+    @test length(first(ahead[@varname(old.y_t)])) == n + 2
+end

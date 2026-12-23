@@ -276,20 +276,22 @@ _blank_series(y::NamedTuple, n_time) = map(v -> _blank_series(v, n_time), y)
 # field for a `SplitObservations`.
 function _forecast_series(model::IDModel, y, n_time, horizon, future)
     # A triangle is sized by the expected series, so `missing` blanks it.
-    _data_contract(_consumer(model.observation_model)).shape === :triangle &&
-        return missing
-    y isa NamedTuple || return _blank_series(y, n_time + horizon)
+    obs = model.observation_model
+    y isa NamedTuple || return _reads_triangle(obs) ? missing :
+        _blank_series(y, n_time + horizon)
+    triangles = map(k -> _reads_triangle(_stream_model(obs, k)), keys(y))
+    all(triangles) && return map(_ -> missing, y)
     requirements = data_requirements(model.observation_model, y, n_time)
     if length(requirements) == 1 && requirements[1].name === :y_t
         return _forecast_stream(
             y, requirements[1].fields, n_time, horizon, future, :y_t
         )
     end
-    streams = map(keys(y)) do k
-        _forecast_stream(
-            y[k], requirements[k].fields, n_time, horizon,
-            get(future, k, (;)), k
-        )
+    streams = map(keys(y), triangles) do k, is_triangle
+        is_triangle ? missing : _forecast_stream(
+                y[k], requirements[k].fields, n_time, horizon,
+                get(future, k, (;)), k
+            )
     end
     return NamedTuple{keys(y)}(streams)
 end
