@@ -192,6 +192,29 @@ end
         @test Z_t(halves, n)[:, end] == [0, 0, 1, 1]
     end
 
+    # A reporting delay that changes by day of the week.
+    counting = TransformLatentModel(
+        FixedIntercept(0.0), x -> float.(1:length(x)) ./ 4
+    )
+    varying = UncertainDelay(
+        LogNormal, [broadcast_dayofweek(counting; link = identity), Dirac(0.5)];
+        max_delay = 5
+    )
+    flat = DirectInfections(; Z = effect, initialisation = Dirac(3.0))
+    late = LatentDelay(PoissonError(), [0.0, 0.0, 0.0, 1.0])
+    for obs in (
+            RightTruncate(PoissonError(), varying),
+            LatentDelay(PoissonError(), varying),
+        )
+        cases(deaths) = as_turing_model(
+            IDModel(flat, SplitObservations((; cases = obs, deaths))),
+            (cases = missing, deaths = missing), 10
+        )().expected_y_t.cases[(end - 9):end]
+        @test cases(PoissonError()) ≈ cases(
+            LatentDelay(late, [0.0, 0.0, 0.0, 0.0, 1.0])
+        )
+    end
+
     # Every component of the package says which of its fields run over days.
     function leaves(T, acc = [])
         for S in subtypes(T)
@@ -201,13 +224,13 @@ end
         return acc
     end
     # These count for themselves, or are wrappers put on afterwards.
-    counting = (:BroadcastLatentModel, :ConcatLatentModels, :Aggregate)
+    own = (:BroadcastLatentModel, :ConcatLatentModels, :Aggregate)
     default = which(daily_slots, Tuple{Any})
     undeclared = [
         nameof(T) for S in (AbstractComposableModel, AbstractRenewalModifier)
             for T in leaves(S)
             if which(daily_slots, Tuple{T}) === default &&
-            !(nameof(T) in counting) &&
+            !(nameof(T) in own) &&
             !startswith(string(nameof(T)), "_")
     ]
     @test isempty(undeclared)
