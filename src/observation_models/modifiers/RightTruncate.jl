@@ -87,10 +87,12 @@ end
 # The reference day of age `a` is `n - a`.
 function _completeness_by_age(pmfs, n)
     return map(0:(n - 1)) do a
-        pmf = pmfs[n - a]
+        pmf = _day_pmf(pmfs, n - a)
         sum(@view pmf[1:min(a + 1, end)])
     end
 end
+_day_pmf(pmfs::AbstractVector, t) = pmfs[t]
+_day_pmf(pmfs::AbstractMatrix, t) = @view pmfs[:, t]
 
 @doc raw"""
 Correct an underlying observation model for **right-truncation** (not-yet-reported

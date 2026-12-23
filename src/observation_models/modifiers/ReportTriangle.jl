@@ -414,6 +414,7 @@ end
 # day or from one per day.
 _delay_mass(pmf::AbstractVector{<:Real}, t, d) = pmf[d + 1]
 _delay_mass(pmfs::AbstractVector{<:AbstractVector}, t, d) = pmfs[t][d + 1]
+_delay_mass(pmfs::AbstractMatrix, t, d) = pmfs[d + 1, t]
 
 # `y_t` is the bare count matrix so the tilde below scores `y_t[t, d + 1]`, a
 # model argument.

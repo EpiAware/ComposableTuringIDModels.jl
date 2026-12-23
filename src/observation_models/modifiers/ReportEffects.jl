@@ -17,8 +17,9 @@ With ``h_{t,d}`` the hazard at delay ``d`` of reference day ``t`` and
 
 A positive effect brings reports forward to that day, and a negative one puts
 them off to later days.
-Every event is reported by the longest delay, so the delay of each reference day
-adds up to one, also when the delay it is built from is cut short.
+Every event is reported by the longest delay, which takes any share of the delay
+past it.
+The delay of each reference day therefore adds up to one.
 
 `report_day` is any latent process, drawn over the days from the first reference
 day to the last report of the last one:
@@ -73,11 +74,12 @@ struct ReportEffects{D <: AbstractPriorModel, E <: AbstractPriorModel} <:
     "The latent process that gives the effects."
     report_day::E
 
-    function ReportEffects(delay::D, report_day) where {D <: AbstractPriorModel}
+    function ReportEffects(delay, report_day)
+        base = _reporting_delay(delay)
         # Stops here if the delay has no longest delay.
-        _pmf_Dmax(delay)
+        _pmf_Dmax(base)
         effects = path_prior(report_day)
-        return new{D, typeof(effects)}(delay, effects)
+        return new{typeof(base), typeof(effects)}(base, effects)
     end
 end
 
@@ -103,16 +105,20 @@ _base_delay(delay, n) = as_turing_model(delay, n)
 _base_delay(delay::UncertainDelay{<:Any, <:Any, <:Any, false}, n) =
     as_turing_model(delay)
 
-# One pmf for each reference day, whose report at delay `d` falls on day `t + d`.
-function _with_report_effects(pmf, effects, n)
+# One pmf for each reference day `t`, whose report at delay `d` falls on day
+# `t + d`.
+# They are the columns of a matrix when the days share a delay, so its hazard is
+# worked out once.
+function _with_report_effects(pmf::AbstractVector{<:Real}, effects, n)
+    by_day = [effects[t + d - 1] for d in eachindex(pmf), t in 1:n]
+    return apply_hazard_effects(pmf, by_day)
+end
+function _with_report_effects(pmfs, effects, n)
     return map(1:n) do t
-        base = _day_pmf(pmf, t)
-        days = t:(t + length(base) - 1)
-        apply_hazard_effects(base, @view effects[days])
+        days = t:(t + length(pmfs[t]) - 1)
+        apply_hazard_effects(pmfs[t], @view effects[days])
     end
 end
-_day_pmf(pmf::AbstractVector{<:Real}, t) = pmf
-_day_pmf(pmfs::AbstractVector{<:AbstractVector}, t) = pmfs[t]
 
 daily_slots(::ReportEffects) = (:delay, :report_day)
 # The effects run past the last reference day by the longest delay, and only the
