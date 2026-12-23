@@ -21,8 +21,10 @@ nothing
 # output
 ```
 
-The `model` slot takes a raw component: a latent model, or a `Distribution` (or a
-vector of them).
+The wrapper only renames variables, so `model` is used as it is given.
+A `Distribution` draws one number whatever `n` is, not a path of length `n`.
+Give an [`IID`](@ref) for one draw per step, or an [`Intercept`](@ref) for one
+draw held along the path.
 
 ## Fields
 

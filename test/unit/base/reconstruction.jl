@@ -561,8 +561,7 @@ end
     @test setdiff(covered, concrete) == Set{Symbol}()
 end
 
-@testitem "a slot naming variables refuses a rebuild it cannot name" begin
-    using ComposableTuringIDModels, Distributions
+@testitem "a slot naming variables refuses a rebuild it cannot name" setup = [Common] begin
     using Accessors: Accessors
 
     # A prefix vector is not derived from the models it names, it is chosen.
@@ -582,7 +581,7 @@ end
 
     # Setting both together is how the count changes, and the derived
     # `no_models` follows the models rather than the count it was built with.
-    grown = ComposableTuringIDModels.ConstructionBase.setproperties(
+    grown = C.ConstructionBase.setproperties(
         concat, (
             models = [Normal(), Normal(), Normal()], prefixes = ["a", "b", "c"],
         )
