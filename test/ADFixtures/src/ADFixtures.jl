@@ -18,7 +18,7 @@ using ComposableTuringIDModels
 using ComposableTuringIDModels: Hierarchy, IID,
     Renewal, Aggregate, Stratify, Replicate, Gravity
 using ComposableTimeSeries: AR, ARIMA, Differencing, MA, RandomWalk
-using ComposableTuringIDModels: Intercept, pairwise_gen_int
+using ComposableTuringIDModels: Intercept, pairwise_generation_time
 using ComposableTuringIDModels: Matern52Kernel
 using Distributions
 using Random: Random, MersenneTwister
@@ -517,7 +517,7 @@ function _models()
                 )
             ),
             initialisation = Normal(log(20.0), 0.3),
-            mixing = pairwise_gen_int(K_mix, gen_int)
+            mixing = pairwise_generation_time(K_mix, gen_int)
         ),
         NegativeBinomialError()
     )

@@ -192,6 +192,16 @@ _stream_models(
     m::SplitObservations
 ) = m.streams isa NamedTuple ? m.streams : nothing
 
+# The model that scores the stream `name`, or `nothing` for a chain with one
+# series or without that stream.
+_stream_model(m::AbstractObservationModel, name) =
+    _stream_model(_wrapped_model(m), name)
+_stream_model(::Nothing, name) = nothing
+function _stream_model(m::SplitObservations, name)
+    m.streams isa NamedTuple || return m.streams
+    return get(m.streams, name, nothing)
+end
+
 @doc raw"""
 What a single observation stream requires of the data supplied for it.
 
@@ -493,6 +503,8 @@ _data_contract(::BinomialError) = (shape = :series, fields = (:y, :N))
 # The delay columns are one reference day's report split by delay rather than
 # further time points.
 _data_contract(::ReportTriangle) = (shape = :triangle, fields = ())
+_reads_triangle(::Nothing) = false
+_reads_triangle(model) = _data_contract(_consumer(model)).shape === :triangle
 
 # --- the shape the infection process is built at -----------------------------
 

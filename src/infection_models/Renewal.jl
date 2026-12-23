@@ -51,7 +51,7 @@ S_t = S_{t-1} - I_t.
 Modifiers apply in the order given, and a modifier carrying priors (e.g. an
 [`ImportedCases`](@ref) importation rate) draws them once before the scan, so
 composing one takes no extra wiring:
-`Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal(-1, 0.5)))`.
+`Renewal(generation_time, SusceptibleDepletion(N), ImportedCases(Normal(-1, 0.5)))`.
 
 ## Strata and coupling
 
@@ -65,7 +65,7 @@ convolutions before ``R_t``, so the force of infection on stratum ``g`` is
 ``R_{g,t} \sum_h K_{gh} \sum_i g_i I_{h,t-i}``. It defaults to `I`
 (`LinearAlgebra.I`), leaving strata uncoupled: a `Dims{2}` shape with no mixing
 is `n_strata` independent single-series renewal processes sharing one model.
-It also takes a `strata × strata × lags` array from [`pairwise_gen_int`](@ref),
+It also takes a `strata × strata × lags` array from [`pairwise_generation_time`](@ref),
 whose per-pair intervals replace the shared one in the convolution; the shared
 interval then only sets the seeding window, and must have as many lags. It
 also takes an
@@ -82,7 +82,7 @@ A partially pooled generation interval therefore needs no new component, e.g.
 
 ## Fields
 
-  - `gen_int`: the discrete generation interval vector (non-negative, sums to 1),
+  - `generation_time`: the discrete generation interval vector (non-negative, sums to 1),
     or, for an inferred generation interval, the pmf-producing prior model.
   - `transformation`: the transformation between the unconstrained and
     constrained domains (default `exp`).
@@ -123,7 +123,7 @@ A partially pooled generation interval therefore needs no new component, e.g.
         length constant across draws; the lag-0 bin is dropped and the remainder
         renormalised per draw, exactly as for the fixed distribution.
 
-    `max_delay`, `cutoff` and `width` are not fields, so a `gen_int` set with
+    `max_delay`, `cutoff` and `width` are not fields, so a `generation_time` set with
     `Accessors.@set` is discretised with their defaults. Set it to a pmf vector,
     or rebuild the model, to keep other values.
 
@@ -174,7 +174,7 @@ using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: RandomWalk
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
     max_delay = 15, rt = LatentSeries(RandomWalk()), initialisation = Normal(log(50), 0.2))
-length(discretised.gen_int)
+length(discretised.generation_time)
 nothing
 # output
 ```
@@ -210,7 +210,7 @@ struct Renewal{
         G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple,
     } <: AbstractInfectionModel
     "Discrete generation interval, or a pmf prior model when inferred."
-    gen_int::G
+    generation_time::G
     "Transformation between unconstrained and constrained domains."
     transformation::F
     "Latent process model generating the (log) reproduction number."
@@ -223,7 +223,7 @@ struct Renewal{
     modifiers::M
 
     function Renewal(
-            gen_int::GenerationTime, transformation::F, rt,
+            generation_time::GenerationTime, transformation::F, rt,
             initialisation::PriorLike, mixing::K, modifiers::M
         ) where {F <: Function, K, M <: Tuple}
         # `rt` is a length-`n` path slot, so a bare `Distribution` is wrapped in
@@ -231,7 +231,7 @@ struct Renewal{
         # This runs here rather than in the keyword constructor so the
         # positional form cannot bypass it. See `rewrap`'s docstring.
         path = path_prior(rt)
-        interval = _renewal_gen_int(gen_int)
+        interval = _renewal_generation_time(generation_time)
         seed = _concrete_prior(initialisation)
         return new{typeof(interval), F, typeof(path), typeof(seed), K, M}(
             interval, transformation, path, seed, mixing, modifiers
@@ -246,9 +246,11 @@ function Renewal(;
     )
     # The delay settings are not fields, so the discretisation they
     # govern happens here and the constructor above sees a pmf it leaves alone.
-    gen_int = _renewal_gen_int(generation_time; max_delay, cutoff, width)
+    interval = _renewal_generation_time(
+        generation_time; max_delay, cutoff, width
+    )
     return Renewal(
-        gen_int, transformation, rt, initialisation,
+        interval, transformation, rt, initialisation,
         mixing, _modifier_tuple(modifiers)
     )
 end
@@ -292,34 +294,34 @@ end
 # The stored generation interval, which discretising a pmf vector leaves alone
 # and an inferred interval passes straight through, so it is idempotent.
 # `generation_time` as a discrete PMF: use it directly (must be a valid pmf).
-function _renewal_gen_int(gen_int::AbstractVector; kwargs...)
-    all(gen_int .>= 0) || throw(
+function _renewal_generation_time(interval::AbstractVector; kwargs...)
+    all(interval .>= 0) || throw(
         ArgumentError("Generation interval must be non-negative")
     )
-    sum(gen_int) ≈ 1 || throw(
+    sum(interval) ≈ 1 || throw(
         ArgumentError("Generation interval must sum to 1")
     )
-    return collect(gen_int)
+    return collect(interval)
 end
 
 # A continuous `generation_time` is discretised by double-interval censoring.
 # The delay-0 bin is dropped, because a generation interval has no mass at lag
 # 0, and the remainder renormalised.
-function _renewal_gen_int(
+function _renewal_generation_time(
         gen_distribution::ContinuousDistribution; kwargs...
     )
     return _drop_lag_zero(_delay_operator(gen_distribution; kwargs...).kernel)
 end
 
 # An inferred generation interval is the pmf-producing prior model itself.
-_renewal_gen_int(gen_int::AbstractPriorModel; kwargs...) = gen_int
+_renewal_generation_time(interval::AbstractPriorModel; kwargs...) = interval
 
-# The shape a `gen_int` prior slot is drawn at.
+# The shape a `generation_time` prior slot is drawn at.
 # A single series takes no shape argument and a stratified renewal takes
 # `n_strata`, giving one pmf per stratum.
 # Returned as a tuple so it splats straight into the `as_turing_submodel` call.
-_gen_int_shape(n::Int) = ()
-_gen_int_shape(n::Dims{2}) = (n[1],)
+_generation_time_shape(n::Int) = ()
+_generation_time_shape(n::Dims{2}) = (n[1],)
 
 # Drop the lag-0 bin and renormalise, which is the convention the
 # fixed-distribution path applies at construction, applied here to a drawn pmf.
@@ -347,7 +349,7 @@ _first_step(Rt::AbstractMatrix) = Rt[:, 1]
 @model function as_turing_model(infection::Renewal, n::ModelShape)
     setup ~ to_submodel(_renewal_setup(infection, n), false)
     renewal = renewal_recurrence(
-        setup.gen_int, setup.coupling, setup.modifiers
+        setup.interval, setup.coupling, setup.modifiers
     )
     I_t = renewal(setup.Rt; history = setup.I_seed)
     return (; I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed)
@@ -356,7 +358,7 @@ end
 @model function with_expected_infections(infection::Renewal, n::ModelShape)
     setup ~ to_submodel(_renewal_setup(infection, n), false)
     renewal = renewal_recurrence(
-        setup.gen_int, setup.coupling, setup.modifiers
+        setup.interval, setup.coupling, setup.modifiers
     )
     idx = findfirst(is_noise, setup.modifiers)
     if idx === nothing

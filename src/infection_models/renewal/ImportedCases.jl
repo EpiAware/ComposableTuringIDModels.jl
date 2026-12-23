@@ -51,7 +51,7 @@ The drawn rate is named `import_rates`, prefixed by the modifier's **position**
 in the renewal's modifier tuple, so its posterior is read from a chain as
 
 ```julia
-model = Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal());
+model = Renewal(generation_time, SusceptibleDepletion(N), ImportedCases(Normal());
     rt = LatentSeries(RandomWalk()), initialisation = Normal())
 # `modifier_2` because importation is the second modifier; `exp` puts the
 # draws back on the scale of imports per unit time.

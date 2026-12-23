@@ -162,9 +162,9 @@ The first modifier, [`SusceptibleDepletion`](@ref), scales the proposed incidenc
 Passing the modifier to [`Renewal`](@ref) composes it onto the recurrence.
 
 ```@example design
-gen_int = [0.2, 0.3, 0.5]
+generation_time = [0.2, 0.3, 0.5]
 
-depleting = Renewal(gen_int, SusceptibleDepletion(1000.0);
+depleting = Renewal(generation_time, SusceptibleDepletion(1000.0);
     rt = LatentSeries(RandomWalk()))
 ```
 
@@ -174,7 +174,7 @@ A modifier that samples nothing returns its ComposableRecurrences form directly,
 The [`ImportedCases`](@ref) is the worked example, and modifiers apply in the order given.
 
 ```@example design
-seeded = Renewal(gen_int, SusceptibleDepletion(1000.0),
+seeded = Renewal(generation_time, SusceptibleDepletion(1000.0),
     ImportedCases(Normal(0.0, 1.0)); rt = LatentSeries(RandomWalk()))
 ```
 
@@ -196,7 +196,7 @@ Wrapping an infection model in a [`RecordExpectedInfections`](@ref) tracks it as
 
 ```@example design
 recording = RecordExpectedInfections(
-    Renewal(gen_int, SusceptibleDepletion(1000.0), InfectionNoise();
+    Renewal(generation_time, SusceptibleDepletion(1000.0), InfectionNoise();
         rt = LatentSeries(RandomWalk())))
 as_turing_model(recording, 20)().exp_I_t[1:3]
 ```
@@ -215,7 +215,7 @@ By default `initialisation` is a level at ``t_0``, one value decaying backwards 
 Wrapping a process in a [`SeedingPath`](@ref) estimates that run-up instead, so the data inform its shape rather than ``\mathcal R_1`` fixing it.
 
 ```@example design
-seeding = Renewal(; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
+seeding = Renewal(; generation_time, rt = LatentSeries(RandomWalk()),
     initialisation = SeedingPath(
         LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(seeding, 20)().I_seed
