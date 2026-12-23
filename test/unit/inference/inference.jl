@@ -904,12 +904,13 @@ end
         ),
         LatentDelay(week, [0.0, 0.0, 0.0, 1.0])
     )
+    Random.seed!(2)
     n, h = 10, 6
     y = fill(10^6, n)
     fit = sample(
         Xoshiro(1), as_turing_model(model, y, n), Prior(), 5; progress = false
     )
-    fc = forecast(model, y, fit, h; rng = Xoshiro(2))
+    fc = forecast(model, y, fit, h)
     draws = reduce(hcat, vec(fc[@varname(y_t)]))
     @test vec(mean(draws; dims = 2)) ≈ 1.0e6 .* mod1.(1:(n + h), 7) rtol = 0.01
 
@@ -925,5 +926,5 @@ end
         Xoshiro(1), as_turing_model(stepping, y, n), Prior(), 5;
         progress = false
     )
-    @test size(forecast(stepping, y, chain, h; rng = Xoshiro(2)), 1) == 5
+    @test size(forecast(stepping, y, chain, h), 1) == 5
 end
