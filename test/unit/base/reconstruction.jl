@@ -294,7 +294,8 @@
                 initialisation = i, mixing = mx, modifiers = mo
             ),
             (
-                :gen_int, :transformation, :rt, :initialisation, :mixing,
+                :generation_time, :transformation, :rt, :initialisation,
+                :mixing,
                 :modifiers,
             ),
             (
@@ -318,7 +319,8 @@
                 initialisation = i, mixing = mx, modifiers = mo, noise = no
             ),
             (
-                :gen_int, :transformation, :rt, :initialisation, :mixing,
+                :generation_time, :transformation, :rt, :initialisation,
+                :mixing,
                 :modifiers, :noise,
             ),
             (

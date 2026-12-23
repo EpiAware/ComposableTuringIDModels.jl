@@ -233,8 +233,15 @@ function _series_time_length(obs::AbstractObservationModel, y_t)
     return _series_time_length(y_t)
 end
 function _series_time_length(obs::AbstractObservationModel, y_t::AbstractMatrix)
-    return _data_contract(_consumer(obs)).shape === :triangle ?
-        size(y_t, 1) : size(y_t, 2)
+    return _reads_triangle(obs) ? size(y_t, 1) : size(y_t, 2)
+end
+# Streams share one time length, so the first one gives it.
+# Its own model says how its data is laid out.
+function _series_time_length(obs::AbstractObservationModel, y_t::NamedTuple)
+    name = first(keys(y_t))
+    stream = _stream_model(obs, name)
+    stream === nothing && return _series_time_length(y_t)
+    return _series_time_length(stream, y_t[name])
 end
 
 # The two-argument `as_turing_model` is public, so a value with no time axis is

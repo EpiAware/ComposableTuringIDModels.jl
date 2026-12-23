@@ -198,6 +198,10 @@ y_t = define_y_t(obs, N, Y_t)                       # from a count matrix
 y_t = define_y_t(obs, reports, Y_t; now = now)      # from (reference, delay, count) rows
 ```
 
+A count matrix can also be given as it is.
+For several groups use [`SplitObservations`](@ref), with a matrix or a
+`ReportingTriangle` for each one, such as `(young = N1, old = N2)`.
+
 Pass `y_t = missing` to **simulate**: `ReportTriangle` builds a fully observed
 triangle (`now = n + Dmax`) of `missing` cells and fills them predictively.
 

@@ -91,7 +91,10 @@ end
             ((; initialisation = seeding), "init_incidence." .* walked),
             (
                 (; generation_time = interval),
-                ["gen.param1", "gen.param2", "init_incidence"],
+                [
+                    "generation_time.param1", "generation_time.param2",
+                    "init_incidence",
+                ],
             ),
             (
                 (; modifiers = imports),

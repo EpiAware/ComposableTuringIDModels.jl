@@ -2,7 +2,7 @@
 # a gravity model.
 
 @testsnippet Coupling begin
-    using ComposableTuringIDModels: Gravity, gravity, pairwise_gen_int,
+    using ComposableTuringIDModels: Gravity, gravity, pairwise_generation_time,
         renewal_recurrence
     using LinearAlgebra: I
 
@@ -49,24 +49,25 @@ end
     ).I_t
     alone = run()
     @test run(; mixing = I) ≈ alone
-    @test run(; mixing = pairwise_gen_int([1.0 0.0; 0.0 1.0], g)) ≈ alone
+    unmixed = pairwise_generation_time([1.0 0.0; 0.0 1.0], g)
+    @test run(; mixing = unmixed) ≈ alone
     mixed = run(; mixing = K)
     @test all(mixed[2, :] .> alone[2, :])
     # The shared interval repeated for every pair is the matrix alone.
-    @test run(; mixing = pairwise_gen_int(K, g)) ≈ mixed
+    @test run(; mixing = pairwise_generation_time(K, g)) ≈ mixed
     @test_throws DimensionMismatch run(;
-        mixing = pairwise_gen_int(K, [0.5, 0.5])
+        mixing = pairwise_generation_time(K, [0.5, 0.5])
     )
 end
 
-@testitem "pairwise_gen_int scales the interval of each pair" setup = [Common, Coupling] begin
-    shared = pairwise_gen_int(K, g)
+@testitem "pairwise_generation_time scales the interval of each pair" setup = [Common, Coupling] begin
+    shared = pairwise_generation_time(K, g)
     @test shared == [K[s, h] * g[l] for s in 1:2, h in 1:2, l in 1:3]
     own = permutedims([0.5 0.1 0.1 0.5; 0.3 0.2 0.2 0.3; 0.2 0.7 0.7 0.2])
     own = reshape(own, 2, 2, 3)
-    @test pairwise_gen_int(K, own) ≈ K .* own
-    @test_throws "non-negative" pairwise_gen_int(K, [-0.1, 0.5, 0.6])
-    @test_throws "sum to 1" pairwise_gen_int(K, [0.2, 0.2, 0.2])
+    @test pairwise_generation_time(K, own) ≈ K .* own
+    @test_throws "non-negative" pairwise_generation_time(K, [-0.1, 0.5, 0.6])
+    @test_throws "sum to 1" pairwise_generation_time(K, [0.2, 0.2, 0.2])
 end
 
 @testitem "gravity weighs strata by size and distance" setup = [Common, Coupling] begin

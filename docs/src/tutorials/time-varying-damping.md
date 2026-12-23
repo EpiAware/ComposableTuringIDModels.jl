@@ -67,9 +67,9 @@ It returns a plain path, so it drops directly into any latent slot.
 Here that is the ``r_t`` process of a [`Renewal`](@ref) inside a composed [`IDModel`](@ref).
 
 ```@example tvdamp
-gen_int = [0.2, 0.3, 0.5]
+generation_time = [0.2, 0.3, 0.5]
 nested = IDModel(
-    Renewal(; generation_time = gen_int, rt = tv,
+    Renewal(; generation_time, rt = tv,
         initialisation = Normal()),
     PoissonError())
 nothing # hide
