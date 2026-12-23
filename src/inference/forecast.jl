@@ -2,6 +2,9 @@
 # future horizon `t = T+1 … T+h`, propagating parameter and latent uncertainty.
 
 @doc raw"""
+    forecast([rng], model, y, chain, horizon; future = (;))
+    forecast([rng], problem, chain, horizon; future = (;))
+
 Forecast observations over a future horizon from a fitted model.
 
 Given a `model` fit to an observed series `y` of length ``T`` (yielding `chain`),
@@ -19,8 +22,8 @@ turn). The strata count, when there is one, is read from the observation model
 and `y` exactly as [`as_turing_model`](@ref) reads it at build time.
 
 This works because the package's latent processes are non-centred: a
-`RandomWalk`, `AR` or `MA` accumulates an i.i.d. sequence
-of standard innovations, so the future innovations are independent prior draws
+[`LatentSeries`](@ref) is driven by an i.i.d. sequence of
+standard innovations, so the future innovations are independent prior draws
 that continue — rather than overwrite — the fitted trajectory. `forecast` extends
 each draw's innovation stream to the horizon length with fresh prior draws and
 then calls [`predict`](https://turinglang.org/) on the model rebuilt at length
@@ -57,15 +60,16 @@ simulate, so `forecast` throws an `ArgumentError`.
 
 # Arguments
 
-  - `model`: the fitted [`IDModel`](@ref) (or an [`IDProblem`](@ref)).
+  - `rng`: random number generator for the future innovations and the predictive
+    draws, the default one if it is left out.
+  - `model`: the fitted [`IDModel`](@ref).
   - `y`: the observed series the model was fit to (length ``T``).
+  - `problem`: a fitted [`IDProblem`](@ref), which holds its model and series.
   - `chain`: the posterior samples from fitting `model` to `y`.
   - `horizon`: the number of future time points ``h`` to forecast.
 
 # Keyword arguments
 
-  - `rng`: random number generator for the future innovations and the predictive
-    draws.
   - `future`: the values over the horizon of any data field that is not a count.
     A [`BinomialError`](@ref) reads `(y = successes, N = trials)`, and future
     trial counts are data the model cannot invent, so
@@ -77,22 +81,21 @@ simulate, so `forecast` throws an `ArgumentError`.
 using ComposableTuringIDModels, Distributions, Turing, Random
 using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels: forecast
-Random.seed!(1)
 model = IDModel(
     DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)),
     PoissonError())
 y = fill(5, 15)
-chain = sample(as_turing_model(model, y, length(y)), Prior(), 40;
+chain = sample(Xoshiro(1), as_turing_model(model, y, length(y)), Prior(), 40;
     progress = false)
-fc = forecast(model, y, chain, 7)
+fc = forecast(Xoshiro(1), model, y, chain, 7)
 size(fc)
 nothing
 # output
 ```
 """
 function forecast(
-        model::IDModel, y, chain, horizon::Integer;
-        rng::AbstractRNG = default_rng(), future::NamedTuple = (;)
+        rng::AbstractRNG, model::IDModel, y, chain, horizon::Integer;
+        future::NamedTuple = (;)
     )
     horizon ≥ 1 ||
         throw(ArgumentError("horizon must be ≥ 1, got $horizon"))
@@ -120,6 +123,11 @@ function forecast(
         fitted.infection_model, chain, n_fit, model.infection_model, extended, n
     )
     return predict(rng, fc_model, extended)
+end
+function forecast(
+        model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)
+    )
+    return forecast(default_rng(), model, y, chain, horizon; future)
 end
 
 # A forecast continues the fitted path, so the path has to be the same over the
@@ -278,18 +286,16 @@ function _extend_field(field::Number, future::Number, horizon, name, f)
     return field
 end
 
-@doc raw"""
-Forecast from a fitted [`IDProblem`](@ref); see [`forecast`](@ref) for the model
-method. The problem holds the series it was fitted to, so only the chain and the
-horizon are needed.
-"""
 function forecast(
-        problem::IDProblem, chain, horizon::Integer;
-        rng::AbstractRNG = default_rng(), future::NamedTuple = (;)
+        rng::AbstractRNG, problem::IDProblem, chain, horizon::Integer;
+        future::NamedTuple = (;)
     )
-    return forecast(
-        problem.model, problem.data, chain, horizon; rng = rng, future = future
+    return forecast(rng, problem.model, problem.data, chain, horizon; future)
+end
+function forecast(
+        problem::IDProblem, chain, horizon::Integer; future::NamedTuple = (;)
     )
+    return forecast(default_rng(), problem, chain, horizon; future)
 end
 
 # Extend the latent innovation streams in `chain` to the length `latent_model`

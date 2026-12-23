@@ -44,6 +44,7 @@ const CR = ComposableRecurrences
 # `LatentSeries` runs these blocks. Their names clash with other packages, so
 # they are qualified through `TS`.
 using ComposableTimeSeries: ComposableTimeSeries
+import ComposableTimeSeries: forecast
 const TS = ComposableTimeSeries
 using TransformVariables: dimension
 # `Accessors` and `rewrap` rebuild a component through
