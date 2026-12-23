@@ -40,10 +40,12 @@ end
         cut_off = [cut_off; 12],
     )
     followed = score(ObservedEvents(report_delay; records = :followed), waiting)
-    reported(upper) = double_interval_censored(law, primary; upper, interval = 1)
+    reported = double_interval_censored(
+        law, primary; upper = nothing, interval = 1
+    )
     @test loglikelihood(followed, drawn) ≈
-        sum(d -> logpdf(reported(nothing), d), delay) +
-        log(1 - cdf(reported(nothing), 4))
+        sum(d -> logpdf(reported, d), delay) +
+        log(1 - cdf(reported, 4))
 end
 
 @testitem "records are scored once for each that differs" setup = [Common, Records] begin
