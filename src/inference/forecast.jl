@@ -105,6 +105,8 @@ function forecast(
     _check_observation_count(model, y_blank, shape)
     y_t = concrete_observations(y_blank)
     n = _series_shape(model, shape)
+    fitted = _from_first_observation(model, n_time)
+    model = _from_first_observation(model, n_time + horizon)
     fc_model = _forecast_model(model, y_t, n)
     # The prior tail is drawn from a copy of the model whose expected series is
     # finite, because sampling the observations at an infinite expected count
@@ -114,7 +116,9 @@ function forecast(
     n_fit = _series_shape(
         model, _obs_data_shape(model.observation_model, y, n_time)
     )
-    _assert_fit_kept(model.infection_model, chain, n_fit, extended, n)
+    _assert_fit_kept(
+        fitted.infection_model, chain, n_fit, model.infection_model, extended, n
+    )
     return predict(rng, fc_model, extended)
 end
 
@@ -122,9 +126,11 @@ end
 # longer series.
 # How a process depends on the length of the series does not change between
 # draws, so the first draw is enough to show it.
-function _assert_fit_kept(infection_model, chain, n_fit, extended, n)
+function _assert_fit_kept(
+        infection_model, chain, n_fit, longer_model, extended, n
+    )
     fitted = _first_infections(infection_model, chain, n_fit)
-    replayed = _first_infections(infection_model, extended, n)
+    replayed = _first_infections(longer_model, extended, n)
     time = ndims(fitted)
     kept = selectdim(replayed, time, axes(fitted, time))
     all(isapprox.(fitted, kept; rtol = 1.0e-6, nans = true)) && return nothing
