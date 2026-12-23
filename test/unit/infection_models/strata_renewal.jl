@@ -264,8 +264,7 @@ end
     @test size(out.I_seed) == (n_strata, length(gen_int))
     @test all(isfinite, out.I_t)
 
-    # The draws follow `Replicate`'s naming, one block per stratum, so a
-    # stratified fit reads them per stratum rather than as one flat vector.
+    # The draws are one vector, with every stratum of a step together.
     names = string.(
         keys(
             DynamicPPL.VarInfo(
@@ -273,8 +272,7 @@ end
             )
         )
     )
-    @test any(contains("I_raw.stratum1"), names)
-    @test any(contains("I_raw.stratum2"), names)
+    @test "modifier_2.I_raw.ϵ_t" in names
 
     # The reference recurrence, one per stratum because nothing couples them.
     # Bound in a function so the loop cannot shadow these into new locals.
@@ -367,4 +365,45 @@ end
     # the rate itself, the same in each stratum.
     @test I_shared[1, 1] - I_plain[1, 1] ≈ rate
     @test I_shared[2, 1] - I_plain[2, 1] ≈ rate
+end
+
+@testitem "each stratum has its own infection noise, fitted and forecast" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+    using ComposableTuringIDModels: Renewal, Replicate, forecast
+    using LogDensityProblems: dimension, logdensity
+    using Random: Xoshiro
+    using Turing: Prior, sample
+
+    # With one lag, no growth and no overdispersion each step is a log-normal
+    # around the last one, so the path follows from the draws by hand.
+    renewal = Renewal(
+        [1.0], InfectionNoise(; overdispersion = 0.0, cv_cap = Inf);
+        rt = Replicate(FixedIntercept(0.0), 2),
+        initialisation = FixedIntercept(log(100.0))
+    )
+    z = [0.5 -1.0 0.3 0.0; -0.4 0.8 1.2 -2.0]
+    by_hand = map(1:2) do g
+        level = 100.0
+        map(1:4) do t
+            spread = sqrt(log(1 + 1 / level))
+            level *= exp(spread * z[g, t] - spread^2 / 2)
+        end
+    end
+    draws = Dict(@varname(modifier_1.I_raw.ϵ_t) => vec(z))
+    I_t = fix(as_turing_model(renewal, (2, 4)), draws)().I_t
+    @test I_t ≈ permutedims(stack(by_hand))
+
+    model = IDModel(renewal, SplitObservations(PoissonError()))
+    y = fill(100, 2, 6)
+    posterior = as_turing_model(model, y)
+    f = LogDensityFunction(posterior)
+    @test isfinite(@inferred logdensity(f, zeros(dimension(f))))
+
+    # A longer series keeps the fitted infections of every stratum.
+    chain = sample(Xoshiro(1), posterior, Prior(), 3; progress = false)
+    fc = forecast(Xoshiro(2), model, y, chain, 3)
+    infections(chain, n) = first(
+        returned(as_turing_model(renewal, (2, n)), chain)
+    ).I_t
+    @test infections(fc, 9)[:, 1:6] ≈ infections(chain, 6)
 end
