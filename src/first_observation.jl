@@ -185,8 +185,8 @@ function _throw_unknown_slots(model)
         )
     )
 end
-# An aggregation reads its windows from the first observation, and what is inside
-# it counts windows.
+# An aggregation reads its windows from the first observation, and what is
+# inside it counts windows.
 struct _AggregateObservations{A <: Aggregate} <: AbstractObservationModel
     model::A
     observations::Int

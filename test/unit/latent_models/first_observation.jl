@@ -176,7 +176,9 @@ end
     Z_t(across, n) = as_turing_model(
         IDModel(
             DirectInfections(;
-                Z = Stratify(FixedIntercept(0.0), Hierarchy(Dirac(0.0), across)),
+                Z = Stratify(
+                    FixedIntercept(0.0), Hierarchy(Dirac(0.0), across)
+                ),
                 initialisation = Dirac(1.0)
             ),
             PoissonError()
