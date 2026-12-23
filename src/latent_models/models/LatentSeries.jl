@@ -31,7 +31,7 @@ model needs.
 A model made of several blocks takes a tuple, with an entry for each block that
 needs starting values, in the order they run.
 An ARIMA starts its autoregression from differences, then the series from its
-level:
+first values:
 
 ```julia
 LatentSeries(ARIMA(2, 1, 1); init = ([Normal(), Normal()], [Normal(5, 1)]))
@@ -86,12 +86,7 @@ struct LatentSeries{
     function LatentSeries(
             series::TS.AbstractBlock, priors::NamedTuple, init, ϵ_t
         )
-        TS.nnoise(series) <= 1 || throw(
-            ArgumentError(
-                "LatentSeries drives a model by one innovation a step, but " *
-                    "this one has $(TS.nnoise(series)) noise terms"
-            )
-        )
+        _check_series(series)
         fitted = _fit_priors(series, priors)
         inits = _series_init(series, init)
         wrapped = path_prior(ϵ_t)
@@ -107,6 +102,52 @@ function LatentSeries(
     )
     return LatentSeries(
         series, merge(_series_priors(series), NamedTuple(priors)), init, ϵ_t
+    )
+end
+
+# A series is one path, driven by one innovation a step, so only the blocks that
+# filter or difference a single input can be used.
+function _check_series(series)
+    blocks = TS.blocks(series)
+    foreach(_check_block, blocks)
+    # A series that wraps the blocks, such as several replicates of them, is
+    # not the chain of them.
+    chained = length(blocks) == 1 ? only(blocks) : TS.chain(blocks...)
+    chained === series || _refuse_series(series)
+    return nothing
+end
+const _FilterBlock = Union{
+    TS.AR, TS.MA, TS.SeasonalAR, TS.SeasonalMA, TS.Differencing,
+    TS.RandomWalk, TS.WhiteNoise, TS.DummySeasonal,
+}
+_check_block(::_FilterBlock) = nothing
+_check_block(block) = _refuse_series(block)
+function _refuse_series(series)
+    throw(
+        ArgumentError(
+            "LatentSeries cannot run a $(nameof(typeof(series))). It takes " *
+                "AR, MA, SeasonalAR, SeasonalMA, Differencing, RandomWalk, " *
+                "DummySeasonal and WhiteNoise, and chains of them such as " *
+                "ARIMA and SARIMA"
+        )
+    )
+end
+# These options map unconstrained values to coefficients, where the priors here
+# are for the coefficients themselves.
+function _check_block(
+        block::Union{
+            TS.AR{<:Any, true}, TS.MA{<:Any, true},
+            TS.SeasonalAR{<:Any, true}, TS.SeasonalMA{<:Any, true},
+        }
+    )
+    option = block isa Union{TS.AR, TS.SeasonalAR} ? "stationary" : "invertible"
+    throw(
+        ArgumentError(
+            "`$option = true` has no effect in a LatentSeries, whose priors " *
+                "are for the coefficients. Leave it out and give the " *
+                "coefficients priors that keep to the range you want, such " *
+                "as `truncated(Normal(0, 0.5), -1, 1)` for an order of 1"
+        )
     )
 end
 
@@ -174,6 +215,7 @@ end
 
 # Standard normal starting values.
 function _default_init(series)
+    _check_series(series)
     return map(b -> _n_init(b) > 0 ? Normal() : nothing, TS.blocks(series))
 end
 
@@ -282,19 +324,6 @@ _coefficients(prior::AbstractPriorModel, drawn::AbstractVector) =
 _starting_values(drawn::Real) = [drawn]
 _starting_values(drawn::AbstractVector) = drawn
 
-# The levels a differencing block starts from, given the drawn differences.
-# They are summed in a new vector whatever the order, as a type that depends on
-# the order stops Enzyme.
-_levels(block, init) = init
-function _levels(block::TS.Differencing, init)
-    levels = copyto!(similar(init), init)
-    block.period == 1 || return levels
-    for _ in 1:(block.d), i in 2:length(levels)
-        levels[i] += levels[i - 1]
-    end
-    return levels
-end
-
 # Run the blocks over the starting values.
 #
 # Each block turns `path`, the start of its input, into the start of its output,
@@ -320,11 +349,11 @@ function _start_block(block, ::Nothing, parameters, path)
     return out, inputs[(end - k + 1):end]
 end
 function _start_block(block, init, parameters, ::Nothing)
-    levels = _levels(block, _starting_values(init))
+    levels = _starting_values(init)
     return levels, levels
 end
 function _start_block(block, init, parameters, path)
-    levels = _levels(block, _starting_values(init))
+    levels = _starting_values(init)
     out = _join(
         levels,
         TS.simulate(block, parameters, nothing; input = path, history = levels)
