@@ -410,3 +410,6 @@ function _named_expected(m::SplitObservations, names, ks, Y_t)
     by_key = Y_t isa NamedTuple && m.map === nothing
     return _per_stream(by_key ? Y_t : split, ks)
 end
+
+# Each stream is named, so a delay in one is not confused with one outside.
+_estimates_delay(::SplitObservations) = false
