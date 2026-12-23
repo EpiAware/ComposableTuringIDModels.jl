@@ -92,3 +92,14 @@ end
     # A draw past the `Int` range is still a whole number.
     @test rand(SafePoisson(1.0e30)) isa BigInt
 end
+
+@testitem "a count has no density at a negative mean" begin
+    using ComposableTuringIDModels, Distributions
+    using ForwardDiff: derivative
+    for count in (SafePoisson, μ -> NegativeBinomialMeanClust(μ, 0.1))
+        @test logpdf(count(-5.0), 0) == logpdf(count(-5.0), 3) == -Inf
+        @test pdf(count(-5.0), 0) == 0
+        @test logpdf(count(0.0), 0) == 0
+        @test derivative(μ -> logpdf(count(μ), 0), 1.0) < 0
+    end
+end
