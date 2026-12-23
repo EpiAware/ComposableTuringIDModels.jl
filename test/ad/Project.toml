@@ -15,6 +15,7 @@ EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
+ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 SciMLSensitivity = "1ed8b502-d754-442c-8d5d-10ac956f44a1"
@@ -28,7 +29,8 @@ ADFixtures = {path = "../ADFixtures"}
 CensoredDistributions = {rev = "11b245c05d8397dd1991707abc979eb473efadeb", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
 ComposableRecurrences = {rev = "fad6f88fbe1afb0d41c8de34ccb47edfef2d3974", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
 ComposableTuringIDModels = {path = "../.."}
-ConvolvedDistributions = {rev = "04d394132e301e66549b4786d29f1f9f543fc8c5", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+ConvolvedDistributions = {rev = "56e339d179f41c2cb857a65e918912f46e59793b", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+ModifiedDistributions = {rev = "c5694a75d2e2254fd386a6a498c60a869740647e", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 EpiAwareADTools = {rev = "dc0b80ba6d99fb5573e045e7b71f4aa4bbee81b4", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "db4deb9d6e31811f865c8ecb4c9e0f512c27fb2f", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
