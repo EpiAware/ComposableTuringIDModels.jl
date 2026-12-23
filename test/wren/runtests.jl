@@ -7,7 +7,7 @@
 using ADTypes: AutoForwardDiff
 using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels, Distributions, DynamicPPL, Random, Statistics
-using ComposableTuringIDModels: forecast
+using ComposableTuringIDModels: Renewal, forecast
 import Enzyme, ForwardDiff
 using Optimization: Optimization
 using OptimizationOptimJL: LBFGS
@@ -19,8 +19,9 @@ simulate(model, n) =
 
 @testset "nuts draws the parameters of the model under their names" begin
     model = IDModel(
-        DirectInfections(;
-            Z = LatentSeries(RandomWalk()), initialisation = Normal(3, 0.5)
+        Renewal(;
+            generation_time = [0.2, 0.5, 0.3], rt = LatentSeries(RandomWalk()),
+            initialisation = Normal(3, 0.5)
         ),
         NegativeBinomialError()
     )
