@@ -149,7 +149,8 @@ function _ad_scenarios()
     delayed = LatentDelay(
         PoissonError(),
         UncertainDelay(
-            LogNormal, [Normal(0.8, 0.2), truncated(Normal(0.5, 0.1); lower = 0)];
+            LogNormal,
+            [Normal(0.8, 0.2), truncated(Normal(0.5, 0.1); lower = 0)];
             max_delay = 10
         )
     )
