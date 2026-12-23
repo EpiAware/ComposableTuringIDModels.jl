@@ -425,7 +425,9 @@ function _stream_requirement(
     contract = _data_contract(_consumer(model))
     # One series serves every stream, so it covers the deepest lead-in and a
     # shallower stream is handed that much more than `n`.
-    n_max = n + deepest - lead_in
+    # An aggregation reads its windows from the first observation, so it takes
+    # `n` whatever it is handed.
+    n_max = _needs_input_calendar(model) ? n : n + deepest - lead_in
     return StreamRequirement(
         name, n, n_max, _n_scored(model, n_max), lead_in, contract.shape,
         _alignment(model), contract.fields,
