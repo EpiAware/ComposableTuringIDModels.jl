@@ -1,9 +1,11 @@
 @testitem "composed model: prior simulation and generated quantities" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(21)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     n = 20
@@ -110,11 +112,13 @@ end
 
 @testitem "composed model: as_turing_model narrows y_t automatically" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: DynamicPPL, logjoint
     Random.seed!(24)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     n = 10
@@ -132,11 +136,13 @@ end
 
 @testitem "composed model: fix and condition" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: fix, condition
     Random.seed!(22)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     n = 20
@@ -155,10 +161,12 @@ end
 
 @testitem "composed model: short NUTS sample runs" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(23)
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         NegativeBinomialError()
     )
     n = 20
@@ -178,12 +186,15 @@ end
 
 @testitem "Stratify + SplitObservations simulates a panel, grouping dim from the data" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(451)
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
-                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+                LatentSeries(RandomWalk()), Hierarchy(
+                    ; across = IID(Normal(0, 0.5))
+                )
             ),
             initialisation = Normal(log(50.0), 0.2)
         ),
@@ -201,11 +212,14 @@ end
 
 @testitem "Stratify + SplitObservations: variable names are namespaced per group" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
-                RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))
+                LatentSeries(RandomWalk()), Hierarchy(
+                    ; across = IID(Normal(0, 0.5))
+                )
             ),
             initialisation = Normal()
         ),
@@ -220,12 +234,13 @@ end
 
 @testitem "Stratify + SplitObservations panel samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+    using ComposableTuringIDModels: Stratify, Hierarchy, IID
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(388)
     model = IDModel(
         DirectInfections(;
             Z = Stratify(
-                RandomWalk(), Hierarchy(;
+                LatentSeries(RandomWalk()), Hierarchy(;
                     mean = Normal(0.0, 0.5),
                     across = IID(Normal(0.0, 0.5))
                 )
@@ -257,12 +272,14 @@ end
 
 @testitem "every latent × error-model pairing keeps its names apart" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, AR, MA, IID, Renewal
+    using ComposableTuringIDModels: IID, Renewal
+    using ComposableTimeSeries: RandomWalk, AR, MA
     using ComposableTuringIDModels: Intercept
     using DynamicPPL: DebugUtils
     # Pins that only the Gaussian processes collide, and only on `σ`.
     latents = (
-        RandomWalk(), AR(), MA(), IID(Normal()), Intercept(Normal()),
+        LatentSeries(RandomWalk()), LatentSeries(AR(1)), LatentSeries(MA(1)),
+        IID(Normal()), Intercept(Normal()),
         HierarchicalNormal(), HilbertSpaceGP(; m = 5), ExactGP(),
     )
     # `BinomialError` needs a trials series, so it is out of the sweep.

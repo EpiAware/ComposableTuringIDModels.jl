@@ -105,11 +105,22 @@ function Aggregate(; model::M, aggregation::A) where {
     return Aggregate(model, aggregation)
 end
 
+# The number of time points in the data, and the data on the reporting days.
+# Data with several fields, such as a binomial's `y` and `N`, is read from each
+# field that has a value per time point.
+_n_reports(y_t, Y_t) = length(y_t)
+_n_reports(y_t::NamedTuple, Y_t) =
+    ismissing(y_t.y) ? length(Y_t) : length(y_t.y)
+_reports(y_t, present) = y_t[present]
+_reports(y_t::NamedTuple, present) = map(y_t) do values
+    values isa Union{Missing, Number} ? values : values[present]
+end
+
 @model function as_turing_model(ag::Aggregate, y_t, Y_t)
     if ismissing(y_t)
         y_t = Vector{Missing}(missing, length(Y_t))
     end
-    n = length(y_t)
+    n = _n_reports(y_t, Y_t)
     m = length(ag.aggregation)
     aggregation = broadcast_rule(RepeatEach(), ag.aggregation, n, m)
     present = broadcast_rule(RepeatEach(), ag.present, n, m)
@@ -138,7 +149,9 @@ end
     )
     starts = [max(1, i - aggregation[i] + 1 - offset) for i in scored]
     agg_Y_t = CR.window_sums(Y_t, starts, scored .- offset)
-    inner ~ as_turing_submodel(ag.model, y_t[present], agg_Y_t)
+    inner ~ as_turing_submodel(
+        ag.model, _reports(y_t, present), agg_Y_t
+    )
     # Scatter counts and means back into length-`n` vectors (zeros where
     # absent).
     y_t = _return_aggregate(inner.y_t, idx, n)

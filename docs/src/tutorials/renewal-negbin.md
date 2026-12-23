@@ -27,21 +27,23 @@ y_t &\sim \mathrm{NegBinomial}(I_t, \phi).
 ## Components
 
 The latent process is a second-order autoregressive model on ``\log R_t`` with a [`HierarchicalNormal`](@ref) innovation term, matching [mishra2020derivation](@citet).
-Strong autocorrelation in the reproduction number is encoded by a first damping prior concentrated near one, ``\rho_1 \sim \mathrm{Normal}(0.8, 0.05)`` on ``[0,1]``, with a weaker second lag.
+Strong autocorrelation in the reproduction number is encoded by a first damping prior concentrated near one, ``\phi_1 \sim \mathrm{Normal}(0.8, 0.05)`` on ``[0,1]``, with a weaker second lag.
 
 ```@example renewal
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
 using ComposableTuringIDModels: Renewal
-using ComposableTuringIDModels: AR
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: forecast
 using ADTypes: AutoMooncake
+using CairoMakie, Statistics
 Random.seed!(1234)
 
-latent = AR(
-    damp = [truncated(Normal(0.8, 0.05), 0, 1),
+scale_prior = truncated(Normal(0, 0.125); lower = 0)
+latent = LatentSeries(
+    AR(2); φ = [truncated(Normal(0.8, 0.05), 0, 1),
         truncated(Normal(0.1, 0.05), 0, 1)],
     init = [Normal(0.0, 0.2), Normal(0.0, 0.2)],
-    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.125); lower = 0)))
+    ϵ_t = HierarchicalNormal(std = scale_prior))
 ```
 
 The infection process needs a discrete generation interval.
@@ -51,51 +53,50 @@ The [`Renewal`](@ref) is the only infection model that carries a generation inte
 It couples that interval to the latent ``\log R_t`` process in its `rt` slot and a prior for the initial infections.
 
 ```@example renewal
-renewal = Renewal(; generation_time = Gamma(6.5, 0.62),
+serial_interval = Gamma(6.5, 0.62)
+renewal = Renewal(; generation_time = serial_interval,
     rt = latent, initialisation = Normal(log(1.0), 0.1))
-renewal.gen_int
 ```
 
-The stored `gen_int` is a probability vector, the continuous serial interval binned into daily weights that sum to one.
-Double interval censoring is not the same as evaluating the continuous density at integer days.
-It accounts for both the primary and secondary events falling anywhere within their days [charniga2024best](@citep).
-The lag-0 bin is dropped and the weights renormalised over the days kept, so the discrete interval is a little shorter and a little tighter than the ``\mathrm{Gamma}`` behind it.
+The stored `gen_int` holds one weight per day.
+Double interval censoring allows for both infections falling anywhere within their days [charniga2024best](@citep), which is not the same as reading the density at whole days.
+A generation interval has no mass on day 0, so that day is dropped and the rest renormalised.
 
 ```@example renewal
-using Statistics
-lags = 1:length(renewal.gen_int)
-discrete_mean = sum(lags .* renewal.gen_int)
-discrete_sd = sqrt(sum((lags .- discrete_mean) .^ 2 .* renewal.gen_int))
-serial_interval = Gamma(6.5, 0.62)
-(discrete = round.((discrete_mean, discrete_sd), digits = 2),
-    continuous = round.((mean(serial_interval), std(serial_interval)), digits = 2))
+fig = Figure(; size = (760, 300))
+ax = Axis(fig[1, 1]; xlabel = "Days", ylabel = "Probability")
+barplot!(ax, eachindex(renewal.gen_int), renewal.gen_int;
+    color = (:teal, 0.4), label = "daily weights")
+lines!(ax, 0:0.1:10, pdf.(serial_interval, 0:0.1:10); color = :black,
+    label = "continuous density")
+axislegend(ax)
+fig
 ```
 
 ## The infection process in isolation
 
-The renewal model is a model in its own right, so it can be exercised without an observation model.
-Pinning its reproduction-number process to a known trajectory isolates the contribution of the renewal equation.
-With the latent folded in, that means building a renewal model whose `rt` slot is a deterministic [`FixedIntercept`](@ref) latent, giving a constant ``\log R_t``, and fixing the initial-infections parameter.
-The same [`as_turing_model`](@ref) call that composes into the full model then runs the infection process standalone, returning its infections `I_t` and the internal latent draw `Z_t`.
+The renewal model is a model in its own right, so it can be run without an observation model.
+Here a [`FixedIntercept`](@ref) holds ``R_t`` constant and `fix` sets the initial infections.
+Infections grow when ``R_t`` is above one and decline when it is below.
 
 ```@example renewal
-fixed_logR = log(1.4)
-renewal_fixed = Renewal(; generation_time = renewal.gen_int,
-    rt = FixedIntercept(fixed_logR), initialisation = Normal())
-demo = fix(as_turing_model(renewal_fixed, 60), (init_incidence = 0.0,))()
-(constant_Rt = round(exp(first(demo.Z_t)), digits = 2),
-    grows = demo.I_t[end] > demo.I_t[1])
+fig = Figure(; size = (760, 300))
+ax = Axis(fig[1, 1]; xlabel = "Day", ylabel = "Infections Iₜ", yscale = log10)
+for (R, color) in ((1.2, :purple), (1.0, :grey), (0.8, :teal))
+    constant = Renewal(; generation_time = renewal.gen_int,
+        rt = FixedIntercept(log(R)), initialisation = Normal())
+    run = fix(as_turing_model(constant, 60), (init_incidence = log(100.0),))()
+    lines!(ax, 1:60, run.I_t; color = color, linewidth = 2, label = "Rₜ = $R")
+end
+axislegend(ax; position = :lt)
+fig
 ```
-
-A constant ``R_t > 1`` grows incidence.
-A ``\log R_t`` path that declined through zero would instead produce the textbook turn-over, with incidence growing, decelerating as ``R_t \to 1``, and falling once ``R_t < 1``.
-Driving the renewal model with a richer fixed path means swapping the [`FixedIntercept`](@ref) latent for a deterministic latent of the desired shape.
 
 Reported cases are overdispersed counts of the latent infections.
 The prior is placed on the cluster factor ``\sqrt{1/\phi}``, which is roughly the coefficient of variation of the observation noise and so easier to reason about a priori.
 
 ```@example renewal
-obs = NegativeBinomialError(cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+obs = NegativeBinomialError(cluster_factor = scale_prior)
 nothing # hide
 ```
 
@@ -107,7 +108,6 @@ model = IDModel(renewal, obs)
 
 The composed model is also a prior simulator.
 Passing `missing` observations makes [`as_turing_model`](@ref) return generated quantities instead of conditioning on data: the reported cases `generated_y_t`, the latent infections `I_t`, and the latent process `Z_t`.
-Here we go straight to real data.
 
 ## The data
 
@@ -119,7 +119,7 @@ using CSV, DataFrames
 datapath = joinpath(pkgdir(ComposableTuringIDModels),
     "docs", "src", "tutorials", "data", "south_korea_data.csv")
 south_korea = CSV.read(datapath, DataFrame)
-first(south_korea, 5)
+nothing # hide
 ```
 
 We fit the growth-and-decline window of the first wave, matching the span used by [mishra2020derivation](@citet), and take the reported cases over it as the observed series.
@@ -128,8 +128,11 @@ We fit the growth-and-decline window of the first wave, matching the span used b
 tspan = (45, 80)
 y_obs = south_korea.cases_new[first(tspan):last(tspan)]
 n = length(y_obs)
-(n = n, total_cases = sum(y_obs),
-    from = south_korea.date[first(tspan)], to = south_korea.date[last(tspan)])
+
+fig = Figure(; size = (760, 300))
+ax = Axis(fig[1, 1]; xlabel = "Day", ylabel = "Reported cases")
+scatter!(ax, 1:n, y_obs; color = :black)
+fig
 ```
 
 ## Fit
@@ -148,7 +151,7 @@ nothing # hide
 ```
 
 Sampling returns a chain whose parameter names are flat.
-Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `damp` and `std` below belong to the AR process folded into the renewal model.
+Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `φ` and `std` below belong to the AR process folded into the renewal model.
 A few components deliberately prefix their children, and two components that would otherwise use the same name are separated by wrapping one in `PrefixLatentModel` or `PrefixObservationModel`.
 The `sample` function returns a [FlexiChains](https://github.com/penelopeysm/FlexiChains.jl) chain, which `summarystats` summarises directly.
 
@@ -165,10 +168,10 @@ We load a [Makie](https://docs.makie.org) backend and [PairPlots.jl](https://sef
 The FlexiChains PairPlots extension turns a chain subset to a few keys with `chain[[...]]` into a `PairPlots.Series`, so prior and posterior overlay on one corner plot.
 
 ```@example renewal
-using CairoMakie, PairPlots
+using PairPlots
 
 prior_chain = sample(posterior, Prior(), 1000; progress = false)
-pp_keys = [@varname(damp), @varname(std),
+pp_keys = [@varname(φ), @varname(std),
     @varname(cluster_factor), @varname(init_incidence)]
 pairplot(
     PairPlots.Series(chain[pp_keys]; label = "posterior"),
@@ -176,56 +179,38 @@ pairplot(
 ```
 
 The innovation scale ``\sigma`` (`std`) is sharply updated away from its prior, so the data are informative about how much ``\log R_t`` moves.
-The autoregressive damping ``\rho`` (`damp`), the cluster factor and the initial infections stay closer to their priors on this short window.
+The autoregressive damping (`φ`), the cluster factor and the initial infections stay closer to their priors on this short window.
 
 ## Posterior trajectories
 
-The reproduction number ``R_t = \exp(Z_t)`` is a *generated quantity* rather than a sampled parameter.
-The `returned` function re-runs the fitted model over the chain to recover the latent ``Z_t`` and infection ``I_t`` trajectories per draw.
-The reported counts ``y_t`` are scored element-wise, so their posterior *predictive* distribution comes from `predict` on the same model with the observations set to `missing`.
+`predict` on the model with `missing` observations draws new reports for each posterior sample.
+`returned` then gives everything the model computed for each draw, including `Rt`, the infections `I_t` and the predicted reports `generated_y_t`.
 
-A couple of small helpers reduce the per-draw trajectories to credible bands and draw a median line with 50% and 95% ribbons.
-
-```@setup renewal
-using Statistics
-
-const CI_QS = [0.025, 0.25, 0.5, 0.75, 0.975]
-
-# time × 5 credible bands from a time × draws matrix
-function credible_bands(mat; qs = CI_QS)
-    reduce(vcat, (permutedims(quantile(row, qs)) for row in eachrow(mat)))
-end
-
-# median line with 50% and 95% ribbons
-function ci_ribbon!(ax, ts, bands; color, label)
-    band!(ax, ts, bands[:, 1], bands[:, 5]; color = (color, 0.15))
-    band!(ax, ts, bands[:, 2], bands[:, 4]; color = (color, 0.3))
-    lines!(ax, ts, bands[:, 3]; color = color, linewidth = 2, label = label)
-end
-
-# posterior-predictive y_t bands from a `predict` chain
-function predictive_bands(pred, n)
-    credible_bands(
-        reduce(vcat, (permutedims(vec(pred[@varname(y_t[i])])) for i in 1:n)))
-end
-```
-
-Stack the per-draw ``Z_t`` into an ``R_t`` band, draw the posterior-predictive ``y_t`` from the unconditioned model, and plot both against the observed series.
+One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
 
 ```@example renewal
-gens = vec(returned(posterior, chain))
-Rt = credible_bands(reduce(hcat, (exp.(g.Z_t) for g in gens)))
+function ci_ribbon!(ax, ts, paths; color, label)
+    qs = [0.025, 0.25, 0.5, 0.75, 0.975]
+    b = mapslices(row -> quantile(row, qs), paths; dims = 2)
+    band!(ax, ts, b[:, 1], b[:, 5]; color = (color, 0.15))
+    band!(ax, ts, b[:, 2], b[:, 4]; color = (color, 0.3))
+    lines!(ax, ts, b[:, 3]; color = color, linewidth = 2, label = label)
+end
+nothing # hide
+```
 
-pred = predict(as_turing_model(model, fill(missing, n), n), chain)
-yt = predictive_bands(pred, n)
+```@example renewal
+blank = as_turing_model(model, missing, n)
+draws = vec(returned(blank, predict(blank, chain)))
 
 fig = Figure(; size = (760, 620))
 ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
-ci_ribbon!(ax1, 1:size(Rt, 1), Rt; color = :purple, label = "posterior median")
+ci_ribbon!(ax1, 1:n, stack(d -> d.Rt, draws); color = :purple,
+    label = "posterior median")
 hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
 axislegend(ax1; position = :rt)
 ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases")
-ci_ribbon!(ax2, 1:size(yt, 1), yt; color = :teal,
+ci_ribbon!(ax2, 1:n, stack(d -> d.generated_y_t, draws); color = :teal,
     label = "posterior predictive")
 scatter!(ax2, 1:n, y_obs; color = :black, markersize = 7, label = "observed")
 axislegend(ax2; position = :lt)
@@ -238,61 +223,30 @@ The ``R_t`` path recovers the first-wave turn-over, with an early rise well abov
 ## Forecasting the next weeks
 
 The same fitted model forecasts out of sample in one call.
-The latent [`AR`](@ref) process is non-centred, so [`forecast`](@ref) carries each posterior draw forward and then draws the future reported cases.
+The latent autoregression is non-centred, so [`forecast`](@ref) carries each posterior draw forward and then draws the future reported cases.
 It holds the fitted parameters and the in-sample ``\log R_t`` path fixed, and continues the process over the horizon with fresh prior innovations.
+The forecast is read in the same way as the fit, from a blank model that runs over the horizon too.
+Cases are on a log scale because the forecast interval widens quickly.
 
 ```@example renewal
 h = 14
+ahead = (n + 1):(n + h)
 fc = forecast(model, y_obs, chain, h)
-round.(quantile(Float64.(vec(fc[@varname(y_t[n + h])])), [0.05, 0.5, 0.95]),
-    digits = 1)
-```
+fc_draws = vec(returned(as_turing_model(model, missing, n + h), fc))
 
-The returned chain carries the predicted ``y_t`` over ``t = n+1, \dots, n+h``.
-
-```@example renewal
-# Multi-level CI band quantiles: 90%, 60%, 30% + median
-FC_CI_QS = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]
-
-# Draw three nested CI ribbons with the median line
-function multi_ci_ribbon!(ax, ts, bands; color, label)
-    # 90% CI (cols 1, 7)
-    band!(ax, ts, bands[:, 1], bands[:, 7]; color = (color, 0.1))
-    # 60% CI (cols 2, 6)
-    band!(ax, ts, bands[:, 2], bands[:, 6]; color = (color, 0.25))
-    # 30% CI (cols 3, 5)
-    band!(ax, ts, bands[:, 3], bands[:, 5]; color = (color, 0.5))
-    # median (col 4)
-    lines!(ax, ts, bands[:, 4]; color = color, linewidth = 2, label = label)
-end
-
-# Multi-level credible bands for the forecast
-fc_bands = credible_bands(reduce(vcat,
-    (permutedims(vec(fc[@varname(y_t[i])])) for i in (n + 1):(n + h)));
-    qs = FC_CI_QS)
-
-# Sample 100 random forecast trajectories
-n_draws = length(vec(fc[@varname(y_t[n + 1])]))
-ntraj = min(100, n_draws)
-sample_idx = rand(1:n_draws, ntraj)
-trajectories = reduce(hcat,
-    [[vec(fc[@varname(y_t[i])])[idx] for i in (n + 1):(n + h)] for idx in sample_idx])
-
-fig_fc = Figure(; size = (760, 360))
-axf = Axis(fig_fc[1, 1]; xlabel = "Day", ylabel = "Reported cases",
-    yscale = log10)
-scatter!(axf, 1:n, y_obs; color = :black, markersize = 7, label = "observed")
-# Faint individual forecast trajectories
-for idx in 1:ntraj
-    lines!(axf, (n + 1):(n + h), max.(trajectories[:, idx], 1);
-        color = (:teal, 0.08), linewidth = 0.5)
-end
-# Multi-level CI bands (offset to keep log10 scale safe at zero)
-multi_ci_ribbon!(axf, (n + 1):(n + h), max.(fc_bands, 1); color = :teal,
-    label = "forecast")
-vlines!(axf, [n + 0.5]; color = :grey, linestyle = :dash)
-axislegend(axf; position = :lt)
-fig_fc
+fig = Figure(; size = (760, 620))
+ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
+ci_ribbon!(ax1, 1:(n + h), stack(d -> d.Rt, fc_draws); color = :purple,
+    label = "posterior median")
+ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases",
+    yscale = Makie.pseudolog10, yticks = [0, 10, 100, 1_000, 10_000])
+scatter!(ax2, 1:n, y_obs; color = :black, markersize = 7, label = "observed")
+ci_ribbon!(ax2, ahead, stack(d -> d.generated_y_t[ahead], fc_draws);
+    color = :teal, label = "forecast")
+vlines!(ax1, [n + 0.5]; color = :grey, linestyle = :dash)
+vlines!(ax2, [n + 0.5]; color = :grey, linestyle = :dash)
+axislegend(ax2; position = :lt)
+fig
 ```
 
 ## Swap a component

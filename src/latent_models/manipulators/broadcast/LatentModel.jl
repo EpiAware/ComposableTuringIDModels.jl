@@ -66,8 +66,9 @@ The inner model is generated over the length the rule requires
 # Examples
 ```jldoctest BroadcastLatentModel; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk, RepeatEach
-each = BroadcastLatentModel(RandomWalk(), 7, RepeatEach())
+using ComposableTuringIDModels: RepeatEach
+using ComposableTimeSeries: RandomWalk
+each = BroadcastLatentModel(LatentSeries(RandomWalk()), 7, RepeatEach())
 rand(as_turing_model(each, 10))
 nothing
 # output

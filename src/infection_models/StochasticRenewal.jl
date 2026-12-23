@@ -106,11 +106,12 @@ struct StochasticRenewal{
 end
 
 function StochasticRenewal(;
-        generation_time, modifiers = (), rt = RandomWalk(),
+        generation_time, modifiers = (), rt = LatentSeries(TS.RandomWalk()),
         initialisation = Normal(), transformation::Function = exp,
-        mixing = I, D_gen = nothing, Δd = 1.0, noise = InfectionNoise()
+        mixing = I, max_delay = nothing,
+        cutoff = 1.0e-3, width = 1, noise = InfectionNoise()
     )
-    gen_int = _renewal_gen_int(generation_time; D_gen = D_gen, Δd = Δd)
+    gen_int = _renewal_gen_int(generation_time; max_delay, cutoff, width)
     return StochasticRenewal(
         gen_int, transformation, rt, initialisation,
         mixing, _modifier_tuple(modifiers), noise
@@ -121,14 +122,17 @@ end
 # `Renewal`'s does, so there is one construction path.
 function StochasticRenewal(
         generation_time::GenerationTime, modifiers...;
-        rt = RandomWalk(), mixing = I, initialisation = Normal(),
-        transformation::Function = exp, D_gen = nothing, Δd = 1.0,
-        noise = InfectionNoise()
+        rt = LatentSeries(
+            TS.RandomWalk()
+        ), mixing = I, initialisation = Normal(),
+        transformation::Function = exp, max_delay = nothing,
+        cutoff = 1.0e-3, width = 1, noise = InfectionNoise()
     )
     return StochasticRenewal(;
         generation_time = generation_time, modifiers = modifiers, rt = rt,
         mixing = mixing, initialisation = initialisation,
-        transformation = transformation, D_gen = D_gen, Δd = Δd, noise = noise
+        transformation = transformation, max_delay = max_delay,
+        cutoff = cutoff, width = width, noise = noise
     )
 end
 

@@ -23,7 +23,7 @@ in the renewal's generated quantities, whether it was drawn or decayed, so the
 seeding phase can be inspected.
 
 A geometric random walk over the seeding phase, with the default `exp`
-transformation, is `SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))`.
+transformation, is `SeedingPath(LatentSeries(RandomWalk(); init = Normal(log(50), 0.5)))`.
 
 ## Fields
 
@@ -32,10 +32,11 @@ transformation, is `SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))`.
 # Examples
 ```jldoctest SeedingPath; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Renewal, RandomWalk
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
 renewal = Renewal(;
-    generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
-    initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
+    generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
+    initialisation = SeedingPath(LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(renewal, 10)().I_seed
 nothing
 # output

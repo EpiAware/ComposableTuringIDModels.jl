@@ -4,13 +4,14 @@
 
 @testitem "every component rebuilds to itself and takes a set field" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk, IID, AR, MA,
-        Hierarchy, Stratify, Replicate, RepeatEach, RepeatBlock, Gravity,
+    using ComposableTuringIDModels: IID, Hierarchy, Stratify,
+        Replicate, RepeatEach, RepeatBlock, Gravity,
         Renewal, Aggregate
     using ComposableTuringIDModels: Intercept, Null, broadcast_rule
     using ComposableTuringIDModels: Matern32Kernel, Matern52Kernel,
         SqExponentialKernel
     using ComposableTuringIDModels: equal_dimensions
+    using ComposableTimeSeries: ComposableTimeSeries
     using OrdinaryDiffEq: AutoVern7, Rodas5P
     using Accessors: Accessors
     using LinearAlgebra: I
@@ -48,10 +49,10 @@
             Normal(5.0, 2.0), 0.0, 15.0
         ), truncated(Normal(3.0, 1.0), 0.0, 15.0)
     ud(mu) = UncertainDelay(
-        LogNormal, [Normal(mu, 0.4), Normal(0.4, 0.2)]; D = 10.0
+        LogNormal, [Normal(mu, 0.4), Normal(0.4, 0.2)]; max_delay = 10
     )
     di, di2 = DirectInfections(; Z = Normal()), DirectInfections(
-            ; Z = RandomWalk()
+            ; Z = LatentSeries(ComposableTimeSeries.RandomWalk())
         )
     sir = SIRParams(;
         tspan = (0.0, 30.0), infectiousness = Normal(0.3, 0.05),
@@ -106,19 +107,16 @@
         ),
         ("IID", e -> IID(e), (:ϵ_t,), (Normal(),), (Normal(1.0, 2.0),)),
         (
-            "AR", (d, i, e) -> AR(; damp = d, init = i, ϵ_t = e),
-            (:damp, :init, :ϵ_t), ([d1], Normal(), HierarchicalNormal()),
-            (fill(d1, 2), Normal(1.0, 2.0), RandomWalk()),
-        ),
-        (
-            "MA", (t, e) -> MA(; θ = t, ϵ_t = e), (:θ, :ϵ_t),
-            ([t1], HierarchicalNormal()), (fill(t1, 2), RandomWalk()),
-        ),
-        (
-            "RandomWalk", (i, e) -> RandomWalk(
-                ; init = i, ϵ_t = e
-            ), (:init, :ϵ_t),
-            (Normal(), HierarchicalNormal()), (Normal(1.0, 2.0), IID(Normal())),
+            "LatentSeries", (b, p, i, e) -> LatentSeries(b, p, i, e),
+            (:series, :priors, :init, :ϵ_t),
+            (
+                ComposableTimeSeries.AR(1), (; φ = d1), (Normal(),),
+                HierarchicalNormal(),
+            ),
+            (
+                ComposableTimeSeries.AR(1; stationary = true), (; φ = t1),
+                (Normal(1.0, 2.0),), IID(Normal()),
+            ),
         ),
         (
             "HierarchicalNormal", (m, s) -> HierarchicalNormal(
@@ -165,31 +163,32 @@
             ),
         ),
         (
-            "DiffLatentModel", (m, i) -> DiffLatentModel(; model = m, init = i),
-            (:model, :init), (Normal(), [Normal()]), (
-                RandomWalk(), [Normal(), Normal()],
-            ),
-        ),
-        (
             "TransformLatentModel", (m, t) -> TransformLatentModel(m, t),
-            (:model, :transform), (Normal(), exp), (RandomWalk(), log1p),
+            (:model, :transform), (Normal(), exp), (
+                LatentSeries(ComposableTimeSeries.RandomWalk()), log1p,
+            ),
         ),
         (
             "PrefixLatentModel", (m, p) -> PrefixLatentModel(m, p), (
                 :model, :prefix,
             ),
-            (Normal(), "a"), (RandomWalk(), "b"),
+            (Normal(), "a"), (
+                LatentSeries(ComposableTimeSeries.RandomWalk()), "b",
+            ),
         ),
         (
             "RecordExpectedLatent", m -> RecordExpectedLatent(m), (:model,),
-            (Normal(),), (RandomWalk(),),
+            (Normal(),), (LatentSeries(ComposableTimeSeries.RandomWalk()),),
         ),
         (
             "CombineLatentModels", (m, p) -> CombineLatentModels(m, p), (
                 :models, :prefixes,
             ),
             ([Normal(), Normal()], ["a", "b"]), (
-                [RandomWalk(), Normal(1.0, 2.0)], ["c", "d"],
+                [
+                    LatentSeries(ComposableTimeSeries.RandomWalk()),
+                    Normal(1.0, 2.0),
+                ], ["c", "d"],
             ),
         ),
         (
@@ -198,7 +197,13 @@
             ),
             (:models, :dimension_adaptor, :prefixes),
             ([Normal(), Normal()], equal_dimensions, ["a", "b"]),
-            ([RandomWalk(), Normal(1.0, 2.0)], equal_dimensions, ["c", "d"]),
+            (
+                [
+                    LatentSeries(ComposableTimeSeries.RandomWalk()),
+                    Normal(1.0, 2.0),
+                ],
+                equal_dimensions, ["c", "d"],
+            ),
         ),
         (
             "Hierarchy", (m, a) -> Hierarchy(
@@ -212,18 +217,23 @@
             "Stratify", (s, a, c) -> Stratify(s, a; combine = c), (
                 :shared, :across, :combine,
             ),
-            (Normal(), Normal(), +), (RandomWalk(), Hierarchy(), *),
+            (Normal(), Normal(), +), (
+                LatentSeries(ComposableTimeSeries.RandomWalk()), Hierarchy(), *,
+            ),
         ),
         (
             "Replicate", (m, k) -> Replicate(m, k), (:model, :n_strata),
-            (Normal(), 3), (RandomWalk(), 4),
+            (Normal(), 3), (LatentSeries(ComposableTimeSeries.RandomWalk()), 4),
         ),
         (
             "BroadcastLatentModel", (m, p, r) -> BroadcastLatentModel(
                 m; period = p, broadcast_rule = r
             ),
             (:model, :period, :broadcast_rule),
-            (Normal(), 2, RepeatEach()), (RandomWalk(), 3, RepeatBlock()),
+            (Normal(), 2, RepeatEach()), (
+                LatentSeries(ComposableTimeSeries.RandomWalk()), 3,
+                RepeatBlock(),
+            ),
         ),
         (
             "DirectInfections", (z, t, i) -> DirectInfections(
@@ -231,7 +241,9 @@
             ),
             (:Z, :transformation, :initialisation),
             (Normal(), exp, Normal()), (
-                RandomWalk(), identity, Normal(1.0, 2.0),
+                LatentSeries(
+                    ComposableTimeSeries.RandomWalk()
+                ), identity, Normal(1.0, 2.0),
             ),
         ),
         (
@@ -240,12 +252,14 @@
             ),
             (:rt, :transformation, :initialisation),
             (Normal(), exp, Normal()), (
-                RandomWalk(), identity, Normal(1.0, 2.0),
+                LatentSeries(
+                    ComposableTimeSeries.RandomWalk()
+                ), identity, Normal(1.0, 2.0),
             ),
         ),
         (
             "SeedingPath", m -> SeedingPath(m), (:model,), (Normal(),),
-            (RandomWalk(),),
+            (LatentSeries(ComposableTimeSeries.RandomWalk()),),
         ),
         (
             "CombineInfections", (m, n) -> CombineInfections(m, n), (
@@ -270,7 +284,9 @@
         (
             "ImportedCases", (r, t) -> ImportedCases(r; transformation = t),
             (:importation_rate, :transformation),
-            (Normal(-1.0, 0.5), exp), (RandomWalk(), identity),
+            (Normal(-1.0, 0.5), exp), (
+                LatentSeries(ComposableTimeSeries.RandomWalk()), identity,
+            ),
         ),
         (
             "Renewal", (g, tr, r, i, mx, mo) -> Renewal(;
@@ -282,7 +298,9 @@
                 :modifiers,
             ),
             (
-                [0.4, 0.6], exp, RandomWalk(), Normal(),
+                [0.4, 0.6], exp, LatentSeries(
+                    ComposableTimeSeries.RandomWalk()
+                ), Normal(),
                 Gravity([100.0, 200.0], [1.0 2.0; 2.0 1.0]), (),
             ),
             (
@@ -303,7 +321,11 @@
                 :gen_int, :transformation, :rt, :initialisation, :mixing,
                 :modifiers, :noise,
             ),
-            ([0.4, 0.6], exp, RandomWalk(), Normal(), I, (), InfectionNoise()),
+            (
+                [0.4, 0.6], exp,
+                LatentSeries(ComposableTimeSeries.RandomWalk()), Normal(), I,
+                (), InfectionNoise(),
+            ),
             (
                 [0.2, 0.8], identity, Normal(), Normal(1.0, 2.0), I,
                 (ImportedCases(Normal(-1.0, 0.5)),),
@@ -319,11 +341,17 @@
         ),
         (
             "UncertainDelay", (p, f, d, dd) -> UncertainDelay(
-                f, p; D = d, Δd = dd
+                f, p; max_delay = d, width = dd
             ),
-            (:params, :family, :D, :Δd),
+            (:params, :family, :max_delay, :width),
             ([Normal(1.5, 0.4), Normal(0.4, 0.2)], LogNormal, 10.0, 1.0),
-            ([RandomWalk(), Normal(0.5, 0.2)], Gamma, 20.0, 2.0),
+            (
+                [
+                    LatentSeries(ComposableTimeSeries.RandomWalk()),
+                    Normal(0.5, 0.2),
+                ],
+                Gamma, 20.0, 2.0,
+            ),
         ),
         (
             "LatentDelay", (m, d) -> LatentDelay(m, d), (:model, :delay),
@@ -502,14 +530,15 @@ end
     skipped = Set([:CatalystODEParams])
     covered = Set(
         [
-            :AR, :Aggregate, :Ascertainment, :BinomialError,
+            :Aggregate, :Ascertainment, :BinomialError,
             :BroadcastLatentModel, :CombineInfections, :CombineLatentModels,
-            :ConcatLatentModels, :DiffLatentModel, :DirectInfections, :ExactGP,
+            :ConcatLatentModels, :DirectInfections, :ExactGP,
             :ExpGrowthRate, :FixedIntercept, :Gravity, :HierarchicalNormal,
             :Hierarchy, :HilbertSpaceGP, :IDModel, :IID, :Intercept,
-            :LatentDelay, :LogNormalError, :MA, :NegativeBinomialError,
-            :NormalError, :Null, :ODEProcess, :ObservationError, :PoissonError,
-            :PrefixLatentModel, :PrefixObservationModel, :RandomWalk,
+            :LatentDelay, :LatentSeries, :LogNormalError,
+            :NegativeBinomialError, :NormalError, :Null, :ODEProcess,
+            :ObservationError, :PoissonError,
+            :PrefixLatentModel, :PrefixObservationModel,
             :RecordExpectedInfections, :RecordExpectedLatent,
             :RecordExpectedObs, :Renewal, :Replicate, :ReportTriangle,
             :ReportingCDF, :ReportingPMF, :RightTruncate, :SEIRParams,
@@ -518,7 +547,14 @@ end
             :TransformLatentModel, :TransformObservationModel, :UncertainDelay,
         ]
     )
-    concrete = Set(nameof.(leaves(AbstractComposableModel)))
+    # A name with a leading underscore is a wrapper `as_turing_model` or
+    # `forecast` puts around a component, which no user holds or rebuilds.
+    concrete = Set(
+        filter(
+            name -> !startswith(string(name), "_"),
+            nameof.(leaves(AbstractComposableModel))
+        )
+    )
     @test setdiff(concrete, covered, skipped) == Set{Symbol}()
     # And nothing named here has since been removed or renamed.
     @test setdiff(covered, concrete) == Set{Symbol}()
