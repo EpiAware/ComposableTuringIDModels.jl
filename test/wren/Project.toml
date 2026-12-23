@@ -13,6 +13,7 @@ ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
 OptimizationOptimJL = "36348300-93cb-4f02-beb5-3c3902f8871e"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+ReparameterisedDistributions = "7cd6e41d-e337-45a7-b8fc-acb99a44bf42"
 ReproductionNumber = "97945c65-b3c0-46ba-a2f9-046b627fc8a2"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
@@ -25,6 +26,7 @@ ComposableRecurrences = {rev = "fad6f88fbe1afb0d41c8de34ccb47edfef2d3974", url =
 ComposableTimeSeries = {rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
 ConvolvedDistributions = {rev = "04d394132e301e66549b4786d29f1f9f543fc8c5", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "dc0b80ba6d99fb5573e045e7b71f4aa4bbee81b4", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+ReparameterisedDistributions = {rev = "7f7ffa1d387df0d32e454e7718e1bb9368135fc2", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
 ReproductionNumber = {rev = "a0584233331b6ae2996b12631b9d5cb18e1a0281", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
 
 [compat]
