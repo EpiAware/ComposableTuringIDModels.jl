@@ -12,7 +12,7 @@ import Enzyme, ForwardDiff
 using Optimization: Optimization
 using OptimizationOptimJL: LBFGS
 using Test
-using Wren: @vn, MAP, MLE, nuts, parameters
+using Wren: @vn, MAP, MLE, WrenCore, nuts, parameters
 
 simulate(model, n) =
     as_turing_model(model, missing, n)(Xoshiro(1)).generated_y_t
@@ -82,4 +82,42 @@ end
     s, m = mode[@vn(σ)], mode[@vn(init_incidence)]
     slope = -length(y) / s + sum(abs2, y .- m) / s^3 - 1 / 0.4
     @test slope ≈ 0 atol = 1.0e-3
+end
+
+# Enzyme only types the first 512 bytes of a value, and this model holds more.
+@testset "the default backend takes a renewal model with two delays" begin
+    delay(meanlog) = UncertainDelay(
+        LogNormal,
+        [Normal(meanlog, 0.1), truncated(Normal(0.5, 0.05); lower = 0)];
+        max_delay = 8
+    )
+    model = IDModel(
+        Renewal(;
+            generation_time = delay(1.4), rt = LatentSeries(RandomWalk()),
+            initialisation = Normal(4, 1)
+        ),
+        LatentDelay(
+            LatentDelay(
+                ascertainment_dayofweek(NegativeBinomialError()), delay(0.8)
+            ),
+            truncated(LogNormal(1.6, 0.42); upper = 14)
+        )
+    )
+    problem = IDProblem(model, Int.(simulate(model, 20)))
+    extension = Base.get_extension(
+        ComposableTuringIDModels, :ComposableTuringIDModelsWrenExt
+    )
+    target = extension._Density(problem, DynamicPPL.getlogjoint_internal)
+    @test sizeof(target) > 512
+    # Throws if the gradient is not that of ForwardDiff.
+    WrenCore.test_ad(
+        extension._wren_model(target), extension._DEFAULT_ADTYPE;
+        latent_source = extension._FromModelPrior(target, Xoshiro(1)),
+        reference = WrenCore.WithBackend(AutoForwardDiff()),
+        atol = 1.0e-6, rtol = 1.0e-6, verbose = false
+    )
+    chain = nuts(Xoshiro(1), problem, 10, 1; progress = false)
+    @test all(isfinite, chain[:logjoint])
+    fit = MAP(problem, LBFGS(); rng = Xoshiro(1), maxiters = 5)
+    @test isfinite(fit.lp)
 end
