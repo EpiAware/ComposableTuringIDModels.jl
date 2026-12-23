@@ -75,20 +75,31 @@ end
 # keeps its clean constant name while a process makes the parameter vary.
 
 as_turing_submodel(d::Distribution, ::ModelShape; prefix::Bool = false) = d
+function as_turing_submodel(
+        d::MultivariateDistribution, n::Int; prefix::Bool = false
+    )
+    _check_prior_length(d, n)
+    return d
+end
 
 function as_turing_submodel(
         v::AbstractVector{<:Distribution}, n::Int; prefix::Bool = false
     )
-    length(v) == n || throw(
-        DimensionMismatch(
-            "a length-$(length(v)) prior vector cannot produce a " *
-                "length-$n prior"
-        )
-    )
+    _check_prior_length(v, n)
     # `product_distribution` unconditionally, because `arraydist`'s deprecated
     # `Distributions.Product` path breaks Enzyme reverse and choosing `filldist`
     # at runtime returns a `Union` its type analysis rejects.
     return product_distribution(v)
+end
+
+function _check_prior_length(prior, n)
+    length(prior) == n || throw(
+        DimensionMismatch(
+            "a length-$(length(prior)) prior vector cannot produce a " *
+                "length-$n prior"
+        )
+    )
+    return nothing
 end
 
 @doc raw"""
@@ -116,6 +127,9 @@ nothing
 ```
 """
 path_prior(p::Distribution) = Intercept(p)
+# A value for every step already.
+path_prior(p::MultivariateDistribution) = p
+path_prior(p::AbstractVector{<:Distribution}) = _concrete_prior(p)
 path_prior(p) = p
 
 
@@ -130,6 +144,15 @@ const PriorLike = Union{
     Distribution, AbstractVector{<:Distribution},
     AbstractPriorModel,
 }
+
+# Priors of different types as one distribution, called when a component is
+# built.
+# A vector of them has an abstract element type, which Enzyme cannot
+# differentiate and Mooncake differentiates slowly.
+# The draw is a vector either way.
+_concrete_prior(prior) = prior
+_concrete_prior(prior::AbstractVector{<:Distribution}) =
+    isconcretetype(eltype(prior)) ? prior : product_distribution(prior...)
 
 @doc raw"""
 Sample a raw prior `Distribution` as a **single scalar** RV.
@@ -190,12 +213,7 @@ nothing
 ```
 """
 @model function as_turing_model(prior::AbstractVector{<:Distribution}, n::Int)
-    length(prior) == n || throw(
-        DimensionMismatch(
-            "a length-$(length(prior)) prior vector cannot " *
-                "produce a length-$n prior"
-        )
-    )
+    _check_prior_length(prior, n)
     # One i.i.d. draw per element. See `as_turing_submodel`'s vector method
     # for why this is `product_distribution` and not `arraydist`.
     product_dist = product_distribution(prior)

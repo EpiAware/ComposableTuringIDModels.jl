@@ -79,6 +79,12 @@ function _models()
     rw = as_turing_model(LatentSeries(RandomWalk()), n)
     ar = as_turing_model(LatentSeries(AR(1)), n)
     arima = as_turing_model(LatentSeries(ARIMA(2, 1, 1)), n)
+    # Priors of different types for the values of one parameter.
+    mixed_ar = as_turing_model(
+        LatentSeries(
+            AR(2); φ = [Normal(0.5, 0.1), truncated(Normal(0.2, 0.1), 0, 1)]
+        ), n
+    )
     hsgp = as_turing_model(HilbertSpaceGP(; m = 8), n)
     hsgp_matern = as_turing_model(
         HilbertSpaceGP(; m = 8, kernel = Matern52Kernel()), n
@@ -637,6 +643,7 @@ function _models()
         ("RandomWalk latent logjoint", rw),
         ("AR latent logjoint", ar),
         ("ARIMA latent logjoint", arima),
+        ("AR latent with mixed priors logjoint", mixed_ar),
         ("HilbertSpaceGP latent logjoint", hsgp),
         ("HilbertSpaceGP Matern latent logjoint", hsgp_matern),
         ("ExactGP latent logjoint", exactgp),
