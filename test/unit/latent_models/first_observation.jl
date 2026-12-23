@@ -207,8 +207,8 @@ end
         nameof(T) for S in (AbstractComposableModel, AbstractRenewalModifier)
             for T in leaves(S)
             if which(daily_slots, Tuple{T}) === default &&
-                !(nameof(T) in counting) &&
-                !startswith(string(nameof(T)), "_")
+            !(nameof(T) in counting) &&
+            !startswith(string(nameof(T)), "_")
     ]
     @test isempty(undeclared)
 
