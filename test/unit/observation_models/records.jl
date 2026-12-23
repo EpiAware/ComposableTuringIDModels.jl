@@ -19,7 +19,7 @@ end
     cut_off = [12, 12, 12, 11, 12, 12]
     table = (; onset, report = onset .+ delay, cut_off)
     model = score(
-        ObservedEvents(report_delay; records = :truncated => :report), table
+        ObservedEvents(truncated(report_delay; on = :report)), table
     )
     drawn = rand(Xoshiro(1), model)
     @test variables(model) ==
@@ -39,7 +39,7 @@ end
         onset = [table.onset; 8], report = [table.report; missing],
         cut_off = [cut_off; 12],
     )
-    followed = score(ObservedEvents(report_delay; records = :followed), waiting)
+    followed = score(ObservedEvents(report_delay), waiting)
     reported = double_interval_censored(
         law, primary; upper = nothing, interval = 1
     )
@@ -49,7 +49,7 @@ end
 end
 
 @testitem "records are scored once for each that differs" setup = [Common, Records] begin
-    events = ObservedEvents(report_delay; records = :truncated => :report)
+    events = ObservedEvents(truncated(report_delay; on = :report))
     rows = (onset = [0, 0, 0, 4], report = [3, 3, 3, 5], cut_off = fill(9, 4))
     model = score(events, rows)
     drawn = rand(Xoshiro(1), model)
@@ -74,7 +74,7 @@ end
         death = [9, missing, missing, missing],
         discharge = [missing, 11, 10, missing], cut_off = fill(12, 4),
     )
-    model = score(ObservedEvents(tree; records = :followed), table)
+    model = score(ObservedEvents(tree), table)
     drawn = rand(Xoshiro(1), model)
     law = reconstruct(tree, collect(values(drawn)))
     @test loglikelihood(model, drawn) ≈ sum(1:4) do i
@@ -91,19 +91,18 @@ end
 end
 
 @testitem "records that cannot be scored are refused" setup = [Common, Records] begin
-    for wrong in (:both, :truncated, :followed => :report)
-        @test_throws [":followed", ":truncated"] ObservedEvents(
-            report_delay; records = wrong
-        )
-    end
-    @test_throws UndefKeywordError ObservedEvents(report_delay)
-    events = ObservedEvents(report_delay; records = :followed)
+    events = ObservedEvents(report_delay)
     table = (onset = [0, 1], report = [3, 2], cut_off = [5, 5])
     @test_throws "cut_off" score(events, table[(:onset, :report)])
     @test_throws "first event" score(events, (; table..., onset = [0, missing]))
     @test_throws "row 2" score(events, (; table..., report = [3, 9]))
+    # A list of reported cases cannot hold one that is not reported.
+    reported = ObservedEvents(truncated(report_delay; on = :report))
+    drawn = rand(Xoshiro(1), score(reported, table))
+    unreported = score(reported, (; table..., report = [3, missing]))
+    @test_throws "must have observed :report" loglikelihood(unreported, drawn)
     @test_throws "ComposedDistributions" as_turing_model(
-        ObservedEvents(LogNormal(); records = :followed),
+        ObservedEvents(LogNormal()),
         (records = table,), missing
     )
 end

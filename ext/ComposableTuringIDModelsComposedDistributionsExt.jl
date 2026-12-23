@@ -5,18 +5,21 @@ module ComposableTuringIDModelsComposedDistributionsExt
 # ComposedDistributions scores each record.
 
 using ComposableTuringIDModels: ComposableTuringIDModels, ObservedEvents
-using ComposedDistributions: AbstractComposedDistribution, event_names
+using ComposedDistributions: AbstractComposedDistribution, TruncatedTree,
+    event_names
 using DistributionsInference: to_turing
-using Distributions: logpdf, truncated
+using Distributions: logpdf
 using DynamicPPL: @model, to_submodel
 using Tables: columntable
 
-const _TreeEvents = ObservedEvents{<:AbstractComposedDistribution}
+const _TreeEvents = ObservedEvents{
+    <:Union{AbstractComposedDistribution, TruncatedTree},
+}
 
 function ComposableTuringIDModels.as_turing_model(m::_TreeEvents, y_t, Y_t)
     records = _grouped_records(event_names(m.tree), y_t.records)
     drawn = to_turing(
-        m.tree, records; prefix = :events, loglik = _RecordScore(m.records)
+        m.tree, records; prefix = :events, loglik = _score_records
     )
     return _observed_events(drawn, y_t)
 end
@@ -26,15 +29,9 @@ end
     return (; y_t, expected = (;), tree)
 end
 
-struct _RecordScore{R}
-    selection::R
+function _score_records(tree, groups)
+    return sum(group -> _score_group(tree, group), groups)
 end
-function (score::_RecordScore)(tree, groups)
-    selected = _selected(tree, score.selection)
-    return sum(group -> _score_group(selected, group), groups)
-end
-_selected(tree, ::Nothing) = tree
-_selected(tree, ::Val{event}) where {event} = truncated(tree; on = event)
 
 function _score_group(tree, (; records, n))
     return sum(i -> n[i] * logpdf(tree, records[i]), eachindex(records))
