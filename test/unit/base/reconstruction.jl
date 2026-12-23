@@ -114,7 +114,7 @@
                 HierarchicalNormal(),
             ),
             (
-                ComposableTimeSeries.AR(1; stationary = true), (; φ = t1),
+                ComposableTimeSeries.AR(1; noise = false), (; φ = t1),
                 (Normal(1.0, 2.0),), IID(Normal()),
             ),
         ),

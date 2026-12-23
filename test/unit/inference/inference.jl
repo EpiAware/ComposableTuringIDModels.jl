@@ -935,6 +935,24 @@ end
         isapprox.(draws(fc, @varname(y_t)), [reported; final]; rtol = 0.01)
     )
 
+    # Weekly totals, truncated by the week: the last two of three weeks of data
+    # are part reported, and the two weeks of the horizon are final.
+    weekly = IDModel(
+        flat,
+        ComposableTuringIDModels.Aggregate(truncate, [0, 0, 0, 0, 0, 0, 7])
+    )
+    weeks = fill(10^6, 21)
+    fit_weeks = sample(
+        rng, as_turing_model(weekly, weeks), Prior(), 5; progress = false
+    )
+    fc_weeks = forecast(rng, weekly, weeks, fit_weeks, 14)
+    @test all(
+        isapprox.(
+            draws(fc_weeks, @varname(y_t)), 7.0e6 .* [1, 0.7, 0.2, 1, 1];
+            rtol = 0.01
+        )
+    )
+
     # A truncated stream beside one that is not.
     two = DirectInfections(;
         Z = Stratify(FixedIntercept(0.0), FixedIntercept(0.0)),

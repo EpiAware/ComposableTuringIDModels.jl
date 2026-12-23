@@ -700,9 +700,8 @@ end
     )
 
     # The delay parameters are namespaced under the `delay` prior slot.
-    dvec = vec(chain[@varname(delay.θ)])
-    meanlog = mean(getindex.(dvec, 1))
-    sdlog = mean(getindex.(dvec, 2))
+    meanlog = mean(chain[@varname(delay.param1)])
+    sdlog = mean(chain[@varname(delay.param2)])
     @test isapprox(meanlog, μ0; atol = 0.15)
     @test isapprox(sdlog, σ0; atol = 0.15)
 end
@@ -813,7 +812,7 @@ end
         )
     )
     @test any(startswith("delay.param1."), names)
-    @test any(startswith("delay.param2."), names)
+    @test "delay.param2" in names
 end
 
 @testitem "time-varying delay differentiates (ForwardDiff)" begin
@@ -1126,6 +1125,96 @@ end
     @test length.(values(sim.generated_y_t)) == (30, 30)
 end
 
+@testitem "a reporting delay with priors is estimated" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL, Random
+    using ComposableTimeSeries: RandomWalk
+    using Statistics: mean
+    import ComposableTuringIDModels as C
+
+    Random.seed!(5)
+    n, Y = 15, collect(50.0:5.0:120.0)
+    priors = [Normal(1.0, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)]
+    steady = UncertainDelay(LogNormal, priors; max_delay = 6)
+    θ = [1.1, 0.4]
+    delay = LogNormal(θ...)
+    masses = C.CR.delay_masses(delay, 7)
+    known = Dict(
+        @varname(delay.param1) => θ[1], @varname(delay.param2) => θ[2]
+    )
+
+    # At known parameters both nowcasts match a fixed delay's.
+    truncation = as_turing_model(
+        RightTruncate(PoissonError(), steady), missing, Y
+    )
+    @test DynamicPPL.fix(truncation, known)().expected ≈
+        Y .* reverse([cumsum(masses); fill(sum(masses), n - 7)])
+    y = as_turing_model(
+        ReportTriangle(PoissonError(), masses ./ sum(masses)),
+        missing, Y
+    )().y_t
+    fixed = as_turing_model(
+        ReportTriangle(
+            PoissonError(), delay; max_delay = 6, cutoff = 0.05
+        ),
+        y, Y
+    )
+    estimated = as_turing_model(ReportTriangle(PoissonError(), steady), y, Y)
+    @test loglikelihood(estimated, known) ≈ loglikelihood(fixed, (;))
+
+    # Both also match sums written out by hand, with each mass averaged over
+    # the time within the day of the first event.
+    within = ((1:2000) .- 0.5) ./ 2000
+    by_hand(d) = mean(
+        u -> cdf(LogNormal(θ...), d + 1 - u) -
+            (d >= u ? cdf(LogNormal(θ...), d - u) : 0.0), within
+    )
+    p = by_hand.(0:6)
+    cells = y.counts
+    @test loglikelihood(estimated, known) ≈ sum(
+        logpdf(Poisson(Y[t] * p[d + 1]), cells[t, d + 1])
+            for t in 1:n, d in 0:6
+    ) rtol = 1.0e-6
+    reported = [sum(p[1:min(n - t + 1, 7)]) for t in 1:n]
+    totals = round.(Int, Y .* reported)
+    @test loglikelihood(
+        as_turing_model(RightTruncate(PoissonError(), steady), totals, Y),
+        known
+    ) ≈ sum(logpdf.(Poisson.(Y .* reported), totals)) rtol = 1.0e-6
+
+    # A process as a parameter gives each reference day its own delay.
+    drifting = UncertainDelay(
+        LogNormal, [LatentSeries(RandomWalk()), priors[2]]; max_delay = 6
+    )
+    days = as_turing_model(drifting, n)()
+    @test length(days) == n
+    @test !(first(days) ≈ last(days))
+    ages = C._completeness_by_age(days, n)
+    @test ages[1] ≈ days[n][1]
+    @test ages[3] ≈ sum(days[n - 2][1:3])
+    @test ages[n] ≈ sum(days[1])
+    for obs in (
+            ReportTriangle(PoissonError(), drifting),
+            RightTruncate(NegativeBinomialError(), drifting),
+        )
+        prior = as_turing_model(obs, missing, Y)
+        posterior = as_turing_model(obs, prior().y_t, Y)
+        @test isfinite(logjoint(posterior, rand(posterior)))
+    end
+
+    # The triangle is sized by the delay's longest delay.
+    sim = as_turing_model(ReportTriangle(PoissonError(), steady), missing, Y)
+    @test size(sim().y_t.counts) == (n, 7)
+end
+
+@testitem "ReportTriangle rejects a delay without a longest delay" begin
+    using ComposableTuringIDModels
+    using ComposableTimeSeries: RandomWalk
+
+    @test_throws "longest delay" ReportTriangle(
+        PoissonError(), LatentSeries(RandomWalk())
+    )
+end
+
 @testitem "modifiers of one series refuse strata by name" begin
     using ComposableTuringIDModels, DynamicPPL
     Y = fill(10.0, 2, 5)
@@ -1173,4 +1262,116 @@ end
         expected
     sim = as_turing_model(obs, (; y = missing, N), p)()
     @test all(iszero, sim.y_t[setdiff(1:14, (7, 14))])
+end
+
+@testitem "Aggregate refuses to sum probabilities" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
+    weekly = [0, 0, 0, 0, 0, 0, 7]
+    share = ObservationError(Beta; sd = FixedIntercept(0.05))
+    for model in (
+            BinomialError(), share,
+            Ascertainment(BinomialError(), FixedIntercept(0.0)),
+        )
+        @test_throws "a sum of daily probabilities" Aggregate(model, weekly)
+        mean_over_week = TransformObservationModel(model, x -> x ./ 7)
+        @test Aggregate(mean_over_week, weekly) isa Aggregate
+    end
+end
+
+@testitem "a model with an estimated reporting delay has an inferred log density" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
+    using DynamicPPL: LogDensityFunction
+    using LogDensityProblems: dimension, logdensity
+
+    spread = truncated(Normal(0.4, 0.2), 0, Inf)
+    steady = UncertainDelay(
+        LogNormal, [Normal(1.0, 0.3), spread]; max_delay = 6
+    )
+    drifting = UncertainDelay(
+        LogNormal, [LatentSeries(RandomWalk()), spread]; max_delay = 6
+    )
+    infections = Renewal(;
+        generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk())
+    )
+    # Enzyme forward can be wrong without an error when this is not inferred.
+    for reporting in (steady, drifting)
+        truncated_counts = RightTruncate(NegativeBinomialError(), reporting)
+        for obs in (
+                truncated_counts, ReportTriangle(PoissonError(), reporting),
+                LatentDelay(
+                    PrefixObservationModel(
+                        ascertainment_dayofweek(truncated_counts), "Report"
+                    ), steady
+                ),
+            )
+            simulated = as_turing_model(IDModel(infections, obs), missing, 10)()
+            f = LogDensityFunction(
+                as_turing_model(
+                    IDModel(infections, obs), simulated.generated_y_t, 10
+                )
+            )
+            @test only(
+                Base.return_types(
+                    logdensity, typeof.((f, zeros(dimension(f))))
+                )
+            ) == Float64
+        end
+    end
+end
+
+@testitem "the parameters of an estimated delay are drawn by name" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+    using ComposableTimeSeries: RandomWalk
+
+    meanlog, sdlog = Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)
+    delay = UncertainDelay(LogNormal, [meanlog, sdlog]; max_delay = 6)
+    Y, y = collect(20.0:39.0), fill(25, 14)
+    names(model) = Set(string.(keys(rand(model))))
+
+    # The joint density is the priors' plus that of the delayed series.
+    model = as_turing_model(LatentDelay(PoissonError(), delay), y, Y)
+    at = Dict(@varname(delay.param1) => 0.9, @varname(delay.param2) => 0.5)
+    masses = ComposableTuringIDModels.CR.delay_masses(LogNormal(0.9, 0.5), 7)
+    delayed = [sum(masses[k + 1] * Y[t - k] for k in 0:6) for t in 7:20]
+    @test names(model) == Set(["delay.param1", "delay.param2"])
+    @test logjoint(model, at) ≈ logpdf(meanlog, 0.9) + logpdf(sdlog, 0.5) +
+        sum(logpdf.(Poisson.(delayed), y))
+
+    # A parameter that changes over time leaves the other's name alone.
+    drifting = UncertainDelay(
+        LogNormal, [LatentSeries(RandomWalk()), sdlog]; max_delay = 6
+    )
+    @test "delay.param2" in names(
+        as_turing_model(LatentDelay(PoissonError(), drifting), y, Y)
+    )
+
+    # A second estimated delay has to be told apart from the first.
+    for inner in (
+            LatentDelay(PoissonError(), delay),
+            ascertainment_dayofweek(RightTruncate(PoissonError(), delay)),
+            ReportTriangle(PoissonError(), drifting),
+        )
+        @test_throws "PrefixObservationModel" LatentDelay(inner, delay)
+        @test LatentDelay(inner, [0.5, 0.5]) isa LatentDelay
+    end
+    @test_throws "PrefixObservationModel" RightTruncate(
+        LatentDelay(PoissonError(), delay), delay
+    )
+    named = LatentDelay(
+        PrefixObservationModel(LatentDelay(PoissonError(), delay), "Report"),
+        delay
+    )
+    @test names(as_turing_model(named, fill(25, 8), Y)) == Set(
+        [
+            "delay.param1", "delay.param2", "Report.delay.param1",
+            "Report.delay.param2",
+        ]
+    )
+    streams = SplitObservations(
+        (cases = LatentDelay(PoissonError(), delay), deaths = PoissonError())
+    )
+    @test LatentDelay(streams, delay) isa LatentDelay
 end

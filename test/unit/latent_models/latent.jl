@@ -111,12 +111,11 @@ end
     using ComposableTuringIDModels: IID, Renewal
     using ComposableTimeSeries: Differencing
     using DynamicPPL: DebugUtils, fix
-    # Twice differenced draws sum back to the path from its starting level and
-    # slope.
+    # Twice differenced draws sum back to the path from its first two values.
     latent = LatentSeries(Differencing(2); ϵ_t = IID(Normal()))
     ϵ = [0.5, -0.2, 0.3]
-    path = fix(as_turing_model(latent, 5); init = [1.0, 0.5], ϵ_t = ϵ)()
-    @test path ≈ cumsum(cumsum([1.0; 0.5; ϵ]))
+    path = fix(as_turing_model(latent, 5); init = [1.0, 1.5], ϵ_t = ϵ)()
+    @test path ≈ 1 .+ cumsum([0; cumsum([0.5; ϵ])])
 
     renewal = Renewal(;
         generation_time = [0.3, 0.4, 0.3],

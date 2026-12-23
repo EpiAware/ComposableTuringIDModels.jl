@@ -253,6 +253,8 @@ When streams have different delays, a stream with a shorter one has more expecte
 
 Effects that count days start at the first observation, whatever the delays.
 This holds for a [`broadcast_dayofweek`](@ref), [`broadcast_weekly`](@ref) or [`broadcast_window`](@ref) effect and for the segments of a [`ConcatLatentModels`](@ref).
+Inside an [`Aggregate`](@ref) they count its windows, and across strata they count strata.
+A component of your own that can hold such an effect says which of its fields run over days with a method of [`daily_slots`](@ref ComposableTuringIDModels.daily_slots).
 The [`observation_lead_in`](@ref) function reads the number off an assembled model, and [`data_requirements`](@ref) reports what a caller must supply:
 
 ```@example design
