@@ -463,9 +463,8 @@ end
 end
 
 @testitem "NegativeBinomialError is accurate down to a Poisson" begin
-    using ComposableTuringIDModels, Distributions, ForwardDiff, Random
+    using ComposableTuringIDModels, Distributions, ForwardDiff
     using DynamicPPL: loglikelihood
-    using Statistics: mean, var
 
     function score(cf, y, Y)
         obs = NegativeBinomialError(; cluster_factor = FixedIntercept(cf))
@@ -488,6 +487,24 @@ end
     # An ordinary cluster factor scores as `Distributions` does.
     @test score(0.3, 8, 10.0) ≈
         logpdf(NegativeBinomial(1 / 0.09, 1 / (1 + 0.09 * 10)), 8)
+end
+
+@testitem "NegativeBinomialMeanClust draws and reports its mean and spread" begin
+    using ComposableTuringIDModels, Distributions, Random
+    using Statistics: mean, var
+
+    # The same distribution by its number of successes and probability.
+    counts = NegativeBinomialMeanClust(10.0, 0.1)
+    native = NegativeBinomial(10.0, 0.5)
+    @test params(counts) == (10.0, 0.1)
+    @test Distributions.partype(counts) == Float64
+    for f in (mean, var, std, mode, skewness, kurtosis)
+        @test f(counts) ≈ f(native)
+    end
+    for f in (logpdf, pdf, cdf, ccdf, logcdf, logccdf)
+        @test f(counts, 8) ≈ f(native, 8)
+    end
+    @test quantile(counts, 0.9) == quantile(native, 0.9)
 
     Random.seed!(7)
     for cf in (0.0, 1.0e-9, 1.0e-6, 0.3)
