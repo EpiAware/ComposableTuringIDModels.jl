@@ -1,309 +1,117 @@
-@testitem "wrapped_models reports what each component wraps" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Aggregate
-    using ComposableTuringIDModels: wrapped_models
+# Walking an observation chain and rebuilding it.
 
-    # An error model consumes the expected series itself, so it wraps nothing.
-    @test wrapped_models(PoissonError()) == ()
+@testsnippet Chains begin
+    using ComposableTuringIDModels: observation_components, rewrap, swap,
+        wrapped_models
 
-    # A modifier wraps exactly one observation model, whatever the slot is
-    # called: `ReportTriangle` names its inner model `error_model`.
-    inner = PoissonError()
-    @test wrapped_models(LatentDelay(inner, [0.5, 0.3, 0.2])) == (inner,)
-    @test wrapped_models(Ascertainment(inner, FixedIntercept(0.1))) == (inner,)
-    @test wrapped_models(Aggregate(inner, [0, 0, 3])) == (inner,)
-    @test wrapped_models(RecordExpectedObs(inner)) == (inner,)
-    @test wrapped_models(TransformObservationModel(inner)) == (inner,)
-    @test wrapped_models(PrefixObservationModel(inner, "a")) == (inner,)
-    @test wrapped_models(RightTruncate(inner, [0.5, 1.0])) == (inner,)
-    @test wrapped_models(ReportTriangle(inner, [0.6, 0.4])) == (inner,)
-
-    # A `SplitObservations` branches rather than nests: every stream is wrapped
-    # at once.
-    cases = PoissonError()
-    deaths = NegativeBinomialError()
-    @test wrapped_models(SplitObservations((cases = cases, deaths = deaths))) ==
-        (cases, deaths)
-    # A strata template is one model replicated across data-named streams.
-    @test wrapped_models(SplitObservations(cases, [1.0 1.0])) == (cases,)
-end
-
-@testitem "observation_components walks a chain and its branches" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTimeSeries: RandomWalk
-    using ComposableTuringIDModels: AbstractObservationErrorModel
-    using ComposableTuringIDModels: observation_components
-
-    err = PoissonError()
-    obs = LatentDelay(Ascertainment(err, FixedIntercept(0.1)), [0.5, 0.3, 0.2])
-    parts = observation_components(obs)
-    # Root first, then inwards.
-    @test parts[1] === obs
-    @test parts[2] === obs.model
-    @test parts[3] === err
-    @test length(parts) == 3
-
-    # Find by type instead of writing a field path.
-    delays = filter(x -> x isa LatentDelay, observation_components(obs))
-    @test length(delays) == 1
-    @test only(delays).delay == [0.5, 0.3, 0.2]
-
-    # The lead-in a downstream package hand-rolls is a sum over the walk.
-    lead_in = sum(
-        length(d.delay) - 1 for d in delays; init = 0
-    )
-    @test lead_in == 2
-
-    # Branches are followed, each stream in order.
-    split = SplitObservations(
-        (
-            cases = LatentDelay(PoissonError(), [0.5, 0.5]),
-            deaths = LatentDelay(NegativeBinomialError(), [0.2, 0.3, 0.5]),
-        )
-    )
-    types = map(typeof, observation_components(split))
-    @test count(t -> t <: LatentDelay, types) == 2
-    @test count(t -> t <: AbstractObservationErrorModel, types) == 2
-    @test first(observation_components(split)) === split
-
-    # A composed model hands over its observation chain.
-    model = IDModel(
-        DirectInfections(
-            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
-        ), obs
-    )
-    @test observation_components(model) == parts
-end
-
-@testitem "rewrap rebuilds a component around new wrapped models" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Aggregate
-    using ComposableTuringIDModels: wrapped_models, rewrap
-
-    replacement = NegativeBinomialError()
-    ld = LatentDelay(PoissonError(), [0.5, 0.3, 0.2])
-    swapped = rewrap(ld, (replacement,))
-    @test swapped isa LatentDelay
-    @test only(wrapped_models(swapped)) === replacement
-    # The wrapper's own state is carried across untouched.
-    @test swapped.delay == ld.delay
-
-    # `Ascertainment` stores its prior already wrapped in a `PrefixLatentModel`,
-    # so a rebuild must not prefix it again.
-    asc = Ascertainment(PoissonError(), FixedIntercept(0.1))
-    asc2 = rewrap(asc, (replacement,))
-    @test typeof(getfield(asc2, :latent_model)) ===
-        typeof(getfield(asc, :latent_model))
-    @test asc2.latent_prefix == asc.latent_prefix
-
-    # An `Aggregate` derives its presence mask, so it too has to be rebuilt
-    # through the constructor that recomputes rather than re-supplies it.
-    ag = Aggregate(PoissonError(), [0, 0, 3])
-    ag2 = rewrap(ag, (replacement,))
-    @test ag2.aggregation == ag.aggregation
-    @test ag2.present == ag.present
-
-    # A `SplitObservations` keeps its stream names and weight map.
-    split = SplitObservations(
-        (cases = PoissonError(), deaths = PoissonError()), [1.0; 1.0;;]
-    )
-    split2 = rewrap(split, (replacement, replacement))
-    @test keys(split2.streams) == (:cases, :deaths)
-    @test split2.names == split.names
-    @test split2.map == split.map
-end
-
-@testitem "every observation component rebuilds to itself" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Aggregate
-    using ComposableTuringIDModels: AbstractComposableModel
-    using ComposableTuringIDModels: wrapped_models, rewrap,
-        observation_components
-
-    # An identity rebuild must return an identical component. Any wrapper whose
-    # constructor transforms an argument before storing it fails this without
-    # anything being thrown, so compare structurally rather than by `isa`.
-    function same(a, b)
-        typeof(a) === typeof(b) || return false
-        return all(
-            fieldnames(typeof(a))
-        ) do f
-            x, y = getfield(a, f), getfield(b, f)
-            x isa Function ? x === y :
-                (
-                    x isa Union{
-                        AbstractComposableModel, NamedTuple,
-                    } ? same(x, y) :
-                    x == y
-                )
-        end
-    end
-    function same(a::NamedTuple, b::NamedTuple)
-        keys(a) == keys(b) || return false
-        return all(k -> same(a[k], b[k]), keys(a))
-    end
-
-    err = PoissonError()
+    counts, negbin = PoissonError(), NegativeBinomialError()
+    pmf = [0.5, 0.3, 0.2]
+    pair = SplitObservations((cases = counts, deaths = negbin))
+    # Every component that wraps another, with what it wraps.
     wrappers = [
-        LatentDelay(err, [0.5, 0.3, 0.2]),
-        LatentDelay(err, Gamma(2.0, 1.0); max_delay = 10),
-        Ascertainment(err, FixedIntercept(0.1)),
-        Ascertainment(err, Normal(0.0, 0.1)),
-        Ascertainment(err, FixedIntercept(0.1); latent_prefix = ""),
-        Aggregate(err, [0, 0, 3]),
-        RecordExpectedObs(err),
-        TransformObservationModel(err),
-        PrefixObservationModel(err, "a"),
-        RightTruncate(err, [0.5, 1.0]),
-        ReportTriangle(err, [0.6, 0.4]),
-        SplitObservations((cases = err, deaths = NegativeBinomialError())),
-        SplitObservations(err, [1.0 1.0]),
+        LatentDelay(counts, pmf) => (counts,),
+        LatentDelay(counts, Gamma(2.0, 1.0); max_delay = 10) => (counts,),
+        Ascertainment(counts, FixedIntercept(0.1)) => (counts,),
+        Ascertainment(counts, Normal(0.0, 0.1)) => (counts,),
+        Ascertainment(
+            counts, FixedIntercept(0.1); latent_prefix = ""
+        ) => (counts,),
+        Aggregate(counts, [0, 0, 3]) => (counts,),
+        RecordExpectedObs(counts) => (counts,),
+        TransformObservationModel(counts) => (counts,),
+        PrefixObservationModel(counts, "a") => (counts,),
+        RightTruncate(counts, [0.5, 1.0]) => (counts,),
+        ReportTriangle(counts, [0.6, 0.4]) => (counts,),
+        pair => (counts, negbin),
+        # A template is one model however many streams the data has.
+        SplitObservations(counts, [1.0 1.0]) => (counts,),
     ]
-    for w in wrappers
-        @test same(rewrap(w, wrapped_models(w)), w)
-    end
-
-    # Every component in the package's own chains is reachable and rebuildable.
-    for w in wrappers
-        @test all(
-            c -> same(
-                rewrap(c, wrapped_models(c)), c
-            ), observation_components(w)
-        )
-    end
+    types(chain) = nameof.(typeof.(observation_components(chain)))
 end
 
-@testitem "traversal and rewrap compose into a type-keyed swap" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: AbstractObservationErrorModel
-    using ComposableTuringIDModels: swap, observation_components
+@testitem "every wrapper reports and rebuilds what it wraps" setup = [Common, Chains] begin
+    # A wrapper whose constructor changes an argument would rebuild to
+    # something else without an error, so the comparison is field by field.
+    same(a, b) = a == b
+    same(a::Function, b::Function) = a === b
+    same(a::NamedTuple, b::NamedTuple) = keys(a) == keys(b) &&
+        all(k -> same(a[k], b[k]), keys(a))
+    same(a::C.AbstractComposableModel, b::C.AbstractComposableModel) =
+        typeof(a) === typeof(b) &&
+        all(f -> same(getfield(a, f), getfield(b, f)), fieldnames(typeof(a)))
 
-    obs = LatentDelay(
+    @test wrapped_models(counts) == ()
+    @test rewrap(counts, ()) isa PoissonError
+    for (wrapper, wrapped) in wrappers
+        @test wrapped_models(wrapper) == wrapped
+        @test same(rewrap(wrapper, wrapped), wrapper)
+        # New models replace the old ones and nothing else.
+        new = map(_ -> NormalError(), wrapped)
+        rebuilt = rewrap(wrapper, new)
+        @test wrapped_models(rebuilt) == new
+        @test same(rewrap(rebuilt, wrapped), wrapper)
+        # The number of them has to match.
+        @test_throws ArgumentError rewrap(wrapper, ())
+        @test_throws "wraps $(length(wrapped)) observation model(s)" rewrap(
+            wrapper, (wrapped..., counts)
+        )
+    end
+    @test_throws "2 were supplied" rewrap(
+        LatentDelay(counts, pmf), (counts, counts)
+    )
+    @test_throws ArgumentError rewrap(counts, (counts,))
+end
+
+@testitem "observation_components walks a chain and its branches" setup = [Common, Chains] begin
+    chain = LatentDelay(Ascertainment(counts, FixedIntercept(0.1)), pmf)
+    # From the outside in.
+    parts = observation_components(chain)
+    @test length(parts) == 3
+    @test parts[1] === chain
+    @test parts[2] === chain.model
+    @test parts[3] === counts
+    @test observation_components(IDModel(direct(), chain)) == parts
+
+    # Each stream in turn.
+    split = SplitObservations(
+        (cases = LatentDelay(counts, pmf), deaths = LatentDelay(negbin, pmf))
+    )
+    @test types(split) == [
+        :SplitObservations, :LatentDelay, :PoissonError, :LatentDelay,
+        :NegativeBinomialError,
+    ]
+end
+
+@testitem "swap replaces the components a function picks" setup = [Common, Chains] begin
+    chain = LatentDelay(
         Ascertainment(
             SplitObservations(
-                (
-                    cases = PoissonError(),
-                    deaths = LatentDelay(PoissonError(), [0.2, 0.8]),
-                )
+                (cases = counts, deaths = LatentDelay(counts, [0.2, 0.8]))
             ),
             FixedIntercept(0.1)
-        ),
-        [0.5, 0.3, 0.2]
+        ), pmf
     )
-    swapped = swap(x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
+    to_negbin(x) = x isa PoissonError ? negbin : x
+    before = types(chain)
+    after = replace(before, :PoissonError => :NegativeBinomialError)
+    @test types(swap(to_negbin, chain)) == after
+    @test types(chain) == before
 
-    parts = observation_components(swapped)
-    @test !any(x -> x isa PoissonError, parts)
-    @test count(x -> x isa NegativeBinomialError, parts) == 2
-    # Every wrapper survives the rebuild, in the same order and shape; only
-    # the leaves the swap targeted have changed.
-    wrappers(chain) = [
-        nameof(typeof(x))
-            for x in chain if !(x isa AbstractObservationErrorModel)
-    ]
-    @test wrappers(parts) == wrappers(observation_components(obs))
-    @test length(parts) == length(observation_components(obs))
-    # The original is untouched.
-    @test count(x -> x isa PoissonError, observation_components(obs)) == 2
-end
-
-@testitem "swap targets a single stream of a SplitObservations, not every one" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: AbstractObservationErrorModel
-    using ComposableTuringIDModels: swap, wrapped_models, rewrap,
-        observation_components
-
-    obs = LatentDelay(
-        SplitObservations((cases = PoissonError(), deaths = PoissonError())),
-        [0.5, 0.3, 0.2]
-    )
-
-    # `swap` with a predicate replaces every matching component. Address ONE
-    # stream instead through `wrapped_models`/`rewrap`: the `SplitObservations`
-    # holds both
-    # streams, so rewrite its streams first (by position, in `wrapped_models`
-    # order — a 0-field struct like `PoissonError` has no identity to match),
-    # then put the updated split back into the same wrapper.
-    split = obs.model
-    updated_split = rewrap(
-        split, (split.streams.cases, NegativeBinomialError())
-    )
-    replaced = rewrap(obs, (updated_split,))
-
-    leaves = observation_components(replaced)
-    @test count(x -> x isa PoissonError, leaves) == 1
-    @test count(x -> x isa NegativeBinomialError, leaves) == 1
-    # The cases stream is untouched, the deaths stream is the replacement.
-    @test replaced.model.streams.cases isa PoissonError
-    @test replaced.model.streams.deaths isa NegativeBinomialError
-    # Every wrapper survives.
-    wrappers(chain) = [
-        nameof(typeof(x))
-            for x in chain if !(x isa AbstractObservationErrorModel)
-    ]
-    @test wrappers(observation_components(replaced)) ==
-        wrappers(observation_components(obs))
-end
-
-@testitem "swap reaches an IDModel's chain and leaves its infections alone" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTimeSeries: RandomWalk
-    using ComposableTuringIDModels: swap, observation_components
-
-    # An `IDModel` delegates to its observation model, so the composed and bare
-    # forms give the same chain, and the infection process is passed through
-    # by identity rather than rebuilt.
-    infection = DirectInfections(
-        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
-    )
-    obs = LatentDelay(
-        SplitObservations((cases = PoissonError(), deaths = PoissonError())),
-        [0.5, 0.3, 0.2]
-    )
-    to_negbin = x -> x isa PoissonError ? NegativeBinomialError() : x
-
-    swapped = swap(to_negbin, IDModel(infection, obs))
+    # A model's infections are passed through as they are.
+    model = IDModel(direct(), chain)
+    swapped = swap(to_negbin, model)
     @test swapped isa IDModel
-    @test swapped.infection_model === infection
-    @test all(
-        x -> !(x isa PoissonError), observation_components(swapped)
-    )
-    @test count(
-        x -> x isa NegativeBinomialError, observation_components(swapped)
-    ) == 2
-    # Same chain either way in.
-    @test observation_components(swapped.observation_model) ==
-        observation_components(swap(to_negbin, obs))
+    @test swapped.infection_model === model.infection_model
+    @test types(swapped) == after
 end
 
-@testitem "rewrap rejects the wrong number of replacements" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: wrapped_models, rewrap
-
-    # `rewrap`'s contract is that `models` matches what the component wraps.
-    # A mismatch is caught before the rebuild, so a wrapper is never handed a
-    # field it has no slot for or left holding a stale one.
-    ld = LatentDelay(PoissonError(), [0.5, 0.3, 0.2])
-    @test length(wrapped_models(ld)) == 1
-    @test_throws ArgumentError rewrap(ld, (PoissonError(), PoissonError()))
-    @test_throws ArgumentError rewrap(ld, ())
-
-    # A `SplitObservations` wraps one model per stream, so its arity is the
-    # stream count.
-    split = SplitObservations((cases = PoissonError(), deaths = PoissonError()))
-    @test length(wrapped_models(split)) == 2
-    @test_throws ArgumentError rewrap(split, (NegativeBinomialError(),))
-
-    # An error model wraps nothing, so anything but an empty tuple is wrong.
-    @test rewrap(PoissonError(), ()) isa PoissonError
-    @test_throws ArgumentError rewrap(PoissonError(), (PoissonError(),))
-
-    # The message names both counts, so a caller can see which side is wrong.
-    msg = try
-        rewrap(ld, (PoissonError(), PoissonError()))
-    catch e
-        sprint(showerror, e)
-    end
-    @test occursin("wraps 1 observation model(s)", msg)
-    @test occursin("2 were supplied", msg)
+@testitem "one stream can be replaced through its split" setup = [Common, Chains] begin
+    chain = LatentDelay(
+        SplitObservations((cases = counts, deaths = counts)), pmf
+    )
+    split = rewrap(chain.model, (chain.model.streams.cases, negbin))
+    @test types(rewrap(chain, (split,))) == [
+        :LatentDelay, :SplitObservations, :PoissonError,
+        :NegativeBinomialError,
+    ]
 end

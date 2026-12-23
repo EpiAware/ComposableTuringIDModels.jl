@@ -1,8 +1,4 @@
-@testitem "effects count from the first observation whatever the delays" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTimeSeries: RandomWalk
-    import ComposableTuringIDModels as C
-
+@testitem "effects count from the first observation whatever the delays" setup = [Common] begin
     # The path 1, 2, 3, ..., so each day of an effect can be read back.
     counting = TransformLatentModel(
         FixedIntercept(0.0), x -> float.(1:length(x))
@@ -67,15 +63,10 @@
         [7; 1:7; 1]
 end
 
-@testitem "counting from the first observation leaves other models alone" begin
-    using ComposableTuringIDModels
-    using ComposableTuringIDModels: Renewal
-    using ComposableTimeSeries: RandomWalk
-    import ComposableTuringIDModels as C
-
+@testitem "counting from the first observation leaves other models alone" setup = [Common] begin
     model = IDModel(
         Renewal(;
-            generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk())
+            generation_time = [0.2, 0.3, 0.5], rt = walk()
         ),
         LatentDelay(NegativeBinomialError(), [0.5, 0.5])
     )
@@ -85,13 +76,12 @@ end
     window = broadcast_window(FixedIntercept(1.0), 2:3)
     @test as_turing_model(window, 5)() == [0, 1, 1, 0, 0]
     # A seeding path is over its own steps.
-    seeding = SeedingPath(broadcast_weekly(LatentSeries(RandomWalk())))
+    seeding = SeedingPath(broadcast_weekly(walk()))
     @test C._from_first_observation(seeding, 10) === seeding
 end
 
-@testitem "effects inside an aggregation count its windows" begin
-    using ComposableTuringIDModels, Distributions, DynamicPPL, Random
-    using ComposableTuringIDModels: Aggregate, RepeatEach, forecast
+@testitem "effects inside an aggregation count its windows" setup = [Common] begin
+    using ComposableTuringIDModels: RepeatEach
     using Statistics: mean
     using Turing: Prior, sample
 
@@ -99,7 +89,6 @@ end
     flat = DirectInfections(;
         Z = FixedIntercept(0.0), initialisation = Dirac(log(100.0))
     )
-    weekly = [0, 0, 0, 0, 0, 0, 7]
     late(model) = LatentDelay(model, [0.0, 0.0, 1.0])
     expected(obs, y, n) = as_turing_model(IDModel(flat, obs), y, n)()
     totals(obs, n, y = missing) =
@@ -164,13 +153,10 @@ end
     @test draws ≈ 7.0e6 .* [1, 2, 3, 4, 1] rtol = 0.01
 end
 
-@testitem "only what runs over days counts from the first observation" begin
-    using ComposableTuringIDModels, Distributions, DynamicPPL
-    using ComposableTuringIDModels: AbstractComposableModel,
-        AbstractPriorModel, AbstractRenewalModifier, Hierarchy, Stratify,
-        daily_slots
+@testitem "only what runs over days counts from the first observation" setup = [Common] begin
+    using ComposableTuringIDModels: AbstractComposableModel, AbstractPriorModel,
+        AbstractRenewalModifier, daily_slots
     using InteractiveUtils: subtypes
-    import ComposableTuringIDModels as C
 
     # An effect across four strata is placed by stratum whatever the days.
     Z_t(across, n) = as_turing_model(
@@ -256,10 +242,7 @@ end
     @test fit(windowed)().Z_t == [0, 0, 0, 2, 2, 0, 0]
 end
 
-@testitem "every reporting window is filled from before the data" begin
-    using ComposableTuringIDModels, Distributions, DynamicPPL
-    using ComposableTuringIDModels: Aggregate, forecast
-    using Random: Xoshiro
+@testitem "every reporting window is filled from before the data" setup = [Common] begin
     using Statistics: mean
     using Turing: Prior, sample
 
@@ -287,7 +270,7 @@ end
             LatentDelay(PoissonError(), delay) =>
                 sum(delay .* exp.(-7r .* (0:2))),
         )
-        obs = Aggregate(inner, [0, 0, 0, 0, 0, 0, 7])
+        obs = Aggregate(inner, weekly)
         means = [share * window(obs, t, 7) for t in 7:7:28]
         model = growing(obs, y, 28)
         @test model().expected_y_t[7:7:28] ≈ means
