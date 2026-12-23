@@ -88,3 +88,170 @@ end
     seeding = SeedingPath(broadcast_weekly(LatentSeries(RandomWalk())))
     @test C._from_first_observation(seeding, 10) === seeding
 end
+
+@testitem "effects inside an aggregation count its windows" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL, Random
+    using ComposableTuringIDModels: Aggregate, RepeatEach, forecast
+    using Statistics: mean
+    using Turing: Prior, sample
+
+    # 100 infections a day, reported on day 7 of each week.
+    flat = DirectInfections(;
+        Z = FixedIntercept(0.0), initialisation = Dirac(log(100.0))
+    )
+    weekly = [0, 0, 0, 0, 0, 0, 7]
+    late(model) = LatentDelay(model, [0.0, 0.0, 1.0])
+    expected(obs, y, n) = as_turing_model(IDModel(flat, obs), y, n)()
+    totals(obs, n, y = missing) =
+        filter(>(0), expected(obs, y, n).expected_y_t)
+    scale(Z, model = PoissonError(); prefix = "") =
+        Ascertainment(model, Z, (x, y) -> x .* y, prefix)
+    counting = TransformLatentModel(
+        FixedIntercept(0.0), x -> float.(1:length(x))
+    )
+
+    window = TransformLatentModel(
+        broadcast_window(FixedIntercept(9.0), 3:3), x -> 1 .+ x
+    )
+    fourth = BroadcastLatentModel(counting, 4, RepeatEach())
+    segments = ConcatLatentModels([FixedIntercept(1.0), FixedIntercept(2.0)])
+    # Below, above and without a delay, and with days left over.
+    for wrap in (identity, late), n in (28, 30)
+        obs(Z) = wrap(Aggregate(scale(Z), weekly))
+        @test totals(obs(window), n) ≈ [700, 700, 7000, 700]
+        @test totals(obs(segments), n) ≈ [700, 700, 1400, 1400]
+    end
+    for n in (28, 35, 42)
+        @test totals(Aggregate(scale(fourth), weekly), n) ≈
+            700 .* mod1.(1:(n ÷ 7), 4)
+    end
+
+    # An aggregation of windows, with an effect at each level: weeks, and pairs
+    # of weeks.
+    pairs = Aggregate(scale(counting; prefix = "outer"), [0, 2])
+    nested = Aggregate(
+        scale(fourth, pairs; prefix = "inner"), weekly
+    )
+    @test totals(nested, 56) ≈
+        700 .* [1 + 2, (3 + 4) * 2, (1 + 2) * 3, (3 + 4) * 4]
+
+    # The windows close on day 7 whatever the delays, simulated or fitted.
+    closing(x) = findall(>(0), x)
+    alone = Aggregate(PoissonError(), weekly)
+    for y in (missing, fill(700, 14))
+        @test closing(expected(late(alone), y, 14).expected_y_t) == [7, 14]
+        both = expected(
+            SplitObservations((reports = alone, deaths = late(PoissonError()))),
+            (reports = y, deaths = y), 14
+        )
+        @test closing(both.expected_y_t.reports) == [7, 14]
+        @test length(both.generated_y_t.reports) == 14
+    end
+
+    # A forecast carries the windows on.
+    large = IDModel(
+        DirectInfections(;
+            Z = FixedIntercept(0.0), initialisation = Normal(log(1.0e6), 1.0e-6)
+        ),
+        late(Aggregate(scale(fourth), weekly))
+    )
+    y = fill(10^6, 17)
+    chain = sample(
+        Xoshiro(1), as_turing_model(large, y, 17), Prior(), 5; progress = false
+    )
+    fc = forecast(Xoshiro(2), large, y, chain, 20)
+    draws = vec(mean(reduce(hcat, vec(fc[@varname(y_t)])); dims = 2))
+    @test draws ≈ 7.0e6 .* [1, 2, 3, 4, 1] rtol = 0.01
+end
+
+@testitem "only what runs over days counts from the first observation" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+    using ComposableTuringIDModels: AbstractComposableModel,
+        AbstractPriorModel, AbstractRenewalModifier, Hierarchy, Stratify,
+        daily_slots
+    using InteractiveUtils: subtypes
+    import ComposableTuringIDModels as C
+
+    # An effect across four strata is placed by stratum whatever the days.
+    Z_t(across, n) = as_turing_model(
+        IDModel(
+            DirectInfections(;
+                Z = Stratify(
+                    FixedIntercept(0.0), Hierarchy(Dirac(0.0), across)
+                ),
+                initialisation = Dirac(1.0)
+            ),
+            PoissonError()
+        ),
+        missing, (4, n)
+    )().Z_t
+    effect = FixedIntercept(1.0)
+    for n in (3, 10)
+        @test Z_t(broadcast_window(effect, 2:3), n)[:, end] == [0, 1, 1, 0]
+        halves = ConcatLatentModels([FixedIntercept(0.0), effect])
+        @test Z_t(halves, n)[:, end] == [0, 0, 1, 1]
+    end
+
+    # A reporting delay that changes by day of the week.
+    counting = TransformLatentModel(
+        FixedIntercept(0.0), x -> float.(1:length(x)) ./ 4
+    )
+    varying = UncertainDelay(
+        LogNormal, [broadcast_dayofweek(counting; link = identity), Dirac(0.5)];
+        max_delay = 5
+    )
+    flat = DirectInfections(; Z = effect, initialisation = Dirac(3.0))
+    late = LatentDelay(PoissonError(), [0.0, 0.0, 0.0, 1.0])
+    for obs in (
+            RightTruncate(PoissonError(), varying),
+            LatentDelay(PoissonError(), varying),
+        )
+        cases(deaths) = as_turing_model(
+            IDModel(flat, SplitObservations((; cases = obs, deaths))),
+            (cases = missing, deaths = missing), 10
+        )().expected_y_t.cases[(end - 9):end]
+        @test cases(PoissonError()) ≈ cases(
+            LatentDelay(late, [0.0, 0.0, 0.0, 0.0, 1.0])
+        )
+    end
+
+    # Every component of the package says which of its fields run over days.
+    function leaves(T, acc = [])
+        for S in subtypes(T)
+            isabstracttype(S) && (leaves(S, acc); continue)
+            parentmodule(S) === C && push!(acc, S)
+        end
+        return acc
+    end
+    # These count for themselves, or are wrappers put on afterwards.
+    own = (:BroadcastLatentModel, :ConcatLatentModels, :Aggregate)
+    default = which(daily_slots, Tuple{Any})
+    undeclared = [
+        nameof(T) for S in (AbstractComposableModel, AbstractRenewalModifier)
+            for T in leaves(S)
+            if which(daily_slots, Tuple{T}) === default &&
+            !(nameof(T) in own) &&
+            !startswith(string(nameof(T)), "_")
+    ]
+    @test isempty(undeclared)
+
+    # A component from outside the package has to say so too, once it matters.
+    struct Doubled{M} <: AbstractPriorModel
+        model::M
+    end
+    @model function C.as_turing_model(m::Doubled, n::Int)
+        x ~ as_turing_submodel(m.model, n)
+        return 2 .* x
+    end
+    fit(Z) = as_turing_model(
+        IDModel(
+            DirectInfections(; Z, initialisation = Dirac(0.0)),
+            LatentDelay(PoissonError(), [0.0, 0.0, 1.0])
+        ), missing, 5
+    )
+    @test fit(Doubled(effect))().Z_t == fill(2.0, 7)
+    windowed = Doubled(broadcast_window(effect, 2:3))
+    @test_throws "daily_slots(::Doubled)" fit(windowed)
+    C.daily_slots(::Doubled) = (:model,)
+    @test fit(windowed)().Z_t == [0, 0, 0, 2, 2, 0, 0]
+end
