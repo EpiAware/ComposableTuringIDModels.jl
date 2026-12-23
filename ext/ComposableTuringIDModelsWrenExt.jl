@@ -29,8 +29,14 @@ end
 
 @wren function _wren_model(target, n)
     @iid θ ~ Flat() size = n
-    @addloglikelihood LogDensityProblems.logdensity(target.density, θ)
+    @addloglikelihood _logdensity(target, θ)
 end
+
+# Not inlined, because Enzyme only types the first 512 bytes of a value.
+# Many models are larger than that, and compiled into one function with the
+# model of Wren they have parts that it cannot type.
+@noinline _logdensity(target::_Density, θ) =
+    LogDensityProblems.logdensity(target.density, θ)
 
 function _wren_model(target::_Density)
     return _wren_model(
