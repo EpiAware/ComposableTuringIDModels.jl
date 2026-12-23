@@ -1271,7 +1271,9 @@ end
     using LogDensityProblems: dimension, logdensity
 
     spread = truncated(Normal(0.4, 0.2), 0, Inf)
-    steady = UncertainDelay(LogNormal, [Normal(1.0, 0.3), spread]; max_delay = 6)
+    steady = UncertainDelay(
+        LogNormal, [Normal(1.0, 0.3), spread]; max_delay = 6
+    )
     drifting = UncertainDelay(
         LogNormal, [LatentSeries(RandomWalk()), spread]; max_delay = 6
     )
