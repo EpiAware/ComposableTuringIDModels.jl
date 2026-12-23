@@ -1,6 +1,6 @@
 @testsnippet Records begin
     using CensoredDistributions: double_interval_censored
-    using ComposedDistributions, DistributionsInference
+    using ComposedDistributions, DistributionsInference, LoweredDistributions
     using ComposedDistributions: reconstruct
 
     positive(s) = truncated(Normal(0, s); lower = 0)
@@ -105,4 +105,95 @@ end
         ObservedEvents(LogNormal()),
         (records = table,), missing
     )
+end
+
+@testitem "counts and records share one drawn tree" setup = [Common, Records] begin
+    # The delay stops at `max_delay`, so nothing is left out of its kernel.
+    tree = sequential(
+        :onset_report => uncertain(
+            truncated(LogNormal(1.0, 0.5); upper = 14.0);
+            mu = Normal(1, 1), sigma = positive(1)
+        )
+    )
+    onsets = collect(range(5.0, 60.0; length = 40))
+    report = rand(Xoshiro(3), Poisson(20), 26)
+    table = (onset = [0, 2, 2, 5], report = [3, 3, 3, 9], cut_off = fill(12, 4))
+    listed = truncated(tree; on = :report)
+    events = ObservedEvents(
+        listed, (report = NegativeBinomialError(),); max_delay = 14
+    )
+    @test observation_lead_in(events) == 14
+    both = as_turing_model(events, (; report, records = table), onsets)
+    drawn = rand(Xoshiro(1), both)
+    @test variables(both) == [
+        "events.onset_report.mu", "events.onset_report.sigma",
+        "report.cluster_factor",
+    ]
+    mu, sigma, cluster_factor = values(drawn)
+    delay = truncated(LogNormal(mu, sigma); upper = 14.0)
+    counted = as_turing_model(
+        LatentDelay(NegativeBinomialError(), delay; max_delay = 14),
+        report, onsets
+    )
+    @test loglikelihood(both, drawn) ≈
+        loglikelihood(counted, (; cluster_factor)) +
+        loglikelihood(score(ObservedEvents(listed), table), drawn)
+
+    # In a whole model the infections start `max_delay` days early, and the
+    # position of the records makes no difference.
+    model = IDModel(
+        DirectInfections(;
+            Z = LatentSeries(RandomWalk()), initialisation = Normal(3, 0.2)
+        ), events
+    )
+    whole = as_turing_model(model, (; report, records = table), 26)
+    @test length(whole().I_t) == 40
+    drawn = rand(Xoshiro(1), whole)
+    moved = as_turing_model(model, (; records = table, report))
+    @test loglikelihood(moved, drawn) == loglikelihood(whole, drawn)
+    @test data_fits(model, (; report, records = table), 26)
+end
+
+@testitem "counts of an event tree split by outcome" setup = [Common, Records] begin
+    delay(mean) = truncated(LogNormal(log(mean), 0.5); upper = 10.0)
+    tree = sequential(
+        :onset_admit => delay(3),
+        :admit_out => resolve(
+            :death => (delay(5), 0.3), :discharge => delay(2)
+        )
+    )
+    onsets = collect(range(5.0, 60.0; length = 40))
+    simulated = as_turing_model(
+        ObservedEvents(
+            tree, map(_ -> PoissonError(), (onset = 1, admit = 1, death = 1));
+            max_delay = 20
+        ), missing, onsets
+    )()
+    (; onset, admit, death) = simulated.expected
+    @test onset == onsets[21:end]
+    pmf(d) = C.CR.delay_masses(d, 11)
+    @test admit ≈ [
+        sum(pmf(delay(3)) .* onsets[t .- (0:10)]) for t in 21:40
+    ]
+    first_step, second_step = pmf(delay(3)), pmf(delay(5))
+    by_death = zeros(21)
+    for i in 1:11, j in 1:11
+        by_death[i + j - 1] += 0.3 * first_step[i] * second_step[j]
+    end
+    @test death ≈ [sum(by_death .* onsets[t .- (0:20)]) for t in 21:40]
+end
+
+@testitem "counts that cannot be read are refused" setup = [Common, Records] begin
+    counts = (report = PoissonError(),)
+    @test_throws UndefKeywordError ObservedEvents(report_delay, counts)
+    @test_throws "negative" ObservedEvents(
+        report_delay, counts; max_delay = -1
+    )
+    @test_throws "records" ObservedEvents(
+        report_delay, (records = PoissonError(),); max_delay = 5
+    )
+    unknown = ObservedEvents(
+        report_delay, (death = PoissonError(),); max_delay = 5
+    )
+    @test_throws "death" as_turing_model(unknown, missing, fill(10.0, 20))
 end

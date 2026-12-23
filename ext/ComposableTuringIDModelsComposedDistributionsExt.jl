@@ -1,36 +1,115 @@
 module ComposableTuringIDModelsComposedDistributionsExt
 
-# Score individual records against an event tree.
-# DistributionsInference draws the parameters of the tree, and
-# ComposedDistributions scores each record.
+# Score counts and individual records against one event tree.
+# DistributionsInference draws the parameters of the tree, ComposedDistributions
+# scores each record, and LoweredDistributions gives the delay to each count.
 
-using ComposableTuringIDModels: ComposableTuringIDModels, ObservedEvents
+using ComposableTuringIDModels: ComposableTuringIDModels, ObservedEvents,
+    as_turing_model, concrete_observations, _delayed, _prepare_data
 using ComposedDistributions: AbstractComposedDistribution, TruncatedTree,
     event_names
-using DistributionsInference: to_turing
+using DistributionsInference: estimated_rows, to_turing
 using Distributions: logpdf
-using DynamicPPL: @model, to_submodel
+using DynamicPPL: @addlogprob!, @model, to_submodel
+using LoweredDistributions: Expectation, lower
 using Tables: columntable
 
 const _TreeEvents = ObservedEvents{
     <:Union{AbstractComposedDistribution, TruncatedTree},
 }
 
-function ComposableTuringIDModels.as_turing_model(m::_TreeEvents, y_t, Y_t)
-    records = _grouped_records(event_names(m.tree), y_t.records)
-    drawn = to_turing(
-        m.tree, records; prefix = :events, loglik = _score_records
-    )
-    return _observed_events(drawn, y_t)
+# The model that draws the tree and scores the records, and the counts.
+struct _EventData{D, C}
+    drawn::D
+    counts::C
 end
 
-@model function _observed_events(drawn, y_t)
-    tree ~ to_submodel(drawn, false)
-    return (; y_t, expected = (;), tree)
+function ComposableTuringIDModels._prepare_data(m::_TreeEvents, y_t)
+    names = event_names(m.tree)
+    _check_counts(names, m.counts)
+    groups = _has_records(y_t) ? _grouped_records(names, y_t.records) : ()
+    counts = concrete_observations(_counts(m.counts, y_t))
+    return _EventData(_draw_tree(m.tree, groups), counts)
 end
+
+_has_records(y_t) = false
+_has_records(y_t::NamedTuple) = haskey(y_t, :records)
+
+_counts(model, y_t) = y_t
+_counts(model, y_t::NamedTuple) = Base.structdiff(y_t, (; records = nothing))
+# Records alone leave the counts to be simulated.
+_counts(model, ::NamedTuple{(:records,)}) = missing
+
+_check_counts(names, ::Nothing) = nothing
+function _check_counts(names, counts)
+    unknown = setdiff(keys(counts.streams), names)
+    isempty(unknown) || throw(
+        ArgumentError(
+            "there are counts of $(join(unknown, ", ")), but the events of " *
+                "the tree are $(join(names, ", "))"
+        )
+    )
+    return nothing
+end
+
+function _draw_tree(tree, groups)
+    isempty(estimated_rows(tree)) && return _known_tree(tree, groups)
+    return to_turing(tree, groups; prefix = :events, loglik = _score_records)
+end
+@model function _known_tree(tree, groups)
+    @addlogprob! _score_records(tree, groups)
+    return tree
+end
+
+function ComposableTuringIDModels.as_turing_model(m::_TreeEvents, y_t, Y_t)
+    return as_turing_model(m, _prepare_data(m, y_t), Y_t)
+end
+function ComposableTuringIDModels.as_turing_model(
+        m::_TreeEvents, y_t::_EventData, Y_t
+    )
+    return _observed_events(m, m.counts, y_t, Y_t)
+end
+
+@model function _observed_events(m, ::Nothing, y_t, Y_t)
+    tree ~ to_submodel(y_t.drawn, false)
+    return (; y_t = (;), expected = (;), tree)
+end
+
+@model function _observed_events(m, counts, y_t, Y_t)
+    tree ~ to_submodel(y_t.drawn, false)
+    # The parameters drawn do not give a tree, and have no density.
+    tree === nothing && return (; y_t = y_t.counts, expected = nothing, tree)
+    inner ~ to_submodel(
+        _delayed_counts(tree, counts, m.max_delay, y_t.counts, Y_t), false
+    )
+    return (; inner.y_t, inner.expected, tree)
+end
+
+function _delayed_counts(tree, counts, max_delay, y_t, Y_t)
+    expected = _expected_counts(tree, counts.streams, max_delay, Y_t)
+    return as_turing_model(counts, y_t, expected)
+end
+
+# The expected series of each counted event.
+# Everyone who has an event is counted, whatever the records are truncated on.
+function _expected_counts(
+        tree, ::NamedTuple{ks}, max_delay, Y_t
+    ) where {ks}
+    whole = _whole_tree(tree)
+    first_event = first(event_names(whole))
+    delays = lower(whole, Expectation; max_delay)
+    return NamedTuple{ks}(
+        map(ks) do event
+            event === first_event && return Y_t[(max_delay + 1):end]
+            _delayed(delays[event], Y_t, length(Y_t))
+        end
+    )
+end
+_whole_tree(tree) = tree
+_whole_tree(tree::TruncatedTree) = tree.tree
 
 function _score_records(tree, groups)
-    return sum(group -> _score_group(tree, group), groups)
+    return sum(group -> _score_group(tree, group), groups; init = 0.0)
 end
 
 function _score_group(tree, (; records, n))

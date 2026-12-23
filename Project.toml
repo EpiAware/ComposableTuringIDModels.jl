@@ -33,13 +33,14 @@ Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
+LoweredDistributions = "8539b7eb-0b85-40d0-a8a6-65093c3d0137"
 ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 Wren = "bcabdda7-19af-429b-97ac-a6b557ca0f6c"
 
 [extensions]
 ComposableTuringIDModelsCatalystExt = ["Catalyst", "ModelingToolkit"]
-ComposableTuringIDModelsComposedDistributionsExt = ["ComposedDistributions", "DistributionsInference"]
+ComposableTuringIDModelsComposedDistributionsExt = ["ComposedDistributions", "DistributionsInference", "LoweredDistributions"]
 ComposableTuringIDModelsEnzymeExt = "Enzyme"
 ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]

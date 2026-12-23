@@ -1,11 +1,14 @@
-# [ComposedDistributions + DistributionsInference extension](@id extension-composed-distributions)
+# [ComposedDistributions + DistributionsInference + LoweredDistributions extension](@id extension-composed-distributions)
 
-`ComposableTuringIDModelsComposedDistributionsExt` is loaded automatically when ComposedDistributions and DistributionsInference are available alongside ComposableTuringIDModels.
+`ComposableTuringIDModelsComposedDistributionsExt` is loaded automatically when ComposedDistributions, DistributionsInference and LoweredDistributions are available alongside ComposableTuringIDModels.
 
 ## Scope
 
-The extension scores individual records, such as a line list, against an event tree with [`ObservedEvents`](@ref).
+The extension fits an event tree to counts by day, to individual records such as a line list, or to both, with [`ObservedEvents`](@ref).
 The tree comes from ComposedDistributions and holds the delays between events and the chance of each outcome.
+Its parameters are drawn once, so counts and records inform the same delays.
+
+## Records
 
 How a case comes to be in the data decides which tree to give:
 
@@ -21,14 +24,14 @@ For a listed case it is the day by which the case had to be reported to be in th
 
 A list of reported cases given to `ObservedEvents(tree)` is fitted without an error, and the delay comes out too short.
 
-## Example
+### Example
 
 Onset to report is a tree with one delay.
 The parameters with a prior are estimated.
 
 ```@example records
 using ComposableTuringIDModels, ComposedDistributions, DistributionsInference
-using Distributions, Random, Statistics, Turing
+using Distributions, LoweredDistributions, Random, Statistics, Turing
 
 tree = sequential(:onset_report => uncertain(LogNormal(1.0, 0.5);
     mu = Normal(1, 1), sigma = truncated(Normal(0, 1); lower = 0)))
@@ -69,6 +72,29 @@ at_report = truncated(tree; on = :report)
 ```
 
 The first two are close to 1.6, and the last is too low.
+
+## Counts and records
+
+To score counts as well, name an observation model for each event that is counted.
+The infections of an [`IDModel`](@ref) are then the first event of the tree, here the onsets, and each count is that series delayed along the tree.
+
+```@example records
+using ComposableTimeSeries: RandomWalk
+
+model = IDModel(
+    DirectInfections(; Z = LatentSeries(RandomWalk()),
+        initialisation = Normal(1, 1)),
+    ObservedEvents(at_report, (report = PoissonError(),); max_delay = 20))
+by_day = [count(==(d), report) for d in 0:cut_off]
+both = as_turing_model(model, (report = by_day, records = listed), cut_off + 1)
+rand(Xoshiro(3), both)
+```
+
+The delay has one pair of parameters, `events.onset_report.mu` and `events.onset_report.sigma`.
+`max_delay` is the longest delay kept in the counts, in days, and the infections start that many days before the first count.
+
+Someone who is in both the counts and the records is used twice, which makes the estimates look more certain than they are.
+Here every record is also in the counts, so a real analysis would leave one of them out or split the cases between the two.
 
 ## Public API
 
