@@ -96,6 +96,7 @@ end
             @test isfinite(derivative(m -> logpdf(count(m), k), -μ))
         end
         @test logpdf(count(0.0), 0) == 0
+        @test derivative(μ -> logpdf(count(μ), 0), 1.0) < 0
     end
 end
 

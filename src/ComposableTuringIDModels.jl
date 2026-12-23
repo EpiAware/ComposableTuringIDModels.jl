@@ -69,14 +69,15 @@ using Distributions: Distributions, Distribution, Sampleable,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
     truncated,
     cdf, ccdf, logcdf, logccdf, logpdf, quantile,
-    params, mean, var, std, mode, skewness, kurtosis,
+    params, mean, std, mode,
     product_distribution
 using Statistics: Statistics
 
 # `reparameterise` solves a `(mean, sd)` pair for a family's native parameters,
 # `to_native` is the same solve without the validity check,
 # and `valid_moments` is the per-family predicate that says whether it can.
-using ReparameterisedDistributions: reparameterise, to_native, valid_moments
+using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
+    valid_moments
 using ReproductionNumber: growth_rate, GrowthRate
 using SciMLBase: SciMLBase, ODEProblem, ODEFunction, solve, remake
 
