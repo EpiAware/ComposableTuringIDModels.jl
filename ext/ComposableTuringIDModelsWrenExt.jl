@@ -70,7 +70,8 @@ function Wren.nuts(
 end
 
 # Wren's own default, with the runtime activity that Enzyme needs for a
-# DynamicPPL model with a vector in its arguments, such as a generation interval.
+# DynamicPPL model with a vector in its arguments, such as a generation
+# interval.
 const _DEFAULT_ADTYPE = AutoEnzyme(; mode = set_runtime_activity(Reverse))
 
 # What Wren records about its own model rather than about the sampler.
