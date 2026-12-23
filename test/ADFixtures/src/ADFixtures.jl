@@ -713,7 +713,9 @@ function _models()
         ),
         (
             "Renewal+SplitObservations template posterior",
-            as_turing_model(patch_template, y_pooled, strat_panel),
+            as_turing_model(
+                patch_template, reshape(y_pooled, strat_panel), strat_panel
+            ),
         ),
         (
             "Renewal+FixedMixingK posterior",
