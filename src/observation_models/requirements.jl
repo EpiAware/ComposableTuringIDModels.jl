@@ -39,13 +39,10 @@ built to cover the deepest of them.
 
 ## Aggregations
 
-A lead-in is counted on the axis the delay sits on, and an [`Aggregate`](@ref)
-moves that axis onto reporting windows. A delay nested *inside* an aggregation
-therefore consumes windows, which are taken from the series the aggregation was
-already given, so it reports `0`: the infection series does not lengthen, and
-what the delay costs is scored windows rather than time points. A delay applied
-*outside* an aggregation sits on the time axis and lengthens the series as
-usual.
+An [`Aggregate`](@ref) needs the days its first window covers.
+A delay *inside* it is counted in windows, so it also needs the days of that
+many windows before the data, with the pattern of windows repeated back.
+A delay *outside* it is counted in days, as usual.
 
 ## Arguments
 
@@ -147,16 +144,21 @@ function observation_lead_in(model::SplitObservations)
     return allequal(values(lead_ins)) ? first(values(lead_ins)) : lead_ins
 end
 
-# An aggregation moves the axis, so what it wraps consumes reporting windows
-# rather than time points.
-# Those windows come from the series the aggregation was already given, so
-# nothing about the infection series changes and the lead-in in time points is
-# zero.
-# What changes is how many windows are scored, which `_n_scored` reads off the
-# same nesting.
-# A delay applied outside an aggregation is on the time axis and is the ordinary
-# lengthening case.
-observation_lead_in(::Aggregate) = 0
+# The days before day 1 that the windows reach, for every window of the first
+# period and then for the windows before the data that a delay inside reads.
+function observation_lead_in(model::Aggregate)
+    any(model.present) || return 0
+    reach(t) = _window(model, t) > 0 ? _window(model, t) - t : 0
+    lead_in = maximum(reach, 1:length(model.aggregation); init = 0)
+    windows = _max_lead_in(observation_lead_in(model.model))
+    t = 0
+    while windows > 0
+        lead_in = max(lead_in, reach(t))
+        windows -= _window(model, t) > 0
+        t -= 1
+    end
+    return max(lead_in, 0)
+end
 
 # The lead-in the infection series has to cover.
 # A `SplitObservations`'s streams consume theirs in parallel, so the series must
@@ -425,7 +427,9 @@ function _stream_requirement(
     contract = _data_contract(_consumer(model))
     # One series serves every stream, so it covers the deepest lead-in and a
     # shallower stream is handed that much more than `n`.
-    n_max = n + deepest - lead_in
+    # An aggregation reads its windows from the first observation, so it takes
+    # `n` whatever it is handed.
+    n_max = _needs_input_calendar(model) ? n : n + deepest - lead_in
     return StreamRequirement(
         name, n, n_max, _n_scored(model, n_max), lead_in, contract.shape,
         _alignment(model), contract.fields,
@@ -612,13 +616,9 @@ _n_scored(model::AbstractObservationModel, n::Int) = _n_scored(
     _wrapped_model(model), n
 )
 _n_scored(::Nothing, n::Int) = n
-# The windows an `Aggregate` closes, less those a nested delay leaves
-# unpredicted: inside an aggregation a delay's lead-in is counted in windows.
-function _n_scored(model::Aggregate, n::Int)
-    windows = count(_present_mask(model, n))
-    lead_in = observation_lead_in(model.model)
-    return _n_scored(model.model, max(0, windows - lead_in))
-end
+# The windows an `Aggregate` closes.
+_n_scored(model::Aggregate, n::Int) =
+    _n_scored(model.model, count(_present_mask(model, n)))
 
 # The presence mask an `Aggregate` applies over `n` time points, broadcast by
 # the same rule the model itself uses so the two agree on which points report.

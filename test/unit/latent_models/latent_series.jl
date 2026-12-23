@@ -70,7 +70,7 @@ end
     @test_throws "2 for AR" LatentSeries(
         AR(2); init = [Normal()]
     )
-    @test_throws "noise terms" LatentSeries(LocalTrend())
+    @test_throws "cannot run a LocalTrend" LatentSeries(LocalTrend())
     # Two blocks of a chain cannot share a parameter.
     @test_throws "share a parameter name" LatentSeries(
         chain(AR(1), AR(1; noise = false))
@@ -199,4 +199,64 @@ end
     draws = reduce(hcat, vec(chain[@varname(φ.exp_latent)]))
     @test size(draws, 1) == n - 1
     @test cor(vec(mean(draws; dims = 2)), ρ) > 0.6
+end
+
+@testitem "a LatentSeries starts with the values drawn from init" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTimeSeries: AR, ARIMA, Differencing, DummySeasonal,
+        SARIMA, SeasonalAR
+
+    quiet = FixedIntercept(0.0)
+    path(series, n; init, priors...) = as_turing_model(
+        LatentSeries(series; init, ϵ_t = quiet, priors...), n
+    )()
+    at(values...) = [Dirac(float(v)) for v in values]
+
+    # With no noise each series continues from its first values by its own rule.
+    @test path(Differencing(2), 5; init = at(5, 1)) == [5, 1, -3, -7, -11]
+    @test path(Differencing(3), 5; init = at(1, 4, 9)) == [1, 4, 9, 16, 25]
+    @test path(Differencing(1; period = 3), 7; init = at(5, 1, 2)) ==
+        [5, 1, 2, 5, 1, 2, 5]
+    @test path(DummySeasonal(3), 7; init = at(5, 1)) == [5, 1, -6, 5, 1, -6, 5]
+    @test path(AR(2), 4; init = at(4, 8), φ = at(0.5, 0.25)) == [4, 8, 5, 4.5]
+    @test path(SeasonalAR(1, 2), 6; init = at(4, 8), Φ = at(0.5)) ==
+        [4, 8, 2, 4, 1, 2]
+    # The differences follow an autoregression that starts at 4.
+    @test path(
+        ARIMA(1, 1, 0), 5; init = (at(4), at(10)), φ = at(0.5)
+    ) == [10, 14, 16, 17, 17.5]
+    @test path(
+        ARIMA(1, 2, 0), 5; init = (at(4), at(10, 11)), φ = at(0.5)
+    ) == [10, 11, 16, 23, 31]
+end
+
+@testitem "LatentSeries refuses a series it cannot run" begin
+    using ComposableTuringIDModels, Distributions
+    import ComposableTimeSeries as TS
+
+    level = TS.AR(1)
+    for (name, series) in (
+            "ETS" => TS.ETS(:A, :N, :N), "VAR" => TS.VAR(1, 2),
+            "Covariates" => TS.Covariates(1), "GARCH" => TS.GARCH(1, 1),
+            "INGARCH" => TS.INGARCH(1, 1),
+            "IntegratedRandomWalk" => TS.IntegratedRandomWalk(2),
+            "Sum" => TS.add(; level, trend = TS.RandomWalk()),
+            "Replicate" => TS.replicate(level, 2),
+            "HSGP" => TS.HSGP(x -> exp(-x^2); m = 3, n = 20),
+        )
+        @test_throws "LatentSeries cannot run a" LatentSeries(series)
+    end
+    # A prior near 1.5 would give an explosive path whatever the option says.
+    for series in (
+            TS.AR(1; stationary = true), TS.ARIMA(1, 1, 0; stationary = true),
+            TS.SeasonalAR(1, 7; stationary = true),
+        )
+        @test_throws "`stationary = true` has no effect" LatentSeries(series)
+    end
+    @test_throws "`invertible = true` has no effect" LatentSeries(
+        TS.MA(1; invertible = true)
+    )
+    @test_throws "`Φ` cannot change over time" LatentSeries(
+        TS.SeasonalAR(1, 7); Φ = LatentSeries(TS.RandomWalk())
+    )
 end

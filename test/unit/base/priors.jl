@@ -291,3 +291,45 @@ end
     draw = rand(as_turing_model(NormalError(), missing, fill(10.0, 5)))
     @test any(k -> occursin("σ", string(k)), keys(draw))
 end
+
+@testitem "a vector of priors of different types is one concrete prior" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+    using ComposableTuringIDModels: Hierarchy, Renewal, Stratify
+    using ComposableTimeSeries: AR, RandomWalk
+
+    mixed = [Normal(0.5, 0.1), truncated(Normal(0.2, 0.1), 0, 1)]
+    ar = LatentSeries(AR(2); φ = mixed, init = mixed)
+    model = as_turing_model(ar, 6)
+    draw = rand(model)
+    # The names and the vectors in a chain are those of any other prior.
+    @test Set(string.(keys(draw))) == Set(["φ", "init", "std", "ϵ_t"])
+    @test draw[@varname(φ)] isa Vector{Float64}
+
+    # The joint density is the sum of each prior's.
+    noise = truncated(Normal(0, 0.1); lower = 0)
+    fixed = LatentSeries(
+        AR(2); φ = mixed, init = mixed, ϵ_t = HierarchicalNormal(std = noise)
+    )
+    values = Dict(
+        @varname(φ) => [0.4, 0.3], @varname(init) => [0.6, 0.1],
+        @varname(std) => 0.05, @varname(ϵ_t) => [0.1, -0.2, 0.3, 0.4]
+    )
+    @test logjoint(as_turing_model(fixed, 6), values) ≈
+        sum(logpdf.(mixed, [0.4, 0.3])) + sum(logpdf.(mixed, [0.6, 0.1])) +
+        logpdf(noise, 0.05) + sum(logpdf.(Normal(), [0.1, -0.2, 0.3, 0.4]))
+
+    # An infection model takes one level for each stratum this way.
+    path = Stratify(LatentSeries(RandomWalk()), Hierarchy(; across = mixed))
+    for infections in (
+            DirectInfections(; Z = path, initialisation = mixed),
+            ExpGrowthRate(; rt = path, initialisation = mixed),
+            Renewal(;
+                generation_time = [0.5, 0.5], rt = path, initialisation = mixed
+            ),
+        )
+        @test isconcretetype(typeof(infections))
+        @test infections.initialisation isa MultivariateDistribution
+        @test size(as_turing_model(infections, (2, 5))().I_t) == (2, 5)
+        @test_throws DimensionMismatch as_turing_model(infections, (3, 5))()
+    end
+end

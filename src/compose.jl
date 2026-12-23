@@ -165,6 +165,7 @@ end
 
 function as_turing_model(model::IDModel, y_t, n)
     _check_observation_count(model, y_t, n)
+    y_t = _name_rows(model.observation_model, y_t)
     return _as_turing_model_idmodel(
         _from_first_observation(model, last(n)), concrete_observations(y_t),
         _series_shape(model, n)

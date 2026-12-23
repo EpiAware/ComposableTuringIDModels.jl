@@ -25,7 +25,9 @@ This is reached with `overdispersion = 0` past a few million infections.
 
 `dist` is the family those moments are matched onto.
 The default `LogNormal` keeps infections positive by construction, so no truncation is needed and no proposal can drive a downstream log-normal observation model to a negative mean.
-`Normal` gives the linear form, at the cost of an unbounded support the renewal recursion can carry below zero.
+`Normal` gives the linear form, but infections can then fall below zero, most often when few are expected.
+A Poisson or negative binomial count has a log density of `-Inf` at a negative mean, so the sampler rejects those paths, and simulating from one is an error.
+Use `LogNormal` when infections are low, or `Gamma` with a [`StochasticRenewal`](@ref).
 Any family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
 Non-centred gradient sampling on `Renewal` also requires a parameter-differentiable `quantile` (`LogNormal` and `Normal` work; families such as `Gamma` do not until `EpiAwareADTools` supports `quantile_ad_safe`).
 

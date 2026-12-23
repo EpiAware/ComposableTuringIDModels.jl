@@ -305,7 +305,7 @@ end
     @test varnames(
         det(; generation_time = uncertain, initialisation = Normal()), 20
     ) ==
-        [latent; "gen.θ"; "init_incidence"]
+        [latent; "gen.param1"; "gen.param2"; "init_incidence"]
     @test varnames(
         Renewal(
             gen, ImportedCases(Normal(-1, 0.5)); rt = LatentSeries(RandomWalk())
@@ -336,7 +336,7 @@ end
     @test varnames(
         sto(; generation_time = uncertain, initialisation = Normal()), n
     ) ==
-        [latent; "gen.θ"; "init_incidence"; I_names]
+        [latent; "gen.param1"; "gen.param2"; "init_incidence"; I_names]
     # A drawn overdispersion sits between the setup and the recursion, as it
     # does when the setup is inline.
     @test varnames(
