@@ -61,9 +61,9 @@ The three roles feed one another and plug into that single interface.
 <text x="364" y="290" font-size="11" text-anchor="middle" fill="#6b5c86">the one interface every part implements, so parts compose as submodels</text>
 <text x="419" y="336" font-size="12.5" font-weight="700" text-anchor="middle" fill="#4a4553">Swap any part to change one assumption without touching the rest</text>
 <text x="42" y="356" font-size="12" font-weight="700" fill="#6a3d8f">Latent</text>
-<rect x="36" y="362" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="376" font-size="11" fill="#6a3d8f">RandomWalk</text>
+<rect x="36" y="362" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="376" font-size="11" fill="#6a3d8f">LatentSeries</text>
 <rect x="36" y="386" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="400" font-size="11" fill="#6a3d8f">AR · MA · ARIMA</text>
-<rect x="36" y="410" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="424" font-size="11" fill="#6a3d8f">DiffLatentModel</text>
+<rect x="36" y="410" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="424" font-size="11" fill="#6a3d8f">HilbertSpaceGP</text>
 <text x="304" y="356" font-size="12" font-weight="700" fill="#204a75">Infection</text>
 <rect x="298" y="362" width="244" height="20" rx="6" fill="#eef3fa" stroke="#2f6fb0"/><text x="308" y="376" font-size="11" fill="#204a75">DirectInfections</text>
 <rect x="298" y="386" width="244" height="20" rx="6" fill="#eef3fa" stroke="#2f6fb0"/><text x="308" y="400" font-size="11" fill="#204a75">Renewal  (drives Rt)</text>
@@ -81,13 +81,13 @@ The three roles feed one another and plug into that single interface.
 
 Because the parts share one interface, you compare modelling assumptions by swapping one struct for another and leaving the rest untouched.
 
-One latent process: an ARIMA-style differenced AR.
+One latent process: an autoregression on the daily changes.
 
 ```@example overview
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: AR
-latent = DiffLatentModel(;
-    model = AR(; init = [Normal(0, 0.1)]), init = [Normal(0.2, 0.1)])
+using ComposableTimeSeries: ARIMA
+latent = LatentSeries(ARIMA(1, 1, 0);
+    init = ([Normal(0, 0.1)], [Normal(0.2, 0.1)]))
 ```
 
 Fold it into a direct-infections process observed with Poisson noise.

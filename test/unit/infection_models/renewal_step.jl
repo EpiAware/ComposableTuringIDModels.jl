@@ -78,12 +78,13 @@ end
 
 @testitem "Renewal holds its modifiers in order" begin
     using ComposableTuringIDModels
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     gen_int = [0.2, 0.3, 0.5]
-    plain = Renewal(gen_int; rt = RandomWalk())
+    plain = Renewal(gen_int; rt = LatentSeries(RandomWalk()))
     depleting = Renewal(
         gen_int, SusceptibleDepletion(1000.0);
-        rt = RandomWalk()
+        rt = LatentSeries(RandomWalk())
     )
     @test isempty(plain.modifiers)
     @test isempty(Renewal(; generation_time = gen_int).modifiers)
@@ -119,13 +120,14 @@ end
 
 @testitem "Renewal with susceptible depletion samples under NUTS" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(482)
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(
         Renewal(
             gen_int, SusceptibleDepletion(1000.0);
-            rt = RandomWalk(), initialisation = Normal()
+            rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
         PoissonError()
     )
@@ -137,12 +139,15 @@ end
 
 @testitem "Renewal combines a continuous generation time with a modifier" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     # A continuous generation time discretised by the constructor, carrying a
     # modifier: the two compose in either constructor form.
     renewal = Renewal(
         Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-        max_delay = 15, rt = RandomWalk(), initialisation = Normal(log(50), 0.2)
+        max_delay = 15, rt = LatentSeries(
+            RandomWalk()
+        ), initialisation = Normal(log(50), 0.2)
     )
     @test renewal.gen_int isa AbstractVector
     @test sum(renewal.gen_int) ≈ 1
@@ -154,7 +159,9 @@ end
     # The keyword form takes the same modifiers.
     kw = Renewal(;
         generation_time = Gamma(2, 1.5), max_delay = 15,
-        modifiers = SusceptibleDepletion(1000.0), rt = RandomWalk(),
+        modifiers = SusceptibleDepletion(1000.0), rt = LatentSeries(
+            RandomWalk()
+        ),
         initialisation = Normal(log(50), 0.2)
     )
     @test kw.gen_int == renewal.gen_int
@@ -296,12 +303,15 @@ end
 
 @testitem "a step with nothing drawing commits its own expectation" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     import ComposableTuringIDModels: with_expected_infections
     gen_int = [0.2, 0.3, 0.5]
     for mods in ((), (SusceptibleDepletion(1.0e4),))
         mdl = Renewal(
-            gen_int, mods...; rt = RandomWalk(), initialisation = Normal()
+            gen_int, mods...; rt = LatentSeries(
+                RandomWalk()
+            ), initialisation = Normal()
         )
         out = with_expected_infections(mdl, 6)(Xoshiro(31))
         @test out.exp_I_t == out.I_t
@@ -310,12 +320,13 @@ end
 
 @testitem "renewal models return Rt, alone and composed" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk, Replicate
+    using ComposableTuringIDModels: Renewal, Replicate
+    using ComposableTimeSeries: RandomWalk
     import ComposableTuringIDModels: with_expected_infections
     gen_int = [0.2, 0.3, 0.5]
     for model in (
-            Renewal(gen_int; rt = RandomWalk()),
-            StochasticRenewal(gen_int; rt = RandomWalk()),
+            Renewal(gen_int; rt = LatentSeries(RandomWalk())),
+            StochasticRenewal(gen_int; rt = LatentSeries(RandomWalk())),
         )
         out = as_turing_model(model, 8)(Xoshiro(1))
         @test out.Rt == exp.(out.Z_t)
@@ -326,7 +337,9 @@ end
         )(Xoshiro(1))
         @test composed.Rt == exp.(composed.Z_t)
     end
-    strata = Renewal(gen_int; rt = Replicate(RandomWalk(); n_strata = 2))
+    strata = Renewal(
+        gen_int; rt = Replicate(LatentSeries(RandomWalk()); n_strata = 2)
+    )
     out = as_turing_model(strata, (2, 8))(Xoshiro(1))
     @test size(out.Rt) == (2, 8)
     @test out.Rt == exp.(out.Z_t)

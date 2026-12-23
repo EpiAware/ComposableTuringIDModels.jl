@@ -20,8 +20,8 @@ A raw `Distribution` (or vector of them) is *not* a prior model but flows throug
 the same [`as_turing_submodel`](@ref) seam: `as_turing_model` has `Distribution`
 and `Vector{<:Distribution}` methods, so a bare distribution composes as a
 length-`n` prior submodel exactly like a model does. This is the single role for
-every parameter *process*: a latent process (a `RandomWalk` for a time-varying
-parameter, an [`AR`](@ref) process, …) satisfies the same
+every parameter *process*: a latent process (a random walk for a time-varying
+parameter, an autoregression, …) satisfies the same
 `as_turing_model(m, n) ⇒ length-n` contract, so it drops into any prior slot
 directly. A genuinely scalar parameter is drawn with a native tilde
 (`σ ~ model.std`), keeping the chain as small as a bare `~ dist`.

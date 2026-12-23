@@ -223,9 +223,9 @@ A time-varying delay: the `LogNormal` meanlog is a `RandomWalk` (it drifts with
 time) while the sdlog carries a constant prior:
 
 ```jldoctest UncertainDelay; output = false
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 tv = UncertainDelay(
-    LogNormal, [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
+    LogNormal, [LatentSeries(RandomWalk()), truncated(Normal(0.4, 0.2), 0, Inf)];
     max_delay = 20)
 tv_obs = LatentDelay(NegativeBinomialError(), tv)
 as_turing_model(tv_obs, missing, fill(100.0, 40))().y_t
@@ -398,6 +398,18 @@ end
 _time_length(Y_t::AbstractVector) = length(Y_t)
 _time_length(Y_t::AbstractMatrix) = size(Y_t, 2)
 
+# A modifier with one value per time point does not say which stratum each
+# value is for.
+_check_one_series(name, Y_t) = nothing
+function _check_one_series(name, Y_t::AbstractMatrix)
+    throw(
+        ArgumentError(
+            "$name takes one series but was given $(size(Y_t, 1)) strata. " *
+                "Use `SplitObservations($name(...))` to apply it to each one."
+        )
+    )
+end
+
 # Whether a `delay` field yields per-time kernels or a single time-invariant
 # pmf.
 # Dispatched on the field type so the `LatentDelay` convolution branch is
@@ -437,8 +449,9 @@ end
 function _delayed(pmfs::AbstractVector{<:AbstractVector{<:Real}}, Y_t, n)
     length(pmfs) == n || throw(
         DimensionMismatch(
-            "A per-time delay needs one PMF per time point " *
-                "(length must equal the observation vector)"
+            "a delay given day by day needs one PMF for each step of the " *
+                "series it delays, which is the observations plus the " *
+                "longest delay: $n are needed but $(length(pmfs)) were given"
         )
     )
     d = length(first(pmfs))

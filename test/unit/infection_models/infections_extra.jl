@@ -1,8 +1,10 @@
 @testitem "ExpGrowthRate generates a growth-rate path and maps it to infections" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(41)
-    egr = ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal())
+    egr = ExpGrowthRate(
+        ; rt = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     out = as_turing_model(egr, 20)()
     @test length(out.I_t) == 20
     @test length(out.Z_t) == 20
@@ -11,7 +13,8 @@ end
 
 @testitem "ExpGrowthRate at Dims{2}, with a Replicate rt: independent paths" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Replicate, RandomWalk
+    using ComposableTuringIDModels: Replicate
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(410)
     # `ExpGrowthRate`'s own docstring shows a stratified example, but it is
     # never actually built at `(n_strata, n_time)` in the tests, so the
@@ -20,7 +23,9 @@ end
     # inside `Stratify`'s `across`, never as an infection model's own
     # `rt`/`Z`, despite being a documented, independent-per-stratum use case.
     egr = ExpGrowthRate(
-        ; rt = Replicate(RandomWalk(); n_strata = 3), initialisation = Normal()
+        ; rt = Replicate(
+            LatentSeries(RandomWalk()); n_strata = 3
+        ), initialisation = Normal()
     )
     out = as_turing_model(egr, (3, 12))()
     @test size(out.I_t) == (3, 12)
@@ -31,11 +36,12 @@ end
 
 @testitem "Renewal generates an Rt path and maps it to infections" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(42)
     gen_int = [0.2, 0.3, 0.5]
     renewal = Renewal(
-        ; generation_time = gen_int, rt = RandomWalk(),
+        ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
         initialisation = Normal()
     )
     out = as_turing_model(renewal, 20)()
@@ -47,18 +53,19 @@ end
 
 @testitem "fixed generation_time (vector / distribution) stores a pmf" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(420)
     # A pmf vector and a continuous distribution both store a fixed interval
     # (the inferred path stores a prior model instead).
     r_vec = Renewal(;
-        generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
+        generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
         initialisation = Normal()
     )
     @test r_vec.gen_int isa AbstractVector
     r_dist = Renewal(;
         generation_time = Gamma(2.0, 1.0), max_delay = 10,
-        rt = RandomWalk(), initialisation = Normal()
+        rt = LatentSeries(RandomWalk()), initialisation = Normal()
     )
     @test r_dist.gen_int isa AbstractVector
     @test isapprox(sum(r_dist.gen_int), 1.0)
@@ -71,14 +78,15 @@ end
 
 @testitem "uncertain generation_time infers the interval per draw" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(44)
     gen = UncertainDelay(
         LogNormal,
         [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; max_delay = 14
     )
     renewal = Renewal(;
-        generation_time = gen, rt = RandomWalk(),
+        generation_time = gen, rt = LatentSeries(RandomWalk()),
         initialisation = Normal()
     )
     # The inferred path holds the prior model rather than a fixed interval.
@@ -96,7 +104,8 @@ end
 
 @testitem "uncertain generation_time differentiates (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI
@@ -107,7 +116,7 @@ end
     )
     model = IDModel(
         Renewal(;
-            generation_time = gen, rt = RandomWalk(),
+            generation_time = gen, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         NegativeBinomialError()
@@ -149,12 +158,13 @@ end
 
 @testitem "composed Renewal model runs a short NUTS sample" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(43)
     gen_int = [0.2, 0.3, 0.5]
     model = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         PoissonError()

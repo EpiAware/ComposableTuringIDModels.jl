@@ -129,8 +129,8 @@ function _delay_lead_in(spec)
         ArgumentError(
             "The lead-in of a $(nameof(typeof(spec))) delay cannot be " *
                 "read before it is sampled. Use a fixed PMF, a per-time " *
-                "sequence of PMFs, or an `UncertainDelay` (whose horizon `D` " *
-                "fixes the PMF length)."
+                "sequence of PMFs, or an `UncertainDelay` (whose " *
+                "`max_delay` fixes the PMF length)."
         )
     )
 end
@@ -377,9 +377,9 @@ that builds its own prompts from them.
 # Examples
 ```jldoctest data_requirements; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     SplitObservations((
         cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
         deaths = LatentDelay(NegativeBinomialError(), fill(1 / 20, 20)))))

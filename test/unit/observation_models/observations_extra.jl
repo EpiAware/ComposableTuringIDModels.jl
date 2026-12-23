@@ -15,7 +15,7 @@ end
 
 @testitem "Ascertainment accepts a prior model (constant vs time-varying)" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: AbstractPriorModel
     Random.seed!(53)
     # A bare Distribution is wrapped in an `Intercept`, giving a single constant
@@ -56,7 +56,7 @@ end
     )
     @test asc_fixed.latent_model isa AbstractPriorModel
     # A latent model still gives a time-varying effect (existing behaviour).
-    asc_tv = Ascertainment(PoissonError(), RandomWalk())
+    asc_tv = Ascertainment(PoissonError(), LatentSeries(RandomWalk()))
     @test asc_tv.latent_model isa AbstractPriorModel
     @test length(as_turing_model(asc_tv, missing, Y)().y_t) == length(Y)
 end
@@ -308,13 +308,14 @@ end
 
 @testitem "RightTruncate composes with a renewal model end-to-end" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(63)
     gen_int = [0.2, 0.3, 0.5]
     n = 25
     model = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         RightTruncate(
@@ -549,11 +550,12 @@ end
 
 @testitem "ReportTriangle composes with the renewal infection process" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(75)
     gen_int = [0.2, 0.3, 0.5]
     renewal = Renewal(
-        ; generation_time = gen_int, rt = RandomWalk(),
+        ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
         initialisation = Normal()
     )
 
@@ -761,7 +763,7 @@ end
 
 @testitem "UncertainDelay with a process parameter is time-varying" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: _delay_timevarying, AbstractPriorModel
     Random.seed!(81)
     # A LogNormal delay whose meanlog is a RandomWalk (time-varying location)
@@ -769,7 +771,9 @@ end
     # whose sdlog carries a constant prior.
     utv = UncertainDelay(
         LogNormal,
-        [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; max_delay = 8
+        [
+            LatentSeries(RandomWalk()), truncated(Normal(0.4, 0.2), 0, Inf),
+        ]; max_delay = 8
     )
     @test utv isa AbstractPriorModel
     @test _delay_timevarying(utv) == true
@@ -814,7 +818,8 @@ end
 
 @testitem "time-varying delay differentiates (ForwardDiff)" begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: Renewal, RandomWalk
+    using ComposableTuringIDModels: Renewal
+    using ComposableTimeSeries: RandomWalk
     using DynamicPPL: LogDensityFunction, VarInfo, link, getlogjoint
     import LogDensityProblems as LDP
     import DifferentiationInterface as DI
@@ -824,14 +829,17 @@ end
     # (`delay_masses`) and the time-indexed convolution.
     model = IDModel(
         Renewal(;
-            generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
+            generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         LatentDelay(
             NegativeBinomialError(),
             UncertainDelay(
                 LogNormal,
-                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
+                [
+                    LatentSeries(RandomWalk()),
+                    truncated(Normal(0.4, 0.2), 0, Inf),
+                ];
                 max_delay = 6
             )
         )
@@ -852,7 +860,7 @@ end
 
 @testitem "forecast extends a time-varying (process-param) delay" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: forecast
     Random.seed!(83)
     # A time-varying delay adds a latent (RandomWalk) stream for its meanlog.
@@ -861,12 +869,17 @@ end
     # draws
     # exactly as for any other latent — the process-param delay forecasts.
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)
+        ),
         LatentDelay(
             PoissonError(),
             UncertainDelay(
                 LogNormal,
-                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
+                [
+                    LatentSeries(RandomWalk()),
+                    truncated(Normal(0.4, 0.2), 0, Inf),
+                ];
                 max_delay = 5
             )
         )
@@ -880,7 +893,8 @@ end
 
 @testitem "A delay nested in an Aggregate right-aligns on windows" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Aggregate, RandomWalk
+    using ComposableTuringIDModels: Aggregate
+    using ComposableTimeSeries: RandomWalk
     Random.seed!(292)
     # Weekly reporting over 28 days: the present windows end on days 7, 14, 21
     # and 28. A spike on the last day of each window makes the window totals
@@ -912,7 +926,9 @@ end
     # The reported issue: a nested delay must not break model construction.
     obs = Aggregate(LatentDelay(PoissonError(), fill(1 / 3, 3)), aggregation)
     idm = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)
+        ),
         obs
     )
     @test length(rand(as_turing_model(idm, fill(10, 28), 28))) > 0
@@ -1002,7 +1018,8 @@ end
 
 @testitem "Aggregate fits a partially-missing series" begin
     using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: Aggregate, RandomWalk
+    using ComposableTuringIDModels: Aggregate
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: concrete_observations
     using DynamicPPL: VarInfo
     Random.seed!(326)
@@ -1021,7 +1038,9 @@ end
     end
 
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()), weekly
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ), weekly
     )
     mdl = as_turing_model(model, y, 28)
     out = mdl()
@@ -1073,7 +1092,8 @@ end
 
 @testitem "LatentDelay delays each stratum of a stratified series separately" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: Stratify, RandomWalk, IID
+    using ComposableTuringIDModels: Stratify, IID
+    using ComposableTimeSeries: RandomWalk
     # A `strata x time` matrix keeps its strata: the delay acts along time, so
     # the tail of one stratum never convolves into the head of the next.
     ld = LatentDelay(PoissonError(), [0.5, 0.3, 0.2])
@@ -1091,7 +1111,7 @@ end
     # a
     # stratified model.
     infection = DirectInfections(;
-        Z = Stratify(RandomWalk(), FixedIntercept(0.0)),
+        Z = Stratify(LatentSeries(RandomWalk()), FixedIntercept(0.0)),
         initialisation = IID(Normal(log(20), 0.2))
     )
     obs = LatentDelay(
@@ -1104,4 +1124,53 @@ end
     sim = as_turing_model(model, y)()
     @test size(sim.I_t, 1) == 2
     @test length.(values(sim.generated_y_t)) == (30, 30)
+end
+
+@testitem "modifiers of one series refuse strata by name" begin
+    using ComposableTuringIDModels, DynamicPPL
+    Y = fill(10.0, 2, 5)
+    for obs in (
+            Ascertainment(PoissonError(), FixedIntercept(-1.0)),
+            RightTruncate(PoissonError(), [0.5, 1.0]),
+        )
+        name = nameof(typeof(obs))
+        @test_throws "SplitObservations($name(...))" as_turing_model(
+            obs, fill(3, 2, 5), Y
+        )()
+        split = as_turing_model(SplitObservations(obs), fill(3, 2, 5), Y)
+        @test isfinite(logjoint(split, (;)))
+    end
+end
+
+@testitem "a delay given day by day says how many PMFs it needs" begin
+    using ComposableTuringIDModels, Distributions
+    flat = DirectInfections(;
+        Z = FixedIntercept(0.0), initialisation = Dirac(3.0)
+    )
+    model(n) = IDModel(flat, LatentDelay(PoissonError(), fill([0.5, 0.5], n)))
+    @test_throws "10 are needed but 9 were given" as_turing_model(
+        model(9), fill(3, 9)
+    )()
+    @test as_turing_model(model(10), fill(3, 9))().expected_y_t ≈
+        fill(exp(3), 9)
+end
+
+@testitem "Aggregate reports a binomial" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+    # Weekly tests positive, from the mean of the daily probabilities.
+    p = collect(range(0.1, 0.4; length = 14))
+    obs = ComposableTuringIDModels.Aggregate(
+        TransformObservationModel(BinomialError(), x -> x ./ 7),
+        [0, 0, 0, 0, 0, 0, 7]
+    )
+    y, N = [zeros(Int, 6); 30; zeros(Int, 6); 60], fill(200, 14)
+    expected = sum(
+        logpdf(Binomial(200, sum(p[days]) / 7), k)
+            for (days, k) in ((1:7, 30), (8:14, 60))
+    )
+    @test loglikelihood(as_turing_model(obs, (; y, N), p), (;)) ≈ expected
+    @test loglikelihood(as_turing_model(obs, (; y, N = 200), p), (;)) ≈
+        expected
+    sim = as_turing_model(obs, (; y = missing, N), p)()
+    @test all(iszero, sim.y_t[setdiff(1:14, (7, 14))])
 end

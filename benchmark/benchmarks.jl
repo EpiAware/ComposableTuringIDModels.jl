@@ -16,7 +16,8 @@
 
 using BenchmarkTools
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk, Renewal, AR
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk, AR
 using Distributions
 using Random: MersenneTwister
 using Turing: NUTS, sample
@@ -38,12 +39,14 @@ const N = 30
 # models are conditioned on data simulated from the prior with a fixed seed.
 function _eval_models()
     direct = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     renewal = IDModel(
         Renewal(
-            ; generation_time = GEN_INT, rt = RandomWalk(),
+            ; generation_time = GEN_INT, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         NegativeBinomialError()
@@ -55,8 +58,8 @@ function _eval_models()
         MersenneTwister(2)
     ).generated_y_t
     return [
-        ("AR latent", as_turing_model(AR(), N)),
-        ("RandomWalk latent", as_turing_model(RandomWalk(), N)),
+        ("AR latent", as_turing_model(LatentSeries(AR(1)), N)),
+        ("RandomWalk latent", as_turing_model(LatentSeries(RandomWalk()), N)),
         ("DirectInfections+Poisson", as_turing_model(direct, y_direct, N)),
         ("Renewal+NegativeBinomial", as_turing_model(renewal, y_renewal, N)),
     ]
@@ -78,7 +81,9 @@ end
 
 let samp_grp = SUITE["Sampling"] = BenchmarkGroup()
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     y = as_turing_model(model, missing, N)(MersenneTwister(3)).generated_y_t
@@ -135,12 +140,14 @@ const _AD_BACKENDS = [
 # (scenario name, model, is_AR_based?)
 function _ad_scenarios()
     direct = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     y = as_turing_model(direct, missing, N)().generated_y_t
     return [
-        ("AR latent logjoint", as_turing_model(AR(), N), true),
+        ("AR latent logjoint", as_turing_model(LatentSeries(AR(1)), N), true),
         (
             "DirectInfections+Poisson posterior",
             as_turing_model(direct, y, N), false,

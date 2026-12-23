@@ -15,8 +15,9 @@ using DifferentiationInterface: DifferentiationInterface
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk, AR, arima, MA, arma, Hierarchy, IID,
+using ComposableTuringIDModels: Hierarchy, IID,
     Renewal, Aggregate, Stratify, Replicate, Gravity
+using ComposableTimeSeries: AR, ARIMA, Differencing, MA, RandomWalk
 using ComposableTuringIDModels: Intercept, pairwise_gen_int
 using ComposableTuringIDModels: Matern52Kernel
 using Distributions
@@ -75,11 +76,9 @@ function _models()
 
     # --- latent-process log-joints (prior only)
     # ---------------------------------
-    rw = as_turing_model(RandomWalk(), n)
-    ar = as_turing_model(AR(), n)
-    arima = as_turing_model(
-        DiffLatentModel(; model = AR(), init = [Normal(), Normal()]), n
-    )
+    rw = as_turing_model(LatentSeries(RandomWalk()), n)
+    ar = as_turing_model(LatentSeries(AR(1)), n)
+    arima = as_turing_model(LatentSeries(ARIMA(2, 1, 1)), n)
     hsgp = as_turing_model(HilbertSpaceGP(; m = 8), n)
     hsgp_matern = as_turing_model(
         HilbertSpaceGP(; m = 8, kernel = Matern52Kernel()), n
@@ -90,32 +89,31 @@ function _models()
     # the one the Gaussian-process case study drives under Mooncake.
     exactgp = as_turing_model(ExactGP(), n)
     # Moving-average: exercises the causal `Convolution` of the innovations
-    # with `[1; θ]` (the MA counterpart of `AR`).
-    ma = as_turing_model(MA(), 8)
+    # with `[1; θ]`.
+    ma = as_turing_model(LatentSeries(MA(1)), 8)
     # Non-centred hierarchical normal: `σ ~ prior`, `η = σ ⋅ ϵ` — the simplest
     # scale-mixture latent (and the default innovation model everything reuses).
     hier = as_turing_model(HierarchicalNormal(), 8)
-    # A random walk wrapped in a `d = 2` `DiffLatentModel` (the differencing
-    # modifier over a non-`AR` inner process, distinct from the `AR`-based
-    # ARIMA).
-    diffrw = as_turing_model(
-        DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()]), 8
+    # A Gaussian process as the second differences of a series.
+    diffgp = as_turing_model(
+        LatentSeries(Differencing(2); ϵ_t = HilbertSpaceGP(; m = 8)), 8
     )
-    # ARMA(p, q): an `AR` whose innovations are an `MA` (a recurrence over a
-    # convolution).
-    armamdl = as_turing_model(arma(), 8)
     # Day-of-week broadcast: a `TransformLatentModel` (7·softmax) inner process
     # repeated across a 7-day period (`RepeatEach`).
-    bdow = as_turing_model(broadcast_dayofweek(RandomWalk()), 14)
+    bdow = as_turing_model(broadcast_dayofweek(LatentSeries(RandomWalk())), 14)
     # Weekly broadcast: a piecewise-constant weekly process (`RepeatBlock`).
-    bweek = as_turing_model(broadcast_weekly(RandomWalk()), 14)
+    bweek = as_turing_model(broadcast_weekly(LatentSeries(RandomWalk())), 14)
     # Concatenate an `Intercept` segment and a `RandomWalk` segment along time.
     concat = as_turing_model(
-        ConcatLatentModels([Intercept(Normal(2, 0.2)), RandomWalk()]), 10
+        ConcatLatentModels(
+            [Intercept(Normal(2, 0.2)), LatentSeries(RandomWalk())]
+        ), 10
     )
     # Sum an `Intercept` and an `AR` over the full length (prefix-separated).
     combine = as_turing_model(
-        CombineLatentModels([Intercept(Normal(2, 0.2)), AR()]), 10
+        CombineLatentModels(
+            [Intercept(Normal(2, 0.2)), LatentSeries(AR(1))]
+        ), 10
     )
     # Non-centred partial pooling across groups: a shared level `mean` plus
     # `IID` group deviations from `across` (the default cross-group prior,
@@ -129,27 +127,31 @@ function _models()
     # -----------------------------------------------------------
     # A vector of damping distributions: one i.i.d. draw per lag.
     ar_vec = as_turing_model(
-        AR(;
-            damp = [
+        LatentSeries(
+            AR(2);
+            φ = [
                 truncated(Normal(0, 0.05), 0, 1),
                 truncated(Normal(0, 0.05), 0, 1),
             ],
             init = [Normal(), Normal()]
         ), 8
     )
-    # A process as the damping prior: a time-varying coefficient path drawn as a
-    # `RandomWalk` submodel and mapped through `tanh`.
-    ar_lat = as_turing_model(AR(; damp = RandomWalk()), 8)
+    # A process as the prior of a coefficient, which changes over time.
+    ar_lat = as_turing_model(
+        LatentSeries(AR(1); φ = LatentSeries(RandomWalk())), 8
+    )
 
     # --- infection posteriors
     # ---------------------------------------------------
     direct = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     renewal = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         NegativeBinomialError()
@@ -160,7 +162,7 @@ function _models()
         Renewal(
             gen_int, SusceptibleDepletion(2_000.0),
             ImportedCases(Normal(0.0, 0.5));
-            rt = RandomWalk(), initialisation = Normal()
+            rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
         NegativeBinomialError()
     )
@@ -170,7 +172,7 @@ function _models()
     # transforms standard normals against the expectation inside the scan.
     centred_noise = IDModel(
         StochasticRenewal(
-            gen_int; rt = RandomWalk(), initialisation = Normal(),
+            gen_int; rt = LatentSeries(RandomWalk()), initialisation = Normal(),
             noise = InfectionNoise(
                 ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
             )
@@ -182,7 +184,7 @@ function _models()
             gen_int, InfectionNoise(
                 ; overdispersion = truncated(Normal(0, 0.125); lower = 0)
             );
-            rt = RandomWalk(), initialisation = Normal()
+            rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
         NegativeBinomialError()
     )
@@ -190,7 +192,9 @@ function _models()
     # Exponential-growth-rate infections: a cumulative growth-rate path
     # exponentiated.
     egr = IDModel(
-        ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal()),
+        ExpGrowthRate(
+            ; rt = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
 
@@ -198,7 +202,7 @@ function _models()
     # distribution, scaling the inner error.
     nowcast = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         RightTruncate(
@@ -211,7 +215,7 @@ function _models()
     # reporting triangle (`t + d ≤ now`).
     triangle = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         ReportTriangle(PoissonError(), [0.6, 0.25, 0.15])
@@ -223,16 +227,32 @@ function _models()
     # (a causal `Convolution`) before the inner error.
     latdelay = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         LatentDelay(NegativeBinomialError(), [0.3, 0.4, 0.3])
+    )
+    # Effects counted from the first observation, which come after the days the
+    # delay adds: a reproduction number that changes each week and a day-of-week
+    # effect on reporting.
+    weekly = IDModel(
+        Renewal(
+            ; generation_time = gen_int,
+            rt = broadcast_weekly(LatentSeries(RandomWalk())),
+            initialisation = Normal()
+        ),
+        SplitObservations(
+            (
+                cases = ascertainment_dayofweek(PoissonError()),
+                deaths = LatentDelay(PoissonError(), [0.3, 0.4, 0.3]),
+            )
+        )
     )
     # Uncertain reporting delay: the delay parameters are prior slots, so the
     # pmf is rediscretised per draw. Differentiates through the discretisation.
     udelay = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         LatentDelay(
@@ -248,14 +268,17 @@ function _models()
     # rebuilt per time step and convolved through a `TimeVarying` kernel.
     tvdelay = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         LatentDelay(
             NegativeBinomialError(),
             UncertainDelay(
                 LogNormal,
-                [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)];
+                [
+                    LatentSeries(RandomWalk()),
+                    truncated(Normal(0.4, 0.2), 0, Inf),
+                ];
                 max_delay = 6
             )
         )
@@ -269,43 +292,55 @@ function _models()
                 [Normal(0.7, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
                 max_delay = 6
             ),
-            rt = RandomWalk(), initialisation = Normal()
+            rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
         PoissonError()
     )
     # Day-of-week ascertainment: scales the expected observations by a broadcast
     # latent (an `Ascertainment` wrapping `broadcast_dayofweek`).
     ascert = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         ascertainment_dayofweek(PoissonError())
     )
     # Aggregation: sum the expected observations over weekly reporting windows
     # (only the window endpoints are scored).
     aggregate = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
     )
     # Partially-missing observations: the blank entries are marginalised out,
     # so the gradient covers the carrier's scoring loop skipping them.
     partialmiss = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         NormalError()
     )
     # Transform-the-expected-observations: softplus applied before the error.
     transobs = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         TransformObservationModel(PoissonError())
     )
     # The same model fully observed: the minimal non-count likelihood.
     normalobs = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         NormalError()
     )
 
     # `:=`-tracked pass-throughs on both the latent and the observation side.
     recordexp = IDModel(
         DirectInfections(;
-            Z = RecordExpectedLatent(RandomWalk()), initialisation = Normal()
+            Z = RecordExpectedLatent(
+                LatentSeries(RandomWalk())
+            ), initialisation = Normal()
         ),
         RecordExpectedObs(PoissonError())
     )
@@ -314,7 +349,9 @@ function _models()
     # inline.
     prefixmods = IDModel(
         DirectInfections(;
-            Z = PrefixLatentModel(; model = RandomWalk(), prefix = "zpre"),
+            Z = PrefixLatentModel(
+                ; model = LatentSeries(RandomWalk()), prefix = "zpre"
+            ),
             initialisation = Normal()
         ),
         PrefixObservationModel(; model = PoissonError(), prefix = "obspre")
@@ -347,7 +384,7 @@ function _models()
     # expected-series threading gradient path.
     split = IDModel(
         Renewal(
-            ; generation_time = gen_int, rt = RandomWalk(),
+            ; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
             initialisation = Normal()
         ),
         LatentDelay(
@@ -393,10 +430,10 @@ function _models()
     # then aggregated many-to-one through a weight map (the `StrataMap`
     # projection `SplitObservations` builds from it).
     north = DirectInfections(;
-        Z = RandomWalk(), initialisation = Normal(log(30.0), 0.2)
+        Z = LatentSeries(RandomWalk()), initialisation = Normal(log(30.0), 0.2)
     )
     south = DirectInfections(;
-        Z = RandomWalk(), initialisation = Normal(log(15.0), 0.2)
+        Z = LatentSeries(RandomWalk()), initialisation = Normal(log(15.0), 0.2)
     )
     combine_strata = IDModel(
         CombineInfections([north, south], ["north", "south"]),
@@ -410,7 +447,7 @@ function _models()
     deplete_only = IDModel(
         Renewal(
             gen_int, SusceptibleDepletion(3_000.0);
-            rt = RandomWalk(), initialisation = Normal()
+            rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
         NegativeBinomialError()
     )
@@ -424,19 +461,15 @@ function _models()
         Renewal(;
             generation_time = gen_int,
             rt = Stratify(
-                RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))
+                LatentSeries(RandomWalk()), Hierarchy(
+                    ; across = IID(Normal(0.0, 0.3))
+                )
             ),
             initialisation = Normal(log(20.0), 0.3),
             mixing = pairwise_gen_int(K_mix, gen_int)
         ),
         NegativeBinomialError()
     )
-
-    # --- the `arima()` helper
-    # -----------------------------------------------------
-    # Differencing over an `arma()` inner process, so two nested scans. The
-    # function is qualified because a local `arima` names the plain-AR variant.
-    arima_helper = as_turing_model(ComposableTuringIDModels.arima(), 8)
 
     y_direct = sim(direct, n, 101)
     y_renewal = sim(renewal, n, 102)
@@ -447,6 +480,7 @@ function _models()
     y_nowcast = sim(nowcast, n, 105)
     y_triangle = sim(triangle, n, 106)
     y_latdelay = sim(latdelay, n, 107)
+    y_weekly = (cases = fill(3, 14), deaths = fill(2, 14))
     y_udelay = sim(udelay, n, 108)
     y_tvdelay = sim(tvdelay, n, 109)
     y_ugen = sim(ugen, n, 110)
@@ -471,10 +505,15 @@ function _models()
     # independent
     # per-stratum paths (`Replicate`).
     strat_lat = as_turing_model(
-        Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0.0, 0.3)))),
+        Stratify(
+            LatentSeries(RandomWalk()),
+            Hierarchy(; across = IID(Normal(0.0, 0.3)))
+        ),
         (3, 8)
     )
-    repl_lat = as_turing_model(Replicate(RandomWalk(); n_strata = 3), (3, 8))
+    repl_lat = as_turing_model(
+        Replicate(LatentSeries(RandomWalk()); n_strata = 3), (3, 8)
+    )
     # A fixed diagonally-dominant off-diagonal coupling matrix and a `Gravity`
     # operator with inferred exponent priors, the two `mixing` choices.
     patch_K = [
@@ -489,7 +528,7 @@ function _models()
         30.0 25.0 0.0
     ]
     rt_process = Stratify(
-        RandomWalk(),
+        LatentSeries(RandomWalk()),
         Hierarchy(; across = IID(Normal(0.0, 0.3)))
     )
     # Stratified `Renewal` posteriors over a 3-stratum x 12-time panel:
@@ -499,7 +538,7 @@ function _models()
     patch_independent = IDModel(
         Renewal(;
             generation_time = gen_int,
-            rt = Replicate(RandomWalk(); n_strata = 3),
+            rt = Replicate(LatentSeries(RandomWalk()); n_strata = 3),
             initialisation = Normal(log(50.0), 0.2)
         ),
         PoissonError()
@@ -556,14 +595,12 @@ function _models()
         ("ExactGP latent logjoint", exactgp),
         ("MA latent logjoint", ma),
         ("HierarchicalNormal latent logjoint", hier),
-        ("DiffLatentModel(RandomWalk) latent logjoint", diffrw),
-        ("ARMA latent logjoint", armamdl),
+        ("Differenced GP latent logjoint", diffgp),
         ("BroadcastLatentModel day-of-week latent logjoint", bdow),
         ("BroadcastLatentModel weekly latent logjoint", bweek),
         ("ConcatLatentModels latent logjoint", concat),
         ("CombineLatentModels latent logjoint", combine),
         ("Hierarchy latent logjoint", hierarchy),
-        ("arima() composition-helper latent logjoint", arima_helper),
         # prior slots
         ("AR vector-prior latent logjoint", ar_vec),
         ("AR latent-model-as-prior latent logjoint", ar_lat),
@@ -605,6 +642,10 @@ function _models()
         (
             "Renewal+LatentDelay posterior",
             as_turing_model(latdelay, y_latdelay, n),
+        ),
+        (
+            "Renewal+weekly effects from the first observation posterior",
+            as_turing_model(weekly, y_weekly, 14),
         ),
         (
             "Renewal+UncertainLatentDelay posterior",

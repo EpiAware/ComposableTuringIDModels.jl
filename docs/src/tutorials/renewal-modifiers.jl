@@ -355,7 +355,7 @@ The simulated path sits inside the 90% interval on most days.
 
 Each extension is one positional argument on [`Renewal`](@ref), and none of them changes the observation model, the latent process, or the fitting code.
 Each draws whatever it does not know through the same seam every other component uses.
-The importation rate can therefore be a fixed constant, an unknown constant, or a time-varying process such as a [`RandomWalk`](@ref).
+The importation rate can therefore be a fixed constant, an unknown constant, or a time-varying process such as a `RandomWalk`.
 In every case the prior is on the log scale.
 
 Stochastic infections are the one extension with a second form.

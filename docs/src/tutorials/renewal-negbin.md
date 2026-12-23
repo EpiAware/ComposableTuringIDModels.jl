@@ -27,20 +27,20 @@ y_t &\sim \mathrm{NegBinomial}(I_t, \phi).
 ## Components
 
 The latent process is a second-order autoregressive model on ``\log R_t`` with a [`HierarchicalNormal`](@ref) innovation term, matching [mishra2020derivation](@citet).
-Strong autocorrelation in the reproduction number is encoded by a first damping prior concentrated near one, ``\rho_1 \sim \mathrm{Normal}(0.8, 0.05)`` on ``[0,1]``, with a weaker second lag.
+Strong autocorrelation in the reproduction number is encoded by a first damping prior concentrated near one, ``\phi_1 \sim \mathrm{Normal}(0.8, 0.05)`` on ``[0,1]``, with a weaker second lag.
 
 ```@example renewal
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
 using ComposableTuringIDModels: Renewal
-using ComposableTuringIDModels: AR
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: forecast
 using ADTypes: AutoMooncake
 using CairoMakie, Statistics
 Random.seed!(1234)
 
 scale_prior = truncated(Normal(0, 0.125); lower = 0)
-latent = AR(
-    damp = [truncated(Normal(0.8, 0.05), 0, 1),
+latent = LatentSeries(
+    AR(2); φ = [truncated(Normal(0.8, 0.05), 0, 1),
         truncated(Normal(0.1, 0.05), 0, 1)],
     init = [Normal(0.0, 0.2), Normal(0.0, 0.2)],
     ϵ_t = HierarchicalNormal(std = scale_prior))
@@ -151,7 +151,7 @@ nothing # hide
 ```
 
 Sampling returns a chain whose parameter names are flat.
-Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `damp` and `std` below belong to the AR process folded into the renewal model.
+Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `φ` and `std` below belong to the AR process folded into the renewal model.
 A few components deliberately prefix their children, and two components that would otherwise use the same name are separated by wrapping one in `PrefixLatentModel` or `PrefixObservationModel`.
 The `sample` function returns a [FlexiChains](https://github.com/penelopeysm/FlexiChains.jl) chain, which `summarystats` summarises directly.
 
@@ -171,7 +171,7 @@ The FlexiChains PairPlots extension turns a chain subset to a few keys with `cha
 using PairPlots
 
 prior_chain = sample(posterior, Prior(), 1000; progress = false)
-pp_keys = [@varname(damp), @varname(std),
+pp_keys = [@varname(φ), @varname(std),
     @varname(cluster_factor), @varname(init_incidence)]
 pairplot(
     PairPlots.Series(chain[pp_keys]; label = "posterior"),
@@ -179,7 +179,7 @@ pairplot(
 ```
 
 The innovation scale ``\sigma`` (`std`) is sharply updated away from its prior, so the data are informative about how much ``\log R_t`` moves.
-The autoregressive damping ``\rho`` (`damp`), the cluster factor and the initial infections stay closer to their priors on this short window.
+The autoregressive damping (`φ`), the cluster factor and the initial infections stay closer to their priors on this short window.
 
 ## Posterior trajectories
 
@@ -223,7 +223,7 @@ The ``R_t`` path recovers the first-wave turn-over, with an early rise well abov
 ## Forecasting the next weeks
 
 The same fitted model forecasts out of sample in one call.
-The latent [`AR`](@ref) process is non-centred, so [`forecast`](@ref) carries each posterior draw forward and then draws the future reported cases.
+The latent autoregression is non-centred, so [`forecast`](@ref) carries each posterior draw forward and then draws the future reported cases.
 It holds the fitted parameters and the in-sample ``\log R_t`` path fixed, and continues the process over the horizon with fresh prior innovations.
 The forecast is read in the same way as the fit, from a blank model that runs over the horizon too.
 Cases are on a log scale because the forecast interval widens quickly.

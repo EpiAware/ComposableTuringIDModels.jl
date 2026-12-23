@@ -41,7 +41,8 @@ Both corrections wrap the same composed renewal model as the [renewal tutorial](
 
 ```@example nowcast
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
-using ComposableTuringIDModels: AR, Renewal
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: define_y_t
 using ADTypes: AutoMooncake
 using CSV, DataFrames
@@ -50,8 +51,8 @@ Random.seed!(20240625)
 adt = AutoMooncake(; config = nothing)
 
 scale_prior = truncated(Normal(0, 0.125); lower = 0)
-latent = AR(
-    damp = [truncated(Normal(0.8, 0.05), 0, 1)],
+latent = LatentSeries(
+    AR(1); φ = [truncated(Normal(0.8, 0.05), 0, 1)],
     init = [Normal(0.0, 0.25)],
     ϵ_t = HierarchicalNormal(std = scale_prior))
 renewal = Renewal(; generation_time = Gamma(1.4, 1 / 0.38),
@@ -238,7 +239,7 @@ The posterior-predictive panel confirms the [`RightTruncate`](@ref) fit reproduc
 ## Shared parameters
 
 Neither correction touches the renewal process, so both recover the *same* shared parameters.
-These are the autoregressive damping ``\rho`` (`damp[1]`), the innovation scale ``\sigma`` (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
+These are the autoregressive damping (`φ[1]`), the innovation scale ``\sigma`` (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
 
 Sampling the reporting-triangle model with [`Prior`](https://turinglang.org/) and overlaying it on the posterior with [PairPlots.jl](https://sefffal.github.io/PairPlots.jl/) confirms the joint correction still identifies the shared parameters from the thinned triangle.
 
@@ -247,7 +248,7 @@ using PairPlots
 
 prior_chain = sample(
     posteriors.report_triangle, Prior(), 1000; progress = false)
-pp_keys = [@varname(damp), @varname(std),
+pp_keys = [@varname(φ), @varname(std),
     @varname(cluster_factor), @varname(init_incidence)]
 pairplot(
     PairPlots.Series(chains.report_triangle[pp_keys]; label = "posterior"),

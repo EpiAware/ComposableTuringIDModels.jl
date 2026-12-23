@@ -30,7 +30,7 @@ end
 
 @testitem "observation_components walks a chain and its branches" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: AbstractObservationErrorModel
     using ComposableTuringIDModels: observation_components
 
@@ -68,7 +68,9 @@ end
 
     # A composed model hands over its observation chain.
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()), obs
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ), obs
     )
     @test observation_components(model) == parts
 end
@@ -245,13 +247,15 @@ end
 
 @testitem "swap reaches an IDModel's chain and leaves its infections alone" begin
     using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RandomWalk
+    using ComposableTimeSeries: RandomWalk
     using ComposableTuringIDModels: swap, observation_components
 
     # An `IDModel` delegates to its observation model, so the composed and bare
     # forms give the same chain, and the infection process is passed through
     # by identity rather than rebuilt.
-    infection = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+    infection = DirectInfections(
+        ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+    )
     obs = LatentDelay(
         SplitObservations((cases = PoissonError(), deaths = PoissonError())),
         [0.5, 0.3, 0.2]

@@ -2,6 +2,9 @@
 # future horizon `t = T+1 … T+h`, propagating parameter and latent uncertainty.
 
 @doc raw"""
+    forecast([rng], model, y, chain, horizon; future = (;))
+    forecast([rng], problem, chain, horizon; future = (;))
+
 Forecast observations over a future horizon from a fitted model.
 
 Given a `model` fit to an observed series `y` of length ``T`` (yielding `chain`),
@@ -19,8 +22,8 @@ turn). The strata count, when there is one, is read from the observation model
 and `y` exactly as [`as_turing_model`](@ref) reads it at build time.
 
 This works because the package's latent processes are non-centred: a
-[`RandomWalk`](@ref), [`AR`](@ref) or [`MA`](@ref) accumulates an i.i.d. sequence
-of standard innovations, so the future innovations are independent prior draws
+[`LatentSeries`](@ref) is driven by an i.i.d. sequence of
+standard innovations, so the future innovations are independent prior draws
 that continue — rather than overwrite — the fitted trajectory. `forecast` extends
 each draw's innovation stream to the horizon length with fresh prior draws and
 then calls [`predict`](https://turinglang.org/) on the model rebuilt at length
@@ -41,10 +44,15 @@ predictive; the fitted latent path is unchanged either way, because `y_t` never
 feeds back into it. Pass the chain to `DynamicPPL.returned` to recover the
 extended latent trajectories per draw.
 
+A forecast gives final counts.
+With a [`RightTruncate`](@ref) the days of the data keep the share reported by
+the last of them, and the days of the horizon are reported in full.
+With a [`ReportTriangle`](@ref) every delay of every reference day is given.
+
 The extension is exact for the package's non-centred processes because their
-future innovations are independent of the fitted history. A latent whose *stored*
-stream is itself jointly correlated across time would instead need its tail drawn conditional on the history; `forecast` detects
-that generically and errors rather than returning a mis-calibrated forecast.
+future innovations are independent of the fitted history. A latent whose
+*stored* stream is itself correlated across time would need its tail drawn
+conditional on the history, so `forecast` detects that and throws an error.
 
 `forecast` throws an `ArgumentError` for a latent process whose fitted path
 changes when the series is longer, as there is then no path to continue.
@@ -57,15 +65,16 @@ simulate, so `forecast` throws an `ArgumentError`.
 
 # Arguments
 
-  - `model`: the fitted [`IDModel`](@ref) (or an [`IDProblem`](@ref)).
+  - `rng`: random number generator for the future innovations and the predictive
+    draws, the default one if it is left out.
+  - `model`: the fitted [`IDModel`](@ref).
   - `y`: the observed series the model was fit to (length ``T``).
+  - `problem`: a fitted [`IDProblem`](@ref), which holds its model and series.
   - `chain`: the posterior samples from fitting `model` to `y`.
   - `horizon`: the number of future time points ``h`` to forecast.
 
 # Keyword arguments
 
-  - `rng`: random number generator for the future innovations and the predictive
-    draws.
   - `future`: the values over the horizon of any data field that is not a count.
     A [`BinomialError`](@ref) reads `(y = successes, N = trials)`, and future
     trial counts are data the model cannot invent, so
@@ -75,28 +84,27 @@ simulate, so `forecast` throws an `ArgumentError`.
 # Examples
 ```jldoctest forecast; output = false
 using ComposableTuringIDModels, Distributions, Turing, Random
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels: forecast
-Random.seed!(1)
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)),
     PoissonError())
 y = fill(5, 15)
-chain = sample(as_turing_model(model, y, length(y)), Prior(), 40;
+chain = sample(Xoshiro(1), as_turing_model(model, y, length(y)), Prior(), 40;
     progress = false)
-fc = forecast(model, y, chain, 7)
+fc = forecast(Xoshiro(1), model, y, chain, 7)
 size(fc)
 nothing
 # output
 ```
 """
 function forecast(
-        model::IDModel, y, chain, horizon::Integer;
-        rng::AbstractRNG = default_rng(), future::NamedTuple = (;)
+        rng::AbstractRNG, model::IDModel, y, chain, horizon::Integer;
+        future::NamedTuple = (;)
     )
     horizon ≥ 1 ||
         throw(ArgumentError("horizon must be ≥ 1, got $horizon"))
-    n_time = _series_time_length(y)
+    n_time = _series_time_length(model.observation_model, y)
     # The forecast model sees no observations.
     # Conditioning on the in-sample data cannot change the horizon, because
     # `y_t` never feeds back into the latent path.
@@ -104,7 +112,10 @@ function forecast(
     shape = _obs_data_shape(model.observation_model, y, n_time + horizon)
     _check_observation_count(model, y_blank, shape)
     y_t = concrete_observations(y_blank)
+    model = _with_final_counts(model, horizon)
     n = _series_shape(model, shape)
+    fitted = _from_first_observation(model, n_time)
+    model = _from_first_observation(model, n_time + horizon)
     fc_model = _forecast_model(model, y_t, n)
     # The prior tail is drawn from a copy of the model whose expected series is
     # finite, because sampling the observations at an infinite expected count
@@ -114,17 +125,26 @@ function forecast(
     n_fit = _series_shape(
         model, _obs_data_shape(model.observation_model, y, n_time)
     )
-    _assert_fit_kept(model.infection_model, chain, n_fit, extended, n)
+    _assert_fit_kept(
+        fitted.infection_model, chain, n_fit, model.infection_model, extended, n
+    )
     return predict(rng, fc_model, extended)
+end
+function forecast(
+        model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)
+    )
+    return forecast(default_rng(), model, y, chain, horizon; future)
 end
 
 # A forecast continues the fitted path, so the path has to be the same over the
 # longer series.
 # How a process depends on the length of the series does not change between
 # draws, so the first draw is enough to show it.
-function _assert_fit_kept(infection_model, chain, n_fit, extended, n)
+function _assert_fit_kept(
+        infection_model, chain, n_fit, longer_model, extended, n
+    )
     fitted = _first_infections(infection_model, chain, n_fit)
-    replayed = _first_infections(infection_model, extended, n)
+    replayed = _first_infections(longer_model, extended, n)
     time = ndims(fitted)
     kept = selectdim(replayed, time, axes(fitted, time))
     all(isapprox.(fitted, kept; rtol = 1.0e-6, nans = true)) && return nothing
@@ -186,6 +206,27 @@ const _EXPECTED_CAP = 1.0e9
 _finite_expected(x::Real) =
     isnan(x) ? zero(x) : clamp(x, zero(x), oftype(x, _EXPECTED_CAP))
 
+# The reporting completeness of a series and its horizon, where the data end at
+# the last day before the horizon.
+struct _FinalCounts{C <: AbstractPriorModel} <: AbstractPriorModel
+    cdf_model::C
+    horizon::Int
+end
+
+# The curve is by age, so the days of the horizon, which are the most recent,
+# come first.
+@model function as_turing_model(m::_FinalCounts, n::Int)
+    completeness ~ as_turing_submodel(m.cdf_model, n - m.horizon)
+    return vcat(ones(eltype(completeness), m.horizon), completeness)
+end
+
+function _with_final_counts(model::IDModel, horizon)
+    return swap(model) do obs
+        obs isa RightTruncate || return obs
+        return RightTruncate(obs.model, _FinalCounts(obs.cdf_model, horizon))
+    end
+end
+
 # A wholly unobserved series shaped like `y`.
 # The stream names of a `NamedTuple` are what tells a data-driven
 # `SplitObservations` which
@@ -205,6 +246,9 @@ _blank_series(y::NamedTuple, n_time) = map(v -> _blank_series(v, n_time), y)
 # through `future`, keyed by field for a single stream or by stream and then
 # field for a `SplitObservations`.
 function _forecast_series(model::IDModel, y, n_time, horizon, future)
+    # A triangle is sized by the expected series, so `missing` blanks it.
+    _data_contract(_consumer(model.observation_model)).shape === :triangle &&
+        return missing
     y isa NamedTuple || return _blank_series(y, n_time + horizon)
     requirements = data_requirements(model.observation_model, y, n_time)
     if length(requirements) == 1 && requirements[1].name === :y_t
@@ -272,18 +316,16 @@ function _extend_field(field::Number, future::Number, horizon, name, f)
     return field
 end
 
-@doc raw"""
-Forecast from a fitted [`IDProblem`](@ref); see [`forecast`](@ref) for the model
-method. The problem holds the series it was fitted to, so only the chain and the
-horizon are needed.
-"""
 function forecast(
-        problem::IDProblem, chain, horizon::Integer;
-        rng::AbstractRNG = default_rng(), future::NamedTuple = (;)
+        rng::AbstractRNG, problem::IDProblem, chain, horizon::Integer;
+        future::NamedTuple = (;)
     )
-    return forecast(
-        problem.model, problem.data, chain, horizon; rng = rng, future = future
+    return forecast(rng, problem.model, problem.data, chain, horizon; future)
+end
+function forecast(
+        problem::IDProblem, chain, horizon::Integer; future::NamedTuple = (;)
     )
+    return forecast(default_rng(), problem, chain, horizon; future)
 end
 
 # Extend the latent innovation streams in `chain` to the length `latent_model`
