@@ -2,14 +2,18 @@
 # means, plus the mean/cluster-factor constructor.
 
 @doc raw"""
-A negative binomial distribution parameterised by `(r, p)` that avoids
-`InexactError` at very large means.
+A negative binomial distribution that avoids `InexactError` at very large
+means.
+`SafeNegativeBinomial(r, p)` takes the parameters of
+`Distributions.NegativeBinomial`.
+`params` gives the parameters it was built with, so `(r, p)` here, and the mean
+and cluster factor from [`NegativeBinomialMeanClust`](@ref).
 
 The package uses a mean/cluster-factor parameterisation when constructing this
 distribution from an expected count (see
 [`NegativeBinomialMeanClust`](@ref)).
 
-Construction does not validate `r`/`p`, since these may transiently be
+Construction does not validate the parameters, since these may transiently be
 out-of-domain values on the automatic-differentiation path (e.g. built from a
 sampled cluster factor while `logpdf` is evaluated). `rand` validates instead,
 raising a `DomainError` naming the invalid parameter rather than the opaque
@@ -28,87 +32,93 @@ nothing
 # output
 ```
 """
-struct SafeNegativeBinomial{T <: Real} <: DiscreteUnivariateDistribution
-    r::T
-    p::T
-
-    SafeNegativeBinomial{T}(r::T, p::T) where {T <: Real} = new{T}(r, p)
+struct SafeNegativeBinomial{D <: DiscreteUnivariateDistribution} <:
+    DiscreteUnivariateDistribution
+    dist::D
 end
 
-function SafeNegativeBinomial(r::T, p::T) where {T <: Real}
-    return SafeNegativeBinomial{T}(r, p)
+function SafeNegativeBinomial(r::Real, p::Real)
+    return SafeNegativeBinomial(
+        NegativeBinomial(promote(r, p)...; check_args = false)
+    )
 end
-SafeNegativeBinomial(r::Real, p::Real) = SafeNegativeBinomial(promote(r, p)...)
 
 Base.eltype(::Type{<:SafeNegativeBinomial}) = SafeInt
 
-_negbin(d::SafeNegativeBinomial) =
-    NegativeBinomial(d.r, d.p; check_args = false)
-
 Base.minimum(d::SafeNegativeBinomial) = 0
 Base.maximum(d::SafeNegativeBinomial) = Inf
-Distributions.params(d::SafeNegativeBinomial) = _negbin(d) |> params
-Distributions.partype(::SafeNegativeBinomial{T}) where {T} = T
-Distributions.succprob(d::SafeNegativeBinomial) = _negbin(d).p
-function Distributions.failprob(d::SafeNegativeBinomial{T}) where {T}
-    return one(T) - _negbin(d).p
+for f in (:params, :partype, :mean, :var, :std, :skewness, :kurtosis)
+    @eval Distributions.$f(d::SafeNegativeBinomial) = Distributions.$f(d.dist)
 end
-Distributions.mean(d::SafeNegativeBinomial) = _negbin(d) |> mean
-Distributions.var(d::SafeNegativeBinomial) = _negbin(d) |> var
-Distributions.std(d::SafeNegativeBinomial) = _negbin(d) |> std
-Distributions.skewness(d::SafeNegativeBinomial) = _negbin(d) |> skewness
-Distributions.kurtosis(d::SafeNegativeBinomial) = _negbin(d) |> kurtosis
+for f in (:logpdf, :pdf, :cdf, :ccdf, :logcdf, :logccdf)
+    @eval function Distributions.$f(d::SafeNegativeBinomial, x::Real)
+        return Distributions.$f(d.dist, x)
+    end
+end
 function Distributions.mode(d::SafeNegativeBinomial)
-    _require_finite_for_int(d.r, "mode(::SafeNegativeBinomial, ...)")
-    _require_finite_for_int(d.p, "mode(::SafeNegativeBinomial, ...)")
-    return _negbin(d) |> mode
+    _require_finite_params(d, "mode(::SafeNegativeBinomial, ...)")
+    return mode(d.dist)
 end
-# A negative mean gives a `p` outside 0 to 1 and has no counts, where the
-# general form would favour a count of zero.
-function Distributions.logpdf(d::SafeNegativeBinomial, k::Real)
-    d.r < 0 || d.p < 0 || d.p > 1 || return logpdf(_negbin(d), k)
-    return oftype(float(d.p), -Inf)
-end
-Distributions.cdf(d::SafeNegativeBinomial, x::Real) = cdf(_negbin(d), x)
-Distributions.ccdf(d::SafeNegativeBinomial, x::Real) = ccdf(_negbin(d), x)
-Distributions.logcdf(d::SafeNegativeBinomial, x::Real) = logcdf(_negbin(d), x)
-Distributions.logccdf(d::SafeNegativeBinomial, x::Real) = logccdf(_negbin(d), x)
 function Distributions.quantile(d::SafeNegativeBinomial, q::Real)
-    _require_finite_for_int(d.r, "quantile(::SafeNegativeBinomial, ...)")
-    _require_finite_for_int(d.p, "quantile(::SafeNegativeBinomial, ...)")
-    return quantile(_negbin(d), q)
+    _require_finite_params(d, "quantile(::SafeNegativeBinomial, ...)")
+    return quantile(d.dist, q)
+end
+function _require_finite_params(d::SafeNegativeBinomial, caller)
+    foreach(x -> _require_finite_for_int(x, caller), params(d.dist))
+    return nothing
 end
 
+# A negative binomial count is a Poisson count whose rate is a gamma draw.
+# `SafePoisson` draws the count, so a large rate does not overflow an `Int`.
 function Base.rand(rng::AbstractRNG, d::SafeNegativeBinomial)
-    d.r > zero(d.r) || throw(
+    return rand(rng, SafePoisson(_count_rate(rng, d.dist)))
+end
+
+function _count_rate(rng::AbstractRNG, d::NegativeBinomial)
+    r, p = params(d)
+    r > zero(r) || throw(
         DomainError(
-            d.r,
+            r,
             "SafeNegativeBinomial: r (the shape / number of successes) must " *
                 "be positive."
         )
     )
-    zero(d.p) < d.p <= one(d.p) || throw(
+    zero(p) < p <= one(p) || throw(
         DomainError(
-            d.p,
+            p,
             "SafeNegativeBinomial: p (the success probability) must lie in " *
                 "(0, 1]."
         )
     )
-    if isone(d.p)
-        return 0
-    else
-        return rand(
-            rng,
-            SafePoisson(
-                rand(rng, Gamma(d.r, (1 - d.p) / d.p; check_args = false))
-            ),
+    isone(p) && return zero(p)
+    return rand(rng, Gamma(r, (1 - p) / p; check_args = false))
+end
+
+# By mean and overdispersion the rate stays accurate however close the
+# distribution is to a Poisson, where `p` would round to one.
+function _count_rate(rng::AbstractRNG, d::Reparameterised{NegativeBinomial})
+    μ, α = params(d)
+    isfinite(μ) && μ >= zero(μ) || throw(
+        DomainError(
+            μ, "SafeNegativeBinomial: the mean must be finite and not negative."
         )
-    end
+    )
+    isfinite(α) && α >= zero(α) || throw(
+        DomainError(
+            α,
+            "SafeNegativeBinomial: the cluster factor must be finite and " *
+                "not negative."
+        )
+    )
+    # With no overdispersion, or too little to invert, the count is a Poisson.
+    (iszero(μ) || !isfinite(inv(α))) && return μ
+    return rand(rng, Gamma(inv(α), α * μ; check_args = false))
 end
 
 @doc raw"""
 Construct a [`SafeNegativeBinomial`](@ref) from a mean `μ` and cluster factor
 `α` using the variance relationship ``\sigma^2 = \mu + \alpha\,\mu^2``.
+With `α = 0` it is a Poisson distribution.
 
 # Arguments
 
@@ -124,11 +134,9 @@ nothing
 ```
 """
 function NegativeBinomialMeanClust(μ, α)
-    # `ReparameterisedDistributions` solves the native `(r, p)` from the mean
-    # and the overdispersion `α`, and the safe distribution takes them over.
-    # `to_native` does not validate, as `reparameterise` and `native` do, so an
-    # out-of-domain value that a proposal reaches transiently is not an error
-    # here: `rand` raises for it instead.
-    nb = to_native(NegativeBinomial, Val((:mean, :overdispersion)), (μ, α))
-    return SafeNegativeBinomial(nb.r, nb.p)
+    return SafeNegativeBinomial(
+        reparameterise(
+            NegativeBinomial; mean = μ, overdispersion = α, check_args = false
+        )
+    )
 end
