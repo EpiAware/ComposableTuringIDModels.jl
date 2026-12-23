@@ -208,8 +208,11 @@ A `Dims{2}` shape draws one standard normal per stratum per step.
 Each stratum therefore gets its own noise about its own expectation, in the same
 way a [`Stratify`](@ref) or [`Replicate`](@ref) rate gives [`ImportedCases`](@ref)
 one exogenous stream per stratum.
-They are one vector `I_raw.ϵ_t`, with all strata of the first step, then all of
-the second, and so on.
+With `G` strata the draws are one vector `I_raw.ϵ_t`, in which entry
+`(t - 1) * G + g` is stratum `g` on day `t` of the renewal, so
+`reshape(draw, G, :)` has a row for each stratum and a column for each day.
+Day 1 of the renewal is [`observation_lead_in`](@ref) days before day 1 of the
+data.
 A process-valued `overdispersion` still draws one path, so wrap it to vary that
 across strata too.
 
