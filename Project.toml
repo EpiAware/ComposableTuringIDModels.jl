@@ -27,6 +27,8 @@ TransformVariables = "84d833dd-6860-57f9-a1a7-6da5db126cff"
 
 [weakdeps]
 Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
+ComposedDistributions = "2f642b71-32a9-4f47-97c4-6deb7517f7a7"
+DistributionsInference = "205dfa0f-445e-4692-a651-ee32c3bca9ae"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
@@ -37,6 +39,7 @@ Wren = "bcabdda7-19af-429b-97ac-a6b557ca0f6c"
 
 [extensions]
 ComposableTuringIDModelsCatalystExt = ["Catalyst", "ModelingToolkit"]
+ComposableTuringIDModelsComposedDistributionsExt = ["ComposedDistributions", "DistributionsInference"]
 ComposableTuringIDModelsEnzymeExt = "Enzyme"
 ComposableTuringIDModelsEnzymeODEExt = ["Enzyme", "ForwardDiff"]
 ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
