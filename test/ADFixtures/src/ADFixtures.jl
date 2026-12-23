@@ -630,6 +630,15 @@ function _models()
         ),
         PoissonError()
     )
+    # Noise of its own for each stratum.
+    patch_noise = IDModel(
+        Renewal(
+            gen_int, InfectionNoise(); rt = rt_process,
+            initialisation = Normal(log(50.0), 0.2)
+        ),
+        PoissonError()
+    )
+    y_noise = sim(patch_noise, strat_panel, 124)
     y_independent = sim(patch_independent, strat_panel, 119)
     y_pooled = sim(patch_pooled, strat_panel, 120)
     y_mixk = sim(patch_mixk, strat_panel, 121)
@@ -787,6 +796,10 @@ function _models()
         (
             "Renewal+StratifiedImportedCases posterior",
             as_turing_model(patch_imports, y_imports, strat_panel),
+        ),
+        (
+            "Renewal+StratifiedInfectionNoise posterior",
+            as_turing_model(patch_noise, y_noise, strat_panel),
         ),
         # ODE infection family
         (
