@@ -44,6 +44,7 @@ const CR = ComposableRecurrences
 # `LatentSeries` runs these blocks. Their names clash with other packages, so
 # they are qualified through `TS`.
 using ComposableTimeSeries: ComposableTimeSeries
+import ComposableTimeSeries: forecast
 const TS = ComposableTimeSeries
 using TransformVariables: dimension
 # `Accessors` and `rewrap` rebuild a component through
@@ -211,6 +212,8 @@ include("infection_models/StochasticRenewal.jl")
 include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
 include("infection_models/modifiers/RecordExpectedInfections.jl")
+
+include("latent_models/manipulators/first_observation.jl")
 
 # --- ODE compartmental models ---
 include("ode/SIRParams.jl")

@@ -223,7 +223,7 @@ The ``R_t`` path recovers the first-wave turn-over, with an early rise well abov
 ## Forecasting the next weeks
 
 The same fitted model forecasts out of sample in one call.
-The latent `AR` process is non-centred, so [`forecast`](@ref) carries each posterior draw forward and then draws the future reported cases.
+The latent autoregression is non-centred, so [`forecast`](@ref) carries each posterior draw forward and then draws the future reported cases.
 It holds the fitted parameters and the in-sample ``\log R_t`` path fixed, and continues the process over the horizon with fresh prior innovations.
 The forecast is read in the same way as the fit, from a blank model that runs over the horizon too.
 Cases are on a log scale because the forecast interval widens quickly.
