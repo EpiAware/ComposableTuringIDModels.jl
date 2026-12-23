@@ -133,7 +133,8 @@ function _pmf_Dmax(delay)
     throw(
         ArgumentError(
             "ReportTriangle needs a delay with a longest delay: a pmf, a " *
-                "distribution, a ReportingPMF or an UncertainDelay; got a " *
+                "distribution, a ReportingPMF, an UncertainDelay or " *
+                "ReportEffects; got a " *
                 "$(nameof(typeof(delay)))"
         )
     )
@@ -165,6 +166,8 @@ The delay is fixed when it is a PMF or a distribution, held in a
 With an [`UncertainDelay`](@ref) it is estimated from the triangle, and its
 parameters are named `delay.…` in a chain.
 If one of those parameters is a process, each reference day has its own delay.
+With [`ReportEffects`](@ref) around it, the delay also changes with the day of the
+report.
 
 The delay is not rescaled to add up to one by its longest delay.
 Any share past it is missing from the triangle but still counted in `Y_t`, so a
@@ -177,8 +180,8 @@ triangle's per-cell means and the right-truncation nowcast share one delay.
 ## Constructors
 
   - `ReportTriangle(error_model, delay_model)` — from a
-    [`ReportingPMF`](@ref) or an [`UncertainDelay`](@ref); `Dmax` is read from
-    it.
+    [`ReportingPMF`](@ref), an [`UncertainDelay`](@ref) or
+    [`ReportEffects`](@ref); `Dmax` is read from it.
   - `ReportTriangle(error_model, pmf::AbstractVector)` — wrap a precomputed delay
     PMF (non-negative, sums to 1) in the default [`ReportingPMF`](@ref).
   - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` —
@@ -436,4 +439,4 @@ _delay_mass(pmfs::AbstractVector{<:AbstractVector}, t, d) = pmfs[t][d + 1]
     return (; y_t = ReportingTriangle(y_t, observed, Dmax), expected = Y_t)
 end
 
-_estimates_delay(model::ReportTriangle) = model.delay_model isa UncertainDelay
+_estimates_delay(model::ReportTriangle) = model.delay_model isa _DrawnDelay

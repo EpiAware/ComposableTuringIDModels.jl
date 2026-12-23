@@ -1,0 +1,138 @@
+# Report day effects on a reporting delay, for the two nowcasting models.
+
+@doc raw"""
+A reporting delay with effects of the **report day**, such as fewer reports at
+weekends.
+
+A [`ReportTriangle`](@ref) or a [`RightTruncate`](@ref) takes it in place of its
+delay.
+The effects act on the discrete hazard of the delay, which is the chance that an
+event not reported yet is reported on a given day.
+With ``h_{t,d}`` the hazard at delay ``d`` of reference day ``t`` and
+``\beta_s`` the effect of report day ``s``,
+
+```math
+\operatorname{logit}(h^{*}_{t,d}) = \operatorname{logit}(h_{t,d}) + \beta_{t+d}.
+```
+
+A positive effect brings reports forward to that day, and a negative one puts
+them off to later days.
+Every event is reported by the longest delay, so the delay of each reference day
+adds up to one, also when the delay it is built from is cut short.
+
+`report_day` is any latent process, drawn over the days from the first reference
+day to the last report of the last one:
+
+| Effect | `report_day` |
+|:--|:--|
+| Day of the week | `broadcast_dayofweek(HierarchicalNormal(); link = identity)` |
+| A holiday on day 12 | `broadcast_window(HierarchicalNormal(), 12:12)` |
+| Drift over time | `LatentSeries(RandomWalk())` |
+
+It is on the logit scale, so give [`broadcast_dayofweek`](@ref)
+`link = identity`.
+Its default gives effects that multiply.
+Days after the last report have no data, so their effects come from the prior.
+
+The parameters are named `delay.…` for the delay and `delay.report_day.…` for the
+effects.
+
+# Arguments
+
+  - `delay`: the delay before the effects, as [`ReportTriangle`](@ref) takes it: a
+    pmf, a distribution, a [`ReportingPMF`](@ref) or an
+    [`UncertainDelay`](@ref).
+
+# Keyword Arguments
+
+  - `report_day`: the latent process that gives the effects.
+  - `max_delay`, `cutoff`, `width`: how a distribution is discretised, as for
+    [`LatentDelay`](@ref).
+
+# Examples
+```jldoctest ReportEffects; output = false
+using ComposableTuringIDModels, Distributions
+delay = ReportEffects(
+    truncated(LogNormal(1.0, 0.5); upper = 10);
+    report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity))
+obs = ReportTriangle(NegativeBinomialError(), delay)
+rand(as_turing_model(obs, missing, fill(50.0, 15)))
+nothing
+# output
+```
+
+## Fields
+
+  - `delay`: the delay before the effects.
+  - `report_day`: the latent process that gives the effects.
+"""
+struct ReportEffects{D <: AbstractPriorModel, E <: AbstractPriorModel} <:
+    AbstractPriorModel
+    "The delay before the effects."
+    delay::D
+    "The latent process that gives the effects."
+    report_day::E
+
+    function ReportEffects(delay::D, report_day) where {D <: AbstractPriorModel}
+        # Stops here if the delay has no longest delay.
+        _pmf_Dmax(delay)
+        effects = path_prior(report_day)
+        return new{D, typeof(effects)}(delay, effects)
+    end
+end
+
+function ReportEffects(delay; report_day, kwargs...)
+    return ReportEffects(_reporting_delay(delay; kwargs...), report_day)
+end
+
+_reporting_delay(delay::AbstractPriorModel) = delay
+_reporting_delay(delay; kwargs...) = ReportingPMF(delay; kwargs...)
+
+_pmf_Dmax(m::ReportEffects) = _pmf_Dmax(m.delay)
+
+@model function as_turing_model(m::ReportEffects, n::Int)
+    pmf ~ to_submodel(_base_delay(m.delay, n), false)
+    report_day ~ as_turing_submodel(
+        m.report_day, n + _pmf_Dmax(m); prefix = true
+    )
+    return _with_report_effects(pmf, report_day, n)
+end
+
+# A delay that does not change is drawn once and not once for each day.
+_base_delay(delay, n) = as_turing_model(delay, n)
+_base_delay(delay::UncertainDelay{<:Any, <:Any, <:Any, false}, n) =
+    as_turing_model(delay)
+
+# One pmf for each reference day, whose report at delay `d` falls on day `t + d`.
+function _with_report_effects(pmf, effects, n)
+    return map(1:n) do t
+        base = _day_pmf(pmf, t)
+        days = t:(t + length(base) - 1)
+        apply_hazard_effects(base, @view effects[days])
+    end
+end
+_day_pmf(pmf::AbstractVector{<:Real}, t) = pmf
+_day_pmf(pmfs::AbstractVector{<:AbstractVector}, t) = pmfs[t]
+
+daily_slots(::ReportEffects) = (:delay, :report_day)
+# The effects run past the last reference day by the longest delay, and only the
+# days before the first observation move them.
+function _from_first_observation(m::ReportEffects, observations)
+    delay = _from_first_observation(m.delay, observations)
+    report_day = _from_first_observation(
+        m.report_day, observations + _pmf_Dmax(m)
+    )
+    return ReportEffects(delay, report_day)
+end
+
+function LatentDelay(::AbstractObservationModel, ::ReportEffects)
+    throw(
+        ArgumentError(
+            "a LatentDelay cannot take ReportEffects. Give them to a " *
+                "ReportTriangle or a RightTruncate."
+        )
+    )
+end
+
+# A delay with something to draw, which gives a pmf for each reference day.
+const _DrawnDelay = Union{UncertainDelay, ReportEffects}

@@ -78,6 +78,7 @@ using Statistics: Statistics
 # and `valid_moments` is the per-family predicate that says whether it can.
 using ReparameterisedDistributions: reparameterise, to_native, valid_moments
 using ReproductionNumber: growth_rate, GrowthRate
+using ModifiedDistributions: apply_hazard_effects
 using SciMLBase: SciMLBase, ODEProblem, ODEFunction, solve, remake
 
 # --- core architecture ---
@@ -111,7 +112,8 @@ export PoissonError, NegativeBinomialError, NormalError, LogNormalError,
 
 # --- observation modifiers / manipulators ---
 export Ascertainment, ascertainment_dayofweek, RightTruncate, ReportingCDF,
-    ReportTriangle, ReportingTriangle, ReportingPMF, PrefixObservationModel,
+    ReportTriangle, ReportingTriangle, ReportingPMF, ReportEffects,
+    PrefixObservationModel,
     RecordExpectedObs, TransformObservationModel
 
 # --- observation composition ---
@@ -232,6 +234,7 @@ include("observation_models/modifiers/LatentDelay.jl")
 include("observation_models/modifiers/ascertainment/Ascertainment.jl")
 include("observation_models/modifiers/ascertainment/helpers.jl")
 include("observation_models/modifiers/Aggregate.jl")
+include("observation_models/modifiers/ReportEffects.jl")
 include("observation_models/modifiers/RightTruncate.jl")
 include("observation_models/modifiers/ReportTriangle.jl")
 include("observation_models/modifiers/PrefixObservationModel.jl")
