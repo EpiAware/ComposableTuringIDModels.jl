@@ -548,7 +548,14 @@ end
             :TransformLatentModel, :TransformObservationModel, :UncertainDelay,
         ]
     )
-    concrete = Set(nameof.(leaves(AbstractComposableModel)))
+    # A name with a leading underscore is a wrapper `as_turing_model` or
+    # `forecast` puts around a component, which no user holds or rebuilds.
+    concrete = Set(
+        filter(
+            name -> !startswith(string(name), "_"),
+            nameof.(leaves(AbstractComposableModel))
+        )
+    )
     @test setdiff(concrete, covered, skipped) == Set{Symbol}()
     # And nothing named here has since been removed or renamed.
     @test setdiff(covered, concrete) == Set{Symbol}()

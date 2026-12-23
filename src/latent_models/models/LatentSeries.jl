@@ -220,26 +220,47 @@ function _fit_prior(name, prior::AbstractPriorModel, n)
     return prior
 end
 
+# A series can hold another, as a coefficient that changes over time or as its
+# innovations.
+# One set of methods for both would call itself, and Julia then cannot infer the
+# log density, so each depth of nesting up to this one has its own.
+const _MAX_SERIES_DEPTH = 3
+
+# How many series deep a model is, read from its type.
+_series_depth(T) = 0
+function _series_depth(T::DataType)
+    inner = maximum(_series_depth, T.parameters; init = 0)
+    return T <: LatentSeries ? inner + 1 : inner
+end
+@generated function _series_level(model::LatentSeries)
+    return Val(min(_series_depth(model), _MAX_SERIES_DEPTH))
+end
+
 # Draw a parameter under its own name, so it is `φ` in a chain.
 # A `~` needs the name in the code, so there is one model for each name the
 # models use, and any other name is a prefix.
-for name in (:φ, :θ, :Φ, :Θ, :init, :init1, :init2, :init3, :init4)
-    @eval @model function _draw_named(::Val{$(QuoteNode(name))}, prior, n)
+for level in 1:_MAX_SERIES_DEPTH,
+        name in (:φ, :θ, :Φ, :Θ, :init, :init1, :init2, :init3, :init4)
+
+    @eval @model function _draw_named(
+            ::Val{$level}, ::Val{$(QuoteNode(name))}, prior, n
+        )
         $name ~ as_turing_submodel(prior, n; prefix = true)
         return $name
     end
 end
-function _draw_named(::Val{name}, prior, n) where {name}
+function _draw_named(level, ::Val{name}, prior, n) where {name}
     return prefix(as_turing_model(prior, n), Val(name))
 end
 
-_define_draws(:_draw_series_parameters)
-
-@generated function _named_draws(priors::NamedTuple{names}, steps) where {names}
+@generated function _named_draws(
+        level, priors::NamedTuple{names}, steps
+    ) where {names}
     draws = [
         :(
             _draw_named(
-                $(Val(name)), priors.$name, _prior_size(priors.$name, steps)
+                level, $(Val(name)), priors.$name,
+                _prior_size(priors.$name, steps)
             )
         ) for name in names
     ]
@@ -262,12 +283,14 @@ _starting_values(drawn::Real) = [drawn]
 _starting_values(drawn::AbstractVector) = drawn
 
 # The levels a differencing block starts from, given the drawn differences.
+# They are summed in a new vector whatever the order, as a type that depends on
+# the order stops Enzyme.
 _levels(block, init) = init
 function _levels(block::TS.Differencing, init)
-    block.period == 1 || return init
-    levels = init
-    for _ in 1:(block.d)
-        levels = cumsum(levels)
+    levels = copyto!(similar(init), init)
+    block.period == 1 || return levels
+    for _ in 1:(block.d), i in 2:length(levels)
+        levels[i] += levels[i - 1]
     end
     return levels
 end
@@ -309,24 +332,39 @@ function _start_block(block, init, parameters, path)
     return out, out[(end - TS.nhistory(block) + 1):end]
 end
 
-_define_draws(:_draw_series_init)
+# The models that draw the parameters and starting values, and then the series.
+for level in 1:_MAX_SERIES_DEPTH
+    draw = Symbol(:_draw_series_, level)
+    _define_draws(draw)
+    @eval @model function _series_path(
+            level::Val{$level}, model::LatentSeries, n::Int
+        )
+        steps = n - sum(_n_init, TS.blocks(model.series))
+        init_draws ~ to_submodel(
+            $draw(_init_draws(level, model.init, TS.blocks(model.series))),
+            false
+        )
+        drawn ~ to_submodel(
+            $draw(_named_draws(level, model.priors, steps)), false
+        )
+        ϵ_t ~ as_turing_submodel(model.ϵ_t, steps)
+        return _run_series(model, init_draws, drawn, ϵ_t)
+    end
+end
 
-@model function as_turing_model(model::LatentSeries, n::Int)
-    series = model.series
-    blocks = TS.blocks(series)
-    n_init = sum(_n_init, blocks)
+function as_turing_model(model::LatentSeries, n::Int)
+    n_init = sum(_n_init, TS.blocks(model.series))
     n >= max(n_init, 1) || throw(
         ArgumentError(
             "n must cover the $n_init starting values of the series, but is $n"
         )
     )
-    steps = n - n_init
-    init_draws ~ to_submodel(
-        _draw_series_init(_init_draws(model.init, blocks)), false
-    )
-    drawn ~ to_submodel(
-        _draw_series_parameters(_named_draws(model.priors, steps)), false
-    )
+    return _series_path(_series_level(model), model, n)
+end
+
+# The path of the series from its drawn parts.
+function _run_series(model, init_draws, drawn, ϵ_t)
+    series = model.series
     # A parameter with no values is not drawn but the series still reads it.
     parameters = merge(
         map(_ -> Float64[], _series_space(series)),
@@ -334,9 +372,8 @@ _define_draws(:_draw_series_init)
             map(_coefficients, values(model.priors), drawn)
         )
     )
-    ϵ_t ~ as_turing_submodel(model.ϵ_t, steps)
     start, histories = _start(
-        blocks, _align(model.init, init_draws), parameters, nothing
+        TS.blocks(series), _align(model.init, init_draws), parameters, nothing
     )
     # No draws are passed, so the series adds no noise of its own.
     path = TS.simulate(
@@ -352,14 +389,14 @@ _series_history(histories::Tuple{Any}) = only(histories)
 
 # The models that draw the starting values, for the blocks that have any: `init`
 # for one block, and `init1`, `init2`, ... for several.
-@generated function _init_draws(inits::Tuple, blocks::Tuple)
+@generated function _init_draws(level, inits::Tuple, blocks::Tuple)
     drawing = findall(!=(Nothing), fieldtypes(inits))
     names = length(drawing) == 1 ? [:init] :
         [Symbol(:init, k) for k in eachindex(drawing)]
     draws = [
         :(
             _draw_named(
-                $(Val(name)), inits[$i], _n_init(blocks[$i])
+                level, $(Val(name)), inits[$i], _n_init(blocks[$i])
             )
         ) for (name, i) in zip(names, drawing)
     ]
