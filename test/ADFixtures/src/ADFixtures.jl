@@ -221,6 +221,34 @@ function _models()
         ReportTriangle(PoissonError(), [0.6, 0.25, 0.15])
     )
 
+    # The same two with the reporting delay estimated: one delay for every
+    # reference day in the truncation, and one per day in the triangle.
+    nowcast_udelay = IDModel(
+        nowcast.infection_model,
+        RightTruncate(
+            NegativeBinomialError(),
+            UncertainDelay(
+                LogNormal,
+                [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
+                max_delay = 6
+            )
+        )
+    )
+    triangle_tvdelay = IDModel(
+        triangle.infection_model,
+        ReportTriangle(
+            PoissonError(),
+            UncertainDelay(
+                LogNormal,
+                [
+                    LatentSeries(RandomWalk()),
+                    truncated(Normal(0.4, 0.2), 0, Inf),
+                ];
+                max_delay = 3
+            )
+        )
+    )
+
     # --- observation modifiers / error families over a composed model
     # ----------
     # Reporting delay: convolves the expected observations with a delay PMF
@@ -231,6 +259,23 @@ function _models()
             initialisation = Normal()
         ),
         LatentDelay(NegativeBinomialError(), [0.3, 0.4, 0.3])
+    )
+    # An effect inside an aggregation, which counts windows.
+    aggregate_effect = IDModel(
+        DirectInfections(;
+            Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
+        LatentDelay(
+            Aggregate(
+                Ascertainment(
+                    PoissonError(),
+                    broadcast_weekly(LatentSeries(RandomWalk())),
+                    (x, y) -> x .* exp.(y), "Window"
+                ),
+                [0, 0, 3]
+            ),
+            [0.3, 0.4, 0.3]
+        )
     )
     # Effects counted from the first observation, which come after the days the
     # delay adds: a reproduction number that changes each week and a day-of-week
@@ -479,6 +524,8 @@ function _models()
     y_noncentred = sim(noncentred_noise, n, 131)
     y_nowcast = sim(nowcast, n, 105)
     y_triangle = sim(triangle, n, 106)
+    y_nowcast_udelay = sim(nowcast_udelay, n, 141)
+    y_triangle_tvdelay = sim(triangle_tvdelay, n, 142)
     y_latdelay = sim(latdelay, n, 107)
     y_weekly = (cases = fill(3, 14), deaths = fill(2, 14))
     y_udelay = sim(udelay, n, 108)
@@ -638,10 +685,22 @@ function _models()
             "Renewal+ReportTriangle posterior",
             as_turing_model(triangle, y_triangle, n),
         ),
+        (
+            "Renewal+RightTruncate uncertain delay posterior",
+            as_turing_model(nowcast_udelay, y_nowcast_udelay, n),
+        ),
+        (
+            "Renewal+ReportTriangle time-varying delay posterior",
+            as_turing_model(triangle_tvdelay, y_triangle_tvdelay, n),
+        ),
         # observation modifiers / error families
         (
             "Renewal+LatentDelay posterior",
             as_turing_model(latdelay, y_latdelay, n),
+        ),
+        (
+            "DirectInfections+Aggregate effect by window posterior",
+            as_turing_model(aggregate_effect, fill(4, 24), 24),
         ),
         (
             "Renewal+weekly effects from the first observation posterior",

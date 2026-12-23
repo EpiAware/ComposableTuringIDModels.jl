@@ -52,3 +52,7 @@ end
     inner ~ as_turing_submodel(obs.model, y_t, transformed_Y_t)
     return (; y_t = inner.y_t, expected = inner.expected)
 end
+
+# A transformation inside an `Aggregate` says how to get a probability from a
+# sum.
+_scores_probability(::TransformObservationModel) = false

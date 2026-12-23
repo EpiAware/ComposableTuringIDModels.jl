@@ -65,7 +65,8 @@ using Tables: rowtable
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
-    Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
+    Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
+    truncated,
     cdf, ccdf, logcdf, logccdf, logpdf, quantile,
     params, mean, std, mode,
     product_distribution
@@ -158,7 +159,7 @@ public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     resolve_coupling, resolve_modifiers, renewal_recurrence,
     with_expected_infections,
     MissingObservations, AbstractBroadcastRule,
-    at, path_prior,
+    at, path_prior, daily_slots,
     wrapped_models, observation_components, rewrap, swap
 
 # --- core architecture ---
@@ -214,8 +215,6 @@ include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
 include("infection_models/modifiers/RecordExpectedInfections.jl")
 
-include("latent_models/manipulators/first_observation.jl")
-
 # --- ODE compartmental models ---
 include("ode/SIRParams.jl")
 include("ode/SEIRParams.jl")
@@ -242,6 +241,7 @@ include("observation_models/SplitObservations.jl")
 
 # --- composition ---
 include("compose.jl")
+include("first_observation.jl")
 
 # Included after the composition so it can dispatch on `IDModel` as well as on
 # every observation component.
