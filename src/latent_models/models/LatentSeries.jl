@@ -259,6 +259,12 @@ function _fit_prior(name, prior::AbstractPriorModel, n)
             "`$name` has $n values, and only a single one can change over time"
         )
     )
+    name in (:Φ, :Θ) && throw(
+        ArgumentError(
+            "the seasonal coefficient `$name` cannot change over time, so " *
+                "give it a distribution"
+        )
+    )
     return prior
 end
 

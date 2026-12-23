@@ -256,4 +256,7 @@ end
     @test_throws "`invertible = true` has no effect" LatentSeries(
         TS.MA(1; invertible = true)
     )
+    @test_throws "`Φ` cannot change over time" LatentSeries(
+        TS.SeasonalAR(1, 7); Φ = LatentSeries(TS.RandomWalk())
+    )
 end
