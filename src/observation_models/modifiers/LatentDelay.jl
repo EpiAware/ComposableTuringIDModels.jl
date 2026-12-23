@@ -158,8 +158,26 @@ end
 
 # Uncertain / process-valued delay: hold the component and sample it per draw.
 function LatentDelay(model::AbstractObservationModel, delay::AbstractPriorModel)
+    _check_one_estimated_delay(model)
     return LatentDelay{typeof(model), typeof(delay)}(model, delay)
 end
+
+# Every estimated delay is drawn as `delay`, so two in one chain need a prefix
+# to tell them apart.
+function _check_one_estimated_delay(model)
+    _estimates_delay(model) && throw(
+        ArgumentError(
+            "the observation model already estimates a delay, and both would " *
+                "be named `delay`. Give the inner one a name, such as " *
+                "`PrefixObservationModel(model, \"Report\")`"
+        )
+    )
+    return nothing
+end
+_estimates_delay(model::AbstractObservationModel) =
+    any(_estimates_delay, wrapped_models(model))
+_estimates_delay(model::LatentDelay) =
+    model.delay isa AbstractPriorModel || _estimates_delay(model.model)
 
 @doc raw"""
 A delay whose distribution's **parameters are prior slots**, so the reporting
@@ -174,8 +192,7 @@ parameter is **constant** — uncertain but time-invariant) or a process (an
 uses. Each draw builds the discretised delay PMF, as a fixed delay does:
 
   - if every parameter is a `Distribution`, one time-invariant PMF is built and
-    `as_turing_model(u::UncertainDelay)` returns it (drawing the parameters as one
-    slot through the [`as_turing_submodel`](@ref) seam); and
+    `as_turing_model(u::UncertainDelay)` returns it; and
   - if any parameter is a process, `as_turing_model(u::UncertainDelay, n)` builds
     one PMF **per time point** — each parameter is read at time `t` via
     [`at`](@ref) (a constant stays constant, a process path is indexed), so the
@@ -188,6 +205,12 @@ convolution relies on.
 The share of a drawn delay past `max_delay` is lost, so set it beyond the longest
 delay the priors make likely.
 `width` is the width of a lag.
+
+The parameters are named `param1`, `param2` and so on, in the order of `params`,
+under the name of the slot that holds the delay.
+In a [`LatentDelay`](@ref) they are `delay.param1` and `delay.param2`.
+Two estimated delays in one observation model need a
+[`PrefixObservationModel`](@ref) around the inner one to tell them apart.
 
 ## Constructor
 
@@ -270,7 +293,7 @@ struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
         # type-stable.
         tv = any(p -> p isa AbstractPriorModel, params)
         # Held as a `Tuple` so priors of different types keep their own
-        # concrete types, which a constant delay draws as one product.
+        # concrete types.
         ps = Tuple(params)
         # The family reaches the field as `Type{F}`, not a `UnionAll`, so the
         # distribution it builds infers a concrete type, see `_family_type`.
@@ -299,21 +322,29 @@ function _drawn_masses(u::UncertainDelay, θs)
     return CR.delay_masses(u.family(θs...), _uncertain_lags(u); width = u.width)
 end
 
-# The first `N` entries of `x` as a tuple, so a splat has a static size.
-# A function of its own, because a closure inside a model body captures a
-# variable the model assigns twice and boxes it.
-_static_tuple(x, ::Val{N}) where {N} = ntuple(i -> x[i], Val(N))
+# Draw the parameters one at a time, as `param1`, `param2`, ....
+# Drawn together from a product distribution their gradient costs more than the
+# rest of the delay.
+# A `~` needs the names in the code, so there is a model for each number of
+# parameters.
+for N in 1:8
+    names = [Symbol(:param, i) for i in 1:N]
+    draws = [
+        :($(names[i]) ~ as_turing_submodel(params[$i], n; prefix = true))
+            for i in 1:N
+    ]
+    @eval @model function _draw_delay_params(params::NTuple{$N, Any}, n)
+        $(draws...)
+        return ($(names...),)
+    end
+end
 
-# An all-constant delay gives a single time-invariant pmf.
-# The parameters are drawn as one `θ` from a product over the prior tuple, then
-# the delay is rebuilt and discretised per draw.
-# A tuple product keeps each prior's concrete type, where a product of a vector
-# of mixed priors has an abstract element type that Enzyme rejects.
+# An all-constant delay gives a single time-invariant pmf, rebuilt and
+# discretised per draw.
 @model function as_turing_model(
         u::UncertainDelay{P, F, T, false}
     ) where {P, F, T}
-    θ ~ Distributions.ProductDistribution(u.params)
-    θs = _static_tuple(θ, Val(length(u.params)))
+    θs ~ to_submodel(_draw_delay_params(u.params, 1), false)
     return _drawn_masses(u, θs)
 end
 
@@ -335,8 +366,7 @@ this one.
     ) where {P, F, T}
     # Drawn here and not through the method above, because one more model inside
     # another stops Julia inferring the log density.
-    θ ~ Distributions.ProductDistribution(u.params)
-    θs = _static_tuple(θ, Val(length(u.params)))
+    θs ~ to_submodel(_draw_delay_params(u.params, 1), false)
     pmf = _drawn_masses(u, θs)
     return [pmf for _ in 1:n]
 end
@@ -354,8 +384,6 @@ function as_turing_model(u::UncertainDelay{P, F, T, true}) where {P, F, T}
     )
 end
 
-_define_draws(:_draw_delay_params)
-
 @doc raw"""
 Sample a **time-varying** [`UncertainDelay`](@ref) as a length-`n` sequence of
 delay pmfs.
@@ -370,11 +398,7 @@ keeps every pmf the same length.
 @model function as_turing_model(
         u::UncertainDelay{P, F, T, true}, n::Int
     ) where {P, F, T}
-    # Every parameter is prefixed by its position, `param1`, `param2`, ....
-    models = map(p -> as_turing_model(p, n), u.params)
-    params_t ~ to_submodel(
-        _draw_delay_params(_prefix_by_position(models, Val(:param))), false
-    )
+    params_t ~ to_submodel(_draw_delay_params(u.params, n), false)
     return _pmfs_over_time(u, params_t, n)
 end
 

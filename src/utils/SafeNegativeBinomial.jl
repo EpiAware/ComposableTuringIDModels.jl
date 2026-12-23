@@ -63,7 +63,12 @@ function Distributions.mode(d::SafeNegativeBinomial)
     _require_finite_for_int(d.p, "mode(::SafeNegativeBinomial, ...)")
     return _negbin(d) |> mode
 end
-Distributions.logpdf(d::SafeNegativeBinomial, k::Real) = logpdf(_negbin(d), k)
+# A negative mean gives a `p` outside 0 to 1 and has no counts, where the
+# general form would favour a count of zero.
+function Distributions.logpdf(d::SafeNegativeBinomial, k::Real)
+    d.r < 0 || d.p < 0 || d.p > 1 || return logpdf(_negbin(d), k)
+    return oftype(float(d.p), -Inf)
+end
 Distributions.cdf(d::SafeNegativeBinomial, x::Real) = cdf(_negbin(d), x)
 Distributions.ccdf(d::SafeNegativeBinomial, x::Real) = ccdf(_negbin(d), x)
 Distributions.logcdf(d::SafeNegativeBinomial, x::Real) = logcdf(_negbin(d), x)

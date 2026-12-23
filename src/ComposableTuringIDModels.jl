@@ -64,10 +64,11 @@ using Tables: rowtable
 # explicitly (not reexported).
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
+    MultivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
     truncated,
-    cdf, ccdf, logcdf, logccdf, pdf, logpdf, quantile,
+    cdf, ccdf, logcdf, logccdf, logpdf, quantile,
     params, mean, var, std, mode, skewness, kurtosis,
     product_distribution
 using Statistics: Statistics

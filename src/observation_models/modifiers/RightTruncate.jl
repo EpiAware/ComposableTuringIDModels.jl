@@ -169,6 +169,7 @@ function RightTruncate(
 end
 
 function RightTruncate(model::AbstractObservationModel, delay::UncertainDelay)
+    _check_one_estimated_delay(model)
     return RightTruncate(model, ReportingCDF(delay))
 end
 
@@ -201,3 +202,7 @@ end
     inner ~ as_turing_submodel(obs_model.model, y_t, scaled_Y_t)
     return (; y_t = inner.y_t, expected = inner.expected)
 end
+
+_estimates_delay(model::RightTruncate) =
+    model.cdf_model isa ReportingCDF{<:UncertainDelay} ||
+    _estimates_delay(model.model)

@@ -435,3 +435,5 @@ _delay_mass(pmfs::AbstractVector{<:AbstractVector}, t, d) = pmfs[t][d + 1]
     # `expected` is the eventual-total series `Y_t` (uniform contract).
     return (; y_t = ReportingTriangle(y_t, observed, Dmax), expected = Y_t)
 end
+
+_estimates_delay(model::ReportTriangle) = model.delay_model isa UncertainDelay

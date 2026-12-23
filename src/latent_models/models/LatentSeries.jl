@@ -203,7 +203,8 @@ _init_fits(init::AbstractVector, block) = length(init) == _n_init(block)
 # where an array of priors stops it.
 _per_value(prior, n) = prior
 _per_value(prior::UnivariateDistribution, n) = n == 1 ? prior : fill(prior, n)
-_per_value(prior::AbstractVector, n) = n == 1 ? only(prior) : prior
+_per_value(prior::AbstractVector, n) =
+    n == 1 ? only(prior) : _concrete_prior(prior)
 function _init_message(drawing)
     isempty(drawing) && return "this series draws no starting values, so it " *
         "takes no `init`"
