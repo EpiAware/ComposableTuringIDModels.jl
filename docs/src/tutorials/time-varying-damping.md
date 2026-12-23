@@ -21,6 +21,7 @@ A [`LatentSeries`](@ref) of an `AR(1)` with a `Distribution` for its coefficient
 using ComposableTuringIDModels, Distributions, Turing, Random, Statistics
 using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: AR, ARIMA, RandomWalk
+using Accessors: @set
 using Mooncake
 using ADTypes: AutoMooncake
 Random.seed!(80)
@@ -35,12 +36,12 @@ z_t = \rho_t\, z_{t-1} + \epsilon_t, \qquad \rho_t = \tanh(u_t),
 ```
 
 where the unconstrained path ``u_t`` is drawn from the process, a random walk here, and `tanh` maps it into the stationary band ``(-1, 1)``.
-This changes the `φ` argument and leaves the recursion untouched.
+This changes the prior for `φ` and leaves the recursion untouched.
 
 ```@example tvdamp
 damping = RecordExpectedLatent(
     TransformLatentModel(LatentSeries(RandomWalk()), u -> tanh.(u)))
-tv = LatentSeries(AR(1); φ = damping)
+tv = @set constant.priors.φ = damping
 ```
 
 A process is used as drawn, so the map belongs to the process rather than to the autoregression.
@@ -74,30 +75,10 @@ nested = IDModel(
 nothing # hide
 ```
 
-We simulate one series whose true damping ramps from strong positive persistence through zero to mild anti-persistence, then recover it.
-A single series informs each ``\rho_t`` by one transition, so recovery leans on the smoothness of the random walk prior.
-A panel of series sharing one ``\rho_t`` draw would sharpen it further.
-
-```@example tvdamp
-n = 50
-tgrid = range(0, 1; length = n - 1)
-ρ_true = 0.85 .- 1.15 .* tgrid          # 0.85 → −0.30, crossing zero
-z = zeros(n)
-z[1] = randn()
-for t in 2:n
-    z[t] = ρ_true[t - 1] * z[t - 1] + 0.3 * randn()
-end
-
-fig = Figure(; size = (760, 300))
-ax = Axis(fig[1, 1]; xlabel = "Time step", ylabel = "zₜ")
-lines!(ax, 1:n, z; color = :black)
-fig
-```
+## Recovering a known damping path
 
 [`DirectInfections`](@ref) with `transformation = identity` and a fixed zero `initialisation` passes the autoregressive path through as the expected series.
 A [`NormalError`](@ref) with a fixed standard deviation observes it.
-Fitting under NUTS recovers ``\rho_t`` from the chain.
-We draw two chains in parallel with `MCMCThreads()` and differentiate with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/).
 
 ```@example tvdamp
 model = IDModel(
@@ -105,7 +86,35 @@ model = IDModel(
         Z = tv, transformation = identity,
         initialisation = FixedIntercept(0.0)),
     NormalError(; std = FixedIntercept(0.01)))
-posterior = as_turing_model(model, z, n)
+nothing # hide
+```
+
+We simulate one series whose true damping ramps from strong positive persistence through zero to mild anti-persistence, then recover it.
+The same model does the simulating, with the damping held at the known path and the innovations given a fixed standard deviation.
+
+```@example tvdamp
+n = 100
+ρ_true = 0.85 .- 1.15 .* range(0, 1; length = n - 1)  # 0.85 → −0.30
+known = LatentSeries(AR(1);
+    φ = TransformLatentModel(FixedIntercept(0.0), _ -> ρ_true),
+    ϵ_t = HierarchicalNormal(; std = FixedIntercept(0.3)))
+truth = @set model.infection_model.Z = known
+y = as_turing_model(truth, missing, n)().generated_y_t
+
+fig = Figure(; size = (760, 300))
+ax = Axis(fig[1, 1]; xlabel = "Time step", ylabel = "yₜ")
+lines!(ax, 1:n, y; color = :black)
+fig
+```
+
+A single series informs each ``\rho_t`` by one transition, so recovery leans on the smoothness of the random walk prior.
+A panel of series sharing one ``\rho_t`` draw would sharpen it further.
+
+Fitting under NUTS recovers ``\rho_t`` from the chain.
+We draw two chains in parallel with `MCMCThreads()` and differentiate with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/).
+
+```@example tvdamp
+posterior = as_turing_model(model, y, n)
 # Seed here, not only at the top: the simulation above consumes the stream, so
 # an unrelated edit would otherwise move this fit's numbers.
 Random.seed!(180)
@@ -116,7 +125,7 @@ fit = sample(
 nothing # hide
 ```
 
-The posterior median falls with the true damping and changes sign.
+The posterior median falls with the true damping.
 
 ```@example tvdamp
 qs = [quantile(ρ_draws[t, :], [0.1, 0.5, 0.9]) for t in 1:(n - 1)]
