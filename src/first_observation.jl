@@ -60,11 +60,31 @@ Without one, a model that has an effect inside the component raises an error.
   - `model`: a component of a model.
 
 # Examples
+A component that doubles another process, and so runs over the same days:
+
 ```jldoctest daily_slots; output = false
-using ComposableTuringIDModels
-ComposableTuringIDModels.daily_slots(PrefixLatentModel(FixedIntercept(0.1), "a"))
+using ComposableTuringIDModels, DynamicPPL
+using ComposableTuringIDModels: AbstractPriorModel
+struct Doubled{M} <: AbstractPriorModel
+    model::M
+end
+@model function ComposableTuringIDModels.as_turing_model(m::Doubled, n::Int)
+    x ~ as_turing_submodel(m.model, n)
+    return 2 .* x
+end
+ComposableTuringIDModels.daily_slots(::Doubled) = (:model,)
+effect = Doubled(broadcast_window(FixedIntercept(1.0), 2:3))
+infections = DirectInfections(; Z = effect, initialisation = FixedIntercept(0.0))
+as_turing_model(
+    IDModel(infections, LatentDelay(PoissonError(), [0.0, 1.0])), missing, 4
+)().Z_t
 # output
-(:model,)
+5-element Vector{Float64}:
+ 0.0
+ 0.0
+ 2.0
+ 2.0
+ 0.0
 ```
 """
 daily_slots(model) = nothing
