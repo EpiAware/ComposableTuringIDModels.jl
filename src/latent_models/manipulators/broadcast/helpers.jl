@@ -4,6 +4,11 @@
 Build a [`BroadcastLatentModel`](@ref) for a day-of-week effect: a transformed
 inner model repeated across a 7-day period.
 
+Day 1 of the effect is the first observation in an [`IDModel`](@ref), and the
+first step of the series in a model used by itself.
+The days a delay adds before the first observation carry the same weekly pattern
+back.
+
 # Arguments
 
   - `model`: the inner latent model.
@@ -28,6 +33,11 @@ end
 
 @doc raw"""
 Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
+
+A week starts at the first observation in an [`IDModel`](@ref), and at the first
+step of the series in a model used by itself.
+The days a delay adds before the first observation are split into weeks back from
+it, so the earliest week can be short.
 
 # Arguments
 
@@ -56,7 +66,9 @@ A bare `Distribution` is wrapped in an [`Intercept`](@ref), giving one estimated
 A [`FixedIntercept`](@ref) gives a known constant.
 A process gives an effect that varies within the window, generated over `length(window)` steps rather than over the whole series.
 
-Windows touching either end of the series are ordinary cases here.
+The window counts from the first observation in an [`IDModel`](@ref), and from the first step of the series in a model used by itself.
+It is zero on the days a delay adds before the first observation.
+Windows touching either end of the observations are ordinary cases here.
 
 # Arguments
 
