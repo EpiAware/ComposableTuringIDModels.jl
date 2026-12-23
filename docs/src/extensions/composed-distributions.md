@@ -111,6 +111,30 @@ rand(Xoshiro(3), both)
 Someone who is in both the counts and the records is used twice, which makes the estimates look more certain than they are.
 Here every record is also in the counts, so a real analysis would leave one of them out or split the cases between the two.
 
+## Outcomes
+
+A step can end in one of several outcomes, such as death or discharge, with a prior on the chance of each.
+
+```@example records
+outcomes = sequential(
+    :onset_admit => uncertain(LogNormal(1.0, 0.5); mu = Normal(1, 0.5)),
+    :admit_out => resolve(
+        :death => (LogNormal(2.0, 0.5), Beta(3, 7)),
+        :discharge => LogNormal(1.5, 0.4)))
+table = (onset = [0, 1, 3], admit = [2, 5, missing],
+    death = [9, missing, missing], discharge = [missing, 11, missing],
+    cut_off = fill(12, 3))
+rand(Xoshiro(4), as_turing_model(
+    ObservedEvents(outcomes), (records = table,), missing))
+```
+
+`events.admit_out.branch_probs.stick_1` is the chance of the first outcome listed, here death.
+
+## Choosing a backend
+
+These models have few parameters, so ForwardDiff is usually the fastest backend for the tree alone.
+Enzyme needs runtime activity, `AutoEnzyme(; mode = set_runtime_activity(Reverse))`.
+
 ## Public API
 
 The extension adds the method of [`as_turing_model`](@ref) for [`ObservedEvents`](@ref) with a tree.
