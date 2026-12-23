@@ -129,8 +129,8 @@ function _delay_lead_in(spec)
         ArgumentError(
             "The lead-in of a $(nameof(typeof(spec))) delay cannot be " *
                 "read before it is sampled. Use a fixed PMF, a per-time " *
-                "sequence of PMFs, or an `UncertainDelay` (whose horizon `D` " *
-                "fixes the PMF length)."
+                "sequence of PMFs, or an `UncertainDelay` (whose " *
+                "`max_delay` fixes the PMF length)."
         )
     )
 end
