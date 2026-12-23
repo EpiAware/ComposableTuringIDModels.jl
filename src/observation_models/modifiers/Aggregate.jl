@@ -43,6 +43,15 @@ expected values left to sum is dropped rather than scored against a zero it
 never measured, so the counts reported for it stay out of the likelihood. A
 window the delay only partially uncovers still has values to sum and is kept.
 
+In an [`IDModel`](@ref) the first entry of `aggregation` is for the first
+observation, and an effect inside the aggregation counts windows from the first
+one.
+
+An error model of probabilities, such as a [`BinomialError`](@ref), is refused,
+because a sum of daily probabilities is not one.
+Where the trials are the same every day, a [`TransformObservationModel`](@ref)
+that divides by the length of the window gives the probability over it.
+
 # Arguments
 
   - `ag`: the [`Aggregate`](@ref) model.
@@ -89,6 +98,15 @@ struct Aggregate{
                     "its report covers, so none can be negative"
             )
         )
+        _scores_probability(model) && throw(
+            ArgumentError(
+                "Aggregate sums the expected values of each window, and a " *
+                    "sum of daily probabilities is not a probability. Its " *
+                    "mean over the window needs the trials of each day. Use " *
+                    "a `TransformObservationModel` below the `Aggregate` to " *
+                    "turn each sum into a probability."
+            )
+        )
         present = aggregation .!= 0
         return new{M, A, typeof(present)}(model, aggregation, present)
     end
@@ -104,6 +122,12 @@ function Aggregate(; model::M, aggregation::A) where {
     }
     return Aggregate(model, aggregation)
 end
+
+# Whether the expected values reach an error model as probabilities.
+_scores_probability(::BinomialError) = true
+_scores_probability(::ObservationError{<:Type{<:Beta}}) = true
+_scores_probability(model::AbstractObservationModel) =
+    any(_scores_probability, wrapped_models(model))
 
 # The number of time points in the data, and the data on the reporting days.
 # Data with several fields, such as a binomial's `y` and `N`, is read from each

@@ -112,7 +112,7 @@ function forecast(
     shape = _obs_data_shape(model.observation_model, y, n_time + horizon)
     _check_observation_count(model, y_blank, shape)
     y_t = concrete_observations(y_blank)
-    model = _with_final_counts(model, horizon)
+    model = _with_final_counts(model, n_time, horizon)
     n = _series_shape(model, shape)
     fitted = _from_first_observation(model, n_time)
     model = _from_first_observation(model, n_time + horizon)
@@ -220,11 +220,31 @@ end
     return vcat(ones(eltype(completeness), m.horizon), completeness)
 end
 
-function _with_final_counts(model::IDModel, horizon)
-    return swap(model) do obs
-        obs isa RightTruncate || return obs
-        return RightTruncate(obs.model, _FinalCounts(obs.cdf_model, horizon))
-    end
+function _with_final_counts(model::IDModel, n_time, horizon)
+    return IDModel(
+        model.infection_model,
+        _with_final_counts(model.observation_model, n_time, horizon)
+    )
+end
+function _with_final_counts(obs::AbstractObservationModel, n_time, horizon)
+    inner = map(
+        x -> _with_final_counts(x, n_time, horizon), wrapped_models(obs)
+    )
+    return rewrap(obs, inner)
+end
+function _with_final_counts(obs::RightTruncate, n_time, horizon)
+    return RightTruncate(
+        _with_final_counts(obs.model, n_time, horizon),
+        _FinalCounts(obs.cdf_model, horizon)
+    )
+end
+# Inside an aggregation both lengths are counted in windows.
+function _with_final_counts(obs::Aggregate, n_time, horizon)
+    windows(n) = count(_present_mask(obs, n))
+    inner = _with_final_counts(
+        obs.model, windows(n_time), windows(n_time + horizon) - windows(n_time)
+    )
+    return Aggregate(inner, obs.aggregation)
 end
 
 # A wholly unobserved series shaped like `y`.

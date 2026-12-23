@@ -1174,3 +1174,18 @@ end
     sim = as_turing_model(obs, (; y = missing, N), p)()
     @test all(iszero, sim.y_t[setdiff(1:14, (7, 14))])
 end
+
+@testitem "Aggregate refuses to sum probabilities" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Aggregate
+    weekly = [0, 0, 0, 0, 0, 0, 7]
+    share = ObservationError(Beta; sd = FixedIntercept(0.05))
+    for model in (
+            BinomialError(), share,
+            Ascertainment(BinomialError(), FixedIntercept(0.0)),
+        )
+        @test_throws "a sum of daily probabilities" Aggregate(model, weekly)
+        mean_over_week = TransformObservationModel(model, x -> x ./ 7)
+        @test Aggregate(mean_over_week, weekly) isa Aggregate
+    end
+end

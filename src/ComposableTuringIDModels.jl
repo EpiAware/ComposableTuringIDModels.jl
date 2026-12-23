@@ -65,7 +65,8 @@ using Tables: rowtable
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
-    Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
+    Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
+    truncated,
     cdf, ccdf, logcdf, logccdf, pdf, logpdf, quantile,
     params, mean, var, std, mode, skewness, kurtosis,
     product_distribution
@@ -213,8 +214,6 @@ include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
 include("infection_models/modifiers/RecordExpectedInfections.jl")
 
-include("latent_models/manipulators/first_observation.jl")
-
 # --- ODE compartmental models ---
 include("ode/SIRParams.jl")
 include("ode/SEIRParams.jl")
@@ -238,6 +237,8 @@ include("observation_models/modifiers/PrefixObservationModel.jl")
 include("observation_models/modifiers/RecordExpectedObs.jl")
 include("observation_models/modifiers/TransformObservationModel.jl")
 include("observation_models/SplitObservations.jl")
+
+include("first_observation.jl")
 
 # --- composition ---
 include("compose.jl")

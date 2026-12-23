@@ -77,5 +77,28 @@ function _from_first_observation(
     all(splat(===), zip(fields, new)) && return model
     return ConstructionBase.constructorof(typeof(model))(new...)
 end
+# An aggregation reads its windows from the first observation, and what is inside
+# it counts windows.
+struct _AggregateObservations{A <: Aggregate} <: AbstractObservationModel
+    model::A
+    observations::Int
+end
+function as_turing_model(m::_AggregateObservations, y_t, Y_t)
+    return as_turing_model(m.model, _blank_days(y_t, m.observations), Y_t)
+end
+# A series to simulate can arrive as long as the expected one, which starts
+# before the first observation.
+_blank_days(::Union{Missing, AbstractVector{Missing}}, n) =
+    Vector{Missing}(missing, n)
+_blank_days(y_t::NamedTuple, n) = haskey(y_t, :y) ?
+    merge(y_t, (; y = _blank_days(y_t.y, n))) : y_t
+_blank_days(y_t, n) = y_t
+function _from_first_observation(model::Aggregate, observations)
+    windows = count(_present_mask(model, observations))
+    inner = _from_first_observation(model.model, windows)
+    return _AggregateObservations(
+        Aggregate(inner, model.aggregation), observations
+    )
+end
 # A seeding path has its own steps, before the ones counted here.
 _from_first_observation(model::SeedingPath, observations) = model
