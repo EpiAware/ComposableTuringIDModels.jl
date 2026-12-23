@@ -146,11 +146,22 @@ function _ad_scenarios()
         PoissonError()
     )
     y = as_turing_model(direct, missing, N)().generated_y_t
+    delayed = LatentDelay(
+        PoissonError(),
+        UncertainDelay(
+            LogNormal, [Normal(0.8, 0.2), truncated(Normal(0.5, 0.1); lower = 0)];
+            max_delay = 10
+        )
+    )
     return [
         ("AR latent logjoint", as_turing_model(LatentSeries(AR(1)), N), true),
         (
             "DirectInfections+Poisson posterior",
             as_turing_model(direct, y, N), false,
+        ),
+        (
+            "Estimated delay posterior",
+            as_turing_model(delayed, fill(20, N), fill(20.0, N + 10)), false,
         ),
     ]
 end

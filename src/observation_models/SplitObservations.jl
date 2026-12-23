@@ -432,3 +432,6 @@ end
         expected = NamedTuple{keysyms}(Tuple(exps)),
     )
 end
+
+# Each stream is named, so a delay in one is not confused with one outside.
+_estimates_delay(::SplitObservations) = false

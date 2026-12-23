@@ -64,3 +64,6 @@ _prefix_name(::PrefixObservationModel{M, P, S}) where {M, P, S} = Val(S)
     )
     return (; y_t = submodel.y_t, expected = submodel.expected)
 end
+
+# The prefix names whatever is inside.
+_estimates_delay(::PrefixObservationModel) = false
