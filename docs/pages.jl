@@ -55,6 +55,7 @@ pages = [
         "Internal API" => "lib/internals.md",
         "Extensions" => [
             "Catalyst + ModelingToolkit" => "extensions/catalyst.md",
+            "ComposedDistributions + DistributionsInference + LoweredDistributions" => "extensions/composed-distributions.md",
             "Enzyme" => "extensions/enzyme.md",
             "Enzyme + ForwardDiff" => "extensions/enzyme-ode.md",
             "EnzymeCore + LogDensityProblems + Wren" => "extensions/wren.md",
