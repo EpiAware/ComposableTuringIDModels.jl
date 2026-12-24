@@ -113,8 +113,8 @@ A partially pooled generation interval therefore needs no new component, e.g.
         directly as the generation interval;
       + a continuous **`Distribution`** is discretised via double-interval
         censoring (CensoredDistributions.jl), on lags of `width`. It runs to
-        its upper bound when it has one and otherwise until at most `cutoff`
-        of it is left out, capped at `max_delay`. The delay-0 bin is dropped
+        `max_delay` when it is given, to its upper bound when it has one, and
+        otherwise until at most `cutoff` is left out. The delay-0 bin is dropped
         and the remainder renormalised; and
       + a pmf-producing **prior model** (an [`AbstractPriorModel`](@ref) such as
         an [`UncertainDelay`](@ref)) is held as-is and sampled per draw, giving an
