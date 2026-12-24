@@ -60,6 +60,21 @@ end
     )
 end
 
+# The data are globals with no type, as in a script.
+@testitem "gravity differentiates with data in globals" tags = [:ad, :enzyme, :enzyme_forward, :enzyme_reverse] setup = [ADHelpers] begin
+    using ComposableTuringIDModels: gravity
+    using Enzyme: Const, Forward, Reverse, gradient, set_runtime_activity
+
+    pop, dist = [1000.0, 500.0, 200.0], [0.0 2.0 5.0; 2.0 0.0 3.0; 5.0 3.0 0.0]
+    within = 3.0
+    f(p) = sum(abs2, gravity(pop, dist; α = p[1], β = p[2], γ = p[3], within))
+    at = [0.8, 1.2, 0.6]
+    for mode in (Forward, Reverse)
+        found = only(gradient(set_runtime_activity(mode), Const(f), at))
+        @test collect(found) ≈ ForwardDiff.gradient(f, at)
+    end
+end
+
 @testitem "Mooncake reverse gradients (marginal)" tags = [:ad, :mooncake, :mooncake_reverse] setup = [ADHelpers] begin
     test_working_backend("Mooncake reverse")
 end

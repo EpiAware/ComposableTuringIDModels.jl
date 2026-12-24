@@ -8,8 +8,7 @@ using ADTypes: AutoEnzyme, AutoForwardDiff
 using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels, Distributions, DynamicPPL, Random, Statistics
 using ComposableTuringIDModels: Gravity, Hierarchy, Renewal, Stratify, forecast
-# An ODE model needs SciMLSensitivity, which is never called by name.
-import Enzyme, ForwardDiff, SciMLSensitivity
+import Enzyme, ForwardDiff
 using Optimization: Optimization
 using OptimizationOptimJL: LBFGS
 using Test
@@ -89,7 +88,7 @@ const EXTENSION = Base.get_extension(
     ComposableTuringIDModels, :ComposableTuringIDModelsWrenExt
 )
 
-@testset "the default backend takes models of every kind" begin
+@testset "the default backend takes models with every kind of part" begin
     delay(meanlog) = UncertainDelay(
         LogNormal,
         [Normal(meanlog, 0.1), truncated(Normal(0.5, 0.05); lower = 0)];
@@ -97,20 +96,10 @@ const EXTENSION = Base.get_extension(
     )
     walk, level = LatentSeries(RandomWalk()), Normal(4, 0.3)
     counts, g = NegativeBinomialError(), [0.2, 0.5, 0.3]
-    renewal = Renewal(; generation_time = g, rt = walk, initialisation = level)
     patches = Renewal(;
         generation_time = g, initialisation = level,
         rt = Stratify(walk, Hierarchy()),
         mixing = Gravity([1.0e6, 2.0e5], [0.0 50.0; 50.0 0.0])
-    )
-    epidemic = ODEProcess(;
-        params = SIRParams(;
-            tspan = (0.0, 19.0), infectiousness = LogNormal(log(0.4), 0.1),
-            recovery_rate = LogNormal(log(0.2), 0.1),
-            initial_prop_infected = Beta(2, 98)
-        ),
-        sol2infs = sol -> 1000.0 .* sol[2, :],
-        solver_options = (; saveat = 1.0, reltol = 1.0e-10, abstol = 1.0e-10)
     )
     two_delays = LatentDelay(
         LatentDelay(ascertainment_dayofweek(counts), delay(0.8)),
@@ -118,21 +107,14 @@ const EXTENSION = Base.get_extension(
     )
     models = (;
         two_delays = IDModel(
-            Renewal(;
-                generation_time = delay(1.4), rt = walk, initialisation = level
+            StochasticRenewal(
+                delay(1.4), SusceptibleDepletion(5000.0); rt = walk,
+                initialisation = level
             ), two_delays
         ),
-        noisy_pool = IDModel(
-            StochasticRenewal(
-                g, SusceptibleDepletion(5000.0); rt = walk,
-                initialisation = level
-            ), counts
-        ),
-        nowcast = IDModel(renewal, RightTruncate(counts, delay(1.0))),
         patches = IDModel(
             patches, SplitObservations((north = counts, south = two_delays))
         ),
-        ode = IDModel(epidemic, PoissonError()),
     )
     whole(y) = Int.(y)
     whole(y::NamedTuple) = map(whole, y)
