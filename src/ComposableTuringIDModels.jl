@@ -172,6 +172,7 @@ include("base/roles.jl")
 include("base/shapes.jl")
 include("base/interfaces.jl")
 include("base/priors.jl")
+include("base/sampled_around.jl")
 include("base/moments.jl")
 include("base/prettyprinting.jl")
 

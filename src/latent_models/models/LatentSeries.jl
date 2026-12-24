@@ -39,9 +39,18 @@ LatentSeries(ARIMA(2, 1, 1); init = ([Normal(), Normal()], [Normal(5, 1)]))
 
 A moving average draws none and takes the innovations before its start as zero.
 
+A sampler moves the average of a random walk, and not its first value, as data
+on every step say more about it.
+This holds for any series that ends in a `RandomWalk` or a first difference,
+such as an `ARIMA(p, 1, q)`.
+The model and the draws do not change: `init` is still the first value, with its
+own prior and its own name in a chain.
+Turn it off with `around_average = false`.
+
 ## Constructor
 
-  - `LatentSeries(series; init, ϵ_t = HierarchicalNormal(), priors...)`
+  - `LatentSeries(series; init, ϵ_t = HierarchicalNormal(),
+    around_average = true, priors...)`
 
 # Arguments
 
@@ -53,6 +62,8 @@ A moving average draws none and takes the innovations before its start as zero.
     prior for several values is used for each of them.
   - `ϵ_t`: the innovation model. A bare `Distribution` is one draw shared by
     every step, so use [`IID`](@ref) for independent draws.
+  - `around_average`: whether a sampler moves the average of the series in place
+    of its first value.
   - `priors...`: a prior for each parameter of `series`, by name. One prior for
     a parameter with several values, such as the lags of an `AR(2)`, is used
     for each of them.
@@ -74,6 +85,7 @@ nothing
   - `init`: the priors for the starting values, one entry for each block and
     `nothing` for a block that draws none.
   - `ϵ_t`: the innovation model.
+  - `around_average`: whether a sampler moves the average of the series.
 """
 struct LatentSeries{
         B <: TS.AbstractBlock, P <: NamedTuple, I, E <: PriorLike,
@@ -82,9 +94,11 @@ struct LatentSeries{
     priors::P
     init::I
     ϵ_t::E
+    around_average::Bool
 
     function LatentSeries(
-            series::TS.AbstractBlock, priors::NamedTuple, init, ϵ_t
+            series::TS.AbstractBlock, priors::NamedTuple, init, ϵ_t,
+            around_average::Bool = true
         )
         _check_series(series)
         fitted = _fit_priors(series, priors)
@@ -92,16 +106,17 @@ struct LatentSeries{
         wrapped = path_prior(ϵ_t)
         return new{
             typeof(series), typeof(fitted), typeof(inits), typeof(wrapped),
-        }(series, fitted, inits, wrapped)
+        }(series, fitted, inits, wrapped, around_average)
     end
 end
 
 function LatentSeries(
         series::TS.AbstractBlock; init = _default_init(series),
-        ϵ_t = HierarchicalNormal(), priors...
+        ϵ_t = HierarchicalNormal(), around_average::Bool = true, priors...
     )
     return LatentSeries(
-        series, merge(_series_priors(series), NamedTuple(priors)), init, ϵ_t
+        series, merge(_series_priors(series), NamedTuple(priors)), init, ϵ_t,
+        around_average
     )
 end
 
@@ -386,6 +401,48 @@ for level in 1:_MAX_SERIES_DEPTH
         ϵ_t ~ as_turing_submodel(model.ϵ_t, steps)
         return _run_series(model, init_draws, drawn, ϵ_t)
     end
+    # The level is drawn last, as its coordinate depends on the rest.
+    @eval @model function _level_path(
+            level::Val{$level}, model::LatentSeries, n::Int
+        )
+        blocks = TS.blocks(model.series)
+        steps = n - sum(_n_init, blocks)
+        others ~ to_submodel(
+            $draw(
+                Base.front(_init_draws(level, model.init, blocks))
+            ), false
+        )
+        drawn ~ to_submodel(
+            $draw(_named_draws(level, model.priors, steps)), false
+        )
+        ϵ_t ~ as_turing_submodel(model.ϵ_t, steps)
+        path = _run_series(
+            model, (others..., zero(eltype(ϵ_t))), drawn, ϵ_t
+        )
+        prior = _level_prior(model, path)
+        init ~ to_submodel(
+            last(
+                _init_draws(level, (Base.front(model.init)..., prior), blocks)
+            ), false
+        )
+        return path .+ init
+    end
+end
+
+# Whether the last block adds one starting value to the whole path, which has to
+# be known from types. A block with several values has several priors.
+_adds_level(block, init) = false
+_adds_level(
+    ::Union{TS.RandomWalk, TS.Differencing}, ::UnivariateDistribution
+) = true
+
+# The prior of the level, sampled as the average of the path. A prior with a
+# bound is linked to another scale, where the average means nothing.
+function _level_prior(model, path)
+    prior = last(model.init)
+    moves = model.around_average && minimum(prior) == -Inf &&
+        maximum(prior) == Inf
+    return _SampledAround(prior, moves ? mean(path) : zero(mean(path)))
 end
 
 function as_turing_model(model::LatentSeries, n::Int)
@@ -395,7 +452,10 @@ function as_turing_model(model::LatentSeries, n::Int)
             "n must cover the $n_init starting values of the series, but is $n"
         )
     )
-    return _series_path(_series_level(model), model, n)
+    depth = _series_level(model)
+    _adds_level(last(TS.blocks(model.series)), last(model.init)) &&
+        return _level_path(depth, model, n)
+    return _series_path(depth, model, n)
 end
 
 # The path of the series from its drawn parts.
