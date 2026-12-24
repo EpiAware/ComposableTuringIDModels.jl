@@ -345,7 +345,9 @@ end
         @test 1 - cutoff <= sum(m) < 1
         @test m == C.CR.delay_masses(d, length(m))
     end
-    @test masses(d; max_delay = 60) == masses(d)
+    # A longest delay sets the length, however little is left by then.
+    @test length(masses(d; max_delay = 60)) == 61
+    @test masses(d; max_delay = 60)[eachindex(masses(d))] == masses(d)
     @test_throws "max_delay = 10" masses(d; max_delay = 10)
     @test length(masses(d; max_delay = 10, cutoff = 0.1)) == 11
     @test length(masses(d; width = 7)) < length(masses(d))

@@ -109,3 +109,7 @@ const HISTORY_SUITES = String[]
 const HISTORY_COMMITS = 5
 
 const HISTORY_REGRESSION_THRESHOLD = 1.1
+
+# Wren needs a version of FlexiChains that Turing does not accept, so the docs
+# environment, which has Turing, cannot hold it.
+const EXTENSION_TRIGGERS_NOT_IN_DOCS = ["Wren"]
