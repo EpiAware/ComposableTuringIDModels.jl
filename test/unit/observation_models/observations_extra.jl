@@ -273,6 +273,95 @@ end
     end
 end
 
+@testitem "ReportEffects moves the hazard of each reference day by report day" setup = [Common] begin
+    pmf, effects = [0.4, 0.3, 0.2, 0.1], [0.5, -1.0, 0.2, 0.0, 0.7, -0.3, 0.1]
+    n, longest = 4, 3
+    fixed(x) = TransformLatentModel(FixedIntercept(0.0), _ -> x)
+    # The hazard of the last delay is one, so each day adds up to one, and the
+    # last delay takes any share past it.
+    function expected(t, pmf)
+        left = 1.0
+        return map(eachindex(pmf)) do d
+            h = pmf[d] / (1 - sum(pmf[1:(d - 1)]))
+            d == lastindex(pmf) && return left
+            h = 1 / (1 + (1 - h) / h * exp(-effects[t + d - 1]))
+            mass = left * h
+            left -= mass
+            mass
+        end
+    end
+    delay = ReportEffects(pmf; report_day = fixed(effects))
+    by_day = simulate(delay, n)
+    @test by_day ≈ stack(t -> expected(t, pmf), 1:n)
+    @test sum(by_day; dims = 1) ≈ ones(1, n)
+    @test simulate(ReportEffects(pmf; report_day = FixedIntercept(0.0)), n) ≈
+        repeat(pmf, 1, n)
+
+    # A delay that already changes by reference day.
+    changing = UncertainDelay(
+        Exponential, [fixed([1.0, 1.2, 0.9, 1.3])]; max_delay = longest
+    )
+    base = simulate(changing, n)
+    moved = simulate(ReportEffects(changing; report_day = fixed(effects)), n)
+    @test moved ≈ [expected(t, base[t]) for t in 1:n]
+
+    # Both nowcasts read it the same way.
+    Y = collect(20.0:10.0:50.0)
+    for given in (delay, ReportEffects(changing; report_day = fixed(effects)))
+        pmfs = simulate(given, n)
+        mass(t, d) = pmfs isa Matrix ? pmfs[d + 1, t] : pmfs[t][d + 1]
+        so_far = [sum(Y[t] * mass(t, d) for d in 0:(n - t)) for t in 1:n]
+        truncate = RightTruncate(PoissonError(), given)
+        @test simulate(truncate, missing, Y).expected ≈ so_far
+        counts = [10 * t + d for t in 1:n, d in 0:longest]
+        triangle = ReportTriangle(PoissonError(), given)
+        @test loglikelihood(as_turing_model(triangle, counts, Y), (;)) ≈ sum(
+            logpdf(Poisson(Y[t] * mass(t, d)), counts[t, d + 1])
+                for t in 1:n, d in 0:longest if t + d <= n
+        )
+    end
+end
+
+@testitem "ReportEffects takes any process and names what it draws" setup = [Common] begin
+    estimated = UncertainDelay(
+        LogNormal, [Normal(1, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)];
+        max_delay = 4
+    )
+    for (report_day, drawn) in (
+            (
+                broadcast_dayofweek(HierarchicalNormal(); link = identity),
+                ["std", "ϵ_t"],
+            ),
+            (broadcast_window(HierarchicalNormal(), 3:3), ["std", "ϵ_t"]),
+            (walk(), ["init", "std", "ϵ_t"]),
+        )
+        delay = ReportEffects(estimated; report_day)
+        @test C.implements_prior_interface(delay)
+        for obs in (
+                ReportTriangle(PoissonError(), delay),
+                RightTruncate(PoissonError(), delay),
+            )
+            model = as_turing_model(obs, missing, fill(20.0, 8))
+            names = filter(!startswith("y_t"), variables(model))
+            @test names == [
+                "delay.param1"; "delay.param2"; "delay.report_day." .* drawn
+            ]
+        end
+        @test_throws "ReportTriangle or a RightTruncate" LatentDelay(
+            PoissonError(), delay
+        )
+    end
+    @test_throws "longest delay" ReportEffects(walk(); report_day = walk())
+
+    # Days are counted from the first observation, and the days after the last
+    # one do not move them.
+    holiday = ReportEffects(
+        [0.5, 0.3, 0.2]; report_day = broadcast_window(FixedIntercept(1.0), 3:3)
+    )
+    aligned = C._from_first_observation(holiday, 5)
+    @test simulate(aligned, 7)[:, 3:7] == simulate(holiday, 5)
+end
+
 @testitem "ReportTriangle draws and scores each cell at its own mean" setup = [Common] begin
     Random.seed!(72)
     pmf, n = [0.5, 0.3, 0.2], 7

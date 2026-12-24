@@ -212,6 +212,10 @@ In a [`LatentDelay`](@ref) they are `delay.param1` and `delay.param2`.
 Two estimated delays in one observation model need a
 [`PrefixObservationModel`](@ref) around the inner one to tell them apart.
 
+A delay that changes with time is discretised once for each time point.
+When reports to a nowcast depend on the day they arrive, such as the day of the
+week, use [`ReportEffects`](@ref), which discretises a fixed delay once.
+
 ## Constructor
 
   - `UncertainDelay(family, params; max_delay, width = 1)` — `family` is a distribution

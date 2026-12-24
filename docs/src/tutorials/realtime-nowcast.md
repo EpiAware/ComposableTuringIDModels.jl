@@ -255,6 +255,23 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
+## When reports depend on the day they arrive
+
+Reports are often fewer at weekends, whichever day the cases began.
+[`ReportEffects`](@ref) adds an effect of the report day to a delay, and both corrections take it in place of the delay.
+
+```@example nowcast
+weekend_delay = ReportEffects(delay_pmf;
+    report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity))
+weekend_obs = ReportTriangle(error, weekend_delay)
+weekend_model = @set naive_model.observation_model = weekend_obs
+weekend_posterior = as_turing_model(
+    weekend_model, define_y_t(weekend_obs, reported_triangle, eventual), n)
+nothing # hide
+```
+
+This model is fitted in the same way as the others, and estimates the effects with the rest of its parameters.
+
 ## References
 
 ```@bibliography
