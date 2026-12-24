@@ -76,15 +76,23 @@ nothing
 # Gradients
 
 Enzyme and Mooncake differentiate the solve with ForwardDiff.
-They need a `saveat` in `solver_options`, as the default has, and refuse an
-equation or a callback that holds numbers.
-Pass such numbers in the parameters of the ODE.
+They need a `saveat` in `solver_options`, as the default has.
 
-With more than about 200 initial states and parameters, SciMLSensitivity is
-faster in reverse mode.
-Load it and set a `sensealg`, such as
-`solver_options = (; saveat = 1.0, sensealg = GaussAdjoint())`.
-It gives no gradient, and no error, for a fitted number that the equation holds.
+They refuse an equation or a callback that holds numbers, as they cannot tell a
+fitted number from data.
+Pass a fitted number in the parameters of the ODE.
+Keep data, such as a contact matrix, with SciMLSensitivity loaded and a
+`sensealg`:
+
+```julia
+solver_options = (; saveat = 1.0, sensealg = GaussAdjoint())
+```
+
+A fitted number that the equation holds then gets no gradient, with no error.
+So does a fitted `saveat`, with or without a `sensealg`.
+
+A `sensealg` is also faster in reverse mode with more than about 100 initial
+states and parameters.
 Do not set one with a compiled ReverseDiff tape, which then gives wrong
 gradients.
 """
@@ -188,10 +196,11 @@ function _refuse_held_numbers(infection::ODEProcess)
         ArgumentError(
             "the equation or a callback of this ODEProcess holds numbers, " *
                 "and Enzyme and Mooncake cannot tell whether they are " *
-                "fitted. Pass them in the parameters of the ODE, or " *
-                "differentiate with `AutoForwardDiff()`. If they are data, " *
-                "load SciMLSensitivity and set a `sensealg` in " *
-                "`solver_options`"
+                "fitted. If they are, pass them in the parameters of the " *
+                "ODE. If they are data, such as a contact matrix, load " *
+                "SciMLSensitivity and set " *
+                "`solver_options = (; saveat = 1.0, sensealg = " *
+                "GaussAdjoint())`. `AutoForwardDiff()` works for both"
         )
     )
     return nothing
