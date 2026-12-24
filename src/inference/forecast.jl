@@ -357,10 +357,22 @@ function _extend_field(field::Number, future::Number, horizon, name, f)
 end
 
 function forecast(
-        rng::AbstractRNG, problem::IDProblem, chain, horizon::Integer;
+        rng::AbstractRNG, problem::IDProblem{<:IDModel}, chain,
+        horizon::Integer;
         future::NamedTuple = (;)
     )
     return forecast(rng, problem.model, problem.data, chain, horizon; future)
+end
+function forecast(
+        ::AbstractRNG, ::IDProblem{<:AbstractObservationModel}, chain,
+        ::Integer; future::NamedTuple = (;)
+    )
+    return throw(
+        ArgumentError(
+            "forecast: this `IDProblem` holds an observation model with no " *
+                "infection process, so there is nothing to continue"
+        )
+    )
 end
 function forecast(
         problem::IDProblem, chain, horizon::Integer; future::NamedTuple = (;)

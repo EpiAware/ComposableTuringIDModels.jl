@@ -44,6 +44,47 @@ end
     end
 end
 
+@testitem "IDProblem takes an observation model that needs no infections" setup = [Common] begin
+    using ComposedDistributions, DistributionsInference, LoweredDistributions
+    using ComposableTuringIDModels: AbstractObservationModel, forecast
+    using DynamicPPL: DynamicPPL, @model
+
+    delay = uncertain(LogNormal(1.0, 0.5); mu = Normal(1, 0.5))
+    events = ObservedEvents(sequential(:onset_report => delay))
+    records = (;
+        onset = [0, 2, 5], report = [3, missing, 9], cut_off = fill(12, 3),
+    )
+    problem = IDProblem(events, (; records))
+    model = as_turing_model(problem)
+    @test variables(model) == ["events.onset_report.mu"]
+    drawn = rand(Xoshiro(1), model)
+    @test loglikelihood(model, drawn) ≈ loglikelihood(
+        as_turing_model(events, (; records), missing), drawn
+    )
+    @test sprint(show, MIME"text/plain"(), problem) == """
+        IDProblem
+        ├─ observation: ObservedEvents
+        └─ data: 3 records"""
+
+    # Counts around one rate, which no infections give.
+    struct SteadyCounts <: AbstractObservationModel end
+    @model function ComposableTuringIDModels.as_turing_model(
+            ::SteadyCounts, y_t, ::Missing
+        )
+        rate ~ Exponential(10.0)
+        y_t ~ product_distribution(fill(Poisson(rate), length(y_t)))
+        return (; y_t, expected = rate)
+    end
+    counts = [3, 5, 4]
+    steady = IDProblem(SteadyCounts(), counts)
+    @test loglikelihood(as_turing_model(steady), (; rate = 4.0)) ≈
+        sum(logpdf.(Poisson(4.0), counts))
+
+    @test_throws "no infection process" data_requirements(steady)
+    @test_throws "no infection process" forecast(steady, nothing, 3)
+    @test_throws "needs an infection process" IDProblem(PoissonError(), counts)
+end
+
 @testitem "IDProblem refuses streams that disagree" setup = [Common] begin
     using Accessors: @set
 

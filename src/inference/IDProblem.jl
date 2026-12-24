@@ -1,8 +1,8 @@
-# A composed model paired with the data it is fitted to, so the shape of the
+# A model paired with the data it is fitted to, so the shape of the
 # infection process comes from the data rather than being stored on the model.
 
 @doc raw"""
-A composed model and the data it is fitted to.
+A model and the data it is fitted to.
 
 An [`IDModel`](@ref) says what the process is. The data says how long it runs
 and how many streams it has. Holding the two together means
@@ -32,11 +32,17 @@ using Accessors
 fitted = @set problem.data = y
 ```
 
+An observation model that needs no infections can take the place of the
+[`IDModel`](@ref), such as an [`ObservedEvents`](@ref) fitted to a line list.
+It has no infection process to size, so [`data_requirements`](@ref) and
+[`forecast`](@ref ComposableTuringIDModels.forecast) refuse it.
+
 Printing an `IDProblem` shows the component tree and a summary of the data.
 
 # Arguments
 
-  - `model`: the composed [`IDModel`](@ref).
+  - `model`: the composed [`IDModel`](@ref), or an observation model that needs
+    no infections.
   - `data`: the observations. A vector, a `strata x time` matrix, or a
     `NamedTuple` of streams.
 
@@ -60,16 +66,18 @@ nothing
 
 ## Fields
 
-  - `model`: the composed [`IDModel`](@ref).
+  - `model`: the composed [`IDModel`](@ref), or the observation model.
   - `data`: the observations.
 """
-struct IDProblem{M <: IDModel, D}
-    "The composed model."
+struct IDProblem{M <: Union{IDModel, AbstractObservationModel}, D}
+    "The composed model, or an observation model that needs no infections."
     model::M
     "The observations the model is fitted to."
     data::D
 
-    function IDProblem(model::M, data::D) where {M <: IDModel, D}
+    function IDProblem(
+            model::M, data::D
+        ) where {M <: Union{IDModel, AbstractObservationModel}, D}
         _assert_data_fits(model, data)
         return new{M, D}(model, data)
     end
@@ -91,6 +99,17 @@ function _assert_data_fits(model::IDModel, data)
     )
 end
 
+# With no infections, there is no length for the data to disagree with.
+_assert_data_fits(::AbstractObservationModel, data) = nothing
+function _assert_data_fits(model::AbstractObservationErrorModel, data)
+    return throw(
+        ArgumentError(
+            "$(_node_label(model)) needs an infection process to give its " *
+                "expected values, so put both in an `IDModel`"
+        )
+    )
+end
+
 # The problem's lead-in and observation chain are its model's, so a requirements
 # report reads the same either way.
 observation_lead_in(problem::IDProblem) = observation_lead_in(problem.model)
@@ -103,7 +122,16 @@ observation_streams(problem::IDProblem, y_t) = observation_streams(
 # The count would be read from the same data it was checked against, so for a
 # single series it is true by construction and would be false reassurance.
 # `data_fits(model, y_t, n)` takes the two independently.
-_problem_shape(problem::IDProblem) = _data_shape(problem.model, problem.data)
+_problem_shape(problem::IDProblem{<:IDModel}) =
+    _data_shape(problem.model, problem.data)
+function _problem_shape(::IDProblem{<:AbstractObservationModel})
+    return throw(
+        ArgumentError(
+            "this `IDProblem` holds an observation model with no infection " *
+                "process, so there is no length of infections to report"
+        )
+    )
+end
 
 data_requirements(problem::IDProblem) = data_requirements(
     problem.model, problem.data, _problem_shape(problem)
@@ -126,7 +154,9 @@ end
 Build the `DynamicPPL.Model` for an [`IDProblem`](@ref).
 
 The problem holds the data, so `as_turing_model(problem)` is
-`as_turing_model(problem.model, problem.data)`. There is no method taking data
+`as_turing_model(problem.model, problem.data)`, or
+`as_turing_model(problem.model, problem.data, missing)` for an observation model
+with no infections. There is no method taking data
 alongside the problem. Fitting the same model to a different series is a
 different problem, built with `Accessors`:
 
@@ -139,8 +169,10 @@ refit = @set problem.data = y_new
 
   - `problem`: the [`IDProblem`](@ref).
 """
-as_turing_model(problem::IDProblem) =
+as_turing_model(problem::IDProblem{<:IDModel}) =
     as_turing_model(problem.model, problem.data)
+as_turing_model(problem::IDProblem{<:AbstractObservationModel}) =
+    as_turing_model(problem.model, problem.data, missing)
 
 # --- printing ---------------------------------------------------------------
 
@@ -149,11 +181,14 @@ as_turing_model(problem::IDProblem) =
 function Base.show(io::IO, ::MIME"text/plain", problem::IDProblem)
     print(io, "IDProblem")
     _print_component_tree(
-        io, _component_children(problem.model), "";
+        io, _problem_children(problem.model), "";
         trailing = (string("data: ", _data_summary(problem.data)),)
     )
     return nothing
 end
+
+_problem_children(model::IDModel) = _component_children(model)
+_problem_children(model) = [("observation", model)]
 
 Base.show(io::IO, ::IDProblem) = print(io, "IDProblem")
 
@@ -185,6 +220,12 @@ end
 # the summary names the entries without claiming which.
 # `data_requirements` is what distinguishes them.
 function _data_summary(y::NamedTuple)
+    if haskey(y, :records)
+        counts = Base.structdiff(y, (; records = nothing))
+        records = string(length(rowtable(y.records)), " records")
+        isempty(counts) && return records
+        return string(_data_summary(counts), ", and ", records)
+    end
     n = _series_time_length(y)
     all(v -> all(ismissing, v), y) && return _blank_summary(n)
     return string(n, " observations in each of ", join(keys(y), ", "))
