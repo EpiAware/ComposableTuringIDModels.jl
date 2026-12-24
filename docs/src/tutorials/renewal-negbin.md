@@ -58,14 +58,14 @@ renewal = Renewal(; generation_time = serial_interval,
     rt = latent, initialisation = Normal(log(1.0), 0.1))
 ```
 
-The stored `gen_int` holds one weight per day.
+The stored `generation_time` holds one weight per day.
 Double interval censoring allows for both infections falling anywhere within their days [charniga2024best](@citep), which is not the same as reading the density at whole days.
 A generation interval has no mass on day 0, so that day is dropped and the rest renormalised.
 
 ```@example renewal
 fig = Figure(; size = (760, 300))
 ax = Axis(fig[1, 1]; xlabel = "Days", ylabel = "Probability")
-barplot!(ax, eachindex(renewal.gen_int), renewal.gen_int;
+barplot!(ax, eachindex(renewal.generation_time), renewal.generation_time;
     color = (:teal, 0.4), label = "daily weights")
 lines!(ax, 0:0.1:10, pdf.(serial_interval, 0:0.1:10); color = :black,
     label = "continuous density")
@@ -83,7 +83,7 @@ Infections grow when ``R_t`` is above one and decline when it is below.
 fig = Figure(; size = (760, 300))
 ax = Axis(fig[1, 1]; xlabel = "Day", ylabel = "Infections Iₜ", yscale = log10)
 for (R, color) in ((1.2, :purple), (1.0, :grey), (0.8, :teal))
-    constant = Renewal(; generation_time = renewal.gen_int,
+    constant = Renewal(; generation_time = renewal.generation_time,
         rt = FixedIntercept(log(R)), initialisation = Normal())
     run = fix(as_turing_model(constant, 60), (init_incidence = log(100.0),))()
     lines!(ax, 1:60, run.I_t; color = color, linewidth = 2, label = "Rₜ = $R")

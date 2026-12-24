@@ -21,7 +21,7 @@ as_turing_model(mod::MyModifier, n)  # ⇒ a DynamicPPL.Model returning the
 
 where `n` is the renewal's [`ModelShape`](@ref).
 A deterministic modifier samples nothing and returns its ComposableRecurrences
-form, as [`SusceptibleDepletion`](@ref) returns a floored `Depletion`.
+form, as [`SusceptibleDepletion`](@ref) returns a `Depletion`.
 A modifier carrying priors draws them here, through
 [`as_turing_submodel`](@ref), and returns a modifier holding the drawn values,
 as [`ImportedCases`](@ref) returns a `Transform(+, ι)` of the drawn
@@ -47,7 +47,7 @@ Modifiers apply in the order given.
 Each modifier's sampled variables are prefixed by its **position** in the
 modifier tuple, `modifier_<i>`, so two modifiers of the same kind cannot
 collide on a variable name — in
-`Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal()))` the
+`Renewal(generation_time, SusceptibleDepletion(N), ImportedCases(Normal()))` the
 importation rate is `modifier_2.import_rates`. Inserting or reordering a
 modifier therefore renames the variables of every modifier after it.
 """
@@ -80,19 +80,19 @@ is_noise(::Any) = false
 @doc raw"""
 Susceptible-depletion modifier for a [`Renewal`](@ref).
 
-Scales the proposed incidence by the available susceptible fraction and depletes
-the susceptible pool,
+The infections of a day are drawn from a pool of susceptibles, which they then
+leave,
 
 ```math
-I_t = \max\left(\frac{S_{t-1}}{N}, 10^{-6}\right) \, R_t \sum_{i=1}^{n-1} I_{t-i} g_i,
-\qquad S_t = S_{t-1} - I_t,
+I_t = S_{t-1} \left(1 - e^{-x_t / N}\right), \qquad
+x_t = R_t \sum_{i=1}^{n-1} I_{t-i} g_i, \qquad S_t = S_{t-1} - I_t,
 ```
 
 with population size ``N`` = `pop_size` and ``S_0 = N``.
-The fraction is floored because a large force of infection can take more than
-the pool holds, leaving ``S`` negative for the rest of the run.
+``x_t`` is the number there would be if everyone were susceptible.
+The infections are never more than the susceptibles left.
 Adding it to a renewal gives a renewal process with a fixed population and
-susceptible depletion, e.g. `Renewal(gen_int, SusceptibleDepletion(N))`.
+susceptible depletion, e.g. `Renewal(generation_time, SusceptibleDepletion(N))`.
 
 `pop_size` is a scalar for one series, and a per-stratum vector for a
 stratified renewal.
@@ -100,16 +100,92 @@ Each stratum then depletes its own pool.
 A scalar given to a stratified renewal is shared by every stratum, so each
 depletes a separate pool of the same size.
 
+`depletion` is another form of the draw from the pool, as in ReproductionNumber.
+`ComposableRecurrences.Floor()` scales by the share left,
+``I_t = \max(S_{t-1} / N, 10^{-6})\, x_t``, and can take more than the pool holds.
+
+With [`InfectionNoise`](@ref) the noise comes first: ``x_t`` is drawn, and the
+drawn number then goes through the pool, as in the R package
+[epidemia](https://arxiv.org/abs/2110.12461).
+Write `Renewal(generation_time, InfectionNoise(), SusceptibleDepletion(N))`.
+The pool loses the infections that happened, so infections and susceptibles add
+up to the population.
+Noise given after the depletion is an error, and so is `Floor()` or a family that
+can be negative with noise.
+Infections then vary a little less than if they were drawn around their number
+after the pool.
+With the default noise, the spread of the share infected is about 14% smaller in
+a population of 2,000 when half are infected, 3% smaller in one of 100,000, and
+about 40% smaller when nearly all of the 2,000 are.
+
 It samples nothing, and resolves to ComposableRecurrences'
-`Depletion(N, Floor())`.
+`Depletion(N, depletion)`.
+
+# Arguments
+
+  - `pop_size`: the population size, one value or one per stratum.
+
+# Keyword Arguments
+
+  - `depletion`: the form of the draw from the pool,
+    `ComposableRecurrences.Hazard()` by default.
 
 ## Fields
 
   - `pop_size`: the population size, one value or one per stratum.
+  - `depletion`: the form of the draw from the pool.
 """
-struct SusceptibleDepletion{T} <: AbstractRenewalModifier
+struct SusceptibleDepletion{T, F} <: AbstractRenewalModifier
     "The population size, one value or one per stratum."
     pop_size::T
+    "The form of the draw from the pool."
+    depletion::F
+end
+
+SusceptibleDepletion(pop_size; depletion = CR.Hazard()) =
+    SusceptibleDepletion(pop_size, depletion)
+
+# Whether a modifier draws from a pool, and whether it can take more than is
+# there.
+_is_pool(::Any) = false
+_is_pool(::Union{SusceptibleDepletion, CR.Depletion}) = true
+_overdraws(m::SusceptibleDepletion) = m.depletion isa CR.Floor
+_overdraws(m::CR.Depletion) =
+    any(p -> hasproperty(p, :form) && p.form isa CR.Floor, m.pieces)
+
+# A pool loses the infections that happened only if they are drawn before it.
+function _check_noise_order(mods::Tuple)
+    pool = findfirst(_is_pool, mods)
+    pool === nothing && return nothing
+    any(is_noise, mods[pool:end]) && throw(
+        ArgumentError(
+            "infection noise after a depletion would leave the susceptibles " *
+                "and the infections not adding up. Give the noise first, as " *
+                "in `Renewal(generation_time, InfectionNoise(), " *
+                "SusceptibleDepletion(N))`."
+        )
+    )
+    foreach(noise -> _check_noisy_pools(noise, mods), filter(is_noise, mods))
+    return nothing
+end
+
+# What noise asks of the pools that its draws go through.
+function _check_noisy_pools(noise, mods::Tuple)
+    any(_is_pool, mods) || return nothing
+    any(m -> _is_pool(m) && _overdraws(m), mods) && throw(
+        ArgumentError(
+            "`Floor()` can take more than the susceptibles left when the " *
+                "infections are drawn with noise. Use `Hazard()`, the default."
+        )
+    )
+    _can_be_negative(noise) && throw(
+        ArgumentError(
+            "this infection noise can draw a negative number, which would " *
+                "add to the susceptibles. Use `InfectionNoise(; dist = " *
+                "LogNormal)` with a depletion."
+        )
+    )
+    return nothing
 end
 
 # A renewal takes its own modifiers and anything ComposableRecurrences runs
@@ -130,8 +206,8 @@ function as_turing_model(mod::AbstractRenewalModifier, n)
 end
 
 @doc raw"""
-Resolve a [`SusceptibleDepletion`](@ref) into the floored
-ComposableRecurrences `Depletion` the recurrence applies.
+Resolve a [`SusceptibleDepletion`](@ref) into the ComposableRecurrences
+`Depletion` the recurrence applies.
 
 # Arguments
 
@@ -139,7 +215,7 @@ ComposableRecurrences `Depletion` the recurrence applies.
   - `n`: the renewal's [`ModelShape`](@ref).
 """
 @model function as_turing_model(mod::SusceptibleDepletion, n)
-    return CR.Depletion(_strata_param(mod.pop_size, n), CR.Floor())
+    return CR.Depletion(_strata_param(mod.pop_size, n), mod.depletion)
 end
 
 # A population is one value shared by every stratum or one value per stratum.

@@ -159,13 +159,13 @@ A new recursion is written as a `Recurrence`, or as a renewal modifier, so the p
 
 Within the renewal family the recurrence's modifiers compose.
 A renewal is a generation-interval convolution plus an ordered tuple of modifiers that act on each step's new infections.
-The first modifier, [`SusceptibleDepletion`](@ref), scales the proposed incidence by the available susceptible fraction and depletes the pool, turning the renewal process into one with a fixed population.
+The first modifier, [`SusceptibleDepletion`](@ref), draws the proposed incidence from a pool of susceptibles, turning the renewal process into one with a fixed population.
 Passing the modifier to [`Renewal`](@ref) composes it onto the recurrence.
 
 ```@example design
-gen_int = [0.2, 0.3, 0.5]
+generation_time = [0.2, 0.3, 0.5]
 
-depleting = Renewal(gen_int, SusceptibleDepletion(1000.0);
+depleting = Renewal(generation_time, SusceptibleDepletion(1000.0);
     rt = LatentSeries(RandomWalk()))
 ```
 
@@ -175,7 +175,7 @@ A modifier that samples nothing returns its ComposableRecurrences form directly,
 The [`ImportedCases`](@ref) is the worked example, and modifiers apply in the order given.
 
 ```@example design
-seeded = Renewal(gen_int, SusceptibleDepletion(1000.0),
+seeded = Renewal(generation_time, SusceptibleDepletion(1000.0),
     ImportedCases(Normal(0.0, 1.0)); rt = LatentSeries(RandomWalk()))
 ```
 
@@ -197,13 +197,14 @@ Wrapping an infection model in a [`RecordExpectedInfections`](@ref) tracks it as
 
 ```@example design
 recording = RecordExpectedInfections(
-    Renewal(gen_int, SusceptibleDepletion(1000.0), InfectionNoise();
+    Renewal(generation_time, InfectionNoise(), SusceptibleDepletion(1000.0);
         rt = LatentSeries(RandomWalk())))
 as_turing_model(recording, 20)().exp_I_t[1:3]
 ```
 
 Where the incidence stops being an expectation is set by the `is_noise` trait on each modifier.
-The recorded value is the one entering the first modifier that draws, so under `(SusceptibleDepletion, InfectionNoise)` it is after depletion and before the draw.
+The recorded value is the one entering the first modifier that draws, so under `(InfectionNoise, SusceptibleDepletion)` it is before both the draw and the depletion.
+Noise comes before a depletion, so that the pool loses the infections that happened.
 A model whose chain draws nothing commits its own expectation, so wrapping a [`DirectInfections`](@ref) or a plain [`Renewal`](@ref) records `I_t` itself.
 
 Only the wrapper records the series, via `ComposableRecurrences.Trace()` on `Renewal` or step tracking on `StochasticRenewal`.
@@ -216,7 +217,7 @@ By default `initialisation` is a level at ``t_0``, one value decaying backwards 
 Wrapping a process in a [`SeedingPath`](@ref) estimates that run-up instead, so the data inform its shape rather than ``\mathcal R_1`` fixing it.
 
 ```@example design
-seeding = Renewal(; generation_time = gen_int, rt = LatentSeries(RandomWalk()),
+seeding = Renewal(; generation_time, rt = LatentSeries(RandomWalk()),
     initialisation = SeedingPath(
         LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(seeding, 20)().I_seed

@@ -61,8 +61,11 @@ end
     @test sum(depleted) < 1000
     # Each is the ComposableRecurrences modifier it stands for.
     @test run(pool, imports; R = 1.5) ≈ run(
-        CR.Depletion(50.0, CR.Floor()), CR.Transform(+, 5.0); R = 1.5
+        CR.Depletion(50.0, CR.Hazard()), CR.Transform(+, 5.0); R = 1.5
     )
+    floored = SusceptibleDepletion(1000.0; depletion = CR.Floor())
+    @test run(floored; R = 1.5) ≈
+        run(CR.Depletion(1000.0, CR.Floor()); R = 1.5)
     # That package has forms with no wrapper here.
     truncated_pool = run(CR.Depletion(50.0, CR.Truncate()); R = 1.5)
     @test sum(truncated_pool) <= 50 + 1.0e-8
@@ -77,7 +80,7 @@ end
     resolved = resolve_modifiers((pool, imports), 10)
     @test isempty(rand(resolved))
     @test resolved()[1] == simulate(pool, 10)
-    @test only(resolved()[1].pieces).form isa CR.Floor
+    @test only(resolved()[1].pieces).form isa CR.Hazard
     @test resolved()[2] === imports
 
     # Only the ones with priors draw.

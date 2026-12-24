@@ -102,31 +102,26 @@ end
     @test all(after[:, end] .> before[:, end])
 end
 
-@testitem "noise in a stratified renewal follows the depletion" setup = [Common, Strata] begin
+@testitem "noise in a stratified renewal goes through each pool" setup = [Common, Strata] begin
     pop, R, n = [800.0, 1200.0], 1.4, 12
     noisy(pop) = RecordExpectedInfections(
         Renewal(
-            g, SusceptibleDepletion(pop), InfectionNoise();
+            g, InfectionNoise(), SusceptibleDepletion(pop);
             fixed(R, (100, 100))...
         )
     )
     model = as_turing_model(noisy(pop), (2, n))
     # The draws are one vector, with every stratum of a step together.
-    @test "modifier_2.I_raw.ϵ_t" in variables(model)
+    @test "modifier_1.I_raw.ϵ_t" in variables(model)
     out = model(Xoshiro(11))
     @test size(out.I_t) == size(out.exp_I_t) == (2, n)
     @test size(out.I_seed) == (2, 3)
 
-    # The recorded expectation is after the depletion and before the noise,
-    # which the next days build on.
+    # The recorded expectation is before the noise and the depletion, and builds
+    # on the infections of the days before.
     function expected(s)
-        past, S = [out.I_seed[s, :]; out.I_t[s, :]], pop[s]
-        return map(1:n) do t
-            force = R * sum(g[l] * past[3 + t - l] for l in 1:3)
-            depleted = max(S / pop[s], 1.0e-6) * force
-            S -= depleted
-            depleted
-        end
+        past = [out.I_seed[s, :]; out.I_t[s, :]]
+        return [R * sum(g[l] * past[3 + t - l] for l in 1:3) for t in 1:n]
     end
     @test out.exp_I_t ≈ stack(expected.(1:2); dims = 1)
     @test !isapprox(out.exp_I_t, out.I_t)

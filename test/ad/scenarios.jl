@@ -14,6 +14,28 @@ end
     test_working_backend("ReverseDiff (compiled)")
 end
 
+# A sampler records one compiled tape and replays it at every other point, so a
+# branch or a plain value that is frozen into the tape shows only away from the
+# point it was recorded at.
+@testitem "ReverseDiff compiled gradients replay at other points" tags = [:ad, :reversediff_compiled] setup = [ADHelpers] begin
+    using Random: MersenneTwister
+    rng = MersenneTwister(1)
+    for scenario in ADFixtures.scenarios()
+        f, recorded = scenario.f, scenario.x
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        for size in (0.1, 0.3, 0.7), _ in 1:4
+            x = recorded .+ size .* randn(rng, length(recorded))
+            # A sampler rejects a point with no density whatever its gradient.
+            isfinite(f(x)) || continue
+            want = ForwardDiff.gradient(f, x)
+            got = ReverseDiff.gradient!(similar(x), tape, x)
+            ok = all(isfinite, want) && isapprox(got, want; rtol = 1.0e-6)
+            ok || @info "Wrong on replay" scenario.name size got want
+            @test ok
+        end
+    end
+end
+
 @testitem "ReverseDiff gradients (marginal)" tags = [:ad, :reversediff] setup = [ADHelpers] begin
     test_working_backend("ReverseDiff (tape)")
 end

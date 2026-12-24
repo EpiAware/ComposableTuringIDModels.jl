@@ -165,7 +165,7 @@ end
 
 function as_turing_model(model::IDModel, y_t, n)
     _check_observation_count(model, y_t, n)
-    y_t = _name_rows(model.observation_model, y_t)
+    y_t = _prepare_data(model.observation_model, y_t)
     return _as_turing_model_idmodel(
         _from_first_observation(model, last(n)), concrete_observations(y_t),
         _series_shape(model, n)
@@ -233,8 +233,14 @@ function _series_time_length(obs::AbstractObservationModel, y_t)
     return _series_time_length(y_t)
 end
 function _series_time_length(obs::AbstractObservationModel, y_t::AbstractMatrix)
-    return _data_contract(_consumer(obs)).shape === :triangle ?
-        size(y_t, 1) : size(y_t, 2)
+    return _reads_triangle(obs) ? size(y_t, 1) : size(y_t, 2)
+end
+# Streams share one time length, so the first one with a model gives it.
+# Its own model says how its data is laid out.
+function _series_time_length(obs::AbstractObservationModel, y_t::NamedTuple)
+    i = findfirst(k -> _stream_model(obs, k) !== nothing, keys(y_t))
+    i === nothing && return _series_time_length(y_t)
+    return _series_time_length(_stream_model(obs, keys(y_t)[i]), y_t[i])
 end
 
 # The two-argument `as_turing_model` is public, so a value with no time axis is

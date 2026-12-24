@@ -7,12 +7,12 @@
 
     g = [0.2, 0.3, 0.5]
     # I_t = R_t Σ_i g_i I_{t-i}, from a window of past incidence, oldest first,
-    # with a floored depletion from a pool of `N`.
+    # drawn as a hazard from a pool of `N`.
     function by_hand(window, Rt; N = Inf)
         window, S = copy(window), N
         return map(Rt) do R
-            share = isinf(N) ? 1.0 : max(S / N, 1.0e-6)
-            new = share * R * dot(window, reverse(g))
+            asked = R * dot(window, reverse(g))
+            new = isinf(N) ? asked : S * (1 - exp(-asked / N))
             S -= new
             window = [window[2:end]; new]
             new
@@ -29,7 +29,7 @@ end
     r = growth_rate(GrowthRate(g), first(Rt))
     window = CR.exponential_history(5.0, r, length(g))
     @test window ≈ 5.0 .* exp.(-r .* [2, 1, 0])
-    # The last pool runs out, so the floor binds.
+    # The last pool all but runs out.
     for (N, scale) in ((Inf, 1), (1000.0, 1), (20.0, 10))
         modifiers = isinf(N) ? () : (simulate(SusceptibleDepletion(N), 6),)
         run(Rt) = renewal_recurrence(g, I, modifiers)(Rt; history = window)
@@ -59,16 +59,17 @@ end
     # A distribution is made into the same interval with or without them.
     interval = Renewal(;
         generation_time = Gamma(2, 1.5), max_delay = 15
-    ).gen_int
+    ).generation_time
     @test sum(interval) ≈ 1
-    @test Renewal(Gamma(2, 1.5), depletion; max_delay = 15).gen_int == interval
+    positional = Renewal(Gamma(2, 1.5), depletion; max_delay = 15)
+    @test positional.generation_time == interval
 
     # An estimated interval is drawn each time under its own name.
     estimated = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
         max_delay = 14
     )
-    @test Renewal(estimated).gen_int isa UncertainDelay
+    @test Renewal(estimated).generation_time isa UncertainDelay
     level = (; rt = FixedIntercept(log(2.0)), initialisation = Dirac(log(10.0)))
     for generation_time in (g, Gamma(2, 1.5), estimated)
         run(modifiers...) = as_turing_model(
@@ -99,7 +100,7 @@ end
 
 @testitem "the expectation stops at the first modifier that draws" setup = [Common, RenewalReference] begin
     # A modifier that says it draws and doubles, so that the force of infection,
-    # the incidence after depletion and the draw can be told apart.
+    # the draw and the incidence after depletion can be told apart.
     struct Doubling <: C.AbstractRenewalModifier end
     CR.init(::Doubling, θ, history) = 0.0
     CR.step(::Doubling, θ, v, s) = (2 * v, s)
@@ -110,7 +111,7 @@ end
 
     N, Rt = 1000.0, [1.6, 1.4, 1.2, 1.0, 0.9]
     model = Renewal(
-        g, SusceptibleDepletion(N), Doubling();
+        g, Doubling(), SusceptibleDepletion(N);
         rt = IID(Normal()), transformation = identity,
         initialisation = Normal(log(5.0), 0.0)
     )
@@ -118,15 +119,16 @@ end
 
     function expectations(window, S)
         return map(Rt) do R
-            depleted = max(S / N, 1.0e-6) * R * dot(window, reverse(g))
-            S -= depleted
-            window = [window[2:end]; 2 * depleted]
-            depleted
+            expected = R * dot(window, reverse(g))
+            infected = S * (1 - exp(-2 * expected / N))
+            S -= infected
+            window = [window[2:end]; infected]
+            (; expected, infected)
         end
     end
-    expected = expectations(out.I_seed, N)
-    @test out.exp_I_t ≈ expected
-    @test out.I_t ≈ 2 .* expected
+    days = expectations(out.I_seed, N)
+    @test out.exp_I_t ≈ getfield.(days, :expected)
+    @test out.I_t ≈ getfield.(days, :infected)
 end
 
 @testitem "renewal models return Rt, alone and composed" setup = [Common, RenewalReference] begin

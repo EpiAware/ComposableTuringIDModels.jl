@@ -23,7 +23,7 @@ Random.seed!(2026)
 
 n_strata, n_time = 3, 30
 days = 1:n_time
-gen_int = [0.2, 0.3, 0.3, 0.2]
+generation_time = [0.2, 0.3, 0.3, 0.2]
 patch_colours = [:steelblue, :darkorange, :seagreen]
 
 # One innovation prior, reused by every stage, so the stages differ only in the
@@ -55,7 +55,7 @@ nothing # hide
 
 ```@example patches
 Random.seed!(11)
-independent = Renewal(gen_int; rt = Replicate(walk; n_strata),
+independent = Renewal(generation_time; rt = Replicate(walk; n_strata),
     initialisation = Normal(log(50.0), 0.2))
 sim_ind = as_turing_model(independent, (n_strata, n_time))()
 patch_lines(sim_ind.Rt; ylabel = "Rₜ",
@@ -241,7 +241,7 @@ Random.seed!(11)
 population_prior = truncated(Normal(0, 0.627); lower = 0)
 movement = Gravity(pop, dist; α = population_prior, β = population_prior,
     γ = truncated(Normal(0, 1.25); lower = 0))
-gravity_model = Renewal(gen_int; rt = rt_process,
+gravity_model = Renewal(generation_time; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = movement)
 sim_grav = as_turing_model(gravity_model, (n_strata, n_time))()
 patch_lines(sim_grav.I_t; ylabel = "Iₜ",
@@ -258,7 +258,7 @@ The rate is drawn before the scan, never depletes a susceptible pool, and comes 
 
 ```@example patches
 Random.seed!(11)
-exogenous = Renewal(gen_int,
+exogenous = Renewal(generation_time,
     ImportedCases(Stratify(FixedIntercept(-2.0), IID(Normal(0.0, 0.3))));
     rt = rt_process, initialisation = Normal(log(50.0), 0.2), mixing = K)
 sim_exo = as_turing_model(exogenous, (n_strata, n_time))()
@@ -299,7 +299,7 @@ It is passed exactly where the matrix and the [`Gravity`](@ref) model were.
 
 ```@example patches
 Random.seed!(11)
-ring = Renewal(gen_int; rt = rt_process,
+ring = Renewal(generation_time; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = Ring(0.05))
 sim_ring = as_turing_model(ring, (n_strata, n_time))()
 patch_lines(sim_ring.I_t ./ sim_pooled.I_t;

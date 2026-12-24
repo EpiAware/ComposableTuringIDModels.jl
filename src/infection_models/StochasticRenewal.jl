@@ -1,6 +1,5 @@
-# A centred draw needs `I_t ~ dist(ι_t, …)` with `ι_t` known during the
-# recursion, and a scan step is a deterministic function, so this is an
-# infection model rather than a renewal modifier.
+# A centred draw is a variable of the model, which a renewal modifier cannot
+# add, so this is an infection model.
 
 @doc raw"""
 A renewal process whose infections are drawn around the renewal expectation
@@ -20,15 +19,22 @@ Infections are the sampled parameter, so the likelihood informs them directly.
 The same noise applied through the renewal modifier seam can only be non-centred, which is the worse parameterisation when the data are informative about the latent path.
 Reach for this first, and for the modifier only when a non-centred draw is wanted or when the renewal is stratified.
 
+The noise is drawn after the modifiers up to the first depletion, and the number drawn then goes through that and the rest.
+`StochasticRenewal(g, SusceptibleDepletion(N))` is so the same model as `Renewal(g, InfectionNoise(), SusceptibleDepletion(N))`.
+The numbers drawn are one variable for the whole series, `drawn_I_t`, and the infections are the `I_t` that the model returns.
+The two are the same without a depletion.
+
 The default `LogNormal` noise family keeps infections positive, which is where the centred draw's support constraint comes from.
 A `Normal` family has no such bound.
+
+The noise family has to be continuous.
 
 Single-series only.
 A stratified renewal needs one draw per stratum per step, which this does not provide.
 
 ## Fields
 
-  - `gen_int`: the discrete generation interval, or the pmf-producing prior
+  - `generation_time`: the discrete generation interval, or the pmf-producing prior
     model when it is inferred.
   - `transformation`: the transformation between the unconstrained and
     constrained domains (default `exp`).
@@ -64,7 +70,7 @@ nothing
 # output
 ```
 
-Infections carry their own variable in the chain:
+The infections drawn are a variable in the chain:
 
 ```jldoctest StochasticRenewal; output = false
 keys(rand(Xoshiro(1), as_turing_model(sr, 12)))
@@ -76,7 +82,7 @@ struct StochasticRenewal{
         G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple, N,
     } <: AbstractInfectionModel
     "Discrete generation interval, or a pmf prior model when inferred."
-    gen_int::G
+    generation_time::G
     "Transformation between unconstrained and constrained domains."
     transformation::F
     "Latent process model generating the (log) reproduction number."
@@ -93,11 +99,14 @@ struct StochasticRenewal{
     # The derived fields are settled here, as `Renewal` settles its own, so no
     # construction path can bypass them. See `rewrap`'s docstring.
     function StochasticRenewal(
-            gen_int::GenerationTime, transformation::F, rt, initialisation::S,
+            generation_time::GenerationTime, transformation::F, rt,
+            initialisation::S,
             mixing::K, modifiers::M, noise::N
         ) where {F <: Function, S <: PriorLike, K, M <: Tuple, N}
+        _check_noise_order(modifiers)
+        _check_noisy_pools(noise, modifiers)
         path = path_prior(rt)
-        interval = _renewal_gen_int(gen_int)
+        interval = _renewal_generation_time(generation_time)
         return new{typeof(interval), F, typeof(path), S, K, M, N}(
             interval, transformation, path, initialisation, mixing,
             modifiers, noise
@@ -111,9 +120,11 @@ function StochasticRenewal(;
         mixing = I, max_delay = nothing,
         cutoff = 1.0e-3, width = 1, noise = InfectionNoise()
     )
-    gen_int = _renewal_gen_int(generation_time; max_delay, cutoff, width)
+    interval = _renewal_generation_time(
+        generation_time; max_delay, cutoff, width
+    )
     return StochasticRenewal(
-        gen_int, transformation, rt, initialisation,
+        interval, transformation, rt, initialisation,
         mixing, _modifier_tuple(modifiers), noise
     )
 end
@@ -136,78 +147,177 @@ function StochasticRenewal(
     )
 end
 
-# Advance one step of the centred renewal loop with `CR.advance!`, then commit
-# `drawn` into the history window while keeping each modifier's updated state.
-function _commit_step(state, drawn, n_lags::Int)
+# The modifiers before the first pool, which the noise is drawn after, and the
+# rest, which the number drawn goes through.
+_split_at_pool(::Tuple{}) = (), ()
+_split_at_pool(mods::Tuple{CR.Depletion, Vararg}) = (), mods
+function _split_at_pool(mods::Tuple)
+    before, after = _split_at_pool(Base.tail(mods))
+    return (first(mods), before...), after
+end
+
+# The infections drawn with noise over a whole series, as one distribution.
+# Each day's expectation depends on the draws before it, so drawing goes day by
+# day, but once the draws are known every expectation is known too.
+# The days of `past` are known, and the distribution is of those after them.
+struct _DrawnInfections{G, K, R, S, B <: Tuple, A <: Tuple, N, X, P} <:
+    ContinuousMultivariateDistribution
+    interval::G
+    coupling::K
+    Rt::R
+    seed::S
+    before::B
+    after::A
+    noise::N
+    ξ::X
+    past::P
+end
+
+function _DrawnInfections(setup, noise, ξ)
+    before, after = _split_at_pool(setup.modifiers)
+    return _DrawnInfections(
+        setup.interval, setup.coupling, setup.Rt, setup.I_seed, before, after,
+        noise, ξ, ()
+    )
+end
+# The same distribution over the first `days`, and over the days after `past`.
+# Together they are the distribution of the whole series.
+function _first_days(d::_DrawnInfections, days)
+    return _DrawnInfections(
+        d.interval, d.coupling, d.Rt[1:days], d.seed, d.before, d.after,
+        d.noise, d.ξ, ()
+    )
+end
+function _days_after(d::_DrawnInfections, past)
+    return _DrawnInfections(
+        d.interval, d.coupling, d.Rt, d.seed, d.before, d.after, d.noise, d.ξ,
+        past
+    )
+end
+
+Base.length(d::_DrawnInfections) = length(d.Rt) - length(d.past)
+Base.eltype(::Type{<:_DrawnInfections{G, K, R}}) where {G, K, R} =
+    float(eltype(R))
+
+# The support of a day's draw is the same at any expectation, so a sampler
+# transforms the draws as it does independent ones.
+_same_support(d::_DrawnInfections) =
+    product_distribution(fill(_noise_dist(d.noise, 1.0, 0.1), length(d)))
+for f in (
+        :to_vec, :from_vec, :to_linked_vec, :from_linked_vec, :vec_length,
+        :linked_vec_length, :optic_vec, :linked_optic_vec,
+    )
+    @eval Bijectors.VectorBijectors.$f(d::_DrawnInfections) =
+        Bijectors.VectorBijectors.$f(_same_support(d))
+end
+
+function Base.rand(rng::AbstractRNG, d::_DrawnInfections)
+    renewal = renewal_recurrence(d.interval, d.coupling, d.before)
+    state = renewal(; history = d.seed, stop = 0, record = CR.Resume()).state
+    pool = _pool(d.after, d.seed)
+    known = length(d.past)
+    drawn = zeros(eltype(d), length(d.Rt))
+    copyto!(drawn, d.past)
+    for t in eachindex(drawn)
+        step = CR.advance!(renewal, state, d.Rt; stop = t)
+        if t > known
+            day = _noise_dist(d.noise, only(step.y), at(d.ξ, t))
+            drawn[t] = rand(rng, day)
+        end
+        infected, pool = _through_pool(pool, drawn[t], t)
+        state = _commit_step(step.state, infected, _n_lags(d.interval))
+    end
+    return drawn[(known + 1):end]
+end
+
+function Distributions._logpdf(d::_DrawnInfections, x::AbstractVector{<:Real})
+    known = length(d.past)
+    ι = _expected_draws(d, known == 0 ? x : vcat(d.past, x))
+    days = (known + 1):length(d.Rt)
+    ξ = d.ξ isa AbstractVector ? d.ξ[days] : d.ξ
+    return sum(_day_scores(d.noise, ι[days], ξ, x))
+end
+
+# The log density of each day's draw.
+# ReverseDiff records a broadcast as one step of its tape, and not one or more
+# for each number, when the function holds no data and is given only numbers.
+struct _DayScore{D} <: Function end
+function (::_DayScore{D})(ι, ξ, x, cv_cap, cv_sharpness) where {D}
+    sd = _noise_sd(ι, ξ, cv_cap, cv_sharpness)
+    lp = logpdf(_moment_dist(D, ι, sd), x)
+    return convert(float(promote_type(typeof(ι), typeof(ξ), typeof(x))), lp)
+end
+_day_scores(noise::InfectionNoise{Type{D}}, ι, ξ, x) where {D} =
+    _DayScore{D}().(ι, ξ, x, noise.cv_cap, noise.cv_sharpness)
+
+# What each day's draw is expected to be, given the draws of every day.
+# The draws make the infections, those lead to the next ones, and what they lead
+# to goes through the modifiers before the noise.
+function _expected_draws(d::_DrawnInfections, drawn)
+    renewal = renewal_recurrence(d.interval, d.coupling, ())
+    I_t = _through_modifiers(d.after, d.seed, drawn)
+    led_to = d.Rt .* CR.pressure(renewal, I_t; history = d.seed)
+    return _through_modifiers(d.before, d.seed, led_to)
+end
+
+# A series of new infections after modifiers, which keep their state between
+# days.
+# A recurrence with a gain of zero passes what is added on to its modifiers.
+_through_modifiers(::Tuple{}, seed, x) = x
+function _through_modifiers(modifiers::Tuple, seed, x)
+    run = Recurrence(; modifiers)
+    return run(zeros(length(x)); history = [last(seed)], add = x)
+end
+
+# The same for one day at a time.
+_pool(::Tuple{}, seed) = nothing
+function _pool(after::Tuple, seed)
+    run = Recurrence(; modifiers = after)
+    state = run(; history = [last(seed)], stop = 0, record = CR.Resume()).state
+    return (; run, state)
+end
+_through_pool(::Nothing, x, t) = x, nothing
+function _through_pool(pool, x, t)
+    out = CR.advance!(pool.run, pool.state, zero(x); add = x, stop = t)
+    return only(out.y), (; pool.run, out.state)
+end
+
+# Commit `infected` as the newest day of the history window, keeping each
+# modifier's updated state.
+function _commit_step(state, infected, n_lags::Int)
     raw = vec(state)
-    T = promote_type(eltype(raw), typeof(drawn))
-    next = T[T(x) for x in raw]
-    next[n_lags] = drawn
+    next = convert(Vector{promote_type(eltype(raw), typeof(infected))}, raw)
+    next[n_lags] = infected
     return CR.State(state, next)
 end
 
-# Widen an expectation buffer on type mismatch so fixed initial steps do not
-# fail when later steps promote to AD types; compiles away when `v isa T`.
-function _set_expectation(xs::Vector{T}, i::Int, v) where {T}
-    out = v isa T ? xs : promote_type(T, typeof(v)).(xs)
-    out[i] = v
-    return out
-end
-
-# Shared recurrence loop parameterised on `Val{Record}` so unwrapped models
-# compile out `exp_I_t` allocation while preserving identical varnames.
 @model function _stochastic_renewal(
-        infection::StochasticRenewal, n::Int, ::Val{Record}
+        infection, n::Int, draws, ::Val{Record}
     ) where {Record}
     setup ~ to_submodel(_renewal_setup(infection, n), false)
     ξ ~ to_submodel(_noise_overdispersion(infection.noise, n), false)
+    d = _DrawnInfections(setup, infection.noise, ξ)
+    drawn ~ to_submodel(draws(d), false)
+    I_t = _through_modifiers(d.after, setup.I_seed, drawn)
+    out = (; I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed)
+    Record || return out
+    return (; out..., exp_I_t = _expected_draws(d, drawn))
+end
 
-    renewal = renewal_recurrence(
-        setup.gen_int, setup.coupling, setup.modifiers
-    )
-    state = renewal(;
-        history = setup.I_seed, stop = 0, record = CR.Resume()
-    ).state
-    n_lags = _n_lags(setup.gen_int)
-    step1 = CR.advance!(renewal, state, setup.Rt; stop = 1)
-    ι1 = only(step1.y)
-    I_t = Vector{typeof(ι1)}(undef, n)
-    I_t[1] ~ _noise_dist(infection.noise, ι1, at(ξ, 1))
-    if Record
-        exp_I_t = Vector{promote_type(typeof(ι1), eltype(I_t))}(undef, n)
-        exp_I_t[1] = ι1
-    end
-    if n > 1
-        state = _commit_step(step1.state, I_t[1], n_lags)
-    end
-    for t in 2:n
-        step_out = CR.advance!(renewal, state, setup.Rt; stop = t)
-        ι = only(step_out.y)
-        if Record
-            exp_I_t = _set_expectation(exp_I_t, t, ι)
-        end
-        I_t[t] ~ _noise_dist(infection.noise, ι, at(ξ, t))
-        if t < n
-            state = _commit_step(step_out.state, I_t[t], n_lags)
-        end
-    end
-    if Record
-        return (;
-            I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed, exp_I_t,
-        )
-    end
-    return (; I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed)
+@model function _draw_all(d)
+    drawn_I_t ~ d
+    return drawn_I_t
 end
 
 @model function as_turing_model(infection::StochasticRenewal, n::Int)
     return out ~ to_submodel(
-        _stochastic_renewal(infection, n, Val(false)), false
+        _stochastic_renewal(infection, n, _draw_all, Val(false)), false
     )
 end
 
 @model function with_expected_infections(infection::StochasticRenewal, n::Int)
     return out ~ to_submodel(
-        _stochastic_renewal(infection, n, Val(true)), false
+        _stochastic_renewal(infection, n, _draw_all, Val(true)), false
     )
 end
 
@@ -225,3 +335,37 @@ function as_turing_model(infection::StochasticRenewal, n::Dims{2})
             "parameterisation."
     )
 end
+
+# A `StochasticRenewal` whose first `fitted` days are in a chain, for
+# `forecast`.
+# The days after them are drawn from what the fitted days make likely.
+struct _ContinuedRenewal{M <: StochasticRenewal} <: AbstractInfectionModel
+    model::M
+    fitted::Int
+end
+
+@model function _draw_continued(d, fitted)
+    drawn_I_t = Vector{eltype(d)}(undef, length(d))
+    known, later = 1:fitted, (fitted + 1):length(d)
+    drawn_I_t[known] ~ _first_days(d, fitted)
+    drawn_I_t[later] ~ _days_after(d, drawn_I_t[known])
+    return drawn_I_t
+end
+
+@model function as_turing_model(infection::_ContinuedRenewal, n::Int)
+    draws = d -> _draw_continued(d, infection.fitted)
+    return out ~ to_submodel(
+        _stochastic_renewal(infection.model, n, draws, Val(false)), false
+    )
+end
+
+@model function with_expected_infections(infection::_ContinuedRenewal, n::Int)
+    draws = d -> _draw_continued(d, infection.fitted)
+    return out ~ to_submodel(
+        _stochastic_renewal(infection.model, n, draws, Val(true)), false
+    )
+end
+
+_continue_draws(model, fitted) = model
+_continue_draws(model::StochasticRenewal, fitted) =
+    _ContinuedRenewal(model, fitted)

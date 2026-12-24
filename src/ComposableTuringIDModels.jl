@@ -29,8 +29,9 @@ module ComposableTuringIDModels
 # write `using ComposableTuringIDModels, Distributions, Turing`.
 # Only the names the package itself uses or extends are imported below.
 
-using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, returned
-using Turing: Turing, filldist, predict
+using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, returned,
+    filldist, predict
+using DynamicPPL.Bijectors: Bijectors
 using FlexiChains: FlexiChains
 # Loading CensoredDistributions activates the ComposableRecurrences extension
 # that builds the masses of a continuous delay.
@@ -64,19 +65,20 @@ using Tables: rowtable
 # explicitly (not reexported).
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
-    MultivariateDistribution,
+    MultivariateDistribution, ContinuousMultivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
     truncated,
     cdf, ccdf, logcdf, logccdf, logpdf, quantile,
-    params, mean, var, std, mode, skewness, kurtosis,
+    params, mean, std, mode,
     product_distribution
 using Statistics: Statistics
 
 # `reparameterise` solves a `(mean, sd)` pair for a family's native parameters,
 # `to_native` is the same solve without the validity check,
 # and `valid_moments` is the per-family predicate that says whether it can.
-using ReparameterisedDistributions: reparameterise, to_native, valid_moments
+using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
+    valid_moments
 using ReproductionNumber: growth_rate, GrowthRate
 using SciMLBase: SciMLBase, ODEProblem, ODEFunction, solve, remake
 
@@ -115,7 +117,7 @@ export Ascertainment, ascertainment_dayofweek, RightTruncate, ReportingCDF,
     RecordExpectedObs, TransformObservationModel
 
 # --- observation composition ---
-export SplitObservations, StrataMap
+export SplitObservations, StrataMap, ObservedEvents
 
 # --- observation diagnostics ---
 # What data a model needs, and how much of the series its delays consume.
@@ -151,7 +153,7 @@ public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     implements_observation_interface,
     generate_observation_error_priors, define_y_t, observation_error,
     broadcast_rule, broadcast_n, equal_dimensions,
-    spectral_density, pairwise_gen_int,
+    spectral_density, pairwise_generation_time,
     DataRequirements, StreamRequirement,
     Null, Intercept, forecast,
     ModelShape, across_shape, infection_strata, observation_streams,
@@ -238,6 +240,7 @@ include("observation_models/modifiers/PrefixObservationModel.jl")
 include("observation_models/modifiers/RecordExpectedObs.jl")
 include("observation_models/modifiers/TransformObservationModel.jl")
 include("observation_models/SplitObservations.jl")
+include("observation_models/ObservedEvents.jl")
 
 # --- composition ---
 include("compose.jl")

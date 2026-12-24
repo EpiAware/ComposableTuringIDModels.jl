@@ -29,6 +29,9 @@ each draw's innovation stream to the horizon length with fresh prior draws and
 then calls [`predict`](https://turinglang.org/) on the model rebuilt at length
 ``T + h``.
 
+A [`StochasticRenewal`](@ref) samples its infections themselves, so its new days
+are drawn one after another around what the fitted days make likely.
+
 The observations are drawn rather than inferred. Nothing about `y_t` is a
 parameter of the fitted model, so the horizon cannot be read out of the
 posterior; it is *generated* from it, by replaying each draw through the model
@@ -99,6 +102,11 @@ nothing
 ```
 """
 function forecast(
+        model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)
+    )
+    return forecast(default_rng(), model, y, chain, horizon; future)
+end
+function forecast(
         rng::AbstractRNG, model::IDModel, y, chain, horizon::Integer;
         future::NamedTuple = (;)
     )
@@ -116,24 +124,25 @@ function forecast(
     n = _series_shape(model, shape)
     fitted = _from_first_observation(model, n_time)
     model = _from_first_observation(model, n_time + horizon)
-    fc_model = _forecast_model(model, y_t, n)
-    # The prior tail is drawn from a copy of the model whose expected series is
-    # finite, because sampling the observations at an infinite expected count
-    # fails and nothing but the latent draws is read from it.
-    latent_model = _latent_prior_model(model, y_t, n)
-    extended = _extend_latent_draws(rng, latent_model, chain)
     n_fit = _series_shape(
         model, _obs_data_shape(model.observation_model, y, n_time)
     )
+    continued = IDModel(
+        _continue_draws(model.infection_model, last(n_fit)),
+        model.observation_model
+    )
+    fc_model = _forecast_model(continued, y_t, n)
+    # The prior tail is drawn from a copy of the model whose expected series is
+    # finite, because sampling the observations at an infinite expected count
+    # fails and nothing but the latent draws is read from it.
+    latent_model = _latent_prior_model(continued, y_t, n)
+    extended = _extend_latent_draws(rng, latent_model, chain)
+    predicted = predict(rng, fc_model, extended)
     _assert_fit_kept(
-        fitted.infection_model, chain, n_fit, model.infection_model, extended, n
+        fitted.infection_model, chain, n_fit, model.infection_model, predicted,
+        n
     )
-    return predict(rng, fc_model, extended)
-end
-function forecast(
-        model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)
-    )
-    return forecast(default_rng(), model, y, chain, horizon; future)
+    return predicted
 end
 
 # A forecast continues the fitted path, so the path has to be the same over the
@@ -278,20 +287,22 @@ _blank_series(y::NamedTuple, n_time) = map(v -> _blank_series(v, n_time), y)
 # field for a `SplitObservations`.
 function _forecast_series(model::IDModel, y, n_time, horizon, future)
     # A triangle is sized by the expected series, so `missing` blanks it.
-    _data_contract(_consumer(model.observation_model)).shape === :triangle &&
-        return missing
-    y isa NamedTuple || return _blank_series(y, n_time + horizon)
+    obs = model.observation_model
+    y isa NamedTuple || return _reads_triangle(obs) ? missing :
+        _blank_series(y, n_time + horizon)
+    triangles = map(k -> _reads_triangle(_stream_model(obs, k)), keys(y))
+    all(triangles) && return map(_ -> missing, y)
     requirements = data_requirements(model.observation_model, y, n_time)
     if length(requirements) == 1 && requirements[1].name === :y_t
         return _forecast_stream(
             y, requirements[1].fields, n_time, horizon, future, :y_t
         )
     end
-    streams = map(keys(y)) do k
-        _forecast_stream(
-            y[k], requirements[k].fields, n_time, horizon,
-            get(future, k, (;)), k
-        )
+    streams = map(keys(y), triangles) do k, is_triangle
+        is_triangle ? missing : _forecast_stream(
+                y[k], requirements[k].fields, n_time, horizon,
+                get(future, k, (;)), k
+            )
     end
     return NamedTuple{keys(y)}(streams)
 end
@@ -369,9 +380,6 @@ end
 # which leaves parameters on an axis the horizon does not grow alone.
 # The time-axis length is not used as a heuristic, because an innovation stream
 # is typically shorter than the series it drives.
-#
-# This reaches into the FlexiChains storage `predict` consumes.
-# A public length-extension API there would replace it.
 
 # One prior draw of the forecast model, keyed by `VarName` so a chain entry can
 # be looked up directly.
@@ -380,33 +388,43 @@ function _prior_draw(rng::AbstractRNG, fc_model)
 end
 
 function _extend_latent_draws(rng::AbstractRNG, fc_model, chain)
-    extended = deepcopy(chain)
-    data = extended._data
     # A `:=` generated quantity is stored as a parameter but is recomputed by
     # `predict`, so it is not a model input and a prior draw never yields one.
     # The same draw is the first of the batch `_assert_factorised` needs, so
     # the guard costs no extra model evaluation.
     probe = _prior_draw(rng, fc_model)
-    resized = Dict{FlexiChains.Parameter, Int}()
-    for key in keys(data)
-        key isa FlexiChains.Parameter && haskey(probe, key.name) || continue
-        sample = data[key][1, 1]
-        sample isa AbstractVector && (resized[key] = length(sample))
+    fit_lengths = Dict{Any, Int}()
+    for name in FlexiChains.parameters(chain)
+        haskey(probe, name) || continue
+        value = first(chain[FlexiChains.Parameter(name)])
+        value isa AbstractVector && (fit_lengths[name] = length(value))
     end
-    isempty(resized) && return extended
-    _assert_factorised(rng, fc_model, resized, probe)
-    ni, nc = size(chain)
-    for j in 1:nc, i in 1:ni
-        prior = _prior_draw(rng, fc_model)
-        for (key, fit_len) in resized
-            full = prior[key.name]
-            length(full) > fit_len || continue
-            data[key][i, j] = vcat(
-                data[key][i, j], full[(fit_len + 1):end]
-            )
-        end
+    isempty(fit_lengths) && return chain
+
+    _assert_factorised(rng, fc_model, fit_lengths, probe)
+
+    grown = [
+        name for (name, fit_len) in fit_lengths
+            if length(probe[name]) > fit_len
+    ]
+    isempty(grown) && return chain
+    # One prior draw for each draw in the chain, so the streams of one draw
+    # take their tails from the same prior draw.
+    priors = [_prior_draw(rng, fc_model) for _ in 1:prod(size(chain))]
+    return FlexiChains.transform_values(
+        chain, map(name -> _splice_tail(name, priors), grown)...
+    )
+end
+
+# Append to each draw of `name` the tail of the matching prior draw.
+# `transform_values` visits the draws in the same order for every parameter.
+function _splice_tail(name, priors)
+    draw = Ref(0)
+    extend = function (head)
+        full = priors[draw[] += 1][name]
+        return vcat(head, full[(length(head) + 1):end])
     end
-    return extended
+    return FlexiChains.Parameter(name) => extend
 end
 
 # Splicing an independent prior tail onto the fitted head is exact only when the
@@ -417,13 +435,13 @@ end
 # batch of prior draws and refused rather than silently mis-forecast.
 const _FORECAST_INDEP_TOL = 0.5
 
-function _assert_factorised(rng::AbstractRNG, fc_model, resized, first_draw)
+function _assert_factorised(rng::AbstractRNG, fc_model, fit_lengths, first_draw)
     n_probe = 256
     draws = [first_draw; [_prior_draw(rng, fc_model) for _ in 2:n_probe]]
-    for (key, fit_len) in resized
-        full_len = length(draws[1][key.name])
+    for (name, fit_len) in fit_lengths
+        full_len = length(draws[1][name])
         full_len > fit_len || continue
-        mat = reduce(vcat, (permutedims(d[key.name]) for d in draws))
+        mat = reduce(vcat, (permutedims(d[name]) for d in draws))
         head = vec(Statistics.mean(view(mat, :, 1:fit_len); dims = 2))
         tail = vec(
             Statistics.mean(
@@ -439,7 +457,7 @@ function _assert_factorised(rng::AbstractRNG, fc_model, resized, first_draw)
         )
         corr < _FORECAST_INDEP_TOL || throw(
             ArgumentError(
-                "forecast: latent stream `$(key.name)` is correlated across " *
+                "forecast: latent stream `$(name)` is correlated across " *
                     "the forecast boundary (|corr| ≈ " *
                     "$(round(corr; digits = 2))), so extending it with " *
                     "independent prior draws would be incorrect. " *
