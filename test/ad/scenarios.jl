@@ -28,9 +28,8 @@ end
             # A sampler rejects a point with no density whatever its gradient.
             isfinite(f(x)) || continue
             want = ForwardDiff.gradient(f, x)
-            all(isfinite, want) || continue
             got = ReverseDiff.gradient!(similar(x), tape, x)
-            ok = isapprox(got, want; rtol = 1.0e-6)
+            ok = all(isfinite, want) && isapprox(got, want; rtol = 1.0e-6)
             ok || @info "Wrong on replay" scenario.name size got want
             @test ok
         end

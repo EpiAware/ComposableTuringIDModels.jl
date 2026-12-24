@@ -72,15 +72,22 @@ Distributions.quantile(d::_NoDraw, ::Real) = _no_draw(d)
 
 _moment_reject(::Type{F}, mean, sd) where {F} = _NoDraw{F}(mean, sd)
 
+# Matching moments divides by them, and the derivative of a division has the
+# square of what it divides by.
+# Enzyme's reverse mode gives a wrong gradient where that overflows, past 1e154.
+_finite_square(x) = isfinite(float(x)^2)
+
 # Whether a `(mean, sd)` pair describes a member of the family.
+# The functions here name the family's type, because Julia does not compile one
+# for each type that it only passes on.
 # `Normal` is native in these coordinates, so ReparameterisedDistributions
 # registers nothing for it.
 function _moment_valid(::Type{Normal}, mean, sd)
-    return isfinite(mean) && isfinite(sd) && sd >= 0
+    return _finite_square(mean) && _finite_square(sd) && sd >= 0
 end
 
-function _moment_valid(family, mean, sd)
-    isfinite(mean) && isfinite(sd) || return false
+function _moment_valid(family::Type{F}, mean, sd) where {F}
+    _finite_square(mean) && _finite_square(sd) || return false
     vals = promote(float(mean), float(sd))
     return valid_moments(family, Val((:mean, :sd)), vals)
 end
@@ -96,7 +103,7 @@ function _native_dist(::Type{LogNormal}, mean, sd)
     return to_native(LogNormal, Val((:mean, :sd)), (mean, sd))
 end
 
-function _native_dist(family, mean, sd)
+function _native_dist(family::Type{F}, mean, sd) where {F}
     return reparameterise(family; mean = mean, sd = sd, check_args = false)
 end
 
@@ -115,7 +122,7 @@ Asking one for a value raises instead, because there is no proposal to reject an
   - `mean`: the mean the distribution is matched to.
   - `sd`: the standard deviation it is matched to.
 """
-function _moment_dist(family, mean, sd)
+function _moment_dist(family::Type{F}, mean, sd) where {F}
     _moment_valid(family, mean, sd) || return _moment_reject(family, mean, sd)
     return _native_dist(family, mean, sd)
 end
@@ -135,7 +142,7 @@ function _moment_quantile(::Type{LogNormal}, mean, sd, z)
     return exp(μ + z * σ)
 end
 
-function _moment_quantile(family, mean, sd, z)
+function _moment_quantile(family::Type{F}, mean, sd, z) where {F}
     return quantile(_native_dist(family, mean, sd), cdf(Normal(), z))
 end
 
@@ -157,7 +164,7 @@ The guard keeps `quantile` off such a pair, which it raises on as `rand` does.
   - `sd`: the standard deviation it is matched to.
   - `z`: the standard normal draw.
 """
-function _moment_draw(family, mean, sd, z)
+function _moment_draw(family::Type{F}, mean, sd, z) where {F}
     _moment_valid(family, mean, sd) ||
         return convert(typeof(float(mean + sd * z)), NaN)
     return _moment_quantile(family, mean, sd, z)

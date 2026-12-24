@@ -34,7 +34,7 @@ end
     # A modifier starts from the same window.
     depleted = fixed(flat, SusceptibleDepletion(100.0))
     @test depleted.I_seed == out.I_seed
-    @test depleted.I_t[1] ≈ out.I_t[1]
+    @test depleted.I_t[1] ≈ 100 * (1 - exp(-out.I_t[1] / 100))
     @test last(depleted.I_t) < last(out.I_t)
 
     @test SeedingPath(Normal()).model isa Intercept
