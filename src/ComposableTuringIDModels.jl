@@ -117,7 +117,7 @@ export Ascertainment, ascertainment_dayofweek, RightTruncate, ReportingCDF,
     RecordExpectedObs, TransformObservationModel
 
 # --- observation composition ---
-export SplitObservations, StrataMap
+export SplitObservations, StrataMap, ObservedEvents
 
 # --- observation diagnostics ---
 # What data a model needs, and how much of the series its delays consume.
@@ -240,6 +240,7 @@ include("observation_models/modifiers/PrefixObservationModel.jl")
 include("observation_models/modifiers/RecordExpectedObs.jl")
 include("observation_models/modifiers/TransformObservationModel.jl")
 include("observation_models/SplitObservations.jl")
+include("observation_models/ObservedEvents.jl")
 
 # --- composition ---
 include("compose.jl")

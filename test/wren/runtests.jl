@@ -8,6 +8,8 @@ using ADTypes: AutoEnzyme, AutoForwardDiff
 using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels, Distributions, DynamicPPL, Random, Statistics
 using ComposableTuringIDModels: Gravity, Hierarchy, Renewal, Stratify, forecast
+using ComposedDistributions: sequential, uncertain
+import DistributionsInference, LoweredDistributions
 import Enzyme, ForwardDiff
 using Optimization: Optimization
 using OptimizationOptimJL: LBFGS
@@ -139,4 +141,37 @@ const EXTENSION = Base.get_extension(
     @test all(isfinite, chain[:logjoint])
     fit = MAP(problem, LBFGS(); rng = Xoshiro(1), maxiters = 5)
     @test isfinite(fit.lp)
+end
+
+@testset "the default backend takes counts and records of an event tree" begin
+    report_delay = sequential(
+        :onset_report => uncertain(
+            LogNormal(1.0, 0.5); mu = Normal(1, 0.5),
+            sigma = truncated(Normal(0, 1); lower = 0)
+        )
+    )
+    model = IDModel(
+        DirectInfections(;
+            Z = LatentSeries(RandomWalk()), initialisation = Normal(3, 0.5)
+        ),
+        ObservedEvents(
+            truncated(report_delay; on = :report),
+            (report = NegativeBinomialError(),); max_delay = 14
+        )
+    )
+    records = (;
+        onset = [0, 2, 2, 5, 5, 9], report = [3, 3, 3, 9, 5, 11],
+        cut_off = fill(12, 6),
+    )
+    counts = [8, 12, 9, 15, 14, 18, 16, 21, 19, 24, 22, 27, 30]
+    problem = IDProblem(model, (report = counts, records = records))
+    target = EXTENSION._Density(problem, DynamicPPL.getlogjoint_internal)
+    WrenCore.test_ad(
+        EXTENSION._wren_model(target), AutoEnzyme(; mode = Enzyme.Reverse);
+        latent_source = EXTENSION._FromModelPrior(target, Xoshiro(1)),
+        reference = WrenCore.WithBackend(AutoForwardDiff()),
+        atol = 1.0e-6, rtol = 1.0e-6, verbose = false
+    )
+    chain = nuts(Xoshiro(1), problem, 10, 1; progress = false)
+    @test size(chain[@varname(events.onset_report.mu)]) == (10, 1)
 end
