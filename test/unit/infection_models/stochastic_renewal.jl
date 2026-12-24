@@ -11,14 +11,16 @@
 
     # The infections and the expectations that a series of draws makes, a day
     # at a time, in a population of `N` with `imported` more each day.
-    # `same_day` infections happen on the day of the one that led to them.
+    # `same_day` infections happen on the day of the one that led to them, and
+    # `arrived` are added before the noise.
     function by_hand(
-            seed, drawn; R = 3.0, N = Inf, imported = 0.0, g = g, same_day = 0.0
+            seed, drawn; R = 3.0, N = Inf, imported = 0.0, g = g,
+            same_day = 0.0, arrived = 0.0
         )
         past, S = copy(seed), N
         days = map(drawn) do x
             earlier = sum(g[l] * past[end + 1 - l] for l in eachindex(g))
-            expected = R * earlier / (1 - R * same_day)
+            expected = (R * earlier + arrived) / (1 - R * same_day)
             infected = isinf(N) ? x : S * (1 - exp(-x / N))
             S -= infected
             push!(past, infected + imported)
@@ -159,8 +161,15 @@ end
     level = fixed(2.0, 20.0)
     (; kernel, same_day) = Renewal(; generation_time = delay).generation_time
     @test same_day > 0.05
-    for (modifiers, population) in (((), (;)), ((pool,), (; N)))
-        centred = StochasticRenewal(delay, modifiers...; noise, level...)
+    # Those who arrive lead to others on the day they do.
+    arrivals = ImportedCases(Dirac(log(5.0)))
+    for (before, modifiers, population) in (
+            ((), (), (;)), ((), (pool,), (; N)),
+            ((arrivals,), (pool,), (; N, arrived = 5.0)),
+        )
+        centred = StochasticRenewal(
+            delay, before..., modifiers...; noise, level...
+        )
         model = as_turing_model(RecordExpectedInfections(centred), n)
         values = rand(Xoshiro(1), model)
         drawn = values[@varname(drawn_I_t)]
@@ -178,7 +187,7 @@ end
         # The noise inside the recurrence makes the same infections.
         out = as_turing_model(
             RecordExpectedInfections(
-                Renewal(delay, noise, modifiers...; level...)
+                Renewal(delay, before..., noise, modifiers...; level...)
             ), n
         )(Xoshiro(3))
         S = N .- cumsum([0.0; out.I_t[1:(end - 1)]])
