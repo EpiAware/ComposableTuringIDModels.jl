@@ -10,7 +10,8 @@ using ComposedDistributions: AbstractComposedDistribution, TruncatedTree,
     event_names, group_records
 using DistributionsInference: estimated_rows, reconstruct_rows, to_turing
 using Distributions: logpdf
-using DynamicPPL: @addlogprob!, @model, getloglikelihood, hasacc, to_submodel
+using DynamicPPL: @addlogprob!, @model, getloglikelihood, hasacc,
+    to_submodel
 using LoweredDistributions: Expectation, lower
 using Tables: columntable
 
@@ -86,33 +87,43 @@ end
 
 @model function _observed_events(m, ::Nothing, y_t, Y_t)
     tree ~ to_submodel(y_t.drawn, false)
-    return (; y_t = (;), expected = (;), tree)
+    return (; y_t = (;), expected = (;))
 end
 
 @model function _observed_events(m, counts, y_t, Y_t)
     tree ~ to_submodel(y_t.drawn, false)
     if tree === nothing
-        _check_no_density(__varinfo__)
-        return (; y_t = y_t.counts, expected = nothing, tree)
+        T = _no_density(__varinfo__)
+        return (;
+            y_t = y_t.counts,
+            expected = _empty(counts.streams, promote_type(eltype(Y_t), T)),
+        )
     end
     inner ~ to_submodel(
         _delayed_counts(tree, counts, m.max_delay, y_t.counts, Y_t), false
     )
-    return (; inner.y_t, inner.expected, tree)
+    return (; inner.y_t, inner.expected)
 end
 
 # Parameters without a density give no tree, and the counts have nothing to add.
 # A tree missing anywhere else would leave the counts out of the density.
-function _check_no_density(varinfo)
-    hasacc(varinfo, Val(:LogLikelihood)) || return nothing
-    getloglikelihood(varinfo) == -Inf || throw(
+# Gives the number type of the density.
+function _no_density(varinfo)
+    hasacc(varinfo, Val(:LogLikelihood)) || return Union{}
+    lp = getloglikelihood(varinfo)
+    lp == -Inf || throw(
         ArgumentError(
             "the parameters of the event tree have a density but no tree was " *
                 "returned, so the counts cannot be scored"
         )
     )
-    return nothing
+    return typeof(lp)
 end
+
+# No expected counts, in the type that they have otherwise.
+# A model that returns one of two types cannot be compiled by Enzyme in Wren.
+_empty(::NamedTuple{ks}, ::Type{T}) where {ks, T} =
+    NamedTuple{ks}(map(_ -> T[], ks))
 
 function _delayed_counts(tree, counts, max_delay, y_t, Y_t)
     expected = _expected_counts(tree, counts.streams, max_delay, Y_t)

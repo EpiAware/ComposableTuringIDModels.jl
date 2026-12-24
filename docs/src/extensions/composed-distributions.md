@@ -133,7 +133,7 @@ rand(Xoshiro(4), as_turing_model(
 ## Choosing a backend
 
 These models have few parameters, so ForwardDiff is usually the fastest backend for the tree alone.
-Enzyme needs runtime activity, `AutoEnzyme(; mode = set_runtime_activity(Reverse))`.
+With Turing, Enzyme needs runtime activity, `AutoEnzyme(; mode = set_runtime_activity(Reverse))`.
 
 ## Public API
 
