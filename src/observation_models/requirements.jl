@@ -420,6 +420,7 @@ function _requirements(model, y_t, n::Int, strata::Int = 1)
     entries = if streams === nothing
         [_stream_requirement(:y_t, chain, lead_in, deepest, y_t, n, strata)]
     else
+        _check_stream_names(keys(streams), y_t)
         [
             _stream_requirement(
                 k, streams[k], _stream(lead_in, k), deepest,
