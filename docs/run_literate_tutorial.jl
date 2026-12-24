@@ -15,11 +15,20 @@ using Literate
 input = ARGS[1]
 outdir = ARGS[2]
 
-Literate.markdown(
-    input,
-    outdir;
-    flavor = Literate.DocumenterFlavor(),
-    execute = true,
-    mdstrings = true,
-    credit = false
-)
+# A page's own output is captured into the page, so a warning annotation for
+# CI is written to this file by the page and printed here afterwards.
+annotations = tempname()
+ENV["EPIAWARE_ANNOTATIONS"] = annotations
+
+try
+    Literate.markdown(
+        input,
+        outdir;
+        flavor = Literate.DocumenterFlavor(),
+        execute = true,
+        mdstrings = true,
+        credit = false
+    )
+finally
+    isfile(annotations) && print(read(annotations, String))
+end
