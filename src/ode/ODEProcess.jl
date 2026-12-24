@@ -170,11 +170,10 @@ end
     return (states, sol.retcode)::Tuple{Matrix{T}, ReturnCode.T}
 end
 
-# The slope of the states in `inputs`, a row for each number in the states.
-# `jacobian` is that of ForwardDiff.
-function _ode_slope(jacobian, process::Ref, inputs, k, dims)
+# The states as a function of the inputs, for ForwardDiff.
+function _differentiable_states(process::Ref, k, dims)
     _refuse_held_numbers(process[])
-    return jacobian(z -> first(_ode_states(process, z, k, dims)), inputs)
+    return inputs -> first(_ode_states(process, inputs, k, dims))
 end
 
 function _refuse_held_numbers(infection::ODEProcess)

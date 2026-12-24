@@ -4,7 +4,7 @@
 # run. ForwardDiff differentiates the solve in both.
 module ComposableTuringIDModelsEnzymeODEExt
 
-using ComposableTuringIDModels: _ode_slope, _ode_states
+using ComposableTuringIDModels: _differentiable_states, _ode_states
 using Enzyme: Annotation, Const, Duplicated, BatchDuplicated
 using Enzyme.EnzymeRules: EnzymeRules, needs_primal, needs_shadow, primal_type,
     shadow_type
@@ -26,12 +26,10 @@ function EnzymeRules.forward(
     primal = _ode_states(process.val, inputs.val, k.val, dims.val)
     needs_shadow(config) || return needs_primal(config) ? primal : nothing
     states, retcode = primal
-    slope = _ode_slope(
-        ForwardDiff.jacobian, process.val, inputs.val, k.val, dims.val
-    )
+    at = _differentiable_states(process.val, k.val, dims.val)
     shadows = map(_shadows(inputs, Val(W))) do d
         moved = d === nothing ? zero(states) :
-            reshape(slope * d, size(states))
+            ForwardDiff.derivative(h -> at(inputs.val .+ h .* d), 0.0)
         return (moved, retcode)
     end
     shadow = _shadow(Val(W), shadows)
@@ -45,8 +43,8 @@ function EnzymeRules.augmented_primal(
     ) where {W, RT <: Annotation}
     primal = _ode_states(process.val, inputs.val, k.val, dims.val)
     states, retcode = primal
-    slope = _ode_slope(
-        ForwardDiff.jacobian, process.val, inputs.val, k.val, dims.val
+    slope = ForwardDiff.jacobian(
+        _differentiable_states(process.val, k.val, dims.val), inputs.val
     )
     shadows = ntuple(_ -> (zero(states), retcode), Val(W))
     tape = (slope, shadows)

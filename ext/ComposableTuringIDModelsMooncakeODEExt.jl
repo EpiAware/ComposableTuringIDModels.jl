@@ -5,7 +5,7 @@
 # ForwardDiff differentiates the solve in both.
 module ComposableTuringIDModelsMooncakeODEExt
 
-using ComposableTuringIDModels: _ode_slope, _ode_states
+using ComposableTuringIDModels: _differentiable_states, _ode_states
 using ForwardDiff: ForwardDiff
 using Mooncake: Mooncake, CoDual, Dual, MinimalCtx, NoRData, primal, tangent,
     zero_fcodual, zero_tangent
@@ -18,11 +18,13 @@ function Mooncake.frule!!(
         ::Dual{typeof(_ode_states)}, process::Dual,
         inputs::Dual{Vector{Float64}}, k::Dual{Int}, dims::Dual{<:Dims}
     )
-    args = primal(process), primal(inputs), primal(k), primal(dims)
-    out = _ode_states(args...)
+    x, dx = primal(inputs), tangent(inputs)
+    out = _ode_states(primal(process), x, primal(k), primal(dims))
+    at = _differentiable_states(primal(process), primal(k), primal(dims))
     moved = zero_tangent(out)
-    slope = _ode_slope(ForwardDiff.jacobian, args...)
-    copyto!(first(moved), slope * tangent(inputs))
+    copyto!(
+        first(moved), ForwardDiff.derivative(h -> at(x .+ h .* dx), 0.0)
+    )
     return Dual(out, moved)
 end
 
@@ -30,9 +32,11 @@ function Mooncake.rrule!!(
         ::CoDual{typeof(_ode_states)}, process::CoDual,
         inputs::CoDual{Vector{Float64}}, k::CoDual{Int}, dims::CoDual{<:Dims}
     )
-    args = primal(process), primal(inputs), primal(k), primal(dims)
-    out = zero_fcodual(_ode_states(args...))
-    slope = _ode_slope(ForwardDiff.jacobian, args...)
+    x = primal(inputs)
+    out = zero_fcodual(_ode_states(primal(process), x, primal(k), primal(dims)))
+    slope = ForwardDiff.jacobian(
+        _differentiable_states(primal(process), primal(k), primal(dims)), x
+    )
     function states_pullback(_)
         tangent(inputs) .+= slope' * vec(first(tangent(out)))
         return ntuple(_ -> NoRData(), Val(5))
