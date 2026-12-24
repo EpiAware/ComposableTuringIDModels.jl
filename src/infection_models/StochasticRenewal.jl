@@ -156,19 +156,9 @@ function _split_at_pool(mods::Tuple)
     return (first(mods), before...), after
 end
 
-# The day's draw in place of the expectation, which the trace keeps.
-struct _Drawn{X}
-    drawn::X
-end
-CR.init(::_Drawn, θ, history) = zero(float(first(history)))
-CR.step(::_Drawn, θ, v, s) = (θ.drawn, s)
-CR.ntrace(::_Drawn, S) = S
-CR.trace(::_Drawn, θ, v, s, v′, s′) = (v,)
-CR.aftersolve(::_Drawn) = true
-
 # The infections drawn with noise over a whole series, as one distribution.
 # Each day's expectation depends on the draws before it, so drawing goes day by
-# day, but once the draws are known one recurrence gives every expectation.
+# day, but once the draws are known every expectation is known too.
 # The days of `past` are known, and the distribution is of those after them.
 struct _DrawnInfections{G, K, R, S, B <: Tuple, A <: Tuple, N, X, P} <:
     ContinuousMultivariateDistribution
@@ -243,31 +233,48 @@ end
 function Distributions._logpdf(d::_DrawnInfections, x::AbstractVector{<:Real})
     known = length(d.past)
     ι = _expected_draws(d, known == 0 ? x : vcat(d.past, x))
-    return sum(eachindex(x)) do i
-        t = known + i
-        logpdf(_noise_dist(d.noise, ι[t], at(d.ξ, t)), x[i])
-    end
+    days = (known + 1):length(d.Rt)
+    ξ = d.ξ isa AbstractVector ? d.ξ[days] : d.ξ
+    return sum(_day_scores(d.noise, ι[days], ξ, x))
 end
+
+# The log density of each day's draw.
+# ReverseDiff records a broadcast as one step of its tape, and not one or more
+# for each number, when the function holds no data and is given only numbers.
+struct _DayScore{D} <: Function end
+function (::_DayScore{D})(ι, ξ, x, cv_cap, cv_sharpness) where {D}
+    sd = _noise_sd(ι, ξ, cv_cap, cv_sharpness)
+    lp = logpdf(_moment_dist(D, ι, sd), x)
+    return convert(float(promote_type(typeof(ι), typeof(ξ), typeof(x))), lp)
+end
+_day_scores(noise::InfectionNoise{Type{D}}, ι, ξ, x) where {D} =
+    _DayScore{D}().(ι, ξ, x, noise.cv_cap, noise.cv_sharpness)
 
 # What each day's draw is expected to be, given the draws of every day.
+# The draws make the infections, those lead to the next ones, and what they lead
+# to goes through the modifiers before the noise.
 function _expected_draws(d::_DrawnInfections, drawn)
-    before = (d.before..., _Drawn(_time_param(drawn)))
-    renewal = renewal_recurrence(
-        d.interval, d.coupling, (before..., d.after...)
+    (; kernel, same_day) = _interval_parts(d.interval)
+    earlier = Recurrence(kernel; coupling = d.coupling)
+    I_t = _through_modifiers(d.after, d.seed, drawn)
+    led_to = d.Rt .* CR.pressure(earlier, I_t; history = d.seed)
+    same_day === nothing &&
+        return _through_modifiers(d.before, d.seed, led_to)
+    # What a day is expected to be leads to more on the same day, and the
+    # infections of earlier days are in `led_to`.
+    day = Recurrence(
+        [0.0]; same_day, coupling = d.coupling, modifiers = d.before
     )
-    run = renewal(d.Rt; history = d.seed, record = CR.Trace())
-    return vec(run.trace[count(m -> !CR.isstateless(m), before)])
+    return day(d.Rt; history = [last(d.seed)], add = led_to)
 end
 
-# The infections that the numbers drawn make.
-# A recurrence with a gain of zero passes what is added on to its modifiers,
-# which keep their state between days.
-_infected(::Tuple{}, seed, drawn) = drawn
-function _infected(after::Tuple, seed, drawn)
-    run = Recurrence(; modifiers = after)
-    return run(
-        zero(drawn); history = [last(seed)], add = TimeVarying(drawn)
-    )
+# A series of new infections after modifiers, which keep their state between
+# days.
+# A recurrence with a gain of zero passes what is added on to its modifiers.
+_through_modifiers(::Tuple{}, seed, x) = x
+function _through_modifiers(modifiers::Tuple, seed, x)
+    run = Recurrence(; modifiers)
+    return run(zeros(length(x)); history = [last(seed)], add = x)
 end
 
 # The same for one day at a time.
@@ -299,7 +306,7 @@ end
     ξ ~ to_submodel(_noise_overdispersion(infection.noise, n), false)
     d = _DrawnInfections(setup, infection.noise, ξ)
     drawn ~ to_submodel(draws(d), false)
-    I_t = _infected(d.after, setup.I_seed, drawn)
+    I_t = _through_modifiers(d.after, setup.I_seed, drawn)
     out = (; I_t, Rt = setup.Rt, Z_t = setup.Z_t, I_seed = setup.I_seed)
     Record || return out
     return (; out..., exp_I_t = _expected_draws(d, drawn))
