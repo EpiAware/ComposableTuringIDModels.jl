@@ -177,14 +177,15 @@ md"""
 Both modifiers so far transform the incidence the renewal equation implies, and the result is still one number per day.
 [`InfectionNoise`](@ref) instead gives infections a distribution of their own, matched to the first two moments of a negative binomial about the renewal expectation ``\iota_t``.
 It composes positionally like the others, so a noisy, depleting, seeded renewal is one more argument.
+It goes before a depletion, so that the pool loses the infections that happened.
 """
 
 noise = InfectionNoise(; overdispersion = 0.2)
 noisy = IDModel(
     renewal(
+        noise,
         SusceptibleDepletion(pop_size),
-        ImportedCases(FixedIntercept(log(2.0))),
-        noise
+        ImportedCases(FixedIntercept(log(2.0)))
     ),
     obs
 )
@@ -219,6 +220,7 @@ The sampled parameters are standard normals and the location and scale are appli
 
 [`StochasticRenewal`](@ref) runs the same specification centred.
 It draws `I_t` with the expectation in hand, so infections are themselves the sampled parameters and the likelihood informs them directly.
+With a depletion it draws the number before the pool, as `drawn_I_t`.
 It takes [`Renewal`](@ref)'s arguments with a `noise` keyword added, and the deterministic modifiers compose onto it unchanged.
 Reach for it first, and for the modifier when a non-centred draw is wanted or when the renewal is stratified.
 """

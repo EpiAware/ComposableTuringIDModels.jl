@@ -231,6 +231,7 @@ struct Renewal{
         # This runs here rather than in the keyword constructor so the
         # positional form cannot bypass it. See `rewrap`'s docstring.
         path = path_prior(rt)
+        _check_noise_order(modifiers)
         interval = _renewal_generation_time(generation_time)
         seed = _concrete_prior(initialisation)
         return new{typeof(interval), F, typeof(path), typeof(seed), K, M}(

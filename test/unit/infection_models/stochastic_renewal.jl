@@ -32,7 +32,7 @@ end
     @test_throws ErrorException as_turing_model(strata, (3, 10))
 end
 
-@testitem "noise is drawn around infections that a modifier has changed" setup = [Common, Stochastic] begin
+@testitem "a pool bounds a noisy renewal" setup = [Common, Stochastic] begin
     pool = SusceptibleDepletion(2000.0)
     growing = fixed(2.0, 50.0)
     for (free, bounded) in (
@@ -42,12 +42,102 @@ end
             ),
             (
                 Renewal(g, InfectionNoise(); growing...),
-                Renewal(g, pool, InfectionNoise(); growing...),
+                Renewal(g, InfectionNoise(), pool; growing...),
             ),
         )
         @test path(bounded, 20, 4)[end] < path(free, 20, 4)[end]
         @test all(>(0), path(bounded, 20, 4))
     end
+end
+
+@testitem "infections drawn with noise leave the pool" setup = [Common, Stochastic] begin
+    import ComposableRecurrences as CR
+
+    # Large noise in a small population, most of which is infected.
+    N, R, n = 400.0, 3.0, 30
+    noise = InfectionNoise(; overdispersion = 0.5)
+    pool, imports = SusceptibleDepletion(N), ImportedCases(Normal(0.0, 0.1))
+    level = fixed(R, 20.0)
+    # Each day's number is worked out from the infections before it, and what
+    # was drawn from it goes through the pool.
+    function by_hand(seed, drawn; imported = 0.0)
+        past, S = copy(seed), N
+        days = map(drawn) do x
+            expected = R * sum(g[l] * past[end + 1 - l] for l in 1:3)
+            infected = S * (1 - exp(-x / N))
+            S -= infected
+            push!(past, infected + imported)
+            (; expected, infected = infected + imported)
+        end
+        return getfield.(days, :expected), getfield.(days, :infected), S
+    end
+    recorded(model) = as_turing_model(RecordExpectedInfections(model), n)
+
+    model = recorded(StochasticRenewal(g, pool; noise, level...))
+    values = rand(Xoshiro(1), model)
+    drawn = [values[@varname(drawn_I_t[t])] for t in 1:n]
+    out = fix(model, values)()
+    expected, infected, left = by_hand(out.I_seed, drawn)
+    @test out.I_t ≈ infected
+    @test out.exp_I_t ≈ expected
+    @test sum(out.I_t) ≈ N - left
+    @test sum(drawn) > N > sum(out.I_t) > 0.9N
+
+    # What follows the pool is added to what leaves it.
+    model = recorded(StochasticRenewal(g, pool, imports; noise, level...))
+    values = rand(Xoshiro(2), model)
+    drawn = [values[@varname(drawn_I_t[t])] for t in 1:n]
+    out = fix(model, values)()
+    imported = exp(values[@varname(modifier_2.import_rates)])
+    expected, infected, _ = by_hand(out.I_seed, drawn; imported)
+    @test out.I_t ≈ infected
+    @test out.exp_I_t ≈ expected
+
+    # The same numbers drawn inside the recurrence make the same infections.
+    model = recorded(Renewal(g, noise, pool; level...))
+    out = model(Xoshiro(3))
+    S = N .- cumsum([0.0; out.I_t[1:(end - 1)]])
+    drawn = -N .* log1p.(-out.I_t ./ S)
+    expected, infected, _ = by_hand(out.I_seed, drawn)
+    @test out.I_t ≈ infected
+    @test out.exp_I_t ≈ expected
+    @test sum(out.I_t) < N
+end
+
+@testitem "both forms of noise with a pool have the same spread" setup = [Common, Stochastic] begin
+    noise = InfectionNoise(; overdispersion = 0.3)
+    pool, level = SusceptibleDepletion(500.0), fixed(2.0, 20.0)
+    totals = map(
+        (
+            StochasticRenewal(g, pool; noise, level...),
+            Renewal(g, noise, pool; level...),
+        )
+    ) do model
+        [sum(path(model, 8, seed)) for seed in 1:4000]
+    end
+    @test mean(totals[1]) ≈ mean(totals[2]) rtol = 0.02
+    @test std(totals[1]) ≈ std(totals[2]) rtol = 0.06
+end
+
+@testitem "noise that would not add up with a pool is refused" setup = [Common, Stochastic] begin
+    import ComposableRecurrences as CR
+
+    noise, pool = InfectionNoise(), SusceptibleDepletion(100.0)
+    floored = SusceptibleDepletion(100.0; depletion = CR.Floor())
+    negative = InfectionNoise(; dist = Normal)
+    raw = CR.Depletion(100.0, CR.Floor())
+    for late in (pool, CR.Depletion(100.0))
+        @test_throws "noise first" Renewal(g, late, noise)
+    end
+    for overdrawn in (floored, raw)
+        @test_throws "Hazard()" Renewal(g, noise, overdrawn)
+        @test_throws "Hazard()" StochasticRenewal(g, overdrawn)
+        @test only(Renewal(g, overdrawn).modifiers) === overdrawn
+    end
+    @test_throws "LogNormal" Renewal(g, negative, pool)
+    @test_throws "LogNormal" StochasticRenewal(g, pool; noise = negative)
+    accepted = Renewal(g, noise, ImportedCases(Normal()), pool)
+    @test length(accepted.modifiers) == 3
 end
 
 @testitem "the steps of the centred loop make the recurrence" setup = [Common] begin

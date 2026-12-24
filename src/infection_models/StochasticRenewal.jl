@@ -20,6 +20,10 @@ Infections are the sampled parameter, so the likelihood informs them directly.
 The same noise applied through the renewal modifier seam can only be non-centred, which is the worse parameterisation when the data are informative about the latent path.
 Reach for this first, and for the modifier only when a non-centred draw is wanted or when the renewal is stratified.
 
+The noise is drawn after the modifiers up to the first depletion, and the number drawn then goes through that and the rest.
+`StochasticRenewal(g, SusceptibleDepletion(N))` is so the same model as `Renewal(g, InfectionNoise(), SusceptibleDepletion(N))`.
+With a depletion the number drawn is sampled as `drawn_I_t`, and `I_t` is what the model returns.
+
 The default `LogNormal` noise family keeps infections positive, which is where the centred draw's support constraint comes from.
 A `Normal` family has no such bound.
 
@@ -97,6 +101,8 @@ struct StochasticRenewal{
             initialisation::S,
             mixing::K, modifiers::M, noise::N
         ) where {F <: Function, S <: PriorLike, K, M <: Tuple, N}
+        _check_noise_order(modifiers)
+        _check_noisy_pools(noise, modifiers)
         path = path_prior(rt)
         interval = _renewal_generation_time(generation_time)
         return new{typeof(interval), F, typeof(path), S, K, M, N}(
@@ -157,6 +163,29 @@ function _set_expectation(xs::Vector{T}, i::Int, v) where {T}
     return out
 end
 
+# The modifiers before the first pool, which the noise is drawn after, and the
+# rest, which the number drawn goes through.
+_split_at_pool(::Tuple{}) = (), ()
+_split_at_pool(mods::Tuple{CR.Depletion, Vararg}) = (), mods
+function _split_at_pool(mods::Tuple)
+    before, after = _split_at_pool(Base.tail(mods))
+    return (first(mods), before...), after
+end
+
+# The infections that a number `x` drawn on day `t` makes.
+# A recurrence with a gain of zero passes what is added on to its modifiers,
+# which keep their state between days.
+_pool(::Tuple{}, seed) = nothing
+function _pool(after::Tuple, seed)
+    run = Recurrence(; modifiers = after)
+    state = run(; history = [last(seed)], stop = 0, record = CR.Resume()).state
+    return (; run, state)
+end
+function _through_pool(pool, x, t)
+    out = CR.advance!(pool.run, pool.state, zero(x); add = x, stop = t)
+    return only(out.y), (; pool.run, out.state)
+end
+
 # Shared recurrence loop parameterised on `Val{Record}` so unwrapped models
 # compile out `exp_I_t` allocation while preserving identical varnames.
 @model function _stochastic_renewal(
@@ -165,17 +194,27 @@ end
     setup ~ to_submodel(_renewal_setup(infection, n), false)
     ξ ~ to_submodel(_noise_overdispersion(infection.noise, n), false)
 
-    renewal = renewal_recurrence(
-        setup.interval, setup.coupling, setup.modifiers
-    )
+    before, after = _split_at_pool(setup.modifiers)
+    renewal = renewal_recurrence(setup.interval, setup.coupling, before)
     state = renewal(;
         history = setup.I_seed, stop = 0, record = CR.Resume()
     ).state
     n_lags = _n_lags(setup.interval)
     step1 = CR.advance!(renewal, state, setup.Rt; stop = 1)
     ι1 = only(step1.y)
-    I_t = Vector{typeof(ι1)}(undef, n)
-    I_t[1] ~ _noise_dist(infection.noise, ι1, at(ξ, 1))
+    if after === ()
+        I_t = Vector{typeof(ι1)}(undef, n)
+        I_t[1] ~ _noise_dist(infection.noise, ι1, at(ξ, 1))
+    else
+        # What is drawn is not the infections, so it has a name of its own.
+        drawn_I_t = Vector{typeof(ι1)}(undef, n)
+        drawn_I_t[1] ~ _noise_dist(infection.noise, ι1, at(ξ, 1))
+        infected, pool = _through_pool(
+            _pool(after, setup.I_seed), drawn_I_t[1], 1
+        )
+        I_t = Vector{typeof(infected)}(undef, n)
+        I_t[1] = infected
+    end
     if Record
         exp_I_t = Vector{promote_type(typeof(ι1), eltype(I_t))}(undef, n)
         exp_I_t[1] = ι1
@@ -189,7 +228,13 @@ end
         if Record
             exp_I_t = _set_expectation(exp_I_t, t, ι)
         end
-        I_t[t] ~ _noise_dist(infection.noise, ι, at(ξ, t))
+        if after === ()
+            I_t[t] ~ _noise_dist(infection.noise, ι, at(ξ, t))
+        else
+            drawn_I_t[t] ~ _noise_dist(infection.noise, ι, at(ξ, t))
+            infected, pool = _through_pool(pool, drawn_I_t[t], t)
+            I_t = _set_expectation(I_t, t, infected)
+        end
         if t < n
             state = _commit_step(step_out.state, I_t[t], n_lags)
         end

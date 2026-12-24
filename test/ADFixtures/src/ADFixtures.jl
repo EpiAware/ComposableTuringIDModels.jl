@@ -195,6 +195,18 @@ function _models()
         NegativeBinomialError()
     )
 
+    # Noise whose draws go through a pool of susceptibles.
+    noisy_pool(model, modifiers...; kwargs...) = IDModel(
+        model(
+            gen_int, modifiers...; rt = LatentSeries(RandomWalk()),
+            initialisation = Normal(), kwargs...
+        ), NegativeBinomialError()
+    )
+    centred_pool = noisy_pool(StochasticRenewal, SusceptibleDepletion(3_000.0))
+    noncentred_pool = noisy_pool(
+        Renewal, InfectionNoise(), SusceptibleDepletion(3_000.0)
+    )
+
     # Exponential-growth-rate infections: a cumulative growth-rate path
     # exponentiated.
     egr = IDModel(
@@ -695,6 +707,14 @@ function _models()
         (
             "Renewal+InfectionNoise posterior",
             as_turing_model(noncentred_noise, y_noncentred, n),
+        ),
+        (
+            "StochasticRenewal+SusceptibleDepletion posterior",
+            as_turing_model(centred_pool, y_centred, n),
+        ),
+        (
+            "Renewal+InfectionNoise+SusceptibleDepletion posterior",
+            as_turing_model(noncentred_pool, y_noncentred, n),
         ),
         # nowcasting
         (

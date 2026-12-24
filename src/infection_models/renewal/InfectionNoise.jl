@@ -31,6 +31,9 @@ Use `LogNormal` when infections are low, or `Gamma` with a [`StochasticRenewal`]
 Any family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
 Non-centred gradient sampling on `Renewal` also requires a parameter-differentiable `quantile` (`LogNormal` and `Normal` work; families such as `Gamma` do not until `EpiAwareADTools` supports `quantile_ad_safe`).
 
+With a [`SusceptibleDepletion`](@ref) the noise is drawn first and the number drawn then goes through the pool, so ``\iota_t`` is the number expected if everyone were susceptible.
+`Normal` noise is then an error, because a negative number would add to the pool.
+
 The same specification drives both parameterisations.
 
   - [`StochasticRenewal`](@ref) is **centred**.
@@ -121,6 +124,10 @@ end
 function _noise_sd(noise::InfectionNoise, ι, ξ)
     return _noise_sd(ι, ξ, noise.cv_cap, noise.cv_sharpness)
 end
+
+_can_be_negative(::Any) = false
+_can_be_negative(noise::InfectionNoise) =
+    minimum(_noise_dist(noise, 1.0, 0.1)) < 0
 
 # The per-step distribution the CENTRED form scores `I_t` against.
 function _noise_dist(noise::InfectionNoise, ι, ξ)
