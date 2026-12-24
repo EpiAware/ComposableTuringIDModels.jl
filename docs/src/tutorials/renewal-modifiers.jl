@@ -177,14 +177,15 @@ md"""
 Both modifiers so far transform the incidence the renewal equation implies, and the result is still one number per day.
 [`InfectionNoise`](@ref) instead gives infections a distribution of their own, matched to the first two moments of a negative binomial about the renewal expectation ``\iota_t``.
 It composes positionally like the others, so a noisy, depleting, seeded renewal is one more argument.
+It goes before a depletion, so that the pool loses the infections that happened.
 """
 
 noise = InfectionNoise(; overdispersion = 0.2)
 noisy = IDModel(
     renewal(
+        noise,
         SusceptibleDepletion(pop_size),
-        ImportedCases(FixedIntercept(log(2.0))),
-        noise
+        ImportedCases(FixedIntercept(log(2.0)))
     ),
     obs
 )
@@ -218,7 +219,8 @@ A modifier is a deterministic function of the incidence reaching it, so as a mod
 The sampled parameters are standard normals and the location and scale are applied inside the scan.
 
 [`StochasticRenewal`](@ref) runs the same specification centred.
-It draws `I_t` with the expectation in hand, so infections are themselves the sampled parameters and the likelihood informs them directly.
+It samples the numbers drawn, `drawn_I_t`, around their expectation, so the likelihood informs them directly.
+Without a depletion they are the infections, and with one they go through the pool first.
 It takes [`Renewal`](@ref)'s arguments with a `noise` keyword added, and the deterministic modifiers compose onto it unchanged.
 Reach for it first, and for the modifier when a non-centred draw is wanted or when the renewal is stratified.
 """
@@ -314,20 +316,24 @@ md"""
 
 Nothing about the fit changes when the infections are stochastic.
 The model is passed to `sample` the same way, and the noise specification is the one used to simulate.
-What changes is that infections are no longer a deterministic function of the other parameters, so they carry a posterior of their own and are recovered by name from the chain.
+What changes is that infections are no longer a deterministic function of the other parameters, so they carry a posterior of their own.
+The chain holds the numbers drawn before the pool, and `returned` gives the infections they make.
 """
 
 y_stochastic = sim_stochastic.generated_y_t
+fitted_stochastic = as_turing_model(stochastic, y_stochastic, n)
 chain_stochastic = sample(
-    as_turing_model(stochastic, y_stochastic, n),
+    fitted_stochastic,
     NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 250, 2; progress = false
 )
 nothing # hide
 
+infections = [
+    draw.I_t for draw in vec(returned(fitted_stochastic, chain_stochastic))
+]
 infection_bands = mapslices(
-    row -> quantile(row, [0.05, 0.5, 0.95]),
-    stack(vec(chain_stochastic[:I_t])); dims = 2
+    row -> quantile(row, [0.05, 0.5, 0.95]), stack(infections); dims = 2
 )
 
 fig6 = Figure(; size = (760, 300))

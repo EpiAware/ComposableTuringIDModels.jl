@@ -20,7 +20,10 @@ using ComposableTuringIDModels: Hierarchy, IID,
 using ComposableTimeSeries: AR, ARIMA, Differencing, MA, RandomWalk
 using ComposableTuringIDModels: Intercept, pairwise_generation_time
 using ComposableTuringIDModels: Matern52Kernel
+# Loading these three gives `ObservedEvents` its method for an event tree.
+using ComposedDistributions: resolve, sequential, uncertain
 using Distributions
+import DistributionsInference, LoweredDistributions
 using Random: Random, MersenneTwister
 using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, link, getlogjoint
 import LogDensityProblems as LDP
@@ -53,6 +56,13 @@ const SMOKE_MARKER = "SMOKE"
 
 # A representative generation interval shared by the infection-model scenarios.
 const _GEN_INT = [0.2, 0.3, 0.5]
+
+# A model whose gradient is also right far from the data, where a warm-up can
+# take a sampler.
+const _FAR_OUT = (;
+    name = "StochasticRenewal far from the data",
+    point = 4 .* randn(Random.Xoshiro(5), 43),
+)
 
 # Build the registry's models once. Conditioned (posterior) scenarios use data
 # simulated from the prior with a fixed seed so the target is deterministic.
@@ -172,9 +182,8 @@ function _models()
         ),
         NegativeBinomialError()
     )
-    # Stochastic infections, both parameterisations. The centred one runs the
-    # renewal recursion as a `@model` loop rather than a scan, so the
-    # differentiated path is a chain of per-step tildes; the non-centred one
+    # Stochastic infections, both parameterisations. The centred one scores the
+    # infections drawn against one run of the recurrence; the non-centred one
     # transforms standard normals against the expectation inside the scan.
     centred_noise = IDModel(
         StochasticRenewal(
@@ -193,6 +202,28 @@ function _models()
             rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
         NegativeBinomialError()
+    )
+
+    # Scored at `_FAR_OUT`, where infections range over many orders of
+    # magnitude.
+    centred_far = IDModel(
+        StochasticRenewal(
+            [0.2, 0.5, 0.3]; rt = LatentSeries(RandomWalk()),
+            initialisation = Normal(3.0, 0.3)
+        ), NegativeBinomialError()
+    )
+    y_far = round.(Int, range(20, 90; length = 20))
+
+    # Noise whose draws go through a pool of susceptibles.
+    noisy_pool(model, modifiers...; kwargs...) = IDModel(
+        model(
+            gen_int, modifiers...; rt = LatentSeries(RandomWalk()),
+            initialisation = Normal(), kwargs...
+        ), NegativeBinomialError()
+    )
+    centred_pool = noisy_pool(StochasticRenewal, SusceptibleDepletion(3_000.0))
+    noncentred_pool = noisy_pool(
+        Renewal, InfectionNoise(), SusceptibleDepletion(3_000.0)
     )
 
     # Exponential-growth-rate infections: a cumulative growth-rate path
@@ -563,6 +594,43 @@ function _models()
         NegativeBinomialError()
     )
 
+    # Counts of reports and single records that share one delay, and records
+    # of a tree with two outcomes.
+    fitted_delay(mu, sigma) = uncertain(
+        LogNormal(mu, sigma); mu = Normal(mu, 0.5),
+        sigma = truncated(Normal(0, 1); lower = 0)
+    )
+    counts_and_records = IDModel(
+        DirectInfections(;
+            Z = LatentSeries(RandomWalk()), initialisation = Normal(3.0, 0.5)
+        ),
+        ObservedEvents(
+            truncated(
+                sequential(:onset_report => fitted_delay(1.0, 0.5));
+                on = :report
+            ),
+            (report = NegativeBinomialError(),); max_delay = 14
+        )
+    )
+    reports = (;
+        onset = [0, 2, 2, 5, 5, 9], report = [3, 3, 3, 9, 5, 11],
+        cut_off = fill(12, 6),
+    )
+    outcomes = ObservedEvents(
+        sequential(
+            :onset_admit => fitted_delay(1.0, 0.5),
+            :admit_out => resolve(
+                :death => (fitted_delay(2.0, 0.5), Beta(1, 1)),
+                :discharge => fitted_delay(1.5, 0.4)
+            )
+        )
+    )
+    admitted = (;
+        onset = [0, 1, 4, 6], admit = [2, 5, 6, missing],
+        death = [9, missing, missing, missing],
+        discharge = [missing, 8, missing, missing], cut_off = fill(12, 4),
+    )
+
     y_gamma_delay = sim(delayed(gamma_delay), n, 140)
     y_weibull_delay = sim(delayed(weibull_delay), n, 141)
     y_gamma_gen = sim(generated(gamma_delay), n, 142)
@@ -743,6 +811,14 @@ function _models()
             "Renewal+InfectionNoise posterior",
             as_turing_model(noncentred_noise, y_noncentred, n),
         ),
+        (
+            "StochasticRenewal+SusceptibleDepletion posterior",
+            as_turing_model(centred_pool, y_centred, n),
+        ),
+        (
+            "Renewal+InfectionNoise+SusceptibleDepletion posterior",
+            as_turing_model(noncentred_pool, y_noncentred, n),
+        ),
         # nowcasting
         (
             "Renewal+RightTruncate nowcast posterior",
@@ -900,6 +976,19 @@ function _models()
             "Renewal+UncertainGenInterval Weibull posterior",
             as_turing_model(generated(weibull_delay), y_weibull_gen, n),
         ),
+        (_FAR_OUT.name, as_turing_model(centred_far, y_far, 20)),
+        # an event tree, with counts and alone
+        (
+            "DirectInfections+ObservedEvents counts and records posterior",
+            as_turing_model(
+                counts_and_records,
+                (report = [8, 12, 9, 15, 14, 18, 16, 21], records = reports), 8
+            ),
+        ),
+        (
+            "ObservedEvents outcomes posterior",
+            as_turing_model(outcomes, (records = admitted,), missing),
+        ),
     ]
 end
 
@@ -921,6 +1010,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     for (i, (name, model)) in enumerate(_models())
         _in_category(name, category) || continue
         f, θ0, _ = _logdensity(model; seed = i)
+        name == _FAR_OUT.name && (θ0 = _FAR_OUT.point)
         ref = with_reference ?
             DifferentiationInterface.gradient(f, AutoForwardDiff(), θ0) :
             nothing

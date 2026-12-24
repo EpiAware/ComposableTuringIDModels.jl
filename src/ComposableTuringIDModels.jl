@@ -31,6 +31,7 @@ module ComposableTuringIDModels
 
 using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, returned,
     filldist, predict
+using DynamicPPL.Bijectors: Bijectors
 using FlexiChains: FlexiChains
 # Loading CensoredDistributions activates the ComposableRecurrences extension
 # that builds the masses of a continuous delay.
@@ -64,7 +65,7 @@ using Tables: rowtable
 # explicitly (not reexported).
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
-    MultivariateDistribution,
+    MultivariateDistribution, ContinuousMultivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
     truncated,
@@ -118,7 +119,7 @@ export Ascertainment, ascertainment_dayofweek, RightTruncate, ReportingCDF,
     RecordExpectedObs, TransformObservationModel
 
 # --- observation composition ---
-export SplitObservations, StrataMap
+export SplitObservations, StrataMap, ObservedEvents
 
 # --- observation diagnostics ---
 # What data a model needs, and how much of the series its delays consume.
@@ -242,6 +243,7 @@ include("observation_models/modifiers/PrefixObservationModel.jl")
 include("observation_models/modifiers/RecordExpectedObs.jl")
 include("observation_models/modifiers/TransformObservationModel.jl")
 include("observation_models/SplitObservations.jl")
+include("observation_models/ObservedEvents.jl")
 
 # --- composition ---
 include("compose.jl")

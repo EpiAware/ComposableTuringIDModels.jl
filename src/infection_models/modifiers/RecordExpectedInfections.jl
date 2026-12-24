@@ -42,9 +42,10 @@ The wrapped model runs unchanged, keeping its own variable names, and the
 expectation is tracked with `:=` so a chain recovers it as `chain[:exp_I_t]`.
 Where the wrapped model draws infections, as a [`StochasticRenewal`](@ref) does
 and as a [`Renewal`](@ref) carrying an [`InfectionNoise`](@ref) modifier does,
-`exp_I_t` is the incidence entering the draw, so it is
-post-[`SusceptibleDepletion`](@ref) and pre-noise. Where the model draws none it
-is the committed series itself.
+`exp_I_t` is the incidence entering the draw.
+With a [`SusceptibleDepletion`](@ref) that is the number expected if everyone
+were susceptible, because the number drawn goes through the pool afterwards.
+Where the model draws none it is the committed series itself.
 
 A model used unwrapped computes no expectation at all.
 
@@ -83,3 +84,6 @@ end
     exp_I_t := inner.exp_I_t
     return inner
 end
+
+_continue_draws(model::RecordExpectedInfections, fitted) =
+    RecordExpectedInfections(_continue_draws(model.model, fitted))

@@ -455,6 +455,13 @@
             (err, [1.0 1.0]), (err2, [0.5 0.5]),
         ),
         (
+            "ObservedEvents", (t, c, d, p) -> ObservedEvents(t, c, d, p), (
+                :tree, :counts, :max_delay, :cutoff,
+            ),
+            (LogNormal(1.0, 0.5), SplitObservations((report = err,)), 14, 0.1),
+            (LogNormal(2.0, 0.5), SplitObservations((report = err2,)), 21, 0.2),
+        ),
+        (
             "IDModel", (i, o) -> IDModel(i, o), (
                 :infection_model, :observation_model,
             ),
@@ -545,7 +552,7 @@ end
             :Hierarchy, :HilbertSpaceGP, :IDModel, :IID, :Intercept,
             :LatentDelay, :LatentSeries, :LogNormalError,
             :NegativeBinomialError, :NormalError, :Null, :ODEProcess,
-            :ObservationError, :PoissonError,
+            :ObservationError, :ObservedEvents, :PoissonError,
             :PrefixLatentModel, :PrefixObservationModel,
             :RecordExpectedInfections, :RecordExpectedLatent,
             :RecordExpectedObs, :Renewal, :Replicate, :ReportEffects,
