@@ -131,7 +131,7 @@ struct HilbertSpaceGP{
     "Number of waves."
     m::Int
     "How far the waves reach, as a multiple of half the steps."
-    c::Float64
+    c::Rational{Int}
     "Covariance kernel."
     kernel::K
     "Steps the waves cover, or `nothing` for the length of the series."
@@ -153,8 +153,10 @@ struct HilbertSpaceGP{
             ArgumentError("c (the boundary factor) must be at least 1.2")
         )
         _check_hyperprior_support(length_scale, marginal_std)
+        # An exact number tells ComposableTimeSeries that `c` is not fitted, so
+        # a gradient does not follow the waves.
         return new{typeof(length_scale), typeof(marginal_std), typeof(kernel)}(
-            length_scale, marginal_std, m, Float64(c), kernel, steps
+            length_scale, marginal_std, m, rationalize(Int, c), kernel, steps
         )
     end
 end
@@ -164,7 +166,7 @@ function HilbertSpaceGP(;
         marginal_std::UnivariateDistribution = truncated(
             Normal(0.0, 1.0), 0, Inf
         ),
-        m::Int = 20, c::Real = 1.5,
+        m::Int = 20, c::Real = 3 // 2,
         kernel::Kernel = SqExponentialKernel(),
         steps::Union{Nothing, Int} = nothing
     )
