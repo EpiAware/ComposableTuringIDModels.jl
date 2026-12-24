@@ -50,12 +50,18 @@ ComposableTuringIDModelsWrenExt = ["Wren", "EnzymeCore", "LogDensityProblems"]
 ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc"}
 ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "836b05f73a25a2861d850f0933b944a56e8445e1"}
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "3f26b2a4ebdfa0a11f936bc50e1875e0c5210a3c"}
+ComposedDistributions = {rev = "d6ce5b14d7034ce84a7e349f1fba843f0164646d", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
+DistributionsInference = {rev = "3946095f0f1fd42e2b001659f2ecfdbe1d5705b7", url = "https://github.com/EpiAware/DistributionsInference.jl"}
+LoweredDistributions = {rev = "e75e07f7e611b97245c0f6a364d346eb31e0686d", url = "https://github.com/EpiAware/LoweredDistributions.jl"}
 ReparameterisedDistributions = {url = "https://github.com/EpiAware/ReparameterisedDistributions.jl", rev = "c01b04baff54e0bec1c61af548b4d5300e39d733"}
 ReproductionNumber = {url = "https://github.com/EpiAware/ReproductionNumber.jl", rev = "91a2332f71bb6d9122524a61aafa17cfcdae8736"}
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "5f655ca778f246771a4adc175b15ee917bb66b66"}
 EpiAwareADTools = {rev = "e68050f9cbf5a19c4ac47419dc7858153b267ead", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 
 [extras]
+ComposedDistributions = "2f642b71-32a9-4f47-97c4-6deb7517f7a7"
+DistributionsInference = "205dfa0f-445e-4692-a651-ee32c3bca9ae"
+LoweredDistributions = "8539b7eb-0b85-40d0-a8a6-65093c3d0137"
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 
@@ -64,9 +70,11 @@ Catalyst = "16, 17.0"
 CensoredDistributions = "0.3"
 ComposableTimeSeries = "0.1"
 ComposableRecurrences = "0.3"
+ComposedDistributions = "0.2"
 ConstructionBase = "1.6.0"
 ConvolvedDistributions = "0.5"
 Distributions = "0.25.128"
+DistributionsInference = "0.2"
 DocStringExtensions = "0.9.5, 0.10"
 DynamicPPL = "0.42.1"
 Enzyme = "0.13"
@@ -77,6 +85,7 @@ ForwardDiff = "1"
 LinearAlgebra = "1.11, 1.12, 1.13"
 LogExpFunctions = "0.3.29, 1.0"
 LogDensityProblems = "2"
+LoweredDistributions = "0.2"
 ModelingToolkit = "11"
 Mooncake = "0.5.45"
 OrdinaryDiffEqRosenbrock = "2"
