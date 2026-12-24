@@ -12,6 +12,7 @@ DynamicPPL = "366bfd00-2699-11ea-058f-f148b4cae6d8"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 LoweredDistributions = "8539b7eb-0b85-40d0-a8a6-65093c3d0137"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
 OptimizationOptimJL = "36348300-93cb-4f02-beb5-3c3902f8871e"
@@ -26,7 +27,12 @@ Wren = "bcabdda7-19af-429b-97ac-a6b557ca0f6c"
 ComposableTuringIDModels = {path = "../.."}
 CensoredDistributions = {rev = "3f26b2a4ebdfa0a11f936bc50e1875e0c5210a3c", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
 ComposableRecurrences = {rev = "836b05f73a25a2861d850f0933b944a56e8445e1", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
-ComposableTimeSeries = {rev = "5b6938cf9933cdc5525beabdb10a78a44de68a7d", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
+<<<<<<< HEAD
+ComposableTimeSeries = {rev = "d3d1a3889a3ec0b25046f1438e158c0d6490ed39", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
+=======
+ComposableTimeSeries = {rev = "d3d1a3889a3ec0b25046f1438e158c0d6490ed39", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
+ModifiedDistributions = {rev = "67183ca9a45562a77a1e294b3cbb8aedd4f20508", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+>>>>>>> origin/composable-recurrences
 ComposedDistributions = {rev = "d6ce5b14d7034ce84a7e349f1fba843f0164646d", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
 ConvolvedDistributions = {rev = "5f655ca778f246771a4adc175b15ee917bb66b66", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 DistributionsInference = {rev = "3946095f0f1fd42e2b001659f2ecfdbe1d5705b7", url = "https://github.com/EpiAware/DistributionsInference.jl"}
