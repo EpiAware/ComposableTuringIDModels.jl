@@ -56,7 +56,7 @@ using LinearAlgebra: cholesky, Symmetric, I
 using LogExpFunctions: softmax, xexpy, log1pexp, log1pmx
 using OrdinaryDiffEqRosenbrock: Rodas5P
 using OrdinaryDiffEqVerner: AutoVern7
-using Random: Random, AbstractRNG, randexp, default_rng
+using Random: AbstractRNG, randexp, default_rng
 
 # `ReportTriangle` accepts reports as a long-form table of rows.
 using Tables: rowtable
