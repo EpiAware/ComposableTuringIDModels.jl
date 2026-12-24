@@ -75,6 +75,107 @@ end
     end
 end
 
+# The backends take the slope of the solve from ForwardDiff, so it is checked
+# against finite differences.
+@testitem "an ODE solve differentiates in its start and its rates" tags = [:ad, :enzyme, :enzyme_forward, :enzyme_reverse, :mooncake, :mooncake_forward, :mooncake_reverse] setup = [ADHelpers] begin
+    using ComposableTuringIDModels: AbstractPriorModel, ODEProcess, SIRParams,
+        _ode_incidence
+    using Distributions: Beta, LogNormal
+    using Enzyme: Const, Forward, Reverse
+    using FiniteDifferences: central_fdm, grad
+    using SciMLBase: FullSpecialize, ODEFunction, ODEProblem
+    import DifferentiationInterface as DI
+    using ADTypes: AutoEnzyme, AutoMooncake, AutoMooncakeForward
+
+    struct Stages{P} <: AbstractPriorModel
+        prob::P
+    end
+    # Eight stages in a row, each left at its own rate.
+    function through_stages!(du, u, p, t)
+        out = p .* u
+        du .= .-out
+        @views du[2:end] .+= out[1:(end - 1)]
+        return nothing
+    end
+    stages = Stages(
+        ODEProblem(
+            ODEFunction{true, FullSpecialize}(through_stages!), ones(8),
+            (0.0, 6.0)
+        )
+    )
+    sir = SIRParams(;
+        tspan = (0.0, 12.0), infectiousness = LogNormal(log(0.4), 0.1),
+        recovery_rate = LogNormal(log(0.2), 0.1),
+        initial_prop_infected = Beta(2, 98)
+    )
+    solver_options = (; saveat = 1.0, reltol = 1.0e-11, abstol = 1.0e-11)
+    for (params, start, rates, stage) in (
+            (sir, [0.9, 0.1, 0.0], [0.6, 0.2], 2),
+            (stages, collect(8.0:-1:1), collect(0.3:0.1:1.0), 8),
+        )
+        solve = ODEProcess(;
+            params, solver_options, sol2infs = sol -> sol[stage, :]
+        )
+        k = length(start)
+        f(z) = sum(abs2, _ode_incidence(solve, z[1:k], z[(k + 1):end]))
+        at = vcat(start, rates)
+        want = only(grad(central_fdm(5, 1), f, at))
+        # `f` holds the solve, which has nothing to differentiate.
+        enzyme(mode) = AutoEnzyme(; mode, function_annotation = Const)
+        for backend in (
+                enzyme(Forward), enzyme(Reverse), AutoMooncake(),
+                AutoMooncakeForward(),
+            )
+            @test DI.gradient(f, backend, at) ≈ want rtol = 1.0e-6
+        end
+    end
+end
+
+@testitem "a sensealg differentiates what an ODE process captures" tags = [:ad, :enzyme, :enzyme_reverse, :mooncake, :mooncake_reverse] setup = [ADHelpers] begin
+    using ADTypes: AutoEnzyme, AutoForwardDiff, AutoMooncake
+    using ComposableTuringIDModels
+    using Distributions
+    using DynamicPPL: LinkAll, LogDensityFunction, getlogjoint_internal,
+        to_submodel, @model
+    using Enzyme: Reverse, set_runtime_activity
+    using LogDensityProblems: logdensity_and_gradient
+    using SciMLSensitivity: GaussAdjoint
+
+    @model function scaled_sir(y)
+        size ~ LogNormal(6.0, 0.1)
+        sir = SIRParams(;
+            tspan = (0.0, 9.0), infectiousness = LogNormal(log(0.6), 0.1),
+            recovery_rate = LogNormal(log(0.2), 0.1),
+            initial_prop_infected = Beta(2, 18)
+        )
+        solve = ODEProcess(;
+            params = sir, sol2infs = sol -> size .* sol[2, :],
+            solver_options = (;
+                saveat = 1.0, reltol = 1.0e-10, abstol = 1.0e-10,
+                sensealg = GaussAdjoint(),
+            )
+        )
+        infections ~ to_submodel(as_turing_model(solve, 10), false)
+        y ~ product_distribution(Poisson.(infections.I_t))
+    end
+    model = scaled_sir([30, 40, 60, 75, 85, 90, 80, 75, 65, 50])
+    at = [6.1, -0.6, -1.5, -2.0]
+    slope(backend) = last(
+        logdensity_and_gradient(
+            LogDensityFunction(
+                model, getlogjoint_internal, LinkAll(); adtype = backend
+            ), at
+        )
+    )
+    want = slope(AutoForwardDiff())
+    @test !iszero(want[1])
+    for backend in (
+            AutoEnzyme(; mode = set_runtime_activity(Reverse)), AutoMooncake(),
+        )
+        @test slope(backend) ≈ want rtol = 1.0e-6
+    end
+end
+
 @testitem "Mooncake reverse gradients (marginal)" tags = [:ad, :mooncake, :mooncake_reverse] setup = [ADHelpers] begin
     test_working_backend("Mooncake reverse")
 end

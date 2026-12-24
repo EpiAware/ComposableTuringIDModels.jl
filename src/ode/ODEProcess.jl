@@ -72,6 +72,21 @@ nothing
   - `sol2infs`: link mapping the ODE solution to an infection series.
   - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
     `Dict` is converted to one when the process is built).
+
+# Gradients
+
+Enzyme and Mooncake differentiate the solve with ForwardDiff, in the initial
+state and the parameters that `params` draws.
+Everything else in an `ODEProcess` is data to them, so a fitted number that
+`sol2infs` captures would get no gradient.
+
+With more than about 200 initial states and parameters, SciMLSensitivity is
+faster in reverse mode.
+Load it and set a `sensealg`, such as
+`solver_options = (; saveat = 1.0, sensealg = GaussAdjoint())`.
+That also differentiates what `sol2infs` captures.
+Do not set one with a compiled ReverseDiff tape, which then gives wrong
+gradients.
 """
 struct ODEProcess{
         P <: AbstractPriorModel, S, F <: Function, D <: NamedTuple,
@@ -106,10 +121,12 @@ _solver_options(options::NamedTuple) = options
 _solver_options(options::AbstractDict) = NamedTuple(options)
 
 # Solve the ODE at `(u0, p)` and read the infections off the solution.
-# Enzyme's forward mode cannot differentiate through the solver's linear
-# algebra, so the Enzyme extension that loads with ForwardDiff gives this call
-# its own forward rule.
-@noinline function _ode_incidence(infection::ODEProcess, u0, p)
+# The extensions that load with ForwardDiff take the derivatives from it: in
+# forward mode for `_solve_incidence`, and in reverse for `_ode_incidence`.
+@noinline _ode_incidence(infection::ODEProcess, u0, p) =
+    _solve_incidence(infection, u0, p)
+
+@noinline function _solve_incidence(infection::ODEProcess, u0, p)
     params = infection.params
     prob = remake_ode_problem(params, params.prob, u0, p)
     sol = solve(prob, infection.solver; infection.solver_options...)
@@ -120,6 +137,8 @@ end
     n_steps = isnothing(n) ? 0 : n
     params ~ as_turing_submodel(infection.params, n_steps)
     u0, p = params
-    I_t = _ode_incidence(infection, u0, p)
+    # A `sensealg` asks for the reverse derivatives of SciMLSensitivity.
+    I_t = haskey(infection.solver_options, :sensealg) ?
+        _solve_incidence(infection, u0, p) : _ode_incidence(infection, u0, p)
     return (; I_t, Z_t = nothing)
 end
