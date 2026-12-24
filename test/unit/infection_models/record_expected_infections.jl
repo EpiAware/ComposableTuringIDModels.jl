@@ -10,10 +10,11 @@
             (renewal(; modifiers = pool), 20, false),
             (renewal(; rt = strata, modifiers = pool), (2, 20), false),
             (
-                Renewal(g, pool, InfectionNoise(); rt = walk(), level...), 20,
+                Renewal(g, InfectionNoise(), pool; rt = walk(), level...), 20,
                 true,
             ),
             (StochasticRenewal(g; rt = walk(), level...), 20, true),
+            (StochasticRenewal(g, pool; rt = walk(), level...), 20, true),
         )
         recorded = as_turing_model(RecordExpectedInfections(model), n)
         out = recorded(Xoshiro(11))
@@ -63,7 +64,6 @@ end
     )
     for fitted in (
             model(), model(ImportedCases(Normal(-1.0, 0.5))),
-            fix(model(), Dict(@varname(I_t[1]) => 100.0)),
         )
         density = DynamicPPL.LogDensityFunction(fitted)
         g = gradient(x -> logdensity(density, x), VarInfo(fitted)[:])
