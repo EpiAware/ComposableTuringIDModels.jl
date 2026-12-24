@@ -7,11 +7,11 @@ module ComposableTuringIDModelsWrenExt
 using ComposableTuringIDModels: IDProblem, as_turing_model
 using DynamicPPL: DynamicPPL, LogDensityFunction, ParamsWithStats, VarInfo,
     LinkAll, getlogjoint, getlogjoint_internal, getloglikelihood, link!!
-using EnzymeCore: EnzymeRules, Reverse, set_runtime_activity
+using EnzymeCore: EnzymeRules
 using FlexiChains: FlexiChains, FlexiChain
 using LogDensityProblems: LogDensityProblems
 using Random: AbstractRNG, default_rng
-using Wren: Wren, AutoEnzyme, WrenCore, @addloglikelihood, @iid, @wren
+using Wren: Wren, WrenCore, @addloglikelihood, @iid, @wren
 using Wren.Dists: Flat
 
 # The model and data are constants, but Enzyme cannot tell that from a
@@ -64,8 +64,7 @@ function Wren.nuts(
     target = _Density(problem, getlogjoint_internal)
     chain = Wren.nuts(
         rng, _wren_model(target), niters, nchains;
-        adtype = _DEFAULT_ADTYPE, init = _FromModelPrior(target, rng),
-        kwargs...
+        init = _FromModelPrior(target, rng), kwargs...
     )
     return _named_chain(target, chain)
 end
@@ -74,11 +73,6 @@ function Wren.nuts(
     )
     return Wren.nuts(default_rng(), problem, niters, nchains; kwargs...)
 end
-
-# Wren's own default, with the runtime activity that Enzyme needs for a
-# DynamicPPL model with a vector in its arguments, such as a generation
-# interval.
-const _DEFAULT_ADTYPE = AutoEnzyme(; mode = set_runtime_activity(Reverse))
 
 # What Wren records about its own model rather than about the sampler.
 const _WREN_MODEL_STATS = (:return_value, :logprior, :loglikelihood, :logjoint)
@@ -120,8 +114,7 @@ function _optimize(
     target = _Density(problem, objective)
     fit = Wren.MAP(
         _wren_model(target), solver;
-        adtype = _DEFAULT_ADTYPE, init = _FromModelPrior(target, rng),
-        kwargs...
+        init = _FromModelPrior(target, rng), kwargs...
     )
     θ = collect(only(values(fit.parameters)))
     named = ParamsWithStats(θ, target.density).params

@@ -4,10 +4,10 @@
 #
 #   julia --project=test/wren test/wren/runtests.jl
 
-using ADTypes: AutoForwardDiff
+using ADTypes: AutoEnzyme, AutoForwardDiff
 using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels, Distributions, DynamicPPL, Random, Statistics
-using ComposableTuringIDModels: Renewal, forecast
+using ComposableTuringIDModels: Gravity, Hierarchy, Renewal, Stratify, forecast
 using ComposedDistributions: sequential, uncertain
 import DistributionsInference, LoweredDistributions
 import Enzyme, ForwardDiff
@@ -86,38 +86,57 @@ end
     @test slope ≈ 0 atol = 1.0e-3
 end
 
-# Enzyme only types the first 512 bytes of a value, and this model holds more.
-@testset "the default backend takes a renewal model with two delays" begin
+const EXTENSION = Base.get_extension(
+    ComposableTuringIDModels, :ComposableTuringIDModelsWrenExt
+)
+
+@testset "the default backend takes models with every kind of part" begin
     delay(meanlog) = UncertainDelay(
         LogNormal,
         [Normal(meanlog, 0.1), truncated(Normal(0.5, 0.05); lower = 0)];
         max_delay = 8
     )
-    model = IDModel(
-        Renewal(;
-            generation_time = delay(1.4), rt = LatentSeries(RandomWalk()),
-            initialisation = Normal(4, 1)
+    walk, level = LatentSeries(RandomWalk()), Normal(4, 0.3)
+    counts, g = NegativeBinomialError(), [0.2, 0.5, 0.3]
+    patches = Renewal(;
+        generation_time = g, initialisation = level,
+        rt = Stratify(walk, Hierarchy()),
+        mixing = Gravity([1.0e6, 2.0e5], [0.0 50.0; 50.0 0.0])
+    )
+    delayed = LatentDelay(
+        LatentDelay(ascertainment_dayofweek(counts), delay(0.8)),
+        truncated(LogNormal(1.6, 0.42); upper = 14)
+    )
+    models = (;
+        two_delays = IDModel(
+            StochasticRenewal(
+                delay(1.4), SusceptibleDepletion(5000.0); rt = walk,
+                initialisation = level
+            ), delayed
         ),
-        LatentDelay(
-            LatentDelay(
-                ascertainment_dayofweek(NegativeBinomialError()), delay(0.8)
-            ),
-            truncated(LogNormal(1.6, 0.42); upper = 14)
+        patches = IDModel(
+            patches, SplitObservations((north = counts, south = delayed))
+        ),
+    )
+    whole(y) = Int.(y)
+    whole(y::NamedTuple) = map(whole, y)
+    problems = map(models, (; two_delays = 20, patches = (2, 20))) do model, n
+        IDProblem(model, whole(simulate(model, n)))
+    end
+    for (name, problem) in pairs(problems)
+        target = EXTENSION._Density(problem, DynamicPPL.getlogjoint_internal)
+        # Enzyme only types the first 512 bytes of a value.
+        name === :two_delays && @test sizeof(target) > 512
+        # Throws if the gradient is not that of ForwardDiff.
+        WrenCore.test_ad(
+            EXTENSION._wren_model(target), AutoEnzyme(; mode = Enzyme.Reverse);
+            latent_source = EXTENSION._FromModelPrior(target, Xoshiro(1)),
+            reference = WrenCore.WithBackend(AutoForwardDiff()),
+            atol = 1.0e-6, rtol = 1.0e-6, verbose = false
         )
-    )
-    problem = IDProblem(model, Int.(simulate(model, 20)))
-    extension = Base.get_extension(
-        ComposableTuringIDModels, :ComposableTuringIDModelsWrenExt
-    )
-    target = extension._Density(problem, DynamicPPL.getlogjoint_internal)
-    @test sizeof(target) > 512
-    # Throws if the gradient is not that of ForwardDiff.
-    WrenCore.test_ad(
-        extension._wren_model(target), extension._DEFAULT_ADTYPE;
-        latent_source = extension._FromModelPrior(target, Xoshiro(1)),
-        reference = WrenCore.WithBackend(AutoForwardDiff()),
-        atol = 1.0e-6, rtol = 1.0e-6, verbose = false
-    )
+    end
+
+    problem = problems.two_delays
     chain = nuts(Xoshiro(1), problem, 10, 1; progress = false)
     @test all(isfinite, chain[:logjoint])
     fit = MAP(problem, LBFGS(); rng = Xoshiro(1), maxiters = 5)
@@ -146,13 +165,10 @@ end
     )
     counts = [8, 12, 9, 15, 14, 18, 16, 21, 19, 24, 22, 27, 30]
     problem = IDProblem(model, (report = counts, records = records))
-    extension = Base.get_extension(
-        ComposableTuringIDModels, :ComposableTuringIDModelsWrenExt
-    )
-    target = extension._Density(problem, DynamicPPL.getlogjoint_internal)
+    target = EXTENSION._Density(problem, DynamicPPL.getlogjoint_internal)
     WrenCore.test_ad(
-        extension._wren_model(target), extension._DEFAULT_ADTYPE;
-        latent_source = extension._FromModelPrior(target, Xoshiro(1)),
+        EXTENSION._wren_model(target), AutoEnzyme(; mode = Enzyme.Reverse);
+        latent_source = EXTENSION._FromModelPrior(target, Xoshiro(1)),
         reference = WrenCore.WithBackend(AutoForwardDiff()),
         atol = 1.0e-6, rtol = 1.0e-6, verbose = false
     )
