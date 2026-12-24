@@ -26,7 +26,7 @@ ComposableTimeSeries = {rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc", url = 
 ComposableTuringIDModels = {path = ".."}
 EpiAwarePackageTools = {rev = "43dd5ea7923df7d62a46c454f5115eef3b0e62bd", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 ReparameterisedDistributions = {rev = "c01b04baff54e0bec1c61af548b4d5300e39d733", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
-ReproductionNumber = {rev = "ba32dd66b55aa4e51ed8ff9e15bc39be4c4e3b57", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
+ReproductionNumber = {rev = "91a2332f71bb6d9122524a61aafa17cfcdae8736", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
 
 [compat]
 CensoredDistributions = "0.3"
