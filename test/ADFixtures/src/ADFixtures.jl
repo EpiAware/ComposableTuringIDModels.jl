@@ -103,6 +103,11 @@ function _models()
             ; length_scale = Gamma(2, 3), m = 8, kernel = Matern52Kernel()
         ), n
     )
+    # At a long length scale the density of the last waves rounds to zero.
+    hsgp_long = as_turing_model(
+        HilbertSpaceGP(; length_scale = truncated(Normal(90, 1); lower = 1)),
+        30
+    )
     # The exact GP the Hilbert-space model approximates. Its gradient runs
     # through `kernelmatrix` and a `cholesky(Symmetric(...))` of a matrix built
     # from the sampled `ℓ`/`σ` — the most AD-sensitive path of the two GPs, and
@@ -111,6 +116,9 @@ function _models()
     # Moving-average: exercises the causal `Convolution` of the innovations
     # with `[1; θ]`.
     ma = as_turing_model(LatentSeries(MA(1)), 8)
+    ma_walk = as_turing_model(
+        LatentSeries(MA(1); θ = LatentSeries(RandomWalk())), 8
+    )
     # Non-centred hierarchical normal: `σ ~ prior`, `η = σ ⋅ ϵ` — the simplest
     # scale-mixture latent (and the default innovation model everything reuses).
     hier = as_turing_model(HierarchicalNormal(), 8)
@@ -761,8 +769,10 @@ function _models()
         ("AR latent with mixed priors logjoint", mixed_ar),
         ("HilbertSpaceGP latent logjoint", hsgp),
         ("HilbertSpaceGP Matern latent logjoint", hsgp_matern),
+        ("HilbertSpaceGP long length scale logjoint", hsgp_long),
         ("ExactGP latent logjoint", exactgp),
         ("MA latent logjoint", ma),
+        ("MA random walk coefficient logjoint", ma_walk),
         ("HierarchicalNormal latent logjoint", hier),
         ("Differenced GP latent logjoint", diffgp),
         ("BroadcastLatentModel day-of-week latent logjoint", bdow),

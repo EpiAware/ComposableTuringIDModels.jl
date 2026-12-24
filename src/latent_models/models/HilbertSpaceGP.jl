@@ -171,7 +171,9 @@ function HilbertSpaceGP(;
     return HilbertSpaceGP(length_scale, marginal_std, m, c, kernel, steps)
 end
 
-@model function as_turing_model(model::HilbertSpaceGP, n::Int)
+# A plain function, so that the waves are worked out once and not each time the
+# density is.
+function as_turing_model(model::HilbertSpaceGP, n::Int)
     steps = something(model.steps, n)
     n <= steps || throw(
         ArgumentError(
@@ -179,12 +181,19 @@ end
                 "so set `steps` to at least $n"
         )
     )
-    ℓ ~ model.length_scale
-    σ ~ model.marginal_std
-    β ~ filldist(Normal(), model.m)
-    block = TS.HSGP(
-        ξ -> spectral_density(model.kernel, 2π * ξ); model.m, n,
+    kernel = model.kernel
+    waves = TS.HSGP(
+        ξ -> spectral_density(kernel, 2π * ξ); model.m, n,
         ahead = steps - n, model.c
     )
-    return TS.simulate(block, (; ℓ, σ, β), nothing)
+    return _weighted_waves(
+        waves, model.m, model.length_scale, model.marginal_std
+    )
+end
+
+@model function _weighted_waves(waves, m, length_scale, marginal_std)
+    ℓ ~ length_scale
+    σ ~ marginal_std
+    β ~ filldist(Normal(), m)
+    return TS.simulate(waves, (; ℓ, σ, β), nothing)
 end
