@@ -357,7 +357,8 @@ function _extend_field(field::Number, future::Number, horizon, name, f)
 end
 
 function forecast(
-        rng::AbstractRNG, problem::IDProblem, chain, horizon::Integer;
+        rng::AbstractRNG, problem::IDProblem{<:IDModel}, chain,
+        horizon::Integer;
         future::NamedTuple = (;)
     )
     return forecast(rng, problem.model, problem.data, chain, horizon; future)

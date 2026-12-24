@@ -82,9 +82,7 @@ end
 
     @test_throws "no infection process" data_requirements(steady)
     @test_throws "no infection process" forecast(steady, nothing, 3)
-    @test_throws "no infection process" as_turing_model(
-        IDProblem(PoissonError(), counts)
-    )
+    @test_throws "needs an infection process" IDProblem(PoissonError(), counts)
 end
 
 @testitem "IDProblem refuses streams that disagree" setup = [Common] begin

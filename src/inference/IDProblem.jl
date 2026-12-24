@@ -101,6 +101,14 @@ end
 
 # With no infections, there is no length for the data to disagree with.
 _assert_data_fits(::AbstractObservationModel, data) = nothing
+function _assert_data_fits(model::AbstractObservationErrorModel, data)
+    return throw(
+        ArgumentError(
+            "$(_node_label(model)) needs an infection process to give its " *
+                "expected values, so put both in an `IDModel`"
+        )
+    )
+end
 
 # The problem's lead-in and observation chain are its model's, so a requirements
 # report reads the same either way.
@@ -114,7 +122,8 @@ observation_streams(problem::IDProblem, y_t) = observation_streams(
 # The count would be read from the same data it was checked against, so for a
 # single series it is true by construction and would be false reassurance.
 # `data_fits(model, y_t, n)` takes the two independently.
-_problem_shape(problem::IDProblem) = _data_shape(problem.model, problem.data)
+_problem_shape(problem::IDProblem{<:IDModel}) =
+    _data_shape(problem.model, problem.data)
 function _problem_shape(::IDProblem{<:AbstractObservationModel})
     return throw(
         ArgumentError(
@@ -160,7 +169,7 @@ refit = @set problem.data = y_new
 
   - `problem`: the [`IDProblem`](@ref).
 """
-as_turing_model(problem::IDProblem) =
+as_turing_model(problem::IDProblem{<:IDModel}) =
     as_turing_model(problem.model, problem.data)
 as_turing_model(problem::IDProblem{<:AbstractObservationModel}) =
     as_turing_model(problem.model, problem.data, missing)

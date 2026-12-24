@@ -69,17 +69,6 @@ lets a [`SplitObservations`](@ref) thread one stream's expectation into another.
     return (; y_t, expected = Y_t)
 end
 
-function as_turing_model(
-        obs_model::AbstractObservationErrorModel, y_t, ::Missing
-    )
-    return throw(
-        ArgumentError(
-            "$(nameof(typeof(obs_model))) has no infection process to give " *
-                "its expected values, so put both in an `IDModel`"
-        )
-    )
-end
-
 function (d::_ErrorDist)(i)
     return observation_error(
         d.obs_model, d.Y_t[i], map(p -> at(p, i), values(d.priors))...
