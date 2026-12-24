@@ -121,7 +121,7 @@ _declared_strata(::ObservedEvents) = nothing
 observation_streams(::ObservedEvents, y_t) = nothing
 
 observation_lead_in(::ObservedEvents{<:Any, Nothing}) = 0
-observation_lead_in(m::ObservedEvents) =
+observation_lead_in(m::ObservedEvents{<:Any, <:SplitObservations}) =
     _add_lead_in(m.max_delay, observation_lead_in(m.counts))
 
 function as_turing_model(::ObservedEvents, y_t, Y_t)
