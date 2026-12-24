@@ -174,4 +174,11 @@ end
     )
     chain = nuts(Xoshiro(1), problem, 10, 1; progress = false)
     @test size(chain[@varname(events.onset_report.mu)]) == (10, 1)
+
+    # The records alone, with no infections.
+    listed = IDProblem(
+        ObservedEvents(truncated(report_delay; on = :report)), (; records)
+    )
+    chain = nuts(Xoshiro(1), listed, 10, 1; progress = false)
+    @test size(chain[@varname(events.onset_report.mu)]) == (10, 1)
 end
