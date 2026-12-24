@@ -201,6 +201,27 @@ function _models()
         NegativeBinomialError()
     )
 
+    # A generation time with a share on the day of infection, which each day is
+    # solved for.
+    same_day = Gamma(2.0, 1.2)
+    in_a_day(model, modifiers...; kwargs...) = IDModel(
+        model(
+            same_day, modifiers...; initialisation = Normal(),
+            rt = LatentSeries(RandomWalk()), kwargs...
+        ), NegativeBinomialError()
+    )
+    day_centred = in_a_day(
+        StochasticRenewal, ImportedCases(Normal(-1.0, 0.5)),
+        SusceptibleDepletion(3_000.0)
+    )
+    day_noncentred = in_a_day(
+        Renewal, InfectionNoise(), SusceptibleDepletion(3_000.0)
+    )
+    day_mixing = in_a_day(
+        Renewal; mixing = [0.9 0.1; 0.2 0.8],
+        rt = Stratify(LatentSeries(RandomWalk()), Hierarchy())
+    )
+
     # Scored at `_FAR_OUT`, where infections range over many orders of
     # magnitude.
     centred_far = IDModel(
@@ -909,6 +930,18 @@ function _models()
             as_turing_model(generated(weibull_delay), y_weibull_gen, n),
         ),
         (_FAR_OUT.name, as_turing_model(centred_far, y_far, 20)),
+        (
+            "StochasticRenewal same day posterior",
+            as_turing_model(day_centred, y_centred, n),
+        ),
+        (
+            "Renewal+InfectionNoise same day posterior",
+            as_turing_model(day_noncentred, y_noncentred, n),
+        ),
+        (
+            "Renewal+FixedMixingK same day posterior",
+            as_turing_model(day_mixing, reshape([5:20;], 2, 8), (2, 8)),
+        ),
     ]
 end
 
