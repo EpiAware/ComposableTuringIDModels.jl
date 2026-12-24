@@ -316,20 +316,24 @@ md"""
 
 Nothing about the fit changes when the infections are stochastic.
 The model is passed to `sample` the same way, and the noise specification is the one used to simulate.
-What changes is that infections are no longer a deterministic function of the other parameters, so they carry a posterior of their own and are recovered by name from the chain.
+What changes is that infections are no longer a deterministic function of the other parameters, so they carry a posterior of their own.
+The chain holds the numbers drawn before the pool, and `returned` gives the infections they make.
 """
 
 y_stochastic = sim_stochastic.generated_y_t
+fitted_stochastic = as_turing_model(stochastic, y_stochastic, n)
 chain_stochastic = sample(
-    as_turing_model(stochastic, y_stochastic, n),
+    fitted_stochastic,
     NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 250, 2; progress = false
 )
 nothing # hide
 
+infections = [
+    draw.I_t for draw in vec(returned(fitted_stochastic, chain_stochastic))
+]
 infection_bands = mapslices(
-    row -> quantile(row, [0.05, 0.5, 0.95]),
-    stack(vec(chain_stochastic[:I_t])); dims = 2
+    row -> quantile(row, [0.05, 0.5, 0.95]), stack(infections); dims = 2
 )
 
 fig6 = Figure(; size = (760, 300))
