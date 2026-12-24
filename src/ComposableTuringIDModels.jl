@@ -31,6 +31,7 @@ module ComposableTuringIDModels
 
 using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, returned,
     filldist, predict
+using DynamicPPL.Bijectors: Bijectors
 using FlexiChains: FlexiChains
 # Loading CensoredDistributions activates the ComposableRecurrences extension
 # that builds the masses of a continuous delay.
@@ -64,7 +65,7 @@ using Tables: rowtable
 # explicitly (not reexported).
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
-    MultivariateDistribution,
+    MultivariateDistribution, ContinuousMultivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
     truncated,

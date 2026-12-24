@@ -34,6 +34,8 @@ end
     # Its default family cannot go below zero.
     @test InfectionNoise().dist === LogNormal
     @test minimum(_noise_dist(InfectionNoise(), 100.0, 0.1)) == 0
+    # Infections are sampled as real numbers.
+    @test_throws "continuous family" InfectionNoise(; dist = NegativeBinomial)
 end
 
 @testitem "InfectionNoise caps how much few infections vary" setup = [Common, Noise] begin

@@ -13,6 +13,9 @@
     @test all(>=(0), out.I_t)
     @test keys(out.Z_t) == (:north, :south)
     @test length.(values(out.Z_t)) == (12, 12)
+    # Data with a row for each of them gives a shape.
+    @test size(as_turing_model(model, (2, 12))().I_t) == (2, 12)
+    @test_throws "2 models" as_turing_model(model, (3, 12))()
     # Each keeps its own draws under its name.
     @test out.I_t[1, :] != out.I_t[2, :]
     @test prefixes(built) == Set(["north", "south"])
