@@ -54,6 +54,13 @@ const SMOKE_MARKER = "SMOKE"
 # A representative generation interval shared by the infection-model scenarios.
 const _GEN_INT = [0.2, 0.3, 0.5]
 
+# A model whose gradient is also right far from the data, where a warm-up can
+# take a sampler.
+const _FAR_OUT = (;
+    name = "StochasticRenewal far from the data",
+    point = 4 .* randn(Random.Xoshiro(5), 43),
+)
+
 # Build the registry's models once. Conditioned (posterior) scenarios use data
 # simulated from the prior with a fixed seed so the target is deterministic.
 function _models()
@@ -172,9 +179,8 @@ function _models()
         ),
         NegativeBinomialError()
     )
-    # Stochastic infections, both parameterisations. The centred one runs the
-    # renewal recursion as a `@model` loop rather than a scan, so the
-    # differentiated path is a chain of per-step tildes; the non-centred one
+    # Stochastic infections, both parameterisations. The centred one scores the
+    # infections drawn against one run of the recurrence; the non-centred one
     # transforms standard normals against the expectation inside the scan.
     centred_noise = IDModel(
         StochasticRenewal(
@@ -194,6 +200,16 @@ function _models()
         ),
         NegativeBinomialError()
     )
+
+    # Scored at `_FAR_OUT`, where infections range over many orders of
+    # magnitude.
+    centred_far = IDModel(
+        StochasticRenewal(
+            [0.2, 0.5, 0.3]; rt = LatentSeries(RandomWalk()),
+            initialisation = Normal(3.0, 0.3)
+        ), NegativeBinomialError()
+    )
+    y_far = round.(Int, range(20, 90; length = 20))
 
     # Noise whose draws go through a pool of susceptibles.
     noisy_pool(model, modifiers...; kwargs...) = IDModel(
@@ -848,6 +864,7 @@ function _models()
             "Renewal+PairwiseGenInt mixing posterior",
             as_turing_model(pairwise, y_pairwise, (2, 8)),
         ),
+        (_FAR_OUT.name, as_turing_model(centred_far, y_far, 20)),
     ]
 end
 
@@ -869,6 +886,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     for (i, (name, model)) in enumerate(_models())
         _in_category(name, category) || continue
         f, θ0, _ = _logdensity(model; seed = i)
+        name == _FAR_OUT.name && (θ0 = _FAR_OUT.point)
         ref = with_reference ?
             DifferentiationInterface.gradient(f, AutoForwardDiff(), θ0) :
             nothing

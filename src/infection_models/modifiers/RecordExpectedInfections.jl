@@ -84,3 +84,6 @@ end
     exp_I_t := inner.exp_I_t
     return inner
 end
+
+_continue_draws(model::RecordExpectedInfections, fitted) =
+    RecordExpectedInfections(_continue_draws(model.model, fitted))

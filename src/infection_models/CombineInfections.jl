@@ -82,15 +82,32 @@ function CombineInfections(models::Union{AbstractVector, Tuple})
     return CombineInfections(models, names)
 end
 
+# Each model runs one series, so they are the strata of a shape that has them.
+_member_length(models, n::Int) = n
+function _member_length(models, n::Dims{2})
+    length(models) == n[1] || throw(
+        DimensionMismatch(
+            "`CombineInfections` has $(length(models)) models but the data " *
+                "has $(n[1]) strata"
+        )
+    )
+    return n[2]
+end
+
 _define_draws(:_draw_infections)
 
 @model function as_turing_model(
         model::CombineInfections{M, P, K}, n
     ) where {M, P, K}
-    members = map(m -> as_turing_model(m, n), model.models)
+    days = _member_length(model.models, n)
+    members = map(m -> as_turing_model(m, days), model.models)
     models = _prefix_by_name(members, Val(K))
     drawn ~ to_submodel(_draw_infections(models), false)
     I_t = permutedims(reduce(hcat, map(d -> d.I_t, drawn)))
     Z_t = NamedTuple{K}(map(d -> d.Z_t, drawn))
     return (; I_t, Z_t)
 end
+
+_continue_draws(model::CombineInfections, fitted) = CombineInfections(
+    map(m -> _continue_draws(m, fitted), model.models), model.names
+)

@@ -29,6 +29,9 @@ each draw's innovation stream to the horizon length with fresh prior draws and
 then calls [`predict`](https://turinglang.org/) on the model rebuilt at length
 ``T + h``.
 
+A [`StochasticRenewal`](@ref) samples its infections themselves, so its new days
+are drawn one after another around what the fitted days make likely.
+
 The observations are drawn rather than inferred. Nothing about `y_t` is a
 parameter of the fitted model, so the horizon cannot be read out of the
 posterior; it is *generated* from it, by replaying each draw through the model
@@ -116,19 +119,25 @@ function forecast(
     n = _series_shape(model, shape)
     fitted = _from_first_observation(model, n_time)
     model = _from_first_observation(model, n_time + horizon)
-    fc_model = _forecast_model(model, y_t, n)
-    # The prior tail is drawn from a copy of the model whose expected series is
-    # finite, because sampling the observations at an infinite expected count
-    # fails and nothing but the latent draws is read from it.
-    latent_model = _latent_prior_model(model, y_t, n)
-    extended = _extend_latent_draws(rng, latent_model, chain)
     n_fit = _series_shape(
         model, _obs_data_shape(model.observation_model, y, n_time)
     )
-    _assert_fit_kept(
-        fitted.infection_model, chain, n_fit, model.infection_model, extended, n
+    continued = IDModel(
+        _continue_draws(model.infection_model, last(n_fit)),
+        model.observation_model
     )
-    return predict(rng, fc_model, extended)
+    fc_model = _forecast_model(continued, y_t, n)
+    # The prior tail is drawn from a copy of the model whose expected series is
+    # finite, because sampling the observations at an infinite expected count
+    # fails and nothing but the latent draws is read from it.
+    latent_model = _latent_prior_model(continued, y_t, n)
+    extended = _extend_latent_draws(rng, latent_model, chain)
+    predicted = predict(rng, fc_model, extended)
+    _assert_fit_kept(
+        fitted.infection_model, chain, n_fit, model.infection_model, predicted,
+        n
+    )
+    return predicted
 end
 function forecast(
         model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)

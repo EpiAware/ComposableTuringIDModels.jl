@@ -8,13 +8,26 @@
         rt = FixedIntercept(log(R)), initialisation = Dirac(log(level)),
     )
     path(model, n, seed) = as_turing_model(model, n)(Xoshiro(seed)).I_t
+
+    # The infections and the expectations that a series of draws makes, a day
+    # at a time, in a population of `N` with `imported` more each day.
+    function by_hand(seed, drawn; R = 3.0, N = Inf, imported = 0.0)
+        past, S = copy(seed), N
+        days = map(drawn) do x
+            expected = R * sum(g[l] * past[end + 1 - l] for l in 1:3)
+            infected = isinf(N) ? x : S * (1 - exp(-x / N))
+            S -= infected
+            push!(past, infected + imported)
+            (; expected, infected = infected + imported)
+        end
+        return getfield.(days, :expected), getfield.(days, :infected), S
+    end
 end
 
 @testitem "StochasticRenewal draws each day's infections" setup = [Common, Stochastic] begin
     model = StochasticRenewal(g; fixed(1.0, 500.0)...)
     built = as_turing_model(model, 12)
-    @test filter(startswith("I_t"), variables(built)) ==
-        ["I_t[$t]" for t in 1:12]
+    @test filter(contains("I_t"), variables(built)) == ["drawn_I_t"]
     @test DebugUtils.check_model(built; error_on_failure = false)
     I_t = path(model, 12, 1)
     @test all(x -> isfinite(x) && x > 0, I_t)
@@ -58,26 +71,13 @@ end
     noise = InfectionNoise(; overdispersion = 0.5)
     pool, imports = SusceptibleDepletion(N), ImportedCases(Normal(0.0, 0.1))
     level = fixed(R, 20.0)
-    # Each day's number is worked out from the infections before it, and what
-    # was drawn from it goes through the pool.
-    function by_hand(seed, drawn; imported = 0.0)
-        past, S = copy(seed), N
-        days = map(drawn) do x
-            expected = R * sum(g[l] * past[end + 1 - l] for l in 1:3)
-            infected = S * (1 - exp(-x / N))
-            S -= infected
-            push!(past, infected + imported)
-            (; expected, infected = infected + imported)
-        end
-        return getfield.(days, :expected), getfield.(days, :infected), S
-    end
     recorded(model) = as_turing_model(RecordExpectedInfections(model), n)
 
     model = recorded(StochasticRenewal(g, pool; noise, level...))
     values = rand(Xoshiro(1), model)
-    drawn = [values[@varname(drawn_I_t[t])] for t in 1:n]
+    drawn = values[@varname(drawn_I_t)]
     out = fix(model, values)()
-    expected, infected, left = by_hand(out.I_seed, drawn)
+    expected, infected, left = by_hand(out.I_seed, drawn; N)
     @test out.I_t ≈ infected
     @test out.exp_I_t ≈ expected
     @test sum(out.I_t) ≈ N - left
@@ -86,10 +86,10 @@ end
     # What follows the pool is added to what leaves it.
     model = recorded(StochasticRenewal(g, pool, imports; noise, level...))
     values = rand(Xoshiro(2), model)
-    drawn = [values[@varname(drawn_I_t[t])] for t in 1:n]
+    drawn = values[@varname(drawn_I_t)]
     out = fix(model, values)()
     imported = exp(values[@varname(modifier_2.import_rates)])
-    expected, infected, _ = by_hand(out.I_seed, drawn; imported)
+    expected, infected, _ = by_hand(out.I_seed, drawn; N, imported)
     @test out.I_t ≈ infected
     @test out.exp_I_t ≈ expected
 
@@ -98,10 +98,104 @@ end
     out = model(Xoshiro(3))
     S = N .- cumsum([0.0; out.I_t[1:(end - 1)]])
     drawn = -N .* log1p.(-out.I_t ./ S)
-    expected, infected, _ = by_hand(out.I_seed, drawn)
+    expected, infected, _ = by_hand(out.I_seed, drawn; N)
     @test out.I_t ≈ infected
     @test out.exp_I_t ≈ expected
     @test sum(out.I_t) < N
+end
+
+@testitem "a noisy renewal scores each day around the ones before" setup = [Common, Stochastic] begin
+    using ComposableTuringIDModels: _noise_dist
+    using DynamicPPL: logprior
+
+    # By the last day nearly all of the population has been infected.
+    N, n, ξ = 400.0, 30, 0.3
+    pool, imports = SusceptibleDepletion(N), ImportedCases(Normal(0.0, 0.1))
+    seeding = SeedingPath(walk(; init = Normal(log(20), 0.5)))
+    level = fixed(3.0, 20.0)
+    cases = (
+        ((), level, (;)),
+        ((pool,), level, (; N)),
+        ((pool,), (; level..., initialisation = seeding), (; N)),
+        ((pool, imports), level, (; N)),
+    )
+    for dist in (LogNormal, Gamma, Weibull, Normal),
+            (modifiers, start, population) in cases
+
+        dist === Normal && !isempty(modifiers) && continue
+        noise = InfectionNoise(; dist, overdispersion = ξ)
+        model = as_turing_model(
+            StochasticRenewal(g, modifiers...; noise, start...), n
+        )
+        values = rand(Xoshiro(1), model)
+        name = @varname(drawn_I_t)
+        drawn = abs.(values[name])
+        rest = Dict(k => v for (k, v) in pairs(values) if k != name)
+        others = isempty(rest) ? model : fix(model, rest)
+        out = fix(others, (; drawn_I_t = drawn))()
+        imported = length(modifiers) < 2 ? 0.0 :
+            exp(values[@varname(modifier_2.import_rates)])
+        expected, infected, left = by_hand(
+            out.I_seed, drawn; imported, population...
+        )
+        @test out.I_t ≈ infected
+        isempty(modifiers) || @test 0 < left < 0.05N
+        @test logprior(others, (; drawn_I_t = drawn)) ≈
+            sum(logpdf.(_noise_dist.(Ref(noise), expected, ξ), drawn))
+    end
+end
+
+@testitem "a forecast continues infections drawn with noise" setup = [Common, Stochastic] begin
+    using ComposableTuringIDModels: forecast
+    using Turing: Prior, sample
+
+    N, ξ, n, h = 5000.0, 0.3, 10, 5
+    noise = InfectionNoise(; overdispersion = ξ, cv_cap = Inf)
+    pooled = StochasticRenewal(
+        g, SusceptibleDepletion(N); noise, fixed(1.5, 50.0)...
+    )
+    model = IDModel(pooled, PoissonError())
+    y = fill(50, n)
+    chain = sample(
+        Xoshiro(1), as_turing_model(model, y, n), Prior(), 400;
+        progress = false
+    )
+    ahead = forecast(Xoshiro(2), model, y, chain, h)
+
+    # Each new day is drawn around what the days before it make likely, so
+    # what is left after taking that away is a standard normal.
+    seed = as_turing_model(pooled, n)().I_seed
+    left = map(vec(chain[:drawn_I_t]), vec(ahead[:drawn_I_t])) do fitted, longer
+        @test longer[1:n] == fitted
+        ι = by_hand(seed, longer; R = 1.5, N)[1][(n + 1):end]
+        σ² = @. log1p(inv(ι) + ξ^2)
+        @. (log(longer[(n + 1):end]) - log(ι) + σ² / 2) / sqrt(σ²)
+    end
+    for day in 1:h
+        z = getindex.(left, day)
+        @test abs(mean(z)) < 0.2
+        @test std(z) ≈ 1 rtol = 0.15
+    end
+
+    # The longer chain is one of the longer model.
+    longer = returned(as_turing_model(model, missing, n + h), ahead)
+    fitted = returned(as_turing_model(model, y, n), chain)
+    @test first(longer).I_t[1:n] ≈ first(fitted).I_t
+
+    # So it is inside the models that hold others.
+    held = CombineInfections(
+        [RecordExpectedInfections(pooled), pooled], ["a", "b"]
+    )
+    parts = IDModel(held, PoissonError())
+    y = fill(50, 2, n)
+    chain = sample(
+        Xoshiro(1), as_turing_model(parts, y, n), Prior(), 3; progress = false
+    )
+    ahead = forecast(Xoshiro(2), parts, y, chain, h)
+    longer = returned(as_turing_model(parts, missing, (2, n + h)), ahead)
+    fitted = returned(as_turing_model(parts, y, n), chain)
+    @test size(first(longer).I_t) == (2, n + h)
+    @test first(longer).I_t[:, 1:n] ≈ first(fitted).I_t
 end
 
 @testitem "both forms of noise with a pool have the same spread" setup = [Common, Stochastic] begin
@@ -174,7 +268,6 @@ end
     imports = ImportedCases(Normal(-1, 0.5))
     strata = Stratify(walk(), Hierarchy())
     n = 12
-    drawn = ["I_t[$t]" for t in 1:n]
     names(model, n) = string.(keys(VarInfo(as_turing_model(model, n))))
     for (changes, setup) in (
             ((;), ["init_incidence"]),
@@ -196,10 +289,11 @@ end
             changes...,
         )
         @test names(Renewal(; slots...), n) == [walked; setup]
-        @test names(StochasticRenewal(; slots...), n) == [walked; setup; drawn]
+        @test names(StochasticRenewal(; slots...), n) ==
+            [walked; setup; "drawn_I_t"]
         # An overdispersion with a prior comes between the two.
         @test names(StochasticRenewal(; slots..., noise), n) ==
-            [walked; setup; "ξ"; drawn]
+            [walked; setup; "ξ"; "drawn_I_t"]
     end
     @test names(renewal(; rt = strata), (3, n)) == [
         walked; "across.mean"; "across.group_effects.ϵ_t"; "init_incidence"

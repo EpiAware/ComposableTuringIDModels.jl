@@ -219,8 +219,8 @@ A modifier is a deterministic function of the incidence reaching it, so as a mod
 The sampled parameters are standard normals and the location and scale are applied inside the scan.
 
 [`StochasticRenewal`](@ref) runs the same specification centred.
-It draws `I_t` with the expectation in hand, so infections are themselves the sampled parameters and the likelihood informs them directly.
-With a depletion it draws the number before the pool, as `drawn_I_t`.
+It samples the numbers drawn, `drawn_I_t`, around their expectation, so the likelihood informs them directly.
+Without a depletion they are the infections, and with one they go through the pool first.
 It takes [`Renewal`](@ref)'s arguments with a `noise` keyword added, and the deterministic modifiers compose onto it unchanged.
 Reach for it first, and for the modifier when a non-centred draw is wanted or when the renewal is stratified.
 """

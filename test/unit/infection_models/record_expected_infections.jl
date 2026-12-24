@@ -64,7 +64,6 @@ end
     )
     for fitted in (
             model(), model(ImportedCases(Normal(-1.0, 0.5))),
-            fix(model(), Dict(@varname(I_t[1]) => 100.0)),
         )
         density = DynamicPPL.LogDensityFunction(fitted)
         g = gradient(x -> logdensity(density, x), VarInfo(fitted)[:])

@@ -61,6 +61,8 @@ end
         (LogNormal, -1.0, 1.0), (LogNormal, 1.0, -1.0), (LogNormal, NaN, 1.0),
         (LogNormal, Inf, 1.0), (LogNormal, 1.0, Inf), (Normal, Inf, 1.0),
         (Normal, 1.0, -1.0), (Gamma, -1.0, 1.0), (Gamma, 1.0, Inf),
+        # The square of the mean overflows.
+        (LogNormal, 1.0e200, 1.0e199), (Normal, 1.0e200, 1.0),
     )
     for (family, m, s) in invalid
         d = _moment_dist(family, m, s)
