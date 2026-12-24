@@ -84,7 +84,7 @@ end
     counts = PoissonError()
     @test_throws MethodError IDModel(counts, direct())
     @test_throws MethodError IDModel(walk(), counts)
-    @test_throws MethodError IDProblem(counts, fill(5, 10))
+    @test_throws MethodError IDProblem(walk(), fill(5, 10))
     @test_throws Union{MethodError, TypeError} TransformLatentModel(counts, exp)
     @test_throws MethodError LatentDelay(walk(), [0.5, 0.5])
 end
