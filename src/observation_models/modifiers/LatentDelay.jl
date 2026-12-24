@@ -533,3 +533,6 @@ end
     inner ~ as_turing_submodel(obs_model.model, y_t, _delayed(delay, Y_t, n))
     return (; y_t = inner.y_t, expected = inner.expected)
 end
+
+# As a generation time it starts at day 0, as one given as a distribution does.
+_drawn_interval(::UncertainDelay, masses) = _from_day_zero(_stack_pmfs(masses))

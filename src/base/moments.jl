@@ -72,15 +72,20 @@ Distributions.quantile(d::_NoDraw, ::Real) = _no_draw(d)
 
 _moment_reject(::Type{F}, mean, sd) where {F} = _NoDraw{F}(mean, sd)
 
+# Matching moments divides by them, and the derivative of a division has the
+# square of what it divides by.
+# Enzyme's reverse mode gives a wrong gradient where that overflows, past 1e154.
+_finite_square(x) = isfinite(float(x)^2)
+
 # Whether a `(mean, sd)` pair describes a member of the family.
 # `Normal` is native in these coordinates, so ReparameterisedDistributions
 # registers nothing for it.
 function _moment_valid(::Type{Normal}, mean, sd)
-    return isfinite(mean) && isfinite(sd) && sd >= 0
+    return _finite_square(mean) && _finite_square(sd) && sd >= 0
 end
 
 function _moment_valid(family, mean, sd)
-    isfinite(mean) && isfinite(sd) || return false
+    _finite_square(mean) && _finite_square(sd) || return false
     vals = promote(float(mean), float(sd))
     return valid_moments(family, Val((:mean, :sd)), vals)
 end

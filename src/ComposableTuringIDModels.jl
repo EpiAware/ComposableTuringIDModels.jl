@@ -31,6 +31,7 @@ module ComposableTuringIDModels
 
 using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, returned,
     filldist, predict
+using DynamicPPL.Bijectors: Bijectors
 using FlexiChains: FlexiChains
 # Loading CensoredDistributions activates the ComposableRecurrences extension
 # that builds the masses of a continuous delay.
@@ -64,7 +65,7 @@ using Tables: rowtable
 # explicitly (not reexported).
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
-    MultivariateDistribution,
+    MultivariateDistribution, ContinuousMultivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
     truncated,
@@ -78,7 +79,6 @@ using Statistics: Statistics
 # and `valid_moments` is the per-family predicate that says whether it can.
 using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
     valid_moments
-using ReproductionNumber: growth_rate, GrowthRate
 using SciMLBase: SciMLBase, ODEProblem, ODEFunction, solve, remake
 
 # --- core architecture ---

@@ -28,8 +28,11 @@ The default `LogNormal` keeps infections positive by construction, so no truncat
 `Normal` gives the linear form, but infections can then fall below zero, most often when few are expected.
 A Poisson or negative binomial count has a log density of `-Inf` at a negative mean, so the sampler rejects those paths, and simulating from one is an error.
 Use `LogNormal` when infections are low, or `Gamma` with a [`StochasticRenewal`](@ref).
-Any family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
+Any continuous family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
 Non-centred gradient sampling on `Renewal` also requires a parameter-differentiable `quantile` (`LogNormal` and `Normal` work; families such as `Gamma` do not until `EpiAwareADTools` supports `quantile_ad_safe`).
+
+With a [`SusceptibleDepletion`](@ref) the noise is drawn first and the number drawn then goes through the pool, so ``\iota_t`` is the number expected if everyone were susceptible.
+`Normal` noise is then an error, because a negative number would add to the pool.
 
 The same specification drives both parameterisations.
 
@@ -86,6 +89,13 @@ struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
     function InfectionNoise(
             dist, overdispersion, cv_cap::C, cv_sharpness::C
         ) where {C}
+        dist isa Type && dist <: DiscreteUnivariateDistribution && throw(
+            ArgumentError(
+                "infection noise needs a continuous family, and " *
+                    "`$(nameof(dist))` draws whole numbers, which a " *
+                    "gradient sampler cannot. Use `LogNormal` or `Gamma`."
+            )
+        )
         return new{_family_type(dist), typeof(overdispersion), C}(
             dist, overdispersion, cv_cap, cv_sharpness
         )
@@ -121,6 +131,10 @@ end
 function _noise_sd(noise::InfectionNoise, ι, ξ)
     return _noise_sd(ι, ξ, noise.cv_cap, noise.cv_sharpness)
 end
+
+_can_be_negative(::Any) = false
+_can_be_negative(noise::InfectionNoise) =
+    minimum(_noise_dist(noise, 1.0, 0.1)) < 0
 
 # The per-step distribution the CENTRED form scores `I_t` against.
 function _noise_dist(noise::InfectionNoise, ι, ξ)

@@ -1,8 +1,15 @@
 # Renewal infection process model.
 
+# A generation time given as a distribution, once discretised: the kernel of the
+# days after an infection and the share of its own day, as `Recurrence` takes
+# them.
+const _FromDayZero = NamedTuple{(:kernel, :same_day)}
+
 # What a generation time is given as: a pmf, a distribution to discretise or a
 # prior model that draws the pmf.
-const GenerationTime = Union{AbstractVector, Distribution, AbstractPriorModel}
+const GenerationTime = Union{
+    AbstractVector, Distribution, AbstractPriorModel, _FromDayZero,
+}
 
 @doc raw"""
 Model unobserved infections via a time-varying renewal process driven by an
@@ -16,8 +23,9 @@ I_t = \mathcal R_t \sum_{i=1}^{n-1} I_{t-i} g_i
 
 where the latent model `rt` supplies the (log) reproduction number ``Z_t``, ``g``
 is `transformation`, ``g_i`` is the discrete generation interval, and the
-pre-window infections decay at the growth rate implied by ``\mathcal R_1``. The
-``R_t`` process is generated *inside* the model, so `as_turing_model` takes a
+pre-window infections grow or decay at the rate the renewal has at
+``\mathcal R_1``, mixing between strata included.
+The ``R_t`` process is generated *inside* the model, so `as_turing_model` takes a
 [`ModelShape`](@ref) `n` and returns the named tuple
 `(; I_t, Rt, Z_t, I_seed)`, with `Rt` the reproduction number, `Z_t` the latent
 path it is transformed from and `I_seed` the seeding window the scan started
@@ -35,8 +43,14 @@ discretised internally (see the constructor), and a pmf-producing prior model
 **inferred** — its distribution's parameters carry priors and the interval is
 rediscretised per draw through the [`as_turing_submodel`](@ref) seam.
 
+A generation time given as a distribution, estimated or not, has a share ``g_0``
+on day 0, and those infections happen on the day of the infection that led to
+them, so the sum starts at ``i = 0``. Leaving them out would make ``R_t`` too
+large for the same growth. A pmf starts at day 1, whether it is a vector or a
+prior of your own that draws one.
+
 The recursion is run by ComposableRecurrences.jl as a `Recurrence` whose kernel
-is the generation interval, lag 1 first, and whose gain is ``\mathcal R_t``.
+is the generation interval and whose gain is ``\mathcal R_t``.
 [`AbstractRenewalModifier`](@ref)s, given positionally or through the
 `modifiers` keyword, become its modifiers. Either form takes any generation
 time and the
@@ -45,8 +59,8 @@ discretisation keywords, so a modifier and a continuous generation time compose:
 [`SusceptibleDepletion`](@ref)`(N)` gives a renewal process with a fixed
 population ``N`` and susceptible depletion
 ```math
-I_t = \frac{S_{t-1}}{N} \mathcal R_t \sum_{i=1}^{n-1} I_{t-i} g_i, \qquad
-S_t = S_{t-1} - I_t.
+I_t = S_{t-1} \left(1 - e^{-x_t / N}\right), \qquad
+x_t = \mathcal R_t \sum_i I_{t-i} g_i, \qquad S_t = S_{t-1} - I_t.
 ```
 Modifiers apply in the order given, and a modifier carrying priors (e.g. an
 [`ImportedCases`](@ref) importation rate) draws them once before the scan, so
@@ -114,14 +128,15 @@ A partially pooled generation interval therefore needs no new component, e.g.
       + a continuous **`Distribution`** is discretised via double-interval
         censoring (CensoredDistributions.jl), on lags of `width`. It runs to
         `max_delay` when it is given, to its upper bound when it has one, and
-        otherwise until at most `cutoff` is left out. The delay-0 bin is dropped
-        and the remainder renormalised; and
+        otherwise until at most `cutoff` is left out. The share of day 0 is
+        kept and nothing is rescaled; and
       + a pmf-producing **prior model** (an [`AbstractPriorModel`](@ref) such as
         an [`UncertainDelay`](@ref)) is held as-is and sampled per draw, giving an
         **inferred** generation interval (an uncertain discretised distribution
         used as the generation interval). Its fixed `max_delay` keeps the interval
-        length constant across draws; the lag-0 bin is dropped and the remainder
-        renormalised per draw, exactly as for the fixed distribution.
+        length constant across draws. An `UncertainDelay` keeps its share of
+        day 0 as a fixed distribution does, and a prior of your own draws a pmf
+        that starts at day 1.
 
     `max_delay`, `cutoff` and `width` are not fields, so a `generation_time` set with
     `Accessors.@set` is discretised with their defaults. Set it to a pmf vector,
@@ -174,7 +189,7 @@ using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: RandomWalk
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
     max_delay = 15, rt = LatentSeries(RandomWalk()), initialisation = Normal(log(50), 0.2))
-length(discretised.generation_time)
+discretised.generation_time.same_day
 nothing
 # output
 ```
@@ -231,6 +246,7 @@ struct Renewal{
         # This runs here rather than in the keyword constructor so the
         # positional form cannot bypass it. See `rewrap`'s docstring.
         path = path_prior(rt)
+        _check_noise_order(modifiers)
         interval = _renewal_generation_time(generation_time)
         seed = _concrete_prior(initialisation)
         return new{typeof(interval), F, typeof(path), typeof(seed), K, M}(
@@ -304,14 +320,18 @@ function _renewal_generation_time(interval::AbstractVector; kwargs...)
     return collect(interval)
 end
 
-# A continuous `generation_time` is discretised by double-interval censoring.
-# The delay-0 bin is dropped, because a generation interval has no mass at lag
-# 0, and the remainder renormalised.
+# A continuous `generation_time` is discretised by double-interval censoring,
+# from day 0.
 function _renewal_generation_time(
         gen_distribution::ContinuousDistribution; kwargs...
     )
-    return _drop_lag_zero(_delay_operator(gen_distribution; kwargs...).kernel)
+    masses = _delay_operator(gen_distribution; kwargs...).kernel
+    # A share of zero on day 0 would still cost the solve for the same day.
+    return iszero(first(masses)) ? masses[2:end] : _from_day_zero(masses)
 end
+
+# A discretised generation time is already in the form it is stored in.
+_renewal_generation_time(interval::_FromDayZero; kwargs...) = interval
 
 # An inferred generation interval is the pmf-producing prior model itself.
 _renewal_generation_time(interval::AbstractPriorModel; kwargs...) = interval
@@ -323,28 +343,30 @@ _renewal_generation_time(interval::AbstractPriorModel; kwargs...) = interval
 _generation_time_shape(n::Int) = ()
 _generation_time_shape(n::Dims{2}) = (n[1],)
 
-# Drop the lag-0 bin and renormalise, which is the convention the
-# fixed-distribution path applies at construction, applied here to a drawn pmf.
-# `_stack_pmfs` assembles a vector of per-stratum pmfs into a `strata × lags`
-# matrix before the matrix method renormalises each row.
-_drop_lag_zero(p::AbstractVector) = p[2:end] ./ sum(p[2:end])
-function _drop_lag_zero(ps::AbstractVector{<:AbstractVector})
-    return _drop_lag_zero(_stack_pmfs(ps))
-end
-function _drop_lag_zero(P::AbstractMatrix)
-    Q = P[:, 2:end]
-    return Q ./ sum(Q; dims = 2)
+# The masses of a delay from day 0, one vector or one row per stratum, as the
+# kernel of the days after and the share of the same day.
+_from_day_zero(p::AbstractVector) = (; kernel = p[2:end], same_day = first(p))
+function _from_day_zero(P::AbstractMatrix)
+    return (; kernel = PerStratum(P[:, 2:end]), same_day = PerStratum(P[:, 1]))
 end
 
-_stack_pmfs(ps) = permutedims(reduce(hcat, ps))
+# What a prior in the `generation_time` slot draws, which is a pmf from day 1.
+_drawn_interval(::AbstractPriorModel, pmf) = _stack_pmfs(pmf)
+
+# A vector of one pmf per stratum as a `strata × lags` matrix.
+_stack_pmfs(p) = p
+_stack_pmfs(ps::AbstractVector{<:AbstractVector}) =
+    permutedims(reduce(hcat, ps))
 
 # The number of lags a generation interval covers, whatever its shape.
 _n_lags(g::AbstractVector) = length(g)
 _n_lags(g::AbstractMatrix) = size(g, 2)
+_n_lags(g::PerStratum) = _n_lags(g.x)
+_n_lags(g::_FromDayZero) = _n_lags(g.kernel)
 
 # ``\mathcal R_t`` at the first step: one value, or one per stratum.
 _first_step(Rt::AbstractVector) = first(Rt)
-_first_step(Rt::AbstractMatrix) = Rt[:, 1]
+_first_step(Rt::AbstractMatrix) = PerStratum(Rt[:, 1])
 
 @model function as_turing_model(infection::Renewal, n::ModelShape)
     setup ~ to_submodel(_renewal_setup(infection, n), false)

@@ -7,12 +7,12 @@
 
     g = [0.2, 0.3, 0.5]
     # I_t = R_t Σ_i g_i I_{t-i}, from a window of past incidence, oldest first,
-    # with a floored depletion from a pool of `N`.
+    # drawn as a hazard from a pool of `N`.
     function by_hand(window, Rt; N = Inf)
         window, S = copy(window), N
         return map(Rt) do R
-            share = isinf(N) ? 1.0 : max(S / N, 1.0e-6)
-            new = share * R * dot(window, reverse(g))
+            asked = R * dot(window, reverse(g))
+            new = isinf(N) ? asked : S * (1 - exp(-asked / N))
             S -= new
             window = [window[2:end]; new]
             new
@@ -29,7 +29,7 @@ end
     r = growth_rate(GrowthRate(g), first(Rt))
     window = CR.exponential_history(5.0, r, length(g))
     @test window ≈ 5.0 .* exp.(-r .* [2, 1, 0])
-    # The last pool runs out, so the floor binds.
+    # The last pool all but runs out.
     for (N, scale) in ((Inf, 1), (1000.0, 1), (20.0, 10))
         modifiers = isinf(N) ? () : (simulate(SusceptibleDepletion(N), 6),)
         run(Rt) = renewal_recurrence(g, I, modifiers)(Rt; history = window)
@@ -60,7 +60,7 @@ end
     interval = Renewal(;
         generation_time = Gamma(2, 1.5), max_delay = 15
     ).generation_time
-    @test sum(interval) ≈ 1
+    @test sum(interval.kernel) + interval.same_day ≈ 1 atol = 1.0e-3
     positional = Renewal(Gamma(2, 1.5), depletion; max_delay = 15)
     @test positional.generation_time == interval
 
@@ -100,7 +100,7 @@ end
 
 @testitem "the expectation stops at the first modifier that draws" setup = [Common, RenewalReference] begin
     # A modifier that says it draws and doubles, so that the force of infection,
-    # the incidence after depletion and the draw can be told apart.
+    # the draw and the incidence after depletion can be told apart.
     struct Doubling <: C.AbstractRenewalModifier end
     CR.init(::Doubling, θ, history) = 0.0
     CR.step(::Doubling, θ, v, s) = (2 * v, s)
@@ -111,7 +111,7 @@ end
 
     N, Rt = 1000.0, [1.6, 1.4, 1.2, 1.0, 0.9]
     model = Renewal(
-        g, SusceptibleDepletion(N), Doubling();
+        g, Doubling(), SusceptibleDepletion(N);
         rt = IID(Normal()), transformation = identity,
         initialisation = Normal(log(5.0), 0.0)
     )
@@ -119,15 +119,16 @@ end
 
     function expectations(window, S)
         return map(Rt) do R
-            depleted = max(S / N, 1.0e-6) * R * dot(window, reverse(g))
-            S -= depleted
-            window = [window[2:end]; 2 * depleted]
-            depleted
+            expected = R * dot(window, reverse(g))
+            infected = S * (1 - exp(-2 * expected / N))
+            S -= infected
+            window = [window[2:end]; infected]
+            (; expected, infected)
         end
     end
-    expected = expectations(out.I_seed, N)
-    @test out.exp_I_t ≈ expected
-    @test out.I_t ≈ 2 .* expected
+    days = expectations(out.I_seed, N)
+    @test out.exp_I_t ≈ getfield.(days, :expected)
+    @test out.I_t ≈ getfield.(days, :infected)
 end
 
 @testitem "renewal models return Rt, alone and composed" setup = [Common, RenewalReference] begin
@@ -164,5 +165,66 @@ end
         modifiers isa Tuple{ImportedCases} || continue
         rates = vec(chain[@varname(modifier_1.import_rates)])
         @test all(isfinite, rates)
+    end
+end
+
+@testitem "a generation time given as a distribution keeps day 0" setup = [Common, RenewalReference] begin
+    using ReproductionNumber: Incidence, reproduction_number
+
+    n, days = 30, Gamma(2, 1.2)
+    Rt = exp.(0.3 .* cos.((1:n) ./ 5))
+    path(x) = TransformLatentModel(FixedIntercept(0.0), _ -> x)
+    run(generation_time; kwargs...) = simulate(
+        Renewal(;
+            generation_time, rt = path(log.(Rt)), initialisation = Dirac(3.0),
+            kwargs...
+        ), n
+    ).I_t
+    for (generation_time, same_day) in (
+            (days, true), (g, false), (truncated(days, 1, 14), false),
+        )
+        stored = Renewal(; generation_time).generation_time
+        @test (stored isa NamedTuple) == same_day
+        @test run(generation_time) ≈ reproduction_number(
+            Incidence(generation_time), Rt; seed = exp(3.0)
+        ) rtol = 1.0e-6
+        # What is stored is taken as it is.
+        @test run(stored) == run(generation_time)
+    end
+
+    # Infections stay level at a reproduction number of one.
+    level = Renewal(;
+        generation_time = truncated(days, 0, 10), rt = FixedIntercept(0.0),
+        initialisation = Dirac(3.0)
+    )
+    @test simulate(level, n).I_t ≈ fill(exp(3.0), n)
+
+    # An uncertain delay keeps day 0, and a pmf of the user's own starts at 1.
+    uncertain = UncertainDelay(Gamma, [Dirac(2.0), Dirac(1.2)]; max_delay = 14)
+    @test run(uncertain) ≈ run(days; max_delay = 14)
+    struct OwnPmf <: C.AbstractPriorModel end
+    @model C.as_turing_model(::OwnPmf) = g
+    @test run(OwnPmf()) ≈ run(g)
+end
+
+@testitem "strata that mix grow from the first day" setup = [Common, RenewalReference] begin
+    using ReproductionNumber: Incidence, reproduction_number
+
+    K, R = [1.2 0.4; 0.3 0.9], [1.3, 1.1]
+    for generation_time in (g, Gamma(2, 1.2))
+        model = Renewal(;
+            generation_time, mixing = K, initialisation = Dirac(3.0),
+            rt = Stratify(FixedIntercept(0.0), Dirac.(log.(R)))
+        )
+        out = simulate(model, (2, 40))
+        seed = fill(exp(3.0), 2)
+        @test out.I_t ≈ reproduction_number(
+            Incidence(generation_time; coupling = K), out.Rt; seed
+        ) rtol = 1.0e-6
+        # The seeding window grows as the days well after it do.
+        window = diff(log.(out.I_seed); dims = 2)
+        @test all(window .≈ window[1])
+        later = diff(log.(out.I_t); dims = 2)[:, end]
+        @test all(isapprox.(later, window[1]; rtol = 1.0e-3))
     end
 end

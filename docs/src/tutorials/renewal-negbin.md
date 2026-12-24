@@ -58,14 +58,15 @@ renewal = Renewal(; generation_time = serial_interval,
     rt = latent, initialisation = Normal(log(1.0), 0.1))
 ```
 
-The stored `generation_time` holds one weight per day.
+The stored `generation_time` holds one weight per day, `kernel` from day 1 and `same_day` for day 0.
 Double interval censoring allows for both infections falling anywhere within their days [charniga2024best](@citep), which is not the same as reading the density at whole days.
-A generation interval has no mass on day 0, so that day is dropped and the rest renormalised.
+Two infections can so fall on the same day, however long the shortest interval, and the renewal counts them.
 
 ```@example renewal
 fig = Figure(; size = (760, 300))
 ax = Axis(fig[1, 1]; xlabel = "Days", ylabel = "Probability")
-barplot!(ax, eachindex(renewal.generation_time), renewal.generation_time;
+(; kernel, same_day) = renewal.generation_time
+barplot!(ax, 0:length(kernel), [same_day; kernel];
     color = (:teal, 0.4), label = "daily weights")
 lines!(ax, 0:0.1:10, pdf.(serial_interval, 0:0.1:10); color = :black,
     label = "continuous density")

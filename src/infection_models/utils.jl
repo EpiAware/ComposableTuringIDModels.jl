@@ -39,15 +39,6 @@ end
 _strata_history(x::Real) = x
 _strata_history(x::AbstractVector) = reshape(x, :, 1)
 
-# The implied initial growth rate from a seed `R_t` and generation interval.
-# A per-stratum interval is read row by row.
-_init_rate(Rt₀, w::AbstractVector) = growth_rate(GrowthRate(w), Rt₀)
-function _init_rate(Rt₀::AbstractVector, w::AbstractMatrix)
-    return map(eachindex(Rt₀)) do g
-        growth_rate(GrowthRate(view(w, g, :)), Rt₀[g])
-    end
-end
-
 # Everything both renewal models do before their recursions diverge.
 #
 # Called through `to_submodel(..., false)`, which keeps `Z_t`,
@@ -57,15 +48,16 @@ end
     Z_t ~ as_turing_submodel(infection.rt, n)
     Rt = infection.transformation.(Z_t)
 
-    # An inferred generation interval is sampled through the single seam, with
-    # the lag-0 bin dropped and the remainder renormalised per draw, so the
+    # An inferred generation interval is sampled through the single seam, so the
     # gradient flows through the discretisation.
     if infection.generation_time isa AbstractPriorModel
         generation_time ~ as_turing_submodel(
             infection.generation_time, _generation_time_shape(n)...;
             prefix = true
         )
-        interval = _drop_lag_zero(generation_time)
+        interval = _drawn_interval(
+            infection.generation_time, generation_time
+        )
     else
         interval = infection.generation_time
     end
@@ -94,7 +86,7 @@ end
     )
 
     # A seeding path is the incidence window itself; a level is decayed into one
-    # at the growth rate implied by ``\mathcal R_1``.
+    # at the growth rate the whole recurrence has at ``\mathcal R_1``.
     if infection.initialisation isa SeedingPath
         I_seed = infection.transformation.(init_incidence)
         n_seed = _n_lags(I_seed)
@@ -103,9 +95,10 @@ end
             "$(_n_lags(interval)) lags"
     else
         I₀ = infection.transformation.(_seed(init_incidence, n))
-        I_seed = CR.exponential_history(
-            I₀, _init_rate(_first_step(Rt), interval), _n_lags(interval)
+        (; rate) = CR.growth(
+            _seeding_recurrence(interval, coupling), _first_step(Rt)
         )
+        I_seed = CR.exponential_history(I₀, rate, _n_lags(interval))
     end
     return (; Z_t, Rt, interval, coupling, modifiers, I_seed)
 end

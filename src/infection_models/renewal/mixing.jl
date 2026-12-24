@@ -53,14 +53,13 @@ end
     return mixing
 end
 
-# The renewal recurrence a generation interval and a coupling make.
-# The interval runs lag 1 first, as ComposableRecurrences takes it.
+# The weights of a generation interval as ComposableRecurrences takes them, the
+# kernel from day 1 and the share of the same day.
 # A `strata × lags` interval is one row per stratum.
-# A `strata × strata × lags` coupling carries a generation interval per pair
-# of strata (see `pairwise_generation_time`), so it is the kernel and the shared
-# interval only sets the seeding window: its length and decay rate.
-_renewal_kernel(interval::AbstractVector) = interval
-_renewal_kernel(interval::AbstractMatrix) = PerStratum(interval)
+_interval_parts(g::AbstractVector) = (; kernel = g, same_day = nothing)
+_interval_parts(g::AbstractMatrix) =
+    (; kernel = PerStratum(g), same_day = nothing)
+_interval_parts(g::NamedTuple) = g
 
 @doc raw"""
 Build the ComposableRecurrences `Recurrence` for a renewal process from a
@@ -87,11 +86,13 @@ nothing
 ```
 """
 function renewal_recurrence(interval, coupling, modifiers)
-    return Recurrence(
-        _renewal_kernel(interval); coupling = coupling, modifiers = modifiers
-    )
+    (; kernel, same_day) = _interval_parts(interval)
+    return Recurrence(kernel; same_day, coupling, modifiers)
 end
 
+# A `strata × strata × lags` coupling carries a generation interval per pair of
+# strata (see `pairwise_generation_time`), so it is the kernel and the shared
+# interval only sets the length of the seeding window.
 function renewal_recurrence(
         interval, coupling::AbstractArray{<:Any, 3}, modifiers
     )
@@ -103,4 +104,12 @@ function renewal_recurrence(
         )
     )
     return Recurrence(Pairwise(coupling); modifiers = modifiers)
+end
+
+# The recurrence whose growth rate the seeding window has.
+# With an interval per pair of strata it is the shared interval's alone.
+_seeding_recurrence(interval, coupling) =
+    renewal_recurrence(interval, coupling, ())
+function _seeding_recurrence(interval, ::AbstractArray{<:Any, 3})
+    return Recurrence(_interval_parts(interval).kernel)
 end
