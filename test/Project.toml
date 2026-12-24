@@ -35,7 +35,7 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
 ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc"}
-ComposableRecurrences = {rev = "836b05f73a25a2861d850f0933b944a56e8445e1", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
+ComposableRecurrences = {rev = "186188cfc1b2e56c985f8077ddced09b122d954f", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
 ComposableTuringIDModels = {path = ".."}
 ConvolvedDistributions = {rev = "5f655ca778f246771a4adc175b15ee917bb66b66", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "e68050f9cbf5a19c4ac47419dc7858153b267ead", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}

@@ -191,6 +191,9 @@ end
 
 CR.ntrace(::_InfectionNoiseStep, S) = S
 CR.trace(::_InfectionNoiseStep, θ, v, s, v′, s′) = (v,)
+# The noise is drawn around what the day is expected to be, so it is no part of
+# the solve for infections that lead to others on the same day.
+CR.aftersolve(::_InfectionNoiseStep) = true
 
 # The incidence entering this modifier is the last point at which it is still
 # the renewal expectation.

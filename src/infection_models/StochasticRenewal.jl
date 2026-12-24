@@ -164,6 +164,7 @@ CR.init(::_Drawn, θ, history) = zero(float(first(history)))
 CR.step(::_Drawn, θ, v, s) = (θ.drawn, s)
 CR.ntrace(::_Drawn, S) = S
 CR.trace(::_Drawn, θ, v, s, v′, s′) = (v,)
+CR.aftersolve(::_Drawn) = true
 
 # The infections drawn with noise over a whole series, as one distribution.
 # Each day's expectation depends on the draws before it, so drawing goes day by

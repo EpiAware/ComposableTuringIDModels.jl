@@ -11,10 +11,14 @@
 
     # The infections and the expectations that a series of draws makes, a day
     # at a time, in a population of `N` with `imported` more each day.
-    function by_hand(seed, drawn; R = 3.0, N = Inf, imported = 0.0)
+    # `same_day` infections happen on the day of the one that led to them.
+    function by_hand(
+            seed, drawn; R = 3.0, N = Inf, imported = 0.0, g = g, same_day = 0.0
+        )
         past, S = copy(seed), N
         days = map(drawn) do x
-            expected = R * sum(g[l] * past[end + 1 - l] for l in 1:3)
+            earlier = sum(g[l] * past[end + 1 - l] for l in eachindex(g))
+            expected = R * earlier / (1 - R * same_day)
             infected = isinf(N) ? x : S * (1 - exp(-x / N))
             S -= infected
             push!(past, infected + imported)
@@ -142,6 +146,45 @@ end
         isempty(modifiers) || @test 0 < left < 0.05N
         @test logprior(others, (; drawn_I_t = drawn)) ≈
             sum(logpdf.(_noise_dist.(Ref(noise), expected, ξ), drawn))
+    end
+end
+
+@testitem "noise is drawn around the infections of the same day too" setup = [Common, Stochastic] begin
+    using ComposableTuringIDModels: _noise_dist
+    using DynamicPPL: logprior
+
+    # A tenth of the infections happen on the day of the one that led to them.
+    N, n, ξ, delay = 2000.0, 25, 0.3, Gamma(2, 1.2)
+    noise, pool = InfectionNoise(; overdispersion = ξ), SusceptibleDepletion(N)
+    level = fixed(2.0, 20.0)
+    (; kernel, same_day) = Renewal(; generation_time = delay).generation_time
+    @test same_day > 0.05
+    for (modifiers, population) in (((), (;)), ((pool,), (; N)))
+        centred = StochasticRenewal(delay, modifiers...; noise, level...)
+        model = as_turing_model(RecordExpectedInfections(centred), n)
+        values = rand(Xoshiro(1), model)
+        drawn = values[@varname(drawn_I_t)]
+        out = fix(model, values)()
+        hand(x) = by_hand(
+            out.I_seed, x; R = 2.0, g = kernel, same_day, population...
+        )
+        expected, infected, _ = hand(drawn)
+        @test out.exp_I_t ≈ expected rtol = 1.0e-6
+        @test out.I_t ≈ infected rtol = 1.0e-6
+        @test logprior(as_turing_model(centred, n), values) ≈
+            sum(logpdf.(_noise_dist.(Ref(noise), expected, ξ), drawn)) rtol =
+            1.0e-6
+
+        # The noise inside the recurrence makes the same infections.
+        out = as_turing_model(
+            RecordExpectedInfections(
+                Renewal(delay, noise, modifiers...; level...)
+            ), n
+        )(Xoshiro(3))
+        S = N .- cumsum([0.0; out.I_t[1:(end - 1)]])
+        drawn = isempty(modifiers) ? out.I_t : -N .* log1p.(-out.I_t ./ S)
+        expected, _, _ = hand(drawn)
+        @test out.exp_I_t ≈ expected rtol = 1.0e-6
     end
 end
 
