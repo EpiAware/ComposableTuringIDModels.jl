@@ -28,8 +28,8 @@ delay composes exactly like a prior anywhere else in the model.
     primary event uniform over `width` (CensoredDistributions.jl).
     The delay runs to its upper bound when it has one, as a `truncated`
     distribution does, and otherwise until at most `cutoff` of it is left out.
-    `max_delay` caps its length, and a cap that leaves out more than `cutoff`
-    is an error.
+    `max_delay` sets the longest delay kept, whatever the distribution, and one
+    that leaves out more than `cutoff` is an error.
     The share left out is lost rather than spread over the delays kept.
   - `LatentDelay(model, pmfs::AbstractVector{<:AbstractVector})` — a deterministic
     time-varying delay from a per-time sequence of PMFs (one per time point, all
@@ -314,7 +314,7 @@ end
 # number.
 function _uncertain_lags(u::UncertainDelay)
     n = u.max_delay / u.width
-    return floor(Int, isapprox(n, round(n)) ? round(n) : n) + 1
+    return ceil(Int, isapprox(n, round(n)) ? round(n) : n) + 1
 end
 
 # The masses of the delay a draw `θs` of the parameters gives.

@@ -347,6 +347,29 @@ function _models()
         ),
         PoissonError()
     )
+    # The cdfs of the Gamma and the Weibull have their own gradient code.
+    gamma_delay = UncertainDelay(
+        Gamma,
+        [
+            truncated(Normal(2.0, 0.5), 0, Inf),
+            truncated(Normal(1.2, 0.4), 0, Inf),
+        ]; max_delay = 6
+    )
+    weibull_delay = UncertainDelay(
+        Weibull,
+        [
+            truncated(Normal(1.5, 0.4), 0, Inf),
+            truncated(Normal(3.0, 0.6), 0, Inf),
+        ]; max_delay = 6
+    )
+    delayed(delay) = IDModel(
+        Renewal(; generation_time = gen_int, initialisation = Normal()),
+        LatentDelay(PoissonError(), delay)
+    )
+    generated(delay) = IDModel(
+        Renewal(; generation_time = delay, initialisation = Normal()),
+        PoissonError()
+    )
     # Day-of-week ascertainment: scales the expected observations by a broadcast
     # latent (an `Ascertainment` wrapping `broadcast_dayofweek`).
     ascert = IDModel(
@@ -522,6 +545,10 @@ function _models()
         NegativeBinomialError()
     )
 
+    y_gamma_delay = sim(delayed(gamma_delay), n, 140)
+    y_weibull_delay = sim(delayed(weibull_delay), n, 141)
+    y_gamma_gen = sim(generated(gamma_delay), n, 142)
+    y_weibull_gen = sim(generated(weibull_delay), n, 143)
     y_direct = sim(direct, n, 101)
     y_renewal = sim(renewal, n, 102)
     y_modifiers = sim(modifiers, n, 103)
@@ -827,6 +854,23 @@ function _models()
         (
             "Renewal+PairwiseGenInt mixing posterior",
             as_turing_model(pairwise, y_pairwise, (2, 8)),
+        ),
+        # uncertain delays from families with their own cdf gradients
+        (
+            "Renewal+UncertainDelay Gamma posterior",
+            as_turing_model(delayed(gamma_delay), y_gamma_delay, n),
+        ),
+        (
+            "Renewal+UncertainDelay Weibull posterior",
+            as_turing_model(delayed(weibull_delay), y_weibull_delay, n),
+        ),
+        (
+            "Renewal+UncertainGenInterval Gamma posterior",
+            as_turing_model(generated(gamma_delay), y_gamma_gen, n),
+        ),
+        (
+            "Renewal+UncertainGenInterval Weibull posterior",
+            as_turing_model(generated(weibull_delay), y_weibull_gen, n),
         ),
     ]
 end

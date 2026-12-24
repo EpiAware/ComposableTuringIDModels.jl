@@ -99,6 +99,11 @@ nothing
 ```
 """
 function forecast(
+        model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)
+    )
+    return forecast(default_rng(), model, y, chain, horizon; future)
+end
+function forecast(
         rng::AbstractRNG, model::IDModel, y, chain, horizon::Integer;
         future::NamedTuple = (;)
     )
@@ -129,11 +134,6 @@ function forecast(
         fitted.infection_model, chain, n_fit, model.infection_model, extended, n
     )
     return predict(rng, fc_model, extended)
-end
-function forecast(
-        model::IDModel, y, chain, horizon::Integer; future::NamedTuple = (;)
-    )
-    return forecast(default_rng(), model, y, chain, horizon; future)
 end
 
 # A forecast continues the fitted path, so the path has to be the same over the
