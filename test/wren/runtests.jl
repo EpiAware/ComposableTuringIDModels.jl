@@ -101,7 +101,7 @@ const EXTENSION = Base.get_extension(
         rt = Stratify(walk, Hierarchy()),
         mixing = Gravity([1.0e6, 2.0e5], [0.0 50.0; 50.0 0.0])
     )
-    two_delays = LatentDelay(
+    delayed = LatentDelay(
         LatentDelay(ascertainment_dayofweek(counts), delay(0.8)),
         truncated(LogNormal(1.6, 0.42); upper = 14)
     )
@@ -110,20 +110,18 @@ const EXTENSION = Base.get_extension(
             StochasticRenewal(
                 delay(1.4), SusceptibleDepletion(5000.0); rt = walk,
                 initialisation = level
-            ), two_delays
+            ), delayed
         ),
         patches = IDModel(
-            patches, SplitObservations((north = counts, south = two_delays))
+            patches, SplitObservations((north = counts, south = delayed))
         ),
     )
     whole(y) = Int.(y)
     whole(y::NamedTuple) = map(whole, y)
-    fit_to_draw(name) = IDProblem(
-        models[name],
-        whole(simulate(models[name], name === :patches ? (2, 20) : 20))
-    )
-    for name in keys(models)
-        problem = fit_to_draw(name)
+    problems = map(models, (; two_delays = 20, patches = (2, 20))) do model, n
+        IDProblem(model, whole(simulate(model, n)))
+    end
+    for (name, problem) in pairs(problems)
         target = EXTENSION._Density(problem, DynamicPPL.getlogjoint_internal)
         # Enzyme only types the first 512 bytes of a value.
         name === :two_delays && @test sizeof(target) > 512
@@ -136,7 +134,7 @@ const EXTENSION = Base.get_extension(
         )
     end
 
-    problem = fit_to_draw(:two_delays)
+    problem = problems.two_delays
     chain = nuts(Xoshiro(1), problem, 10, 1; progress = false)
     @test all(isfinite, chain[:logjoint])
     fit = MAP(problem, LBFGS(); rng = Xoshiro(1), maxiters = 5)
