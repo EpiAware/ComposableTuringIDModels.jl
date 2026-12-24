@@ -5,54 +5,39 @@
 # ForwardDiff differentiates the solve in both.
 module ComposableTuringIDModelsMooncakeODEExt
 
-using ComposableTuringIDModels: ComposableTuringIDModels
+using ComposableTuringIDModels: _ode_slope, _ode_states
 using ForwardDiff: ForwardDiff
-using Mooncake: Mooncake, CoDual, Dual, ForwardMode, MinimalCtx, NoRData,
-    ReverseMode
+using Mooncake: Mooncake, CoDual, Dual, MinimalCtx, NoRData, primal, tangent,
+    zero_fcodual, zero_tangent
 
-Mooncake.@is_primitive MinimalCtx ForwardMode Tuple{
-    typeof(ComposableTuringIDModels._solve_incidence), Any, Vector{Float64},
-    Vector{Float64},
+Mooncake.@is_primitive MinimalCtx Tuple{
+    typeof(_ode_states), Ref, Vector{Float64}, Int, Dims,
 }
 
 function Mooncake.frule!!(
-        ::Dual{typeof(ComposableTuringIDModels._solve_incidence)},
-        infection::Dual, u0::Dual{Vector{Float64}}, p::Dual{Vector{Float64}}
+        ::Dual{typeof(_ode_states)}, process::Dual,
+        inputs::Dual{Vector{Float64}}, k::Dual{Int}, dims::Dual{<:Dims}
     )
-    incidence = ComposableTuringIDModels._solve_incidence
-    inf = Mooncake.primal(infection)
-    u, du = Mooncake.primal(u0), Mooncake.tangent(u0)
-    q, dq = Mooncake.primal(p), Mooncake.tangent(p)
-    along(t) = incidence(inf, u .+ t .* du, q .+ t .* dq)
-    return Dual(incidence(inf, u, q), ForwardDiff.derivative(along, 0.0))
+    args = primal(process), primal(inputs), primal(k), primal(dims)
+    out = _ode_states(args...)
+    moved = zero_tangent(out)
+    slope = _ode_slope(ForwardDiff.jacobian, args...)
+    copyto!(first(moved), slope * tangent(inputs))
+    return Dual(out, moved)
 end
 
-Mooncake.@is_primitive MinimalCtx ReverseMode Tuple{
-    typeof(ComposableTuringIDModels._ode_incidence), Any, Vector{Float64},
-    Vector{Float64},
-}
-
 function Mooncake.rrule!!(
-        ::CoDual{typeof(ComposableTuringIDModels._ode_incidence)},
-        infection::CoDual, u0::CoDual{Vector{Float64}},
-        p::CoDual{Vector{Float64}}
+        ::CoDual{typeof(_ode_states)}, process::CoDual,
+        inputs::CoDual{Vector{Float64}}, k::CoDual{Int}, dims::CoDual{<:Dims}
     )
-    incidence = ComposableTuringIDModels._ode_incidence
-    inf = Mooncake.primal(infection)
-    u, q = Mooncake.primal(u0), Mooncake.primal(p)
-    k = length(u)
-    I_t = Mooncake.zero_fcodual(incidence(inf, u, q))
-    slope = ForwardDiff.jacobian(vcat(u, q)) do z
-        incidence(inf, z[1:k], z[(k + 1):end])
+    args = primal(process), primal(inputs), primal(k), primal(dims)
+    out = zero_fcodual(_ode_states(args...))
+    slope = _ode_slope(ForwardDiff.jacobian, args...)
+    function states_pullback(_)
+        tangent(inputs) .+= slope' * vec(first(tangent(out)))
+        return ntuple(_ -> NoRData(), Val(5))
     end
-    none = Mooncake.zero_rdata(inf)
-    function incidence_pullback(::NoRData)
-        dz = slope' * vec(Mooncake.tangent(I_t))
-        Mooncake.tangent(u0) .+= @view dz[1:k]
-        Mooncake.tangent(p) .+= @view dz[(k + 1):end]
-        return NoRData(), none, NoRData(), NoRData()
-    end
-    return I_t, incidence_pullback
+    return out, states_pullback
 end
 
 end

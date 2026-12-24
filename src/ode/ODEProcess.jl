@@ -75,16 +75,16 @@ nothing
 
 # Gradients
 
-Enzyme and Mooncake differentiate the solve with ForwardDiff, in the initial
-state and the parameters that `params` draws.
-Everything else in an `ODEProcess` is data to them, so a fitted number that
-`sol2infs` captures would get no gradient.
+Enzyme and Mooncake differentiate the solve with ForwardDiff.
+They need a `saveat` in `solver_options`, as the default has, and refuse an
+equation or a callback that holds numbers.
+Pass such numbers in the parameters of the ODE.
 
 With more than about 200 initial states and parameters, SciMLSensitivity is
 faster in reverse mode.
 Load it and set a `sensealg`, such as
 `solver_options = (; saveat = 1.0, sensealg = GaussAdjoint())`.
-That also differentiates what `sol2infs` captures.
+It gives no gradient, and no error, for a fitted number that the equation holds.
 Do not set one with a compiled ReverseDiff tape, which then gives wrong
 gradients.
 """
@@ -121,24 +121,97 @@ _solver_options(options::NamedTuple) = options
 _solver_options(options::AbstractDict) = NamedTuple(options)
 
 # Solve the ODE at `(u0, p)` and read the infections off the solution.
-# The extensions that load with ForwardDiff take the derivatives from it: in
-# forward mode for `_solve_incidence`, and in reverse for `_ode_incidence`.
-@noinline _ode_incidence(infection::ODEProcess, u0, p) =
-    _solve_incidence(infection, u0, p)
+function _ode_incidence(infection::ODEProcess, u0, p)
+    prob = remake_ode_problem(infection.params, infection.params.prob, u0, p)
+    return infection.sol2infs(
+        solve(prob, infection.solver; infection.solver_options...)
+    )
+end
 
-@noinline function _solve_incidence(infection::ODEProcess, u0, p)
-    params = infection.params
-    prob = remake_ode_problem(params, params.prob, u0, p)
+# The extensions that load with ForwardDiff give `_ode_states` its derivative,
+# so it takes every number that can be fitted as one vector.
+# `sol2infs` reads a solution made again from the states, so that a backend
+# follows it as any other code.
+function _ode_incidence(
+        infection::ODEProcess, u0::Vector{Float64}, p::Array{Float64}
+    )
+    options = infection.solver_options
+    # A `sensealg` asks for SciMLSensitivity, and a solve with no `saveat` can
+    # be read between its steps, which the states cannot.
+    (haskey(options, :sensealg) || !haskey(options, :saveat)) && return invoke(
+        _ode_incidence, Tuple{ODEProcess, Any, Any}, infection, u0, p
+    )
+    prob = remake_ode_problem(infection.params, infection.params.prob, u0, p)
+    inputs = vcat(u0, vec(p), collect(Float64, prob.tspan))
+    # A reference, as Enzyme cannot pass on by value what holds a fitted number.
+    states, retcode = _ode_states(
+        Ref(infection), inputs, length(u0), size(p)
+    )
+    u = [states[1:(end - 1), i] for i in axes(states, 2)]
+    return infection.sol2infs(
+        build_solution(
+            prob, infection.solver, states[end, :], u; retcode
+        )
+    )
+end
+
+# The states at the times saved, a column each, with the time in the last row.
+@noinline function _ode_states(
+        process::Ref, inputs::Vector{T}, k::Int, dims::Dims
+    ) where {T}
+    infection = process[]
+    u0, p = inputs[1:k], reshape(inputs[(k + 1):(end - 2)], dims)
+    prob = remake(
+        remake_ode_problem(infection.params, infection.params.prob, u0, p);
+        tspan = (inputs[end - 1], inputs[end])
+    )
     sol = solve(prob, infection.solver; infection.solver_options...)
-    return infection.sol2infs(sol)
+    states = stack([sol.u[i]; sol.t[i]] for i in eachindex(sol.t))
+    return (states, sol.retcode)::Tuple{Matrix{T}, ReturnCode.T}
+end
+
+# The slope of the states in `inputs`, a row for each number in the states.
+# `jacobian` is that of ForwardDiff.
+function _ode_slope(jacobian, process::Ref, inputs, k, dims)
+    _refuse_held_numbers(process[])
+    return jacobian(z -> first(_ode_states(process, z, k, dims)), inputs)
+end
+
+function _refuse_held_numbers(infection::ODEProcess)
+    prob = infection.params.prob
+    callbacks = (
+        get(prob.kwargs, :callback, nothing),
+        get(infection.solver_options, :callback, nothing),
+    )
+    held = _can_hold_float(typeof(prob.f)) ||
+        any(c -> _can_hold_float(typeof(c)), callbacks)
+    held && throw(
+        ArgumentError(
+            "the equation or a callback of this ODEProcess holds numbers, " *
+                "and Enzyme and Mooncake cannot tell whether they are " *
+                "fitted. Pass them in the parameters of the ODE, or " *
+                "differentiate with `AutoForwardDiff()`. If they are data, " *
+                "load SciMLSensitivity and set a `sensealg` in " *
+                "`solver_options`"
+        )
+    )
+    return nothing
+end
+
+# Whether a value of type `T` can hold a floating point number.
+Base.@assume_effects :foldable function _can_hold_float(::Type{T}) where {T}
+    T <: Union{Integer, Symbol, AbstractString, Nothing, Module} && return false
+    T <: Type && return false
+    isconcretetype(T) || return true
+    T <: AbstractFloat && return true
+    T <: AbstractArray && return _can_hold_float(eltype(T))
+    return any(_can_hold_float, fieldtypes(T))
 end
 
 @model function as_turing_model(infection::ODEProcess, n)
     n_steps = isnothing(n) ? 0 : n
     params ~ as_turing_submodel(infection.params, n_steps)
     u0, p = params
-    # A `sensealg` asks for the reverse derivatives of SciMLSensitivity.
-    I_t = haskey(infection.solver_options, :sensealg) ?
-        _solve_incidence(infection, u0, p) : _ode_incidence(infection, u0, p)
+    I_t = _ode_incidence(infection, u0, p)
     return (; I_t, Z_t = nothing)
 end
