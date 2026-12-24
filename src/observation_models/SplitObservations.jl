@@ -380,15 +380,25 @@ function (::_ByStream{ks})(drawn::Tuple) where {ks}
     )
 end
 
-# Name the rows of a data matrix after the streams of the `SplitObservations`
-# that reads them, so an `IDModel` draws them as named streams.
-_name_rows(::Union{AbstractObservationModel, Nothing}, y_t) = y_t
-_name_rows(m::AbstractObservationModel, y_t::AbstractMatrix) = _name_rows(
+# The data as the observation model reads it, prepared once when an `IDModel` is
+# built.
+# The rows of a data matrix are named after the streams of the
+# `SplitObservations` that reads them, so they are drawn as named streams.
+_prepare_data(::Nothing, y_t) = y_t
+_prepare_data(m::AbstractObservationModel, y_t) = _prepare_data(
     _wrapped_model(m), y_t
 )
-function _name_rows(m::SplitObservations, y_t::AbstractMatrix)
+_prepare_data(::SplitObservations, y_t) = y_t
+function _prepare_data(m::SplitObservations, y_t::AbstractMatrix)
     names = _split_names(m, y_t)
     return NamedTuple{Tuple(Symbol.(names))}(Tuple(_split_y_t(names, y_t)))
+end
+function _prepare_data(
+        m::SplitObservations{<:NamedTuple}, y_t::NamedTuple{ks}
+    ) where {ks}
+    return NamedTuple{ks}(
+        map(k -> _prepare_data(get(m.streams, k, nothing), y_t[k]), ks)
+    )
 end
 
 # The per-stream data and expected series as tuples with one entry per stream.

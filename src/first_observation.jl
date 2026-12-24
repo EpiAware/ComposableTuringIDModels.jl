@@ -141,6 +141,7 @@ daily_slots(model::RightTruncate) = _by_day(model.cdf_model) ?
 _by_day(::ReportingCDF) = true
 _by_day(cdf_model) = false
 daily_slots(::SplitObservations) = (:streams,)
+daily_slots(::ObservedEvents) = (:counts,)
 
 # Whether anything in `x` counts days.
 _counts_days(x) = false
