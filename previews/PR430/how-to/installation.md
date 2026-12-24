@@ -1,7 +1,7 @@
 # Installation
 
-`ComposableTuringIDModels` is available in the Julia registry. Install it by running the following command in the Julia REPL.
+Install `ComposableTuringIDModels` with [Turing](https://turinglang.org), which samples the models it builds, by running the following command in the Julia REPL.
 
 ```julia
-using Pkg; Pkg.add("ComposableTuringIDModels")
+using Pkg; Pkg.add(["ComposableTuringIDModels", "Turing"])
 ```

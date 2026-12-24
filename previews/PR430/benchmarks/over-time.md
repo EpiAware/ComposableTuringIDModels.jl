@@ -141,4 +141,4 @@ julia --project=benchmark benchmark/compare.jl pr.json base.json comment.md
 Two workflows drive benchmarking in CI, both building on the shared kit.
 - `benchmark.yaml` runs on pull requests. It benchmarks the pull-request head and the base branch in separate jobs, then posts (and updates) a single comparison comment: a bucketed summary plus collapsed per-benchmark tables split into evaluation and AD-gradient groups.
 
-- `benchmark-history.yaml` runs on pushes to `main` and on tags. It benchmarks the recent tagged releases plus the current commit with AirspeedVelocity and publishes a timeline to the repository's `benchmarks` branch. The kit's `asv_comment` / `flatten_asv` helpers read the same AirspeedVelocity result format when a report is needed.
+- `benchmark-history.yaml` runs on pushes to `main` and on tags. It benchmarks the recent tagged releases plus the current commit with AirspeedVelocity and publishes a timeline to the repository's `benchmarks` branch.

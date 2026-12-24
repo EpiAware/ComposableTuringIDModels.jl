@@ -10,7 +10,6 @@ Documentation for `ComposableTuringIDModels`'s internal interface.
 
 ## Index
 - [`ComposableTuringIDModels.PriorLike`](#ComposableTuringIDModels.PriorLike)
-- [`ComposableTuringIDModels.SafeIntValued`](#ComposableTuringIDModels.SafeIntValued)
 - [`ComposableTuringIDModels._moment_dist`](#ComposableTuringIDModels._moment_dist)
 - [`ComposableTuringIDModels._moment_draw`](#ComposableTuringIDModels._moment_draw)
 - [`ComposableTuringIDModels._n_strata`](#ComposableTuringIDModels._n_strata)
@@ -26,10 +25,6 @@ Documentation for `ComposableTuringIDModels`'s internal interface.
 ComposableTuringIDModels.PriorLike
 
 The types accepted in a prior / process slot: a raw `Distribution`, a vector of `Distribution`s, or an [`AbstractPriorModel`](/lib/public#ComposableTuringIDModels.AbstractPriorModel) (a latent process used as a prior). Bounding a widened slot to `PriorLike` keeps the fail-fast role guard — a wrong-role component (an observation or infection model) is rejected at construction — while accepting a bare distribution alongside a process.
-
-ComposableTuringIDModels.SafeIntValued
-
-A value-support tag for real-valued count distributions whose `eltype` must stay integer-typed inside a `Turing` model even when `rand` is called.
 
 ComposableTuringIDModels._moment_dist
 
@@ -117,13 +112,13 @@ Rebuild an `ODEProcess`'s `ODEProblem` with freshly sampled state `u0` and param
 
 This is the single seam through which `ODEProcess` re-instantiates its problem on every sample. The default applies the plain-vector `remake(prob; u0, p)` that the hand-coded [`SIRParams`](/lib/public#ComposableTuringIDModels.SIRParams) / [`SEIRParams`](/lib/public#ComposableTuringIDModels.SEIRParams) problems expect.
 
-Parameter models whose problem stores parameters differently — e.g. a `ModelingToolkit`/`Catalyst`-built problem carrying a structured `MTKParameters` object plus an initialization system — specialise this on their own type to inject the remake form they need. The Catalyst extension uses the plain-vector `build_initializeprob = false` path to bypass the init system (and stay reverse-mode differentiable). Dispatching on the parameter model keeps `ODEProcess` itself backend-agnostic.
+Parameter models whose problem stores parameters differently — e.g. a `ModelingToolkit`/`Catalyst`-built problem carrying a structured `MTKParameters` object plus an initialization system — specialise this on their own type to inject the remake form they need. The Catalyst extension passes `symbol => value` maps for `u0` and `p`, with `build_initializeprob = false` to skip the initialization system. Dispatching on the parameter model keeps `ODEProcess` itself backend-agnostic.
 
 **Arguments**
 - `params`: the ODE parameter model (the `ODEProcess`'s `params` field).
 
 - `prob`: the template `ODEProblem` to rebuild.
 
-- `u0`: the sampled initial state vector.
+- `u0`: the sampled initial state, in the form `params` returns it.
 
-- `p`: the sampled parameter vector.
+- `p`: the sampled parameters, in the form `params` returns them.

@@ -1,9 +1,6 @@
 # ComposableTuringIDModels.jl
 
-_A toolkit for composable probabilistic infectious disease modelling in Julia._
->
-> **Early-stage software.** ComposableTuringIDModels is under active development and breaking changes should be expected. Pin the version you use and check the release notes when updating.
->
+Build infectious disease models from interchangeable parts, and simulate or fit them.
 
 ## Why ComposableTuringIDModels?
 - Assemble an epidemic model from interchangeable latent, infection, and observation parts instead of writing one monolithic model.
@@ -18,126 +15,115 @@ _A toolkit for composable probabilistic infectious disease modelling in Julia._
 
 ## Getting started
 
-You assemble a model from parts, and `ComposableTuringIDModels` turns the assembly into a single Turing model you can simulate from and fit. Each part is itself a model, joined through the generic `as_turing_model` constructor.
-
-Compose a model: an ARIMA-style latent process (a differenced AR) folded into a direct-infections process, observed with Poisson error.
+Estimate the reproduction number from daily case counts.
 
 ```julia
-using ComposableTuringIDModels, Distributions, Turing
-using ComposableTuringIDModels: AR
+using ComposableTuringIDModels, Distributions, Random, Turing
+using ComposableTuringIDModels: Renewal
+
+cases = [
+    2, 1, 3, 4, 3, 5, 8, 6, 9, 12, 14, 15, 21, 24, 28,
+    30, 33, 38, 36, 39, 37, 35, 36, 31, 29, 26, 25, 20, 19, 16,
+]
 model = IDModel(
-    DirectInfections(;
-        Z = DiffLatentModel(; model = AR(), init = [Normal(), Normal()]),
-        initialisation = Normal()),
-    PoissonError())
+    Renewal(; generation_time = Gamma(6.5, 0.62)), NegativeBinomialError()
+)
 ```
 
 ```ansi
 IDModel
-├─ infection: DirectInfections
-│  └─ Z: DiffLatentModel
-│     └─ model: AR
-│        └─ ϵ_t: HierarchicalNormal
-└─ observation: PoissonError
-```
-
-Build a Turing model; `missing` observations simulate from the prior.
-
-```julia
-n = 30
-prior_model = as_turing_model(model, missing, n)
-```
-
-```ansi
-DynamicPPL.Model{typeof(ComposableTuringIDModels._as_turing_model_idmodel), (:model, :y_t, :n), (), (:y_t,), Tuple{IDModel{DirectInfections{DiffLatentModel{ComposableTuringIDModels.AR{Distributions.Truncated{Distributions.Normal{Float64}, Distributions.Continuous, Float64, Float64, Float64}, Distributions.Normal{Float64}, Int64, HierarchicalNormal{Float64, Distributions.Truncated{Distributions.Normal{Float64}, Distributions.Continuous, Float64, Float64, Float64}}, typeof(identity)}, Vector{Distributions.Normal{Float64}}}, typeof(exp), Distributions.Normal{Float64}}, PoissonError}, Missing, Int64}, Tuple{}, DynamicPPL.DefaultContext, false}(ComposableTuringIDModels._as_turing_model_idmodel, (model = IDModel, y_t = missing, n = 30), NamedTuple(), DynamicPPL.DefaultContext())
-```
-
-Sample from the prior and inspect the generated quantities.
-
-```julia
-draw = rand(prior_model)
-(; generated_y_t, I_t, Z_t) = prior_model()
-```
-
-```ansi
-(generated_y_t = Union{Missing, Int64}[1, 0, 0, 1, 0, 0, 0, 0, 0, 0  …  0, 0, 0, 0, 0, 0, 0, 0, 0, 0], expected_y_t = [0.5390933279801097, 0.1420521915441238, 0.03849270698788686, 0.01005785628881428, 0.0027557218454108195, 0.000593984778965617, 0.0001094711679134114, 1.8243697911002137e-5, 3.6114618727573e-6, 7.055642291397815e-7  …  1.9476566479284505e-14, 3.717161403543797e-15, 5.736337184471066e-16, 1.0344211426598402e-16, 2.149229173542553e-17, 4.592857807712555e-18, 9.885148058842363e-19, 2.3387339346329393e-19, 5.855640315257146e-20, 1.372034755716407e-20], I_t = [0.5390933279801097, 0.1420521915441238, 0.03849270698788686, 0.01005785628881428, 0.0027557218454108195, 0.000593984778965617, 0.0001094711679134114, 1.8243697911002137e-5, 3.6114618727573e-6, 7.055642291397815e-7  …  1.9476566479284505e-14, 3.717161403543797e-15, 5.736337184471066e-16, 1.0344211426598402e-16, 2.149229173542553e-17, 4.592857807712555e-18, 9.885148058842363e-19, 2.3387339346329393e-19, 5.855640315257146e-20, 1.372034755716407e-20], Z_t = [-1.024894575038087, -2.358588745041579, -3.664314486735937, -5.006429231798748, -6.3011038600609055, -7.835684865784519, -9.526877352323423, -11.318718859735089, -12.938425918905239, -14.571296031420038  …  -31.976592373212892, -33.63284408368788, -35.50156860464908, -37.214547502315995, -38.78586532919554, -40.32905722972352, -41.86511133446126, -43.30653503973279, -44.69132450890079, -46.14243500096082])
-```
-
-Condition on data and run inference.
-
-```julia
-using StatsBase
-posterior_model = as_turing_model(model, generated_y_t, n)
-chain = sample(posterior_model, NUTS(), 1_000)
-summarystats(chain)
-```
-
-```ansi
-[90m╭─[39m[0m[1mFlexiSummary (9 statistics)[22m[90m ─────────────────────────────────────────────────[39m[90m╮[39m
-[90m│[39m [37m  iter    collapsed[39m                                                          [90m│[39m
-[90m│[39m [37m  chain   collapsed[39m                                                          [90m│[39m
-[90m│[39m [38;5;209m↓ stat  = [mean, std, mcse, ess_bulk, ess_tail, rhat, q5, q50, q95][39m          [90m│[39m
-[90m│[39m                                                                              [90m│[39m
-[90m│[39m [0m[1mParameters (34)[22m[90m ── AbstractPPL.VarName[39m                                       [90m│[39m
-[90m│[39m  [32mFloat64[39m  init[1], init[2], diff.init, diff.damp, diff.ρ, diff.std           [90m│[39m
-[90m│[39m           diff.ϵ_t[1], diff.ϵ_t[2], …, diff.ϵ_t[22], diff.ϵ_t[23]            [90m│[39m
-[90m│[39m           diff.ϵ_t[24], diff.ϵ_t[25], diff.ϵ_t[26], diff.ϵ_t[27]             [90m│[39m
-[90m│[39m           init_incidence                                                     [90m│[39m
-[90m│[39m                                                                              [90m│[39m
-[90m│[39m [0m[1mExtras (14)[22m                                                                  [90m│[39m
-[90m│[39m  [32mFloat64[39m  n_steps, is_accept, acceptance_rate, log_density                   [90m│[39m
-[90m│[39m           hamiltonian_energy, hamiltonian_energy_error                       [90m│[39m
-[90m│[39m           max_hamiltonian_energy_error, tree_depth, numerical_error          [90m│[39m
-[90m│[39m           step_size, nom_step_size, logprior, loglikelihood, logjoint        [90m│[39m
-[90m│[39m                                                                              [90m│[39m
-[90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
-[90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       -0.3142  0.6029     1.0002  -1.3085  -0.2908  0.6399          [90m│[39m
-[90m│[39m  init[2]       -0.2774  0.7645     1.0002  -1.5576  -0.2608  0.9396          [90m│[39m
-[90m│[39m  diff.init     -0.1993  0.7259     1.0003  -1.4003  -0.1899  0.9457          [90m│[39m
-[90m│[39m  diff.damp     0.0383   0.0297     1.0000  0.0028   0.0318   0.0966          [90m│[39m
-[90m│[39m  diff.ρ        0.0383   0.0297  …  1.0000  0.0028   0.0318   0.0966          [90m│[39m
-[90m│[39m  diff.std      0.0783   0.0570     1.0008  0.0034   0.0678   0.1837          [90m│[39m
-[90m│[39m  diff.ϵ_t[1]   0.0707   1.0251     0.9991  -1.5700  0.0542   1.8029          [90m│[39m
-[90m│[39m  diff.ϵ_t[2]   -0.0555  0.9381     0.9996  -1.6825  -0.0486  1.4841          [90m│[39m
-[90m│[39m  diff.ϵ_t[3]   -0.0470  0.9820     1.0021  -1.6769  -0.0807  1.5994          [90m│[39m
-[90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  diff.ϵ_t[20]  -0.0583  0.9654     1.0115  -1.6461  -0.0521  1.5168          [90m│[39m
-[90m│[39m  diff.ϵ_t[21]  -0.0429  0.9485     1.0010  -1.4875  -0.0973  1.5359          [90m│[39m
-[90m│[39m  diff.ϵ_t[22]  0.0465   1.0238     1.0060  -1.6737  0.0925   1.7451          [90m│[39m
-[90m│[39m  diff.ϵ_t[23]  0.0039   1.0351     1.0025  -1.6926  -0.0004  1.6688          [90m│[39m
-[90m│[39m  diff.ϵ_t[24]  -0.0439  1.0008  …  1.0097  -1.6826  -0.0519  1.7117          [90m│[39m
-[90m│[39m  diff.ϵ_t[25]  0.0277   1.0273     0.9992  -1.5818  0.0119   1.7296          [90m│[39m
-[90m│[39m  diff.ϵ_t[26]  0.0505   0.9336     1.0006  -1.4138  0.0217   1.5425          [90m│[39m
-[90m│[39m  diff.ϵ_t[27]  -0.0121  0.9894     1.0015  -1.6453  -0.0218  1.6508          [90m│[39m
-[90m│[39m  init_incide…  -0.0431  0.8036     0.9994  -1.3220  -0.0429  1.2565          [90m│[39m
-[90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
-```
-
-## Swap a part
-
-Because every part is interchangeable, the same swap-in/swap-out pattern applies throughout. Replace `PoissonError()` with `NegativeBinomialError()`, wrap the observation in a `LatentDelay`, or change the latent process — without touching the rest of the model.
-
-Same infection process, two observation assumptions.
-
-```julia
-latent = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
-infections = DirectInfections(; Z = latent, initialisation = Normal())
-
-poisson_model = IDModel(infections, PoissonError())
-negbin_model = IDModel(infections, NegativeBinomialError())
-```
-
-```ansi
-IDModel
-├─ infection: DirectInfections
-│  └─ Z: DiffLatentModel
-│     └─ model: AR
-│        └─ ϵ_t: HierarchicalNormal
+├─ infection: Renewal
+│  └─ rt: LatentSeries(RandomWalk)
+│     └─ ϵ_t: HierarchicalNormal
 └─ observation: NegativeBinomialError
 ```
 
-That is the point: you compare modelling assumptions by swapping parts, not by rewriting models.
+```
+IDModel
+├─ infection: Renewal
+│  └─ rt: LatentSeries(RandomWalk)
+│     └─ ϵ_t: HierarchicalNormal
+└─ observation: NegativeBinomialError
+```
+
+A model has two parts. The infection part is a renewal process whose log reproduction number follows a random walk, unless you give it another process. The observation part says how cases vary around infections.
+
+`as_turing_model` joins the model to the data and gives a Turing model, which Turing samples.
+
+```julia
+posterior = as_turing_model(model, cases)
+chain = sample(Xoshiro(1), posterior, NUTS(0.95), 500; progress = false)
+```
+
+```ansi
+[90m╭─[39m[0m[1mFlexiChain (500 iterations, 1 chain)[22m[90m ────────────────────────────────────────[39m[90m╮[39m
+[90m│[39m [38;5;209m↓ iter  = 251:750[39m                                                            [90m│[39m
+[90m│[39m [38;5;32m→ chain = 1:1[39m                                                                [90m│[39m
+[90m│[39m                                                                              [90m│[39m
+[90m│[39m [0m[1mParameters (5)[22m[90m ── AbstractPPL.VarName[39m                                        [90m│[39m
+[90m│[39m  [32mFloat64        [39m  init, std, init_incidence, cluster_factor                  [90m│[39m
+[90m│[39m  [32mVector{Float64}[39m  ϵ_t [37m(29,)[39m                                                  [90m│[39m
+[90m│[39m                                                                              [90m│[39m
+[90m│[39m [0m[1mExtras (14)[22m                                                                  [90m│[39m
+[90m│[39m  [32mInt64  [39m  n_steps, tree_depth                                                [90m│[39m
+[90m│[39m  [32mBool   [39m  is_accept, numerical_error                                         [90m│[39m
+[90m│[39m  [32mFloat64[39m  acceptance_rate, log_density, hamiltonian_energy                   [90m│[39m
+[90m│[39m           hamiltonian_energy_error, max_hamiltonian_energy_error, step_size  [90m│[39m
+[90m│[39m           nom_step_size, logprior, loglikelihood, logjoint                   [90m│[39m
+[90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
+```
+
+`returned` gives the quantities behind each posterior draw, including `Rt`. The line is the posterior median and the band is the 95% interval.
+
+```julia
+using AlgebraOfGraphics, CairoMakie
+
+Rt = stack(draw -> draw.Rt, vec(returned(posterior, chain)))
+bands = mapslices(r -> quantile(r, [0.025, 0.5, 0.975]), Rt; dims = 2)
+path = (
+    day = 1:30, median = bands[:, 2],
+    lower = bands[:, 1], upper = bands[:, 3],
+)
+draw(
+    data(path) * (
+        mapping(:day, :lower, :upper) * visual(Band; alpha = 0.3) +
+            mapping(:day, :median) * visual(Lines)
+    );
+    axis = (xlabel = "Day", ylabel = "Rt")
+)
+```
+
+![](pzbazjk.png){width=600px height=450px}
+
+`Rt` falls through the outbreak and drops below 1 after cases peak.
+
+## Swap a part
+
+Each part can be changed without touching the other. Here reports arrive after a delay, and the counts are Poisson.
+
+```julia
+delayed = IDModel(
+    model.infection_model, LatentDelay(PoissonError(), LogNormal(1.0, 0.4))
+)
+```
+
+```ansi
+IDModel
+├─ infection: Renewal
+│  └─ rt: LatentSeries(RandomWalk)
+│     └─ ϵ_t: HierarchicalNormal
+└─ observation: LatentDelay
+   └─ model: PoissonError
+```
+
+```
+IDModel
+├─ infection: Renewal
+│  └─ rt: LatentSeries(RandomWalk)
+│     └─ ϵ_t: HierarchicalNormal
+└─ observation: LatentDelay
+   └─ model: PoissonError
+```
 
 ## Related packages
 - [ComposableRecurrences.jl](https://composablerecurrences.epiaware.org/) runs the renewal, latent and delay recursions that the infection and observation models are built on.

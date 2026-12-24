@@ -43,9 +43,9 @@ as_turing_model
 the one interface every part implements, so parts compose as submodels
 Swap any part to change one assumption without touching the rest
 Latent
-RandomWalk
+LatentSeries
 AR · MA · ARIMA
-DiffLatentModel
+HilbertSpaceGP
 Infection
 DirectInfections
 Renewal  (drives Rt)
@@ -61,34 +61,33 @@ The three roles plug into one as_turing_model interface, and any part can be swa
 
 Because the parts share one interface, you compare modelling assumptions by swapping one struct for another and leaving the rest untouched.
 
-One latent process: an ARIMA-style differenced AR.
+One latent process: an autoregression on the daily changes.
 
 ```julia
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: AR
-latent = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
+using ComposableTimeSeries: ARIMA
+latent = LatentSeries(ARIMA(1, 1, 0);
+    init = ([Normal(0, 0.1)], [Normal(0.2, 0.1)]))
 ```
 
 ```ansi
-DiffLatentModel
-└─ model: AR
-   └─ ϵ_t: HierarchicalNormal
+LatentSeries(AR, Differencing)
+└─ ϵ_t: HierarchicalNormal
 ```
 
 Fold it into a direct-infections process observed with Poisson noise.
 
 ```julia
 poisson_model = IDModel(
-    DirectInfections(; Z = latent, initialisation = Normal()),
+    DirectInfections(; Z = latent, initialisation = Normal(log(20), 0.2)),
     PoissonError())
 ```
 
 ```ansi
 IDModel
 ├─ infection: DirectInfections
-│  └─ Z: DiffLatentModel
-│     └─ model: AR
-│        └─ ϵ_t: HierarchicalNormal
+│  └─ Z: LatentSeries(AR, Differencing)
+│     └─ ϵ_t: HierarchicalNormal
 └─ observation: PoissonError
 ```
 
@@ -103,43 +102,30 @@ negbin_model = swap(
 ```ansi
 IDModel
 ├─ infection: DirectInfections
-│  └─ Z: DiffLatentModel
-│     └─ model: AR
-│        └─ ϵ_t: HierarchicalNormal
+│  └─ Z: LatentSeries(AR, Differencing)
+│     └─ ϵ_t: HierarchicalNormal
 └─ observation: NegativeBinomialError
 ```
 
-Each assembly is turned into one Turing model. `missing` data simulates from the prior and exposes the generated quantities.
+Each assembly is turned into one Turing model. `missing` data simulates from the prior, and the result holds the infections and the cases.
 
 ```julia
-turing_model = as_turing_model(poisson_model, missing, 20)
-(; generated_y_t, I_t, Z_t) = turing_model()
-Z_t
+using CairoMakie, Random
+
+fig = Figure(; size = (760, 300))
+for (i, (title, model)) in enumerate((
+    "Poisson" => poisson_model, "Negative binomial" => negbin_model))
+    Random.seed!(4)    # the same infections in both panels
+    sim = as_turing_model(model, missing, 20)()
+    ax = Axis(fig[1, i]; title, xlabel = "Day", ylabel = "Cases")
+    lines!(ax, 1:20, sim.I_t; color = :purple, label = "infections")
+    scatter!(ax, 1:20, sim.generated_y_t; color = :black, label = "cases")
+    i == 2 && Legend(fig[1, 3], ax)
+end
+fig
 ```
 
-```ansi
-20-element Vector{Float64}:
-  -0.2397993578417176
-  -1.0681029832518307
-  -2.2704715754731857
-  -3.279914990508653
-  -4.051043152585153
-  -4.955471517434948
-  -5.933283313734114
-  -6.891210380022155
-  -7.725819160192917
-  -8.546538900769335
-  -9.446296738433052
- -10.335221843800065
- -11.382722570635586
- -12.503933315152821
- -13.509358435944426
- -14.474921481865668
- -15.321201187347755
- -15.983016788312655
- -16.44458178412802
- -16.875925445947498
-```
+![](unhbvcp.png){width=760px height=300px}
 
 ## Where to go next
 - [Composable design](/explanation/design#Composable-design) explains the `as_turing_model` protocol and how parts nest as submodels in more detail.

@@ -23,7 +23,8 @@ Both corrections wrap the same composed renewal model as the [renewal tutorial](
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
-using ComposableTuringIDModels: AR, HalfNormal, Renewal
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: define_y_t
 using ADTypes: AutoMooncake
 using CSV, DataFrames
@@ -31,13 +32,14 @@ Random.seed!(20240625)
 
 adt = AutoMooncake(; config = nothing)
 
-latent = AR(
-    damp = [truncated(Normal(0.8, 0.05), 0, 1)],
+scale_prior = truncated(Normal(0, 0.125); lower = 0)
+latent = LatentSeries(
+    AR(1); φ = [truncated(Normal(0.8, 0.05), 0, 1)],
     init = [Normal(0.0, 0.25)],
-    ϵ_t = HierarchicalNormal(std = HalfNormal(0.1)))
+    ϵ_t = HierarchicalNormal(std = scale_prior))
 renewal = Renewal(; generation_time = Gamma(1.4, 1 / 0.38),
     rt = latent, initialisation = Normal(log(1.0), 1.0))
-error = NegativeBinomialError(cluster_factor = HalfNormal(0.1))
+error = NegativeBinomialError(cluster_factor = scale_prior)
 ```
 
 ## Simulate a reporting triangle
@@ -51,13 +53,14 @@ italy = CSV.read(datapath, DataFrame)
 n = 45
 eventual = italy.confirm[1:n]                 # eventual (complete) totals
 
-reporting_delay = LogNormal(1.6, 0.5)         # mean ≈ 5.6 days
-delay_pmf = ReportingPMF(reporting_delay; D = 10)
-pmf = delay_pmf.pmf                            # delays 0 … Dmax
+# A log-normal delay with every report in by day 10.
+reporting_delay = truncated(LogNormal(1.6, 0.5); upper = 10)
+delay_pmf = ReportingPMF(reporting_delay)
+pmf = delay_pmf.pmf.kernel                     # delays 0 … Dmax
 Dmax = length(pmf) - 1
 ```
 
-SplitObservations each reference day's eventual total across delays with a multinomial draw, then keep only the cells reported by $\text{now} = n$ ($t + d \le n$). The observed-so-far total per reference day is the row-sum of the reported cells, the marginal the CDF-scaling correction sees.
+Split each reference day's eventual total across delays with a multinomial draw, then keep only the cells reported by $\text{now} = n$ ($t + d \le n$). The observed-so-far total per reference day is the row-sum of the reported cells, the marginal the CDF-scaling correction sees.
 
 ```julia
 full_triangle = reduce(vcat,
@@ -65,15 +68,7 @@ full_triangle = reduce(vcat,
 mask = [t + d <= n for t in 1:n, d in 0:Dmax]
 reported_triangle = full_triangle .* mask
 observed_so_far = vec(sum(reported_triangle, dims = 2))
-(complete_tail = eventual[(end - 4):end],
-    truncated_tail = observed_so_far[(end - 4):end])
 ```
-
-```ansi
-(complete_tail = [4782, 4668, 4585, 4805, 4316], truncated_tail = [2245, 1249, 432, 58, 0])
-```
-
-The recent days are visibly thinned, the most recent day showing only a fraction of its eventual count.
 
 ## Visualise the data
 
@@ -94,7 +89,7 @@ draw(data(tri_df) *
     axis = (xlabel = "Reference day", ylabel = "Reporting delay (days)"))
 ```
 
-![](dpwyvmp.png){width=600px height=450px}
+![](pmfmqjb.png){width=600px height=450px}
 
 The same truncation reads as a shortfall in the tail when the observed-so-far row-sums are drawn against the eventual totals.
 
@@ -108,7 +103,7 @@ draw(data(comp_df) * mapping(:reference, :count, color = :series) *
      visual(Lines); axis = (xlabel = "Reference day", ylabel = "Cases"))
 ```
 
-![](wrefhmr.png){width=600px height=450px}
+![](tjldxtz.png){width=600px height=450px}
 
 ## Three fits
 
@@ -122,7 +117,7 @@ The corrections differ from the plain model only in their observation model, so 
 using Accessors
 
 naive_model = IDModel(renewal, error)
-rt_obs = RightTruncate(error, ReportingCDF(reporting_delay; D = 10))
+rt_obs = RightTruncate(error, ReportingCDF(reporting_delay))
 rt_model = @set naive_model.observation_model = rt_obs
 tri_obs = ReportTriangle(error, delay_pmf)
 tri_model = @set naive_model.observation_model = tri_obs
@@ -131,7 +126,7 @@ tri_model = @set naive_model.observation_model = tri_obs
 ```ansi
 IDModel
 ├─ infection: Renewal
-│  └─ rt: AR
+│  └─ rt: LatentSeries(AR)
 │     └─ ϵ_t: HierarchicalNormal
 └─ observation: ReportTriangle
    ├─ error: NegativeBinomialError
@@ -148,97 +143,88 @@ specs = (
         data = define_y_t(tri_obs, reported_triangle, eventual)),
     complete = (model = naive_model, data = eventual))
 
-fits = map(specs) do spec
-    post = as_turing_model(spec.model, spec.data, n)
-    chain = sample(post, NUTS(1000, 0.95; adtype = adt), MCMCThreads(), 250, 2;
+posteriors = map(spec -> as_turing_model(spec.model, spec.data, n), specs)
+chains = map(posteriors) do posterior
+    sample(posterior, NUTS(1000, 0.95; adtype = adt), MCMCThreads(), 250, 2;
         progress = false)
-    (; post, chain)
 end
-
-naive_post, naive_chain = fits.naive
-rt_post, rt_chain = fits.right_truncate
-tri_post, tri_chain = fits.report_triangle
-complete_post, complete_chain = fits.complete
 ```
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m└ [22m[39m  ϵ = 0.00625
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.00625
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.025
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m└ [22m[39m  ϵ = 0.00625
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.00625
+[36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.00078125
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.00625
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-```
-
-## Recent Rt
-
-$R_t = \exp(Z_t)$ is a generated quantity, recovered per draw by re-running the fitted model over the chain with `returned`. Averaging it over the most recent window shows the bias and its removal. Right-truncation biases the naive recent $R_t$ _downward_, so the naive value sits below the two corrections, which lift it back up towards the complete-data reference. The exact numbers carry Monte Carlo noise on this short run, but the direction repeats.
-
-```julia
-using Statistics
-
-function recent_Rt(post, chain; window = 7)
-    gens = vec(returned(post, chain))
-    Rt_mean = mean(exp.(g.Z_t) for g in gens)
-    round(mean(Rt_mean[(end - window + 1):end]), digits = 2)
-end
-
-map(fit -> recent_Rt(fit.post, fit.chain), fits)
-```
-
-```ansi
-(naive = 0.3, right_truncate = 0.9, report_triangle = 0.89, complete = 0.91)
 ```
 
 ## Posterior prediction, nowcast, and Rt
 
-Three views of the fits share the reference-day axis with the recent window shaded. The **$R_t$** panel plots the $\exp(Z_t)$ bands of all four fits. The **nowcast** panel plots the reconstructed eventual totals $Y_t = I_t$ for the two corrections against the true eventual totals and the truncated observed-so-far. The **posterior prediction** panel plots the [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) model's posterior-predictive observed-so-far, recovered with `predict` on the same model with the observations set to `missing`, against the data it was fit to.
+Three views of the fits share the reference-day axis with the recent window shaded. The **$R_t$** panel plots all four fits. The **nowcast** panel plots the eventual totals $Y_t = I_t$ under the two corrections against the true eventual totals and the observed-so-far totals. The **posterior prediction** panel plots the [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) model's predicted observed-so-far totals against the data it was fitted to. `returned` gives `Rt` and `I_t` for each posterior draw, and `predict` on the model with `missing` observations draws the new totals.
+
+One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
+
+```julia
+using Statistics
+
+function ci_ribbon!(ax, ts, paths; color, label)
+    qs = [0.025, 0.25, 0.5, 0.75, 0.975]
+    b = mapslices(row -> quantile(row, qs), paths; dims = 2)
+    band!(ax, ts, b[:, 1], b[:, 5]; color = (color, 0.15))
+    band!(ax, ts, b[:, 2], b[:, 4]; color = (color, 0.3))
+    lines!(ax, ts, b[:, 3]; color = color, linewidth = 2, label = label)
+end
+```
 
 ```julia
 ts = 1:n
-Rt_complete = gen_bands(complete_post, complete_chain, g -> exp.(g.Z_t))
-Rt_naive = gen_bands(naive_post, naive_chain, g -> exp.(g.Z_t))
-Rt_rt = gen_bands(rt_post, rt_chain, g -> exp.(g.Z_t))
-Rt_tri = gen_bands(tri_post, tri_chain, g -> exp.(g.Z_t))
+draws = map((posterior, chain) -> vec(returned(posterior, chain)),
+    posteriors, chains)
 
-now_rt = gen_bands(rt_post, rt_chain, g -> g.I_t)
-now_tri = gen_bands(tri_post, tri_chain, g -> g.I_t)
-
-rt_pred = predict(as_turing_model(rt_model, fill(missing, n), n), rt_chain)
-yt = predictive_bands(rt_pred, n)
+blank = as_turing_model(rt_model, missing, n)
+predicted = vec(returned(blank, predict(blank, chains.right_truncate)))
 
 fig = Figure(; size = (780, 820))
 ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
 vspan!(ax1, n - 6, n; color = (:grey, 0.15))
-ci_ribbon!(ax1, ts, Rt_complete; color = :black, label = "complete (reference)")
-ci_ribbon!(ax1, ts, Rt_naive; color = :crimson, label = "naive")
-ci_ribbon!(ax1, ts, Rt_rt; color = :seagreen, label = "right-truncate")
-ci_ribbon!(ax1, ts, Rt_tri; color = :steelblue, label = "report-triangle")
+ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.complete); color = :black,
+    label = "complete (reference)")
+ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.naive); color = :crimson,
+    label = "naive")
+ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.right_truncate); color = :seagreen,
+    label = "right-truncate")
+ci_ribbon!(ax1, ts, stack(d -> d.Rt, draws.report_triangle); color = :steelblue,
+    label = "report-triangle")
 hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
-axislegend(ax1; position = :lb, nbanks = 2)
+axislegend(ax1; position = :rt, nbanks = 2)
 
 ax2 = Axis(fig[2, 1]; ylabel = "Eventual cases (nowcast)")
 vspan!(ax2, n - 6, n; color = (:grey, 0.15))
-ci_ribbon!(ax2, ts, now_rt; color = :seagreen, label = "right-truncate")
-ci_ribbon!(ax2, ts, now_tri; color = :steelblue, label = "report-triangle")
+ci_ribbon!(ax2, ts, stack(d -> d.I_t, draws.right_truncate); color = :seagreen,
+    label = "right-truncate")
+ci_ribbon!(ax2, ts, stack(d -> d.I_t, draws.report_triangle);
+    color = :steelblue, label = "report-triangle")
 lines!(ax2, ts, Float64.(eventual); color = :black, linewidth = 2,
     label = "true eventual")
 scatter!(ax2, ts, observed_so_far; color = :grey, markersize = 6,
@@ -247,82 +233,37 @@ axislegend(ax2; position = :lt)
 
 ax3 = Axis(fig[3, 1]; xlabel = "Reference day", ylabel = "Observed-so-far")
 vspan!(ax3, n - 6, n; color = (:grey, 0.15))
-ci_ribbon!(ax3, ts, yt; color = :teal, label = "posterior predictive")
+ci_ribbon!(ax3, ts, stack(d -> d.generated_y_t, predicted); color = :teal,
+    label = "posterior predictive")
 scatter!(ax3, ts, observed_so_far; color = :black, markersize = 6,
     label = "observed")
 axislegend(ax3; position = :lt)
 fig
 ```
 
-![](acisszl.png){width=780px height=820px}
+![](mffcexe.png){width=780px height=820px}
 
 In the shaded recent window the naive $R_t$ (crimson) dips below the complete-data reference (black), while the two corrections lift the recent $R_t$ back up off that spurious decline. The nowcast panel shows the same story on the count scale, the corrections lifting the reconstructed eventual totals above the truncated observed-so-far towards the true eventual line. The posterior-predictive panel confirms the [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) fit reproduces the observed-so-far series it saw.
 
 ## Shared parameters
 
-Neither correction touches the renewal process, so both recover the _same_ shared parameters. These are the autoregressive damping $\rho$ (`damp[1]`), the innovation scale $\sigma$ (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
-
-```julia
-using MCMCChains
-summarystats(tri_chain)
-```
-
-```ansi
-[90m╭─[39m[0m[1mFlexiSummary (9 statistics)[22m[90m ─────────────────────────────────────────────────[39m[90m╮[39m
-[90m│[39m [37m  iter    collapsed[39m                                                          [90m│[39m
-[90m│[39m [37m  chain   collapsed[39m                                                          [90m│[39m
-[90m│[39m [38;5;209m↓ stat  = [mean, std, mcse, ess_bulk, ess_tail, rhat, q5, q50, q95][39m          [90m│[39m
-[90m│[39m                                                                              [90m│[39m
-[90m│[39m [0m[1mParameters (50)[22m[90m ── AbstractPPL.VarName[39m                                       [90m│[39m
-[90m│[39m  [32mFloat64[39m  init[1], damp, ρ, std, ϵ_t[1], ϵ_t[2], ϵ_t[3], ϵ_t[4], …, ϵ_t[40]  [90m│[39m
-[90m│[39m           ϵ_t[41], ϵ_t[42], ϵ_t[43], ϵ_t[44], init_incidence, cluster_factor [90m│[39m
-[90m│[39m                                                                              [90m│[39m
-[90m│[39m [0m[1mExtras (14)[22m                                                                  [90m│[39m
-[90m│[39m  [32mFloat64[39m  n_steps, is_accept, acceptance_rate, log_density                   [90m│[39m
-[90m│[39m           hamiltonian_energy, hamiltonian_energy_error                       [90m│[39m
-[90m│[39m           max_hamiltonian_energy_error, tree_depth, numerical_error          [90m│[39m
-[90m│[39m           step_size, nom_step_size, logprior, loglikelihood, logjoint        [90m│[39m
-[90m│[39m                                                                              [90m│[39m
-[90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
-[90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       0.0707   0.2423     1.0097  -0.3217  0.0555   0.4999          [90m│[39m
-[90m│[39m  damp          0.7940   0.0332     1.0508  0.7413   0.7935   0.8478          [90m│[39m
-[90m│[39m  ρ             0.7940   0.0332     1.0508  0.7413   0.7935   0.8478          [90m│[39m
-[90m│[39m  std           0.3543   0.0324     1.0818  0.3032   0.3531   0.4069          [90m│[39m
-[90m│[39m  ϵ_t[1]        2.8007   0.6253  …  1.0635  1.8011   2.7519   3.8671          [90m│[39m
-[90m│[39m  ϵ_t[2]        -0.0342  0.5318     1.0127  -0.9173  -0.0335  0.8613          [90m│[39m
-[90m│[39m  ϵ_t[3]        1.0699   0.4343     1.0119  0.3311   1.0783   1.7111          [90m│[39m
-[90m│[39m  ϵ_t[4]        -0.4076  0.3833     1.0166  -1.0537  -0.3921  0.1983          [90m│[39m
-[90m│[39m  ϵ_t[5]        -0.3833  0.4075     1.0277  -1.0547  -0.3802  0.2972          [90m│[39m
-[90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[38]       -0.7801  0.0972     1.0233  -0.9394  -0.7746  -0.6285         [90m│[39m
-[90m│[39m  ϵ_t[39]       0.0003   0.0719     1.0267  -0.1148  0.0018   0.1138          [90m│[39m
-[90m│[39m  ϵ_t[40]       0.4955   0.1044     1.0236  0.3333   0.4834   0.6661          [90m│[39m
-[90m│[39m  ϵ_t[41]       -0.0820  0.1012  …  1.0122  -0.2518  -0.0878  0.0942          [90m│[39m
-[90m│[39m  ϵ_t[42]       -0.1588  0.1353     1.0309  -0.3640  -0.1656  0.0630          [90m│[39m
-[90m│[39m  ϵ_t[43]       0.0947   0.3588     1.0109  -0.5019  0.1226   0.6501          [90m│[39m
-[90m│[39m  ϵ_t[44]       -0.1279  0.9544     1.0206  -1.6841  -0.1261  1.4894          [90m│[39m
-[90m│[39m  init_incide…  2.9238   0.1885     1.0219  2.6005   2.9387   3.2058          [90m│[39m
-[90m│[39m  cluster_fac…  0.0096   0.0060  …  1.0214  0.0009   0.0089   0.0201          [90m│[39m
-[90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
-```
-
-## Prior versus posterior
+Neither correction touches the renewal process, so both recover the _same_ shared parameters. These are the autoregressive damping (`φ[1]`), the innovation scale $\sigma$ (`std`), the observation overdispersion (`cluster_factor`) and the initial infections (`init_incidence`).
 
 Sampling the reporting-triangle model with [`Prior`](https://turinglang.org/) and overlaying it on the posterior with [PairPlots.jl](https://sefffal.github.io/PairPlots.jl/) confirms the joint correction still identifies the shared parameters from the thinned triangle.
 
 ```julia
 using PairPlots
 
-prior_chain = sample(tri_post, Prior(), 1000; progress = false)
-pp_keys = [@varname(damp), @varname(std),
+prior_chain = sample(
+    posteriors.report_triangle, Prior(), 1000; progress = false)
+pp_keys = [@varname(φ), @varname(std),
     @varname(cluster_factor), @varname(init_incidence)]
 pairplot(
-    PairPlots.Series(tri_chain[pp_keys]; label = "posterior"),
+    PairPlots.Series(chains.report_triangle[pp_keys]; label = "posterior"),
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](ylipqep.png){width=861px height=789px}
+![](lztxioo.png){width=861px height=789px}
 
 ## References
 1. S. Abbott, J. Hellewell, R. N. Thompson, K. Sherratt, H. P. Gibbs, N. I. Bosse, J. D. Munday, S. Meakin, E. L. Doughty, J. Y. Chun and others. _Estimating the time-varying reproduction number of SARS-CoV-2              using national and subnational case counts_. [Wellcome Open Research **5**, 112](https://doi.org/10.12688/wellcomeopenres.16006.2) (2020).

@@ -6,20 +6,21 @@ Partial pooling across groups has [its own tutorial](/tutorials/hierarchy-stacke
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Statistics
-using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate, Renewal, Gravity, gravity
-using ComposableTuringIDModels: RandomWalk, HalfNormal
+using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate,
+    Renewal, Gravity, gravity
+using ComposableTimeSeries: RandomWalk
 using CairoMakie
 Random.seed!(2026)
 
 n_strata, n_time = 3, 30
 days = 1:n_time
-gen_int = [0.2, 0.3, 0.3, 0.2]
+generation_time = [0.2, 0.3, 0.3, 0.2]
 patch_colours = [:steelblue, :darkorange, :seagreen]
 
 # One innovation prior, reused by every stage, so the stages differ only in the
 # layer being added.
-walk = RandomWalk(init = Normal(log(1.15), 0.05),
-    ϵ_t = HierarchicalNormal(std = HalfNormal(0.03)))
+walk = LatentSeries(RandomWalk(); init = Normal(log(1.15), 0.05),
+    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.0376); lower = 0)))
 ```
 
 One figure helper serves every stage, one line per patch on shared axes.
@@ -43,14 +44,14 @@ end
 
 ```julia
 Random.seed!(11)
-independent = Renewal(gen_int; rt = Replicate(walk; n_strata),
+independent = Renewal(generation_time; rt = Replicate(walk; n_strata),
     initialisation = Normal(log(50.0), 0.2))
 sim_ind = as_turing_model(independent, (n_strata, n_time))()
-patch_lines(exp.(sim_ind.Z_t); ylabel = "Rₜ",
+patch_lines(sim_ind.Rt; ylabel = "Rₜ",
     title = "Independent patches: three unrelated paths")
 ```
 
-![](gdhyzze.png){width=720px height=300px}
+![](iqszodo.png){width=720px height=300px}
 
 The three paths wander apart because nothing ties them together. There is no common driver and no infection pressure moving between patches.
 
@@ -65,11 +66,11 @@ rt_process = Stratify(walk,
     Hierarchy(; mean = Normal(0.0, 0.1), across = IID(Normal(0.0, 0.2))))
 pooled = @set independent.rt = rt_process
 sim_pooled = as_turing_model(pooled, (n_strata, n_time))()
-patch_lines(exp.(sim_pooled.Z_t); ylabel = "Rₜ",
+patch_lines(sim_pooled.Rt; ylabel = "Rₜ",
     title = "Shared process: one shape, three levels")
 ```
 
-![](kyyzkfi.png){width=720px height=300px}
+![](ulyyhda.png){width=720px height=300px}
 
 The three paths now move together and differ by a per-patch offset. Swap `across` for `IID` to pool nothing, or `FixedIntercept(0.0)` to collapse the patches onto one identical path.
 
@@ -108,7 +109,7 @@ axislegend(ax; position = :lt)
 fig
 ```
 
-![](weiqszo.png){width=720px height=320px}
+![](zrmuplo.png){width=720px height=320px}
 
 Patch 1 sits on the line because it receives nothing. Patch 3 lifts furthest and patch 2 a little, in proportion to the column of `K` that feeds them, and the gap widens over time because imported infections then transmit onward.
 
@@ -118,12 +119,12 @@ Patch 1 sits on the line because it receives nothing. Patch 3 lifts furthest and
 
 ```julia
 Random.seed!(11)
-patches = IDModel(
-    coupled, SplitObservations(NegativeBinomialError(cluster_factor = HalfNormal(0.1))))
+negbin = NegativeBinomialError(
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+patches = IDModel(coupled, SplitObservations(negbin))
 
 Ymiss = Matrix{Union{Missing, Float64}}(missing, n_strata, n_time)
 sim = as_turing_model(patches, Ymiss)()
-Rt_true = exp.(sim.Z_t)
 Ydata = Float64.(reduce(vcat,
     [permutedims(sim.generated_y_t[Symbol(:group, g)]) for g in 1:n_strata]))
 
@@ -140,7 +141,7 @@ axislegend(ax_obs; position = :lt)
 fig_obs
 ```
 
-![](doulyyh.png){width=720px height=320px}
+![](nghviqv.png){width=720px height=320px}
 
 ## Fitting it
 
@@ -159,38 +160,27 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.003125
+[36m[1m└ [22m[39m  ϵ = 0.0015625
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[36m[1m└ [22m[39m  ϵ = 0.025
 ```
 
-`Z_t` is a generated quantity, so the fitted `R_t` path is read back per draw and turned into credible bands.
+`returned` gives the fitted `Rt` for each posterior draw.
 
 ```julia
 draws = vec(returned(posterior, chain))
-Rt_stack = cat((exp.(d.Z_t) for d in draws)...; dims = 3)
 
-credible_bands(mat; qs = [0.1, 0.5, 0.9]) = reduce(hcat,
-    (map(row -> quantile(row, q), eachrow(mat)) for q in qs))
-
-patch_bands = [credible_bands(Rt_stack[g, :, :]) for g in 1:n_strata]
-band_matrix(k) = permutedims(reduce(hcat, (b[:, k] for b in patch_bands)))
-Rt_lo, Rt_med, Rt_hi = band_matrix(1), band_matrix(2), band_matrix(3)
-```
-
-```julia
 fig_fit = Figure(; size = (760, 640))
 for g in 1:n_strata
+    Rt = stack(d -> d.Rt[g, :], draws)
+    lo, med, hi = eachcol(
+        mapslices(row -> quantile(row, [0.1, 0.5, 0.9]), Rt; dims = 2))
     ax_fit = Axis(fig_fit[g, 1]; ylabel = "Patch $g  Rₜ",
         xlabel = g == n_strata ? "Day" : "")
-    band!(ax_fit, days, Rt_lo[g, :], Rt_hi[g, :]; color = (:purple, 0.25))
-    lines!(ax_fit, days, Rt_med[g, :]; color = :purple, linewidth = 2,
+    band!(ax_fit, days, lo, hi; color = (:purple, 0.25))
+    lines!(ax_fit, days, med; color = :purple, linewidth = 2,
         label = "posterior median")
-    lines!(ax_fit, days, Rt_true[g, :]; color = :black, linestyle = :dash,
+    lines!(ax_fit, days, sim.Rt[g, :]; color = :black, linestyle = :dash,
         linewidth = 2, label = "simulated truth")
     hlines!(ax_fit, [1.0]; color = :grey, linestyle = :dot)
     g == 1 && axislegend(ax_fit; position = :lt)
@@ -198,7 +188,7 @@ end
 fig_fit
 ```
 
-![](dazrmup.png){width=760px height=640px}
+![](oxinemb.png){width=760px height=640px}
 
 Read the dashed line against the band. Where the truth sits inside the band the process is recovered at this signal-to-noise level, and where it leaves the band it is not.
 
@@ -225,7 +215,7 @@ end
 fig_grav
 ```
 
-![](longhvi.png){width=760px height=280px}
+![](wllsmdo.png){width=760px height=280px}
 
 A larger distance exponent concentrates each patch's force on itself. The `gravity` function works in units of the mean population and returns rows summing to one, so `K` says only where a patch's force comes from and `R_t` carries its size. Without that split the two are confounded, since any overall scale on `K` does what scaling `R_t` does.
 
@@ -233,24 +223,25 @@ Handing the model rather than the matrix draws the exponents alongside everythin
 
 ```julia
 Random.seed!(11)
-movement = Gravity(pop, dist; α = HalfNormal(0.5), β = HalfNormal(0.5),
-    γ = HalfNormal(1.0))
-gravity_model = Renewal(gen_int; rt = rt_process,
+population_prior = truncated(Normal(0, 0.627); lower = 0)
+movement = Gravity(pop, dist; α = population_prior, β = population_prior,
+    γ = truncated(Normal(0, 1.25); lower = 0))
+gravity_model = Renewal(generation_time; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = movement)
 sim_grav = as_turing_model(gravity_model, (n_strata, n_time))()
 patch_lines(sim_grav.I_t; ylabel = "Iₜ",
     title = "Gravity coupling, exponents drawn from their priors")
 ```
 
-![](qvoxine.png){width=720px height=300px}
+![](wqnmjqc.png){width=720px height=300px}
 
-The exponents are namespaced under `mixing` in the chain, so a fixed and an inferred coupling differ there and nowhere else. The `within` function sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable. Three patches give only three off-diagonal entries to learn from, and the two population exponents trade off against each other over that little data, so a real application needs more patches or one exponent held fixed.
+The exponents are namespaced under `mixing` in the chain, so a fixed and an inferred coupling differ there and nowhere else. The `within` keyword sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable. Three patches give only three off-diagonal entries to learn from, and the two population exponents trade off against each other over that little data, so a real application needs more patches or one exponent held fixed.
 
 Infections can also arrive from outside the modelled system altogether. The [`ImportedCases`](/lib/public#ComposableTuringIDModels.ImportedCases) with a stratified rate covers that. The rate is drawn before the scan, never depletes a susceptible pool, and comes from no patch's own transmission chain.
 
 ```julia
 Random.seed!(11)
-exogenous = Renewal(gen_int,
+exogenous = Renewal(generation_time,
     ImportedCases(Stratify(FixedIntercept(-2.0), IID(Normal(0.0, 0.3))));
     rt = rt_process, initialisation = Normal(log(50.0), 0.2), mixing = K)
 sim_exo = as_turing_model(exogenous, (n_strata, n_time))()
@@ -259,7 +250,7 @@ patch_lines(sim_exo.I_t ./ sim_coupled.I_t;
     title = "Exogenous importation on top of the same mixing matrix")
 ```
 
-![](mbwllsm.png){width=720px height=300px}
+![](fbgotkx.png){width=720px height=300px}
 
 ## Writing a coupling
 
@@ -290,7 +281,7 @@ It is passed exactly where the matrix and the [`Gravity`](/lib/public#Composable
 
 ```julia
 Random.seed!(11)
-ring = Renewal(gen_int; rt = rt_process,
+ring = Renewal(generation_time; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = Ring(0.05))
 sim_ring = as_turing_model(ring, (n_strata, n_time))()
 patch_lines(sim_ring.I_t ./ sim_pooled.I_t;
@@ -298,6 +289,6 @@ patch_lines(sim_ring.I_t ./ sim_pooled.I_t;
     title = "A coupling written from one method")
 ```
 
-![](dowqnmj.png){width=720px height=300px}
+![](jnhsxbj.png){width=720px height=300px}
 
 Every patch lifts, because on a ring every patch has two neighbours, and the lift compounds because imported infections then transmit onward. The process, the seeding, the observation model and the renewal recursion are all unchanged.

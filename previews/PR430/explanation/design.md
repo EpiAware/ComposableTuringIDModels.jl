@@ -19,11 +19,11 @@ z ~ as_turing_submodel(inner_model, n)
 
 `as_turing_submodel` disables automatic variable prefixing by default, so parameter names stay flat. Pass `prefix = true` to namespace a slot.
 
-Every component speaks the same `as_turing_model` protocol, so components nest freely. An [`AR`](/lib/public#ComposableTuringIDModels.AR) process can carry a [`HierarchicalNormal`](/lib/public#ComposableTuringIDModels.HierarchicalNormal) error model, a [`DiffLatentModel`](/lib/public#ComposableTuringIDModels.DiffLatentModel) can wrap that `AR` to produce an ARIMA-style process, and that whole latent process can be folded into a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) model observed with a [`NegativeBinomialError`](/lib/public#ComposableTuringIDModels.NegativeBinomialError).
+Every component speaks the same `as_turing_model` protocol, so components nest freely. A [`LatentSeries`](/lib/public#ComposableTuringIDModels.LatentSeries) of an ARIMA can take its innovations from a [`HierarchicalNormal`](/lib/public#ComposableTuringIDModels.HierarchicalNormal), and that whole latent process can be folded into a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) model observed with a [`NegativeBinomialError`](/lib/public#ComposableTuringIDModels.NegativeBinomialError).
 
 ## Parameter names, and prefixing where they clash
 
-A component names its own parameters for what they are rather than for which component owns them. An initial value is `init`, a damping coefficient is `damp`, a marginal standard deviation is `σ`. Names stay short because a component knows nothing about what it will be composed with, and a self-describing name would be wrong as soon as the same component appeared twice.
+A component names its own parameters for what they are rather than for which component owns them. An initial value is `init`, an autoregressive coefficient is `φ`, a marginal standard deviation is `σ`. Names stay short because a component knows nothing about what it will be composed with, and a self-describing name would be wrong as soon as the same component appeared twice.
 
 The cost is that two components can want the same name. A Gaussian process draws a marginal standard deviation `σ`, and so does [`NormalError`](/lib/public#ComposableTuringIDModels.NormalError). Composed bare, both reach the top level of the same model and land on one variable.
 
@@ -79,17 +79,9 @@ keys(VarInfo(prefixed))
  σ
 ```
 
-```julia
-DebugUtils.check_model(prefixed; error_on_failure = false)
-```
-
-```ansi
-true
-```
-
 The Gaussian process's hyperparameters are now `gp.ℓ` and `gp.σ`, and the error model keeps its own `σ`. A chain reads each by its own path, `chain[@varname(gp.σ)]`, and a value is pinned the same way with `fix(prefixed, (gp = (σ = 0.2,),))`.
 
-Components that compose several children of the same kind prefix them already, so nothing needs adding there. The [`CombineLatentModels`](/lib/public#ComposableTuringIDModels.CombineLatentModels) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](/lib/public#ComposableTuringIDModels.ConcatLatentModels) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](/lib/public#ComposableTuringIDModels.DiffLatentModel) namespaces the process it differences under `diff`, and [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) prefixes each observation stream by its name.
+Components that compose several children of the same kind prefix them already, so nothing needs adding there. The [`CombineLatentModels`](/lib/public#ComposableTuringIDModels.CombineLatentModels) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](/lib/public#ComposableTuringIDModels.ConcatLatentModels) uses `Concat.1`, `Concat.2`, and [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) prefixes each observation stream by its name.
 
 ## The latent is folded into the infection model
 
@@ -101,17 +93,17 @@ A modelling assumption changes by replacing a part, not by rewriting the model. 
 
 ```julia
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: AR, Renewal
-using ComposableTuringIDModels: RandomWalk
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: AR, RandomWalk
 base = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 ```
 
 ```ansi
 IDModel
 ├─ infection: DirectInfections
-│  └─ Z: RandomWalk
+│  └─ Z: LatentSeries(RandomWalk)
 │     └─ ϵ_t: HierarchicalNormal
 └─ observation: PoissonError
 ```
@@ -126,7 +118,7 @@ negbin = swap(x -> x isa PoissonError ? NegativeBinomialError() : x, base)
 ```ansi
 IDModel
 ├─ infection: DirectInfections
-│  └─ Z: RandomWalk
+│  └─ Z: LatentSeries(RandomWalk)
 │     └─ ϵ_t: HierarchicalNormal
 └─ observation: NegativeBinomialError
 ```
@@ -135,13 +127,13 @@ IDModel
 
 ```julia
 using Accessors
-autoregressive = @set base.infection_model.Z = AR()
+autoregressive = @set base.infection_model.Z = LatentSeries(AR(1))
 ```
 
 ```ansi
 IDModel
 ├─ infection: DirectInfections
-│  └─ Z: AR
+│  └─ Z: LatentSeries(AR)
 │     └─ ϵ_t: HierarchicalNormal
 └─ observation: PoissonError
 ```
@@ -154,10 +146,7 @@ higher_start.infection_model.Z.init
 ```
 
 ```ansi
-Normal distribution
-Parameters:
-  μ = 0.6931471805599453
-  σ = 0.1
+(Normal(0.6931471805599453, 0.1),)
 ```
 
 A path also reaches one branch of a [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations), and everything wrapped around it comes through untouched, down to a [`LatentDelay`](/lib/public#ComposableTuringIDModels.LatentDelay)'s stored pmf.
@@ -179,32 +168,33 @@ Both tools rest on a seam a component _author_ implements rather than one a user
 
 ## Composing recurrences
 
-The recurrences that drive the time series run on [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl). A [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) is a `Recurrence` whose kernel is the generation interval and whose gain is $R_t$, an [`AR`](/lib/public#ComposableTuringIDModels.AR) is a `Recurrence` driven by its innovations, and a [`LatentDelay`](/lib/public#ComposableTuringIDModels.LatentDelay) is a causal `Convolution`. Each operator brings its own gradient rules. A [`RandomWalk`](/lib/public#ComposableTuringIDModels.RandomWalk) and the growth path of an [`ExpGrowthRate`](/lib/public#ComposableTuringIDModels.ExpGrowthRate) are unit lag-1 `Recurrence`s. A new recursion is written as a `Recurrence`, or as a renewal modifier, so the package keeps no scan machinery of its own.
+The recurrences that drive the time series run on [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl). A [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) is a `Recurrence` whose kernel is the generation interval and whose gain is $R_t$, and a [`LatentDelay`](/lib/public#ComposableTuringIDModels.LatentDelay) is a causal `Convolution`. Each operator brings its own gradient rules. The growth path of an [`ExpGrowthRate`](/lib/public#ComposableTuringIDModels.ExpGrowthRate) is a unit lag-1 `Recurrence`. Autoregressions, moving averages, random walks and differencing come from [ComposableTimeSeries.jl](https://github.com/EpiAware/ComposableTimeSeries.jl), and [`LatentSeries`](/lib/public#ComposableTuringIDModels.LatentSeries) gives them priors. A new recursion is written as a `Recurrence`, or as a renewal modifier, so the package keeps no scan machinery of its own.
 
 Within the renewal family the recurrence's modifiers compose. A renewal is a generation-interval convolution plus an ordered tuple of modifiers that act on each step's new infections. The first modifier, [`SusceptibleDepletion`](/lib/public#ComposableTuringIDModels.SusceptibleDepletion), scales the proposed incidence by the available susceptible fraction and depletes the pool, turning the renewal process into one with a fixed population. Passing the modifier to [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) composes it onto the recurrence.
 
 ```julia
-gen_int = [0.2, 0.3, 0.5]
+generation_time = [0.2, 0.3, 0.5]
 
-depleting = Renewal(gen_int, SusceptibleDepletion(1000.0); rt = RandomWalk())
+depleting = Renewal(generation_time, SusceptibleDepletion(1000.0);
+    rt = LatentSeries(RandomWalk()))
 ```
 
 ```ansi
 Renewal
-└─ rt: RandomWalk
+└─ rt: LatentSeries(RandomWalk)
    └─ ϵ_t: HierarchicalNormal
 ```
 
 A scan is a deterministic function, so a modifier that needs _sampled_ parameters, an importation rate say, draws them before the scan runs. That is the modifier's `as_turing_model(mod, n)` method, which samples through the same [`as_turing_submodel`](/lib/public#ComposableTuringIDModels.as_turing_submodel) seam as everything else and returns the ComposableRecurrences modifier the recurrence applies. A modifier that samples nothing returns its ComposableRecurrences form directly, so the renewal resolves its whole modifier tuple with one call and nothing in the renewal model tests what a modifier is. The [`ImportedCases`](/lib/public#ComposableTuringIDModels.ImportedCases) is the worked example, and modifiers apply in the order given.
 
 ```julia
-seeded = Renewal(gen_int, SusceptibleDepletion(1000.0),
-    ImportedCases(Normal(0.0, 1.0)); rt = RandomWalk())
+seeded = Renewal(generation_time, SusceptibleDepletion(1000.0),
+    ImportedCases(Normal(0.0, 1.0)); rt = LatentSeries(RandomWalk()))
 ```
 
 ```ansi
 Renewal
-└─ rt: RandomWalk
+└─ rt: LatentSeries(RandomWalk)
    └─ ϵ_t: HierarchicalNormal
 ```
 
@@ -212,12 +202,12 @@ The generation time is a slot like any other, so a modifier composes onto a cont
 
 ```julia
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-    D_gen = 15.0, rt = RandomWalk())
+    max_delay = 15, rt = LatentSeries(RandomWalk()))
 ```
 
 ```ansi
 Renewal
-└─ rt: RandomWalk
+└─ rt: LatentSeries(RandomWalk)
    └─ ϵ_t: HierarchicalNormal
 ```
 
@@ -229,16 +219,16 @@ A stochastic infection process draws infections around an expectation. That expe
 
 ```julia
 recording = RecordExpectedInfections(
-    Renewal(gen_int, SusceptibleDepletion(1000.0), InfectionNoise();
-        rt = RandomWalk()))
+    Renewal(generation_time, SusceptibleDepletion(1000.0), InfectionNoise();
+        rt = LatentSeries(RandomWalk())))
 as_turing_model(recording, 20)().exp_I_t[1:3]
 ```
 
 ```ansi
 3-element Vector{Float64}:
- 2.441341195706512
- 3.8376845855030397
- 6.698728837435487
+ 1.628630027979582
+ 1.4333205855066617
+ 1.2664972059054254
 ```
 
 Where the incidence stops being an expectation is set by the `is_noise` trait on each modifier. The recorded value is the one entering the first modifier that draws, so under `(SusceptibleDepletion, InfectionNoise)` it is after depletion and before the draw. A model whose chain draws nothing commits its own expectation, so wrapping a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) or a plain [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) records `I_t` itself.
@@ -250,16 +240,17 @@ Only the wrapper records the series, via `ComposableRecurrences.Trace()` on `Ren
 A renewal process needs infections before the modelled window starts. By default `initialisation` is a level at $t_0$, one value decaying backwards at the growth rate implied by $\mathcal R_1$. Wrapping a process in a [`SeedingPath`](/lib/public#ComposableTuringIDModels.SeedingPath) estimates that run-up instead, so the data inform its shape rather than $\mathcal R_1$ fixing it.
 
 ```julia
-seeding = Renewal(; generation_time = gen_int, rt = RandomWalk(),
-    initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
+seeding = Renewal(; generation_time, rt = LatentSeries(RandomWalk()),
+    initialisation = SeedingPath(
+        LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(seeding, 20)().I_seed
 ```
 
 ```ansi
 3-element Vector{Float64}:
- 59.5936536663753
- 61.12351127960421
- 62.20522277423002
+ 17.650449383425002
+ 18.317429087319525
+ 19.944032628418604
 ```
 
 The window is returned as `I_seed`, whether it was drawn or decayed, and is not part of `I_t`.
@@ -283,7 +274,9 @@ The standard Turing tools all apply unchanged: `rand` for prior draws, `fix` to 
 
 The `n` passed to `as_turing_model` is the number of **observations**. That is not always the length of the infection series behind it. Every [`LatentDelay`](/lib/public#ComposableTuringIDModels.LatentDelay) in an observation chain convolves the expected series with a delay PMF and returns a series shorter by `length(pmf) - 1`.
 
-The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and hands the observation model exactly `n` expected values, so every observation is scored. The [`observation_lead_in`](/lib/public#ComposableTuringIDModels.observation_lead_in) function reads the number off an assembled model, and [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reports what a caller must supply:
+The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and leaves `n` expected values to compare with the observations after the delays, so every observation is scored. When streams have different delays, a stream with a shorter one has more expected values than observations, and the last `n` are used.
+
+Effects that count days start at the first observation, whatever the delays. This holds for a [`broadcast_dayofweek`](/lib/public#ComposableTuringIDModels.broadcast_dayofweek), [`broadcast_weekly`](/lib/public#ComposableTuringIDModels.broadcast_weekly) or [`broadcast_window`](/lib/public#ComposableTuringIDModels.broadcast_window) effect and for the segments of a [`ConcatLatentModels`](/lib/public#ComposableTuringIDModels.ConcatLatentModels). Inside an [`Aggregate`](/lib/public#ComposableTuringIDModels.Aggregate) they count its windows, and across strata they count strata. A component of your own that can hold such an effect says which of its fields run over days with a method of [`daily_slots`](/lib/public#ComposableTuringIDModels.daily_slots). The [`observation_lead_in`](/lib/public#ComposableTuringIDModels.observation_lead_in) function reads the number off an assembled model, and [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reports what a caller must supply:
 
 ```julia
 delayed = LatentDelay(
@@ -317,7 +310,7 @@ data_fits(delayed, y, length(y)), data_fits(delayed, vcat(y, y), length(y))
 (true, false)
 ```
 
-An [`IDProblem`](/lib/public#ComposableTuringIDModels.IDProblem) holds a model and its data together, so [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reads the observation count off the data rather than being told it. The [`forecast`](/lib/public#ComposableTuringIDModels.forecast) function extends the observations by the horizon and derives the rest.
+An [`IDProblem`](/lib/public#ComposableTuringIDModels.IDProblem) holds a model and its data together, so [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reads the observation count off the data rather than being told it. The [`forecast`](/lib/public#ComposableTimeSeries.forecast) function extends the observations by the horizon and derives the rest.
 
 Length-preserving modifiers ([`Ascertainment`](/lib/public#ComposableTuringIDModels.Ascertainment), [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate), [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle), a [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations)'s streams) consume nothing of their own, so the lead-in comes from the delays alone. A [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them. A stream with a shorter lead-in is then handed more expected values than `n`, which the report says as `up to`. Supply `n` for every stream and every one is scored, or supply the extra earlier values for that stream if you have them.
 

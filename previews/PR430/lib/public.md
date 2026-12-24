@@ -15,56 +15,11 @@ This package is **ported and adapted** from the open-source, Apache-2.0 licensed
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 rand(as_turing_model(model, missing, 20))
-nothing
-# output
-```
-
-## `AR`
-
-An autoregressive AR(`p`) latent process.
-
-```math
-Z_t = \sum_{i=1}^{p} \rho_i Z_{t-i} + \epsilon_t
-```
-
-with damping coefficients ``\rho`` from the prior in `damp`, initial conditions
-from the prior in `init`, and innovations from the error model `ϵ_t`. The order
-`p` is fixed by the `damp` prior (a length-`k` vector ⇒ order `k`, a single
-distribution or a process ⇒ order 1); the `init` prior is sized to match.
-
-Each prior slot takes a raw prior: pass a bare `Distribution` (order 1), a vector
-of them (order = its length), or a process (a latent model). The `ϵ_t`
-innovations are a length-`n` PATH slot, so a bare `Distribution` there is
-auto-wrapped in an [`Intercept`](@ref) — a **constant** innovation path (one
-shared draw broadcast to every step); use [`IID`](@ref) for `n` independent
-innovations. At order 1 the `damp` slot decides whether the coefficient is
-**constant or time-varying**, through the same
-[time-varying-parameter mechanism](@ref as_turing_submodel) any component can
-use:
-
-  - `AR(damp = Normal(...))` — a `Distribution` gives a **constant** coefficient,
-    drawn as a single scalar RV (efficient, no length-`n` allocation);
-  - `AR(damp = RandomWalk())` — a process gives a **time-varying** coefficient
-    *path* ``\rho_t``, drawn at length `n-1` and threaded per step.
-
-The coefficient is mapped through `transform` (default `tanh` for a process, so an
-unbounded path stays in the stationary band; `identity` for a bounded
-`Distribution`) and tracked as the generated quantity `ρ`, recoverable from the
-chain (`group(chain, :ρ)`). Higher-order (`p > 1`) coefficients are constant;
-time-varying higher-order AR is not yet supported.
-
-# Examples
-```jldoctest AR; output = false
-using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: AR
-ar = AR()
-mdl = as_turing_model(ar, 10)
-rand(mdl)
 nothing
 # output
 ```
@@ -84,9 +39,9 @@ package keeps a **shallow** tree: one root supertype, and directly beneath it a
 small set of *role* supertypes — [`AbstractPriorModel`](@ref),
 [`AbstractInfectionModel`](@ref), [`AbstractObservationModel`](@ref) (and
 [`AbstractObservationErrorModel`](@ref) under the last) — that encode the role a
-component plays. There is no deeper `AbstractTuring*` tree and there are no
-per-concept `generate_*` functions; dispatch happens on the concrete struct
-inside the single generic [`as_turing_model`](@ref).
+component plays.
+Dispatch happens on the concrete struct inside the single generic
+[`as_turing_model`](@ref).
 
 Encoding the role in the type lets the composer and manipulators constrain their
 component slots, so passing a wrong-role component (e.g. an observation model
@@ -112,7 +67,7 @@ the model's internal latent draw `Z_t` (the (log) ``R_t`` / growth-rate path, or
 `nothing` for models with no exposable latent such as [`ODEProcess`](@ref)).
 Exposing `Z_t` keeps the latent recoverable as a generated quantity downstream.
 A model may return further quantities of its own alongside those two — a
-[`Renewal`](@ref) returns the seeding window it started from as `I_seed` — and a
+[`Renewal`](@ref) returns `Rt` and the seeding window `I_seed` — and a
 consumer reads the fields it needs by name rather than the whole tuple.
 
 Members include [`DirectInfections`](@ref), [`ExpGrowthRate`](@ref),
@@ -197,8 +152,8 @@ A raw `Distribution` (or vector of them) is *not* a prior model but flows throug
 the same [`as_turing_submodel`](@ref) seam: `as_turing_model` has `Distribution`
 and `Vector{<:Distribution}` methods, so a bare distribution composes as a
 length-`n` prior submodel exactly like a model does. This is the single role for
-every parameter *process*: a latent process (a `RandomWalk` for a time-varying
-parameter, an [`AR`](@ref) process, …) satisfies the same
+every parameter *process*: a latent process (a random walk for a time-varying
+parameter, an autoregression, …) satisfies the same
 `as_turing_model(m, n) ⇒ length-n` contract, so it drops into any prior slot
 directly. A genuinely scalar parameter is drawn with a native tilde
 (`σ ~ model.std`), keeping the chain as small as a bare `~ dist`.
@@ -240,6 +195,8 @@ A step that keeps state also defines `ComposableRecurrences.init`, which gives
 the starting state.
 ComposableRecurrences differentiates the step itself, so a modifier needs no
 pullback of its own.
+To check a type of your own, test it against
+`ComposableRecurrences.PieceInterface`.
 A new kind of step-level behaviour that draws its parameters is such a type
 returned by a renewal modifier.
 
@@ -247,7 +204,7 @@ Modifiers apply in the order given.
 Each modifier's sampled variables are prefixed by its **position** in the
 modifier tuple, `modifier_<i>`, so two modifiers of the same kind cannot
 collide on a variable name — in
-`Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal()))` the
+`Renewal(generation_time, SusceptibleDepletion(N), ImportedCases(Normal()))` the
 importation rate is `modifier_2.import_rates`. Inserting or reordering a
 modifier therefore renames the variables of every modifier after it.
 
@@ -266,14 +223,23 @@ back into a full-length vector (zeros elsewhere).
 Because the outermost modifier is applied first, the nesting of a
 [`LatentDelay`](@ref) decides the units the delay is measured in.
 `Aggregate(LatentDelay(model, pmf), aggregation)` sums into windows and then
-convolves, so the delay is in *windows* and the leading windows it consumes go
-unpredicted, while `LatentDelay(Aggregate(model, aggregation), pmf)` delays the
+convolves, so the delay is in *windows*, while `LatentDelay(Aggregate(model, aggregation), pmf)` delays the
 daily series before summing, so the delay is in *time points*.
 
-Either way the delay leaves the head of the series uncovered. A window with no
-expected values left to sum is dropped rather than scored against a zero it
-never measured, so the counts reported for it stay out of the likelihood. A
-window the delay only partially uncovers still has values to sum and is kept.
+An [`IDModel`](@ref) starts its infections early enough to fill every window in
+the data, whether for a delay or for a first window that reaches back before day
+1. The pattern of windows is taken to repeat before the data.
+Used by itself, an `Aggregate` sums what it is given. A window with no expected
+values is not scored, and one partly covered is scored on what is there.
+
+In an [`IDModel`](@ref) the first entry of `aggregation` is for the first
+observation, and an effect inside the aggregation counts windows from the first
+one.
+
+An error model of probabilities, such as a [`BinomialError`](@ref), is refused,
+because a sum of daily probabilities is not one.
+Where the trials are the same every day, a [`TransformObservationModel`](@ref)
+that divides by the length of the window gives the probability over it.
 
 # Arguments
 
@@ -321,6 +287,10 @@ would have built. `latent_prefix` is the single place the ascertainment's
 variables are named, so a [`PrefixLatentModel`](@ref) put in the slot is
 re-prefixed to it rather than nested under it.
 
+Two ascertainment layers on the same series need different prefixes, because
+their variables would otherwise share names, and a repeated prefix is an
+`ArgumentError`.
+
 # Arguments
 
   - `obs_model`: the [`Ascertainment`](@ref) model.
@@ -367,6 +337,9 @@ Unlike the count error families ([`PoissonError`](@ref),
 **count** — the expected series passed to `BinomialError` is the success
 **probability** ``p_t \in [0, 1]`` (e.g. a prevalence, test-positivity, or
 ascertainment proportion).
+A value outside that range is an error.
+A probability of exactly zero makes any success impossible, and one of exactly
+one any failure, so such data score `-Inf` as for [`PoissonError`](@ref).
 
 ## The number-of-trials `N` comes from the data
 
@@ -426,8 +399,9 @@ The inner model is generated over the length the rule requires
 # Examples
 ```jldoctest BroadcastLatentModel; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk, RepeatEach
-each = BroadcastLatentModel(RandomWalk(), 7, RepeatEach())
+using ComposableTuringIDModels: RepeatEach
+using ComposableTimeSeries: RandomWalk
+each = BroadcastLatentModel(LatentSeries(RandomWalk()), 7, RepeatEach())
 rand(as_turing_model(each, 10))
 nothing
 # output
@@ -528,7 +502,7 @@ single aggregation row) and many-to-many (a general `W`).
 
 Each sub-model is **deliberately prefixed** by its `names` entry before being
 sampled as a submodel (like [`SplitObservations`](@ref)): two independent infection
-processes would otherwise collide on variable names (e.g. two [`RandomWalk`](@ref)s
+processes would otherwise collide on variable names (e.g. two `RandomWalk`s
 both naming their innovation `ϵ_t`), so this is one of the components that
 prefixes on purpose rather than following the package's flat, prefix-off
 default.
@@ -548,9 +522,9 @@ models](@ref tutorial-patches) for the couplable case.
 # Examples
 ```jldoctest CombineInfections; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-north = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(50.0), 0.2))
-south = DirectInfections(; Z = RandomWalk(), initialisation = Normal(log(20.0), 0.2))
+using ComposableTimeSeries: RandomWalk
+north = DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal(log(50.0), 0.2))
+south = DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal(log(20.0), 0.2))
 model = CombineInfections([north, south], ["north", "south"])
 sim = as_turing_model(model, 12)()
 size(sim.I_t)   # 2 strata x 12 time points
@@ -575,9 +549,9 @@ When a non-empty prefix is supplied for a component it is wrapped in a
 # Examples
 ```jldoctest CombineLatentModels; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: AR
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: Intercept
-combined = CombineLatentModels([Intercept(Normal(2, 0.2)), AR()])
+combined = CombineLatentModels([Intercept(Normal(2, 0.2)), LatentSeries(AR(1))])
 rand(as_turing_model(combined, 10))
 nothing
 # output
@@ -604,9 +578,9 @@ and the segments are concatenated.
 # Examples
 ```jldoctest ConcatLatentModels; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: AR
+using ComposableTimeSeries: AR
 using ComposableTuringIDModels: Intercept
-combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), AR()])
+combined = ConcatLatentModels([Intercept(Normal(2, 0.2)), LatentSeries(AR(1))])
 rand(as_turing_model(combined, 10))
 nothing
 # output
@@ -632,58 +606,6 @@ What data a model needs, stream by stream.
 
 Indexing by stream name returns that stream's requirement, and iterating runs
 over the streams in order.
-
-## `DiffLatentModel`
-
-Model a latent process as a `d`-fold differenced version of an inner process.
-
-If ``\tilde Z_t`` is the inner (undifferenced) latent path supplied via `model`,
-then
-
-```math
-\Delta^{(d)} Z_t = \tilde Z_t,
-```
-
-and ``Z_t`` is recovered by applying `cumsum` `d` times. The `d` initial terms
-are inferred from the prior in `init`; `d` equals the length of that prior.
-
-The `init` slot takes a raw prior: pass a vector of `Distribution`s (its length
-sets `d`), or a richer prior model. It is sampled through
-[`as_turing_submodel`](@ref).
-
-The `model` slot is a length-`n` PATH slot: a bare `Distribution` there is
-auto-wrapped in an [`Intercept`](@ref), giving a constant inner path; use
-[`IID`](@ref) for `n` independent draws.
-
-The inner process would otherwise draw its own `init` alongside this model's,
-so it is namespaced under `diff`. The bare `init` is this model's integration
-constants and `diff.damp`, `diff.init` and so on are parameters of the
-*differenced* series. Pin one through the nested form,
-`fix(mdl, (diff = (damp = 0.1,),))`. Spelling the dotted path as a single
-symbol matches nothing, and `fix` ignores a name the model does not have, so
-such a call silently pins nothing.
-
-Composing `DiffLatentModel` over an `AR` gives an ARIMA-style latent process.
-
-# Examples
-```jldoctest DiffLatentModel; output = false
-using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-diff = DiffLatentModel(; model = RandomWalk(), init = [Normal(), Normal()])
-mdl = as_turing_model(diff, 10)
-rand(mdl)
-nothing
-# output
-```
-
-The names the composition produces:
-
-```jldoctest DiffLatentModel; output = false
-using DynamicPPL: VarInfo
-keys(VarInfo(mdl))
-nothing
-# output
-```
 
 ## `DirectInfections`
 
@@ -726,8 +648,8 @@ mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest DirectInfections; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+using ComposableTimeSeries: RandomWalk
+inf = DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal())
 mdl = as_turing_model(inf, 10)
 rand(mdl)
 nothing
@@ -737,8 +659,9 @@ nothing
 Stratified, sharing a random walk with partially pooled per-stratum deviations:
 
 ```jldoctest DirectInfections; output = false
-using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
-strat = DirectInfections(; Z = Stratify(RandomWalk(), Hierarchy()),
+using ComposableTuringIDModels: Stratify, Hierarchy
+using ComposableTimeSeries: RandomWalk
+strat = DirectInfections(; Z = Stratify(LatentSeries(RandomWalk()), Hierarchy()),
     initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
 nothing
@@ -891,8 +814,8 @@ on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest ExpGrowthRate; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-egr = ExpGrowthRate(; rt = RandomWalk(), initialisation = Normal())
+using ComposableTimeSeries: RandomWalk
+egr = ExpGrowthRate(; rt = LatentSeries(RandomWalk()), initialisation = Normal())
 rand(as_turing_model(egr, 10))
 nothing
 # output
@@ -901,8 +824,9 @@ nothing
 Stratified, each stratum an independent growth-rate path:
 
 ```jldoctest ExpGrowthRate; output = false
-using ComposableTuringIDModels: Replicate, RandomWalk
-strat = ExpGrowthRate(; rt = Replicate(RandomWalk(); n_strata = 3), initialisation = Normal())
+using ComposableTuringIDModels: Replicate
+using ComposableTimeSeries: RandomWalk
+strat = ExpGrowthRate(; rt = Replicate(LatentSeries(RandomWalk()); n_strata = 3), initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
 nothing
 # output
@@ -948,26 +872,6 @@ dist = [0.0 50.0; 50.0 0.0]
 g = Gravity(pop, dist; α = Normal(0, 0.5), β = Normal(0, 0.5),
     γ = truncated(Normal(2, 0.5), 0, Inf))
 size(as_turing_model(g, (2, 20))())
-nothing
-# output
-```
-
-## `HalfNormal`
-
-A half-normal prior distribution parameterised by its mean `μ`.
-
-```math
-X \sim \text{HalfNormal}(\mu) \iff X = |Y|,\quad
-Y \sim \mathrm{Normal}\!\left(0, \mu\sqrt{\pi/2}\right)
-```
-
-so that ``\mathbb{E}[X] = \mu``.
-
-# Examples
-```jldoctest HalfNormal; output = false
-using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: HalfNormal
-hn = HalfNormal(1.0)
 nothing
 # output
 ```
@@ -1029,7 +933,7 @@ parameterised rather than hard-coded through `across`:
   - an i.i.d.-Normal ([`IID`](@ref)`(Normal())`, the default) gives **classic
     exchangeable partial pooling** — each group's deviation is an independent
     draw shrunk toward the shared level;
-  - a [`RandomWalk`](@ref) relates **neighbouring** groups (adjacent age-bands /
+  - a `RandomWalk` relates **neighbouring** groups (adjacent age-bands /
     ordered strata), so the group effects are correlated along the grouping
     dimension;
   - any other [`AbstractPriorModel`](@ref) works — the hierarchy is a prior
@@ -1085,8 +989,8 @@ on the interval ``[-L, L]`` are
 ```
 
 and ``S`` is the spectral density of the chosen covariance `kernel`. The kernels are
-`SqExponentialKernel` (the default) gives very smooth paths, while
-`Matern32Kernel` / `Matern52Kernel` give progressively rougher ones. Only the
+`SqExponentialKernel` (the default), which gives very smooth paths, and
+`Matern52Kernel` and `Matern32Kernel`, which give rougher ones. Only the
 [`spectral_density`](@ref) changes between kernels; the basis is shared. The
 Gaussian-process case study checks the basis against the Gram matrix
 [`kernel_matrix`](@ref) builds
@@ -1228,8 +1132,8 @@ y_t \;\xrightarrow{\text{observations}}\; \text{data}
 ```
 
 The returned generated quantities are `(; generated_y_t, expected_y_t, I_t, Z_t)`,
-with an `I_seed` for an infection model that exposes a seeding window (a
-[`Renewal`](@ref) does).
+with the reproduction number `Rt` and the seeding window `I_seed` as well for a
+[`Renewal`](@ref) or a [`StochasticRenewal`](@ref).
 `generated_y_t` is the observation model's sampled `y_t` (the observed-or-simulated
 series, or a `NamedTuple` of streams for a [`SplitObservations`](@ref)); `expected_y_t` is its
 pre-error `expected` series (the uniform observation return contract). `Z_t` is the
@@ -1255,9 +1159,9 @@ needs before it is built.
 # Examples
 ```jldoctest IDModel; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 mdl = as_turing_model(model, missing, 20)
 rand(mdl)
@@ -1308,9 +1212,9 @@ Printing an `IDProblem` shows the component tree and a summary of the data.
 # Examples
 ```jldoctest IDProblem; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 problem = IDProblem(model, Vector{Missing}(missing, 20))
 nothing
@@ -1372,7 +1276,7 @@ read per step with [`at`](@ref) exactly as a shared rate is.
 `importation_rate` is a per-step parameter slot holding the **unconstrained**
 rate ``\tilde\iota_t``, read at step ``t`` with [`at`](@ref): a bare
 `Distribution` is one unknown constant shared across time, a
-`Vector{<:Distribution}` or a latent process (e.g. a [`RandomWalk`](@ref)) is a
+`Vector{<:Distribution}` or a latent process (e.g. a `RandomWalk`) is a
 length-`n` path. The modifier maps whatever it gets onto the positive rate
 ``\iota_t`` with its own `transformation` ``g`` (default `exp`), so importation
 is positive by construction and *any* latent process can drive it — a
@@ -1392,8 +1296,8 @@ The drawn rate is named `import_rates`, prefixed by the modifier's **position**
 in the renewal's modifier tuple, so its posterior is read from a chain as
 
 ```julia
-model = Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal());
-    rt = RandomWalk(), initialisation = Normal())
+model = Renewal(generation_time, SusceptibleDepletion(N), ImportedCases(Normal());
+    rt = LatentSeries(RandomWalk()), initialisation = Normal())
 # `modifier_2` because importation is the second modifier; `exp` puts the
 # draws back on the scale of imports per unit time.
 exp.(vec(chain[@varname(modifier_2.import_rates)]))
@@ -1483,7 +1387,9 @@ This is reached with `overdispersion = 0` past a few million infections.
 
 `dist` is the family those moments are matched onto.
 The default `LogNormal` keeps infections positive by construction, so no truncation is needed and no proposal can drive a downstream log-normal observation model to a negative mean.
-`Normal` gives the linear form, at the cost of an unbounded support the renewal recursion can carry below zero.
+`Normal` gives the linear form, but infections can then fall below zero, most often when few are expected.
+A Poisson or negative binomial count has a log density of `-Inf` at a negative mean, so the sampler rejects those paths, and simulating from one is an error.
+Use `LogNormal` when infections are low, or `Gamma` with a [`StochasticRenewal`](@ref).
 Any family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
 Non-centred gradient sampling on `Renewal` also requires a parameter-differentiable `quantile` (`LogNormal` and `Normal` work; families such as `Gamma` do not until `EpiAwareADTools` supports `quantile_ad_safe`).
 
@@ -1555,9 +1461,9 @@ Abstract supertype of the stationary covariance kernels used by
 Apply a reporting delay to an underlying observation model.
 
 The expected observations are convolved with the delay PMF before being passed
-to the wrapped `model`. `LatentDelay` shortens the expected
-observation vector by the length of the delay PMF to avoid fitting to partially
-observed data.
+to the wrapped `model`.
+Only time points with a full delay window are kept, so a delay PMF `pmf`
+shortens the expected series by `length(pmf) - 1`.
 
 The delay composes through the same constant-vs-process seam as every other
 parameter, so it can be **fixed** (a known PMF, or a continuous distribution
@@ -1573,13 +1479,14 @@ delay composes exactly like a prior anywhere else in the model.
 
 ## Constructors
   - `LatentDelay(model, pmf)` — from a fixed delay PMF (non-negative, sums to 1).
-  - `LatentDelay(model, distribution; D, Δd)` — discretise a fixed continuous
-    delay distribution once with `ComposableRecurrences.delay_masses`
-    (a primary event uniform over `Δd`, via CensoredDistributions.jl). `D` is the truncation horizon; if omitted and
-    `distribution` has finite support (e.g. it was built with `truncated`),
-    the support's upper bound is used as `D` directly, so a caller who has
-    already truncated the distribution does not need to repeat the horizon
-    as a separate keyword — `truncated(dist, lower, upper)` is enough.
+  - `LatentDelay(model, distribution; max_delay = nothing, cutoff = 1.0e-3,
+    width = 1)` — discretise a fixed continuous delay distribution once, with a
+    primary event uniform over `width` (CensoredDistributions.jl).
+    The delay runs to its upper bound when it has one, as a `truncated`
+    distribution does, and otherwise until at most `cutoff` of it is left out.
+    `max_delay` caps its length, and a cap that leaves out more than `cutoff`
+    is an error.
+    The share left out is lost rather than spread over the delays kept.
   - `LatentDelay(model, pmfs::AbstractVector{<:AbstractVector})` — a deterministic
     time-varying delay from a per-time sequence of PMFs (one per time point, all
     the same length, each non-negative and summing to 1).
@@ -1592,10 +1499,11 @@ delay composes exactly like a prior anywhere else in the model.
 
   - `model`: the wrapped observation model the delayed expected observations are
     passed to.
-  - `delay`: the delay specification — the fixed delay PMF (a vector), a
+  - `delay`: the delay specification — the fixed delay PMF (a vector), the
+    `ComposableRecurrences.Convolution` built from a delay distribution, a
     per-time sequence of PMFs, or an [`UncertainDelay`](@ref) component that
-    samples the delay parameters and builds the PMF(s) per draw. It is held as
-    it was given, lag 0 first.
+    samples the delay parameters and builds the PMF(s) per draw. A PMF is held
+    as it was given, lag 0 first.
 
 # Examples
 
@@ -1611,13 +1519,13 @@ nothing
 ```
 
 A fixed delay with an explicit horizon expressed on the distribution itself
-(truncating above at 15, rather than passing `D = 15.0` separately):
+(truncating above at 15, rather than passing `max_delay = 15` separately):
 
 ```jldoctest LatentDelay; output = false
 bounded = LatentDelay(
     NegativeBinomialError(), truncated(Normal(5.0, 2.0), 0.0, 15.0)
 )
-length(bounded.delay)
+length(bounded.delay.kernel)
 nothing
 # output
 ```
@@ -1633,6 +1541,82 @@ as_turing_model(tv, missing, fill(100.0, n))().y_t
 nothing
 # output
 ```
+
+## `LatentSeries`
+
+A latent process that follows a
+[ComposableTimeSeries](https://github.com/EpiAware/ComposableTimeSeries.jl)
+model, such as an autoregression, a random walk or an ARIMA.
+
+The model `series` gives the equation and the priors here give the rest.
+Every step takes one value of the innovation model `ϵ_t` as its input, so the
+noise scale of `series` is not used.
+
+Autoregressions, moving averages, random walks and differencing have default
+priors, alone or in a chain.
+Any of them can be replaced by a keyword named after the parameter:
+
+```julia
+LatentSeries(AR(2))
+LatentSeries(AR(2); φ = [Normal(0.8, 0.05), Normal(0.1, 0.05)])
+```
+
+A prior can be a process, which makes a coefficient of an order 1 model change
+over time.
+It is used as drawn, so map one that must stay between -1 and 1:
+
+```julia
+LatentSeries(AR(1); φ = TransformLatentModel(RandomWalk(), x -> tanh.(x)))
+```
+
+The path starts with the values drawn from `init`, one for each past value the
+model needs.
+A model made of several blocks takes a tuple, with an entry for each block that
+needs starting values, in the order they run.
+An ARIMA starts its autoregression from differences, then the series from its
+first values:
+
+```julia
+LatentSeries(ARIMA(2, 1, 1); init = ([Normal(), Normal()], [Normal(5, 1)]))
+```
+
+A moving average draws none and takes the innovations before its start as zero.
+
+## Constructor
+
+  - `LatentSeries(series; init, ϵ_t = HierarchicalNormal(), priors...)`
+
+# Arguments
+
+  - `series`: the ComposableTimeSeries model.
+
+# Keyword Arguments
+
+  - `init`: the priors for the starting values, standard normal by default. One
+    prior for several values is used for each of them.
+  - `ϵ_t`: the innovation model. A bare `Distribution` is one draw shared by
+    every step, so use [`IID`](@ref) for independent draws.
+  - `priors...`: a prior for each parameter of `series`, by name. One prior for
+    a parameter with several values, such as the lags of an `AR(2)`, is used
+    for each of them.
+
+# Examples
+```jldoctest LatentSeries; output = false
+using ComposableTuringIDModels, Distributions
+using ComposableTimeSeries: AR
+latent = LatentSeries(AR(2); φ = [Normal(0.8, 0.05), Normal(0.1, 0.05)])
+rand(as_turing_model(latent, 10))
+nothing
+# output
+```
+
+## Fields
+
+  - `series`: the ComposableTimeSeries model.
+  - `priors`: the priors for its parameters, by name.
+  - `init`: the priors for the starting values, one entry for each block and
+    `nothing` for a block that draws none.
+  - `ϵ_t`: the innovation model.
 
 ## `LogNormalError`
 
@@ -1676,39 +1660,6 @@ nothing
 ## Fields
 
   - `cv`: prior for the coefficient of variation.
-
-## `MA`
-
-A moving-average MA(`q`) latent process.
-
-```math
-Z_t = \epsilon_t + \sum_{i=1}^{q} \theta_i \epsilon_{t-i}
-```
-
-with coefficients ``\theta`` from the prior in `θ` and innovations from the
-error model `ϵ_t`. The order `q` is the length of the coefficient prior.
-
-`ϵ_t` is a length-`n` path slot: a process gives time-varying innovations, while
-a bare `Distribution` is auto-wrapped in an [`Intercept`](@ref), giving a
-constant innovation path (one shared draw broadcast to every step). Use
-[`IID`](@ref) for `n` independent innovations.
-
-At order 1 the `θ` slot decides whether the coefficient is **constant or
-time-varying**, through the same single-seam mechanism as [`AR`](@ref)'s damping:
-`MA(θ = Normal(...))` is a constant coefficient (one scalar RV) while
-`MA(θ = RandomWalk())` threads a per-step coefficient path. Higher-order (`q > 1`)
-coefficients are constant.
-
-# Examples
-```jldoctest MA; output = false
-using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: MA
-ma = MA()
-mdl = as_turing_model(ma, 10)
-rand(mdl)
-nothing
-# output
-```
 
 ## `Matern32Kernel`
 
@@ -1777,6 +1728,9 @@ time-varying, overdispersion). It is drawn through the single
 [`as_turing_submodel`](@ref) seam and read per time point via `at`, so a process
 makes the overdispersion time-varying with no other change.
 
+A count above zero scores `-Inf` where the expected value is exactly zero, as
+for [`PoissonError`](@ref).
+
 # Examples
 ```jldoctest NegativeBinomialError; output = false
 using ComposableTuringIDModels, Distributions
@@ -1791,6 +1745,7 @@ nothing
 
 Construct a [`SafeNegativeBinomial`](@ref) from a mean `μ` and cluster factor
 `α` using the variance relationship ``\sigma^2 = \mu + \alpha\,\mu^2``.
+With `α = 0` it is a Poisson distribution.
 
 # Arguments
 
@@ -1945,9 +1900,8 @@ It is sampled under the name `σ`.
 # Examples
 ```jldoctest ObservationError; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: HalfNormal
 # A relative-noise gamma: 20% coefficient of variation about the expectation.
-oe = ObservationError(Gamma; sd = HalfNormal(0.2), relative = true)
+oe = ObservationError(Gamma; sd = truncated(Normal(0, 0.251); lower = 0), relative = true)
 rand(as_turing_model(oe, missing, fill(100.0, 5)))
 nothing
 # output
@@ -1962,6 +1916,13 @@ nothing
 ## `PoissonError`
 
 A Poisson observation-error model.
+
+A count above zero is impossible where the expected value is exactly zero, so
+it scores `-Inf`, and a sampler that starts there fails.
+The usual causes are a delay with no mass at the lag that count needs, or
+infections that have died out.
+Use a delay that covers the lag, or let infections in from outside with
+[`ImportedCases`](@ref).
 
 # Examples
 ```jldoctest PoissonError; output = false
@@ -1995,8 +1956,10 @@ nothing
 # output
 ```
 
-The `model` slot takes a raw component: a latent model, or a `Distribution` (or a
-vector of them).
+The wrapper only renames variables, so `model` is used as it is given.
+A `Distribution` draws one number whatever `n` is, not a path of length `n`.
+Give an [`IID`](@ref) for one draw per step, or an [`Intercept`](@ref) for one
+draw held along the path.
 
 ## Fields
 
@@ -2031,61 +1994,6 @@ nothing
 
   - `model`: the inner observation model to prefix.
   - `prefix`: the string prefix applied to the inner model's variables.
-
-## `R_to_r`
-
-Exponential growth rate `r` implied by a reproduction number `R₀` and discrete
-generation interval `w`.
-
-Solves ``R_0 \sum_i w_i e^{-r i} = 1`` with `ComposableRecurrences.growth`,
-the inverse of [`r_to_R`](@ref).
-A non-positive or non-finite `R₀` has no growth rate and gives `NaN`.
-
-# Arguments
-
-  - `R₀`: the reproduction number.
-  - `w`: the discrete generation interval weights (or a [`Renewal`](@ref) model,
-    whose generation interval is used).
-
-# Examples
-```jldoctest R_to_r; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: R_to_r
-R_to_r(1.5, [0.2, 0.3, 0.5])
-nothing
-# output
-```
-
-## `RandomWalk`
-
-Model the latent process ``Z_t`` as a random walk.
-
-```math
-Z_t = Z_0 + \sum_{i=1}^{t} \epsilon_i
-```
-
-where ``Z_0`` is drawn from the prior in `init` and the increments
-``\epsilon_i`` come from the error model `ϵ_t` (a `HierarchicalNormal` by
-default, giving an inferred step standard deviation).
-
-The `init` slot takes a raw prior: pass a bare `Distribution`, or a richer prior
-model. It is sampled through [`as_turing_submodel`](@ref).
-
-`ϵ_t` is a length-`n` PATH slot: a process gives time-varying increments, while
-a bare `Distribution` is auto-wrapped in an [`Intercept`](@ref), giving a
-**constant** increment path (one shared draw broadcast to every step). Use
-[`IID`](@ref) for `n` independent increments.
-
-# Examples
-```jldoctest RandomWalk; output = false
-using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-rw = RandomWalk()
-mdl = as_turing_model(rw, 10)
-rand(mdl)
-nothing
-# output
-```
 
 ## `RecordExpectedInfections`
 
@@ -2197,8 +2105,9 @@ where the latent model `rt` supplies the (log) reproduction number ``Z_t``, ``g`
 is `transformation`, ``g_i`` is the discrete generation interval, and the
 pre-window infections decay at the growth rate implied by ``\mathcal R_1``. The
 ``R_t`` process is generated *inside* the model, so `as_turing_model` takes a
-[`ModelShape`](@ref) `n` and returns the named tuple `(; I_t, Z_t, I_seed)` with
-`Z_t` the (log) ``R_t`` path and `I_seed` the seeding window the scan started
+[`ModelShape`](@ref) `n` and returns the named tuple
+`(; I_t, Rt, Z_t, I_seed)`, with `Rt` the reproduction number, `Z_t` the latent
+path it is transformed from and `I_seed` the seeding window the scan started
 from, which is not part of `I_t`.
 
 The seeding window is deterministic unless `initialisation` is wrapped in a
@@ -2219,7 +2128,7 @@ is the generation interval, lag 1 first, and whose gain is ``\mathcal R_t``.
 `modifiers` keyword, become its modifiers. Either form takes any generation
 time and the
 discretisation keywords, so a modifier and a continuous generation time compose:
-`Renewal(Gamma(2, 1.5), SusceptibleDepletion(N); D_gen = 15.0)`. Passing a
+`Renewal(Gamma(2, 1.5), SusceptibleDepletion(N); max_delay = 15)`. Passing a
 [`SusceptibleDepletion`](@ref)`(N)` gives a renewal process with a fixed
 population ``N`` and susceptible depletion
 ```math
@@ -2229,7 +2138,7 @@ S_t = S_{t-1} - I_t.
 Modifiers apply in the order given, and a modifier carrying priors (e.g. an
 [`ImportedCases`](@ref) importation rate) draws them once before the scan, so
 composing one takes no extra wiring:
-`Renewal(gen_int, SusceptibleDepletion(N), ImportedCases(Normal(-1, 0.5)))`.
+`Renewal(generation_time, SusceptibleDepletion(N), ImportedCases(Normal(-1, 0.5)))`.
 
 ## Strata and coupling
 
@@ -2243,7 +2152,7 @@ convolutions before ``R_t``, so the force of infection on stratum ``g`` is
 ``R_{g,t} \sum_h K_{gh} \sum_i g_i I_{h,t-i}``. It defaults to `I`
 (`LinearAlgebra.I`), leaving strata uncoupled: a `Dims{2}` shape with no mixing
 is `n_strata` independent single-series renewal processes sharing one model.
-It also takes a `strata × strata × lags` array from [`pairwise_gen_int`](@ref),
+It also takes a `strata × strata × lags` array from [`pairwise_generation_time`](@ref),
 whose per-pair intervals replace the shared one in the convolution; the shared
 interval then only sets the seeding window, and must have as many lags. It
 also takes an
@@ -2255,12 +2164,12 @@ one pmf for `n::Int`, one pmf per stratum for `n::Dims{2}`. Because each
 parameter of an [`UncertainDelay`](@ref) is itself a prior slot, giving one a
 [`Hierarchy`](@ref) partially pools that parameter across strata.
 A partially pooled generation interval therefore needs no new component, e.g.
-`UncertainDelay(LogNormal, [Hierarchy(), σ_prior]; D = 14.0)` drawn at
+`UncertainDelay(LogNormal, [Hierarchy(), σ_prior]; max_delay = 14)` drawn at
 `n_strata`.
 
 ## Fields
 
-  - `gen_int`: the discrete generation interval vector (non-negative, sums to 1),
+  - `generation_time`: the discrete generation interval vector (non-negative, sums to 1),
     or, for an inferred generation interval, the pmf-producing prior model.
   - `transformation`: the transformation between the unconstrained and
     constrained domains (default `exp`).
@@ -2284,24 +2193,26 @@ A partially pooled generation interval therefore needs no new component, e.g.
 ## Constructor
 
   - `Renewal(; generation_time, modifiers = (), rt, initialisation,
-    transformation = exp, mixing = I, D_gen = nothing, Δd = 1.0)` — one keyword
-    constructor that dispatches on `generation_time`:
+    transformation = exp, mixing = I, max_delay = nothing, cutoff = 1.0e-3,
+    width = 1)` — one keyword constructor that dispatches on `generation_time`:
 
       + a discrete probability **vector** (non-negative, sums to 1) is used
         directly as the generation interval;
       + a continuous **`Distribution`** is discretised via double-interval
-        censoring (CensoredDistributions.jl), using `D_gen`/`Δd`, with the
-        delay-0 bin dropped and the remainder renormalised; and
+        censoring (CensoredDistributions.jl), on lags of `width`. It runs to
+        its upper bound when it has one and otherwise until at most `cutoff`
+        of it is left out, capped at `max_delay`. The delay-0 bin is dropped
+        and the remainder renormalised; and
       + a pmf-producing **prior model** (an [`AbstractPriorModel`](@ref) such as
         an [`UncertainDelay`](@ref)) is held as-is and sampled per draw, giving an
         **inferred** generation interval (an uncertain discretised distribution
-        used as the generation interval). Its fixed horizon keeps the interval
+        used as the generation interval). Its fixed `max_delay` keeps the interval
         length constant across draws; the lag-0 bin is dropped and the remainder
         renormalised per draw, exactly as for the fixed distribution.
 
-    `D_gen` and `Δd` are not fields, so a `gen_int` set with `Accessors.@set`
-    is re-discretised with their defaults. Set it to a pmf vector, or rebuild
-    the model, to keep a non-default horizon or bin width.
+    `max_delay`, `cutoff` and `width` are not fields, so a `generation_time` set with
+    `Accessors.@set` is discretised with their defaults. Set it to a pmf vector,
+    or rebuild the model, to keep other values.
 
   - `Renewal(generation_time, modifiers...; rt, initialisation, ...)` — the same
     constructor with the generation time and the modifiers given positionally.
@@ -2312,8 +2223,9 @@ A fixed generation interval:
 
 ```jldoctest Renewal; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Renewal, RandomWalk
-renewal = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
+renewal = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
 nothing
@@ -2324,16 +2236,18 @@ An inferred generation interval — an uncertain discretised distribution used a
 the generation interval, whose `LogNormal` parameters carry priors:
 
 ```jldoctest Renewal; output = false
-using ComposableTuringIDModels: Renewal, RandomWalk
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
 gen = UncertainDelay(
-    LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0)
-renewal = Renewal(; generation_time = gen, rt = RandomWalk(),
+    LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
+    max_delay = 14)
+renewal = Renewal(; generation_time = gen, rt = LatentSeries(RandomWalk()),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
 
 # With a fixed population and susceptible depletion.
 depleting = Renewal([0.2, 0.3, 0.5], SusceptibleDepletion(1000.0);
-    rt = RandomWalk(), initialisation = Normal())
+    rt = LatentSeries(RandomWalk()), initialisation = Normal())
 rand(as_turing_model(depleting, 20))
 nothing
 # output
@@ -2343,10 +2257,11 @@ A continuous generation time discretised by the constructor, carrying a
 modifier:
 
 ```jldoctest Renewal; output = false
-using ComposableTuringIDModels: Renewal, RandomWalk
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-    D_gen = 15.0, rt = RandomWalk(), initialisation = Normal(log(50), 0.2))
-length(discretised.gen_int)
+    max_delay = 15, rt = LatentSeries(RandomWalk()), initialisation = Normal(log(50), 0.2))
+length(discretised.generation_time)
 nothing
 # output
 ```
@@ -2355,9 +2270,10 @@ An estimated seeding window rather than a decaying one, through
 [`SeedingPath`](@ref):
 
 ```jldoctest Renewal; output = false
-using ComposableTuringIDModels: Renewal, RandomWalk
-seeded = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
-    initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
+seeded = Renewal(; generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
+    initialisation = SeedingPath(LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(seeded, 20)().I_seed
 nothing
 # output
@@ -2368,9 +2284,10 @@ A stratified renewal: one recursion per stratum, sharing a random walk in
 (`mixing` defaults to `I`):
 
 ```jldoctest Renewal; output = false
-using ComposableTuringIDModels: Renewal, Stratify, RandomWalk, Hierarchy
+using ComposableTuringIDModels: Renewal, Stratify, Hierarchy
+using ComposableTimeSeries: RandomWalk
 strat = Renewal(; generation_time = [0.2, 0.3, 0.5],
-    rt = Stratify(RandomWalk(), Hierarchy()), initialisation = Normal())
+    rt = Stratify(LatentSeries(RandomWalk()), Hierarchy()), initialisation = Normal())
 size(as_turing_model(strat, (3, 20))().I_t)
 nothing
 # output
@@ -2421,16 +2338,14 @@ and the shape given to `as_turing_model` must agree with it.
 Holding it in the type lets the draws be written out one per stratum, which
 keeps the variable names `stratum1`, `stratum2`, … and lets the compiler infer
 a concrete type for the model.
-Up to `_MAX_UNROLLED_STRATA` strata are written out that way, and more fall back
-to a loop that works but is not type stable.
 
 Two uses:
 
   - on its own, in a strata slot, e.g.
-    `rt = Replicate(RandomWalk(); n_strata = 3)` gives three fully independent
+    `rt = Replicate(LatentSeries(RandomWalk()); n_strata = 3)` gives three fully independent
     `R_t` paths with no shared structure at all;
   - in [`Stratify`](@ref)'s `across` slot, e.g.
-    `Stratify(RandomWalk(), Replicate(RandomWalk(); n_strata = 3))` gives per-stratum
+    `Stratify(LatentSeries(RandomWalk()), Replicate(LatentSeries(RandomWalk()); n_strata = 3))` gives per-stratum
     deviations that vary in time rather than a single constant per-stratum
     offset — see [`across_shape`](@ref), which `Replicate` overrides to draw
     the full `(n_strata, n_time)` shape.
@@ -2438,7 +2353,7 @@ Two uses:
 The `model` slot takes a raw prior (a bare `Distribution`, or a latent/prior
 model), sampled through [`as_turing_submodel`](@ref); a bare `Distribution` is
 auto-wrapped in an [`Intercept`](@ref) (a constant path), the same PATH
-convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
+convention used elsewhere (e.g. `RandomWalk`'s `ϵ_t`).
 
 ## Fields
 
@@ -2448,9 +2363,10 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 # Examples
 ```jldoctest Replicate; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Replicate, RandomWalk
+using ComposableTuringIDModels: Replicate
+using ComposableTimeSeries: RandomWalk
 # 3 fully independent random-walk paths over a 20-step time axis.
-rep = Replicate(RandomWalk(); n_strata = 3)
+rep = Replicate(LatentSeries(RandomWalk()); n_strata = 3)
 size(as_turing_model(rep, (3, 20))())
 nothing
 # output
@@ -2470,31 +2386,32 @@ model. The not-yet-reported cells are never sampled. Because the model's `Y_t`
 stays the eventual total, the nowcast of the eventual total is just `Y_t` read out
 as a generated quantity (and the completed triangle is `μ_{t,d}` over *all* `d`).
 
-The delay PMF is supplied as a **composable submodel** `delay_model` — mirroring
-how [`RightTruncate`](@ref) takes a [`ReportingCDF`](@ref) — sampled with
-`to_submodel(..., false)` inside the model. The default [`ReportingPMF`](@ref)
-wraps a fixed PMF (the fixed-delay, independent-cell variant: each observed cell is
-an independent Poisson / negative-binomial draw about its mean, via the per-cell
-[`AbstractObservationErrorModel`](@ref) supplied as `error_model`). Because the
-delay is a submodel, an estimated / time-varying delay — and the multinomial-split
-parameterisation — are the seams this grows from (a later phase of the nowcasting
-design).
+Each observed cell is an independent draw about its mean from `error_model`.
 
-The default PMF is built with the same `ComposableRecurrences.delay_masses`
-path that [`LatentDelay`](@ref) uses, with a `Uniform(0, Δd)` primary window, so
-the triangle's per-cell means and the right-truncation nowcast share one delay
-kernel.
+The delay is fixed when it is a PMF or a distribution, held in a
+[`ReportingPMF`](@ref).
+With an [`UncertainDelay`](@ref) it is estimated from the triangle, and its
+parameters are named `delay.…` in a chain.
+If one of those parameters is a process, each reference day has its own delay.
+
+The delay is not rescaled to add up to one by its longest delay.
+Any share past it is missing from the triangle but still counted in `Y_t`, so a
+long delay that is cut short gives a higher total than a rescaled one would.
+Truncate a fixed distribution to rescale it.
+
+A distribution is discretised as [`LatentDelay`](@ref) discretises it, so the
+triangle's per-cell means and the right-truncation nowcast share one delay.
 
 ## Constructors
 
-  - `ReportTriangle(error_model, delay_model)` — from a delay submodel producing
-    the PMF (e.g. a [`ReportingPMF`](@ref)); `Dmax` is read from it.
+  - `ReportTriangle(error_model, delay_model)` — from a
+    [`ReportingPMF`](@ref) or an [`UncertainDelay`](@ref); `Dmax` is read from
+    it.
   - `ReportTriangle(error_model, pmf::AbstractVector)` — wrap a precomputed delay
     PMF (non-negative, sums to 1) in the default [`ReportingPMF`](@ref).
-  - `ReportTriangle(error_model, distribution; D, Δd)` — discretise a continuous
-    reporting-delay distribution via double-interval censoring
-    (CensoredDistributions.jl) into a [`ReportingPMF`](@ref), exactly as
-    [`LatentDelay`](@ref).
+  - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` —
+    wrap a continuous reporting-delay distribution in a
+    [`ReportingPMF`](@ref).
 
 ## The `y_t` data contract
 
@@ -2506,6 +2423,10 @@ y_t = define_y_t(obs, N, Y_t)                       # from a count matrix
 y_t = define_y_t(obs, reports, Y_t; now = now)      # from (reference, delay, count) rows
 ```
 
+A count matrix can also be given as it is.
+For several groups use [`SplitObservations`](@ref), with a matrix or a
+`ReportingTriangle` for each one, such as `(young = N1, old = N2)`.
+
 Pass `y_t = missing` to **simulate**: `ReportTriangle` builds a fully observed
 triangle (`now = n + Dmax`) of `missing` cells and fills them predictively.
 
@@ -2513,9 +2434,8 @@ triangle (`now = n + Dmax`) of `missing` cells and fills them predictively.
 
   - `error_model`: the per-cell count-error model (e.g. [`PoissonError`](@ref),
     [`NegativeBinomialError`](@ref)).
-  - `delay_model`: the delay submodel producing the reporting-delay PMF `p`
-    (delays `0 … Dmax`); cell `(t, d)` has expected mean `Y_t[t] · p[d + 1]`. The
-    default [`ReportingPMF`](@ref) holds a fixed PMF.
+  - `delay_model`: the reporting delay, over delays `0 … Dmax`; cell `(t, d)`
+    has expected mean `Y_t[t] · p[d + 1]`.
 
 # Examples
 ```jldoctest ReportTriangle; output = false
@@ -2524,6 +2444,18 @@ obs = ReportTriangle(PoissonError(), truncated(Normal(2.0, 1.0), 0.0, Inf))
 # Simulate a triangle for 15 reference days of expected total 50.
 sim = as_turing_model(obs, missing, fill(50.0, 15))()
 sim.y_t.observed
+nothing
+# output
+```
+
+A log-normal delay whose parameters are estimated from the triangle:
+
+```jldoctest ReportTriangle; output = false
+delay = UncertainDelay(
+    LogNormal, [Normal(1.0, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)];
+    max_delay = 10)
+obs = ReportTriangle(NegativeBinomialError(), delay)
+rand(as_turing_model(obs, missing, fill(50.0, 15)))
 nothing
 # output
 ```
@@ -2543,18 +2475,17 @@ delay distribution is non-decreasing, but `ReportingCDF` does **not** require
 monotonicity — a precomputed curve may be non-monotonic, so an over-/under-reporting
 correction that recovers can be expressed.
 
-It is the **fixed-delay** default used by [`RightTruncate`](@ref): the completeness
-is precomputed once and held constant. Because the correction is supplied to
-`RightTruncate` as a submodel, a user can instead pass any latent component that
-produces a length-`n` completeness curve — a flexible non-parametric CDF, or even
-a non-monotonic correction — without changing `RightTruncate`.
+From a distribution or a vector the curve is worked out once and held constant.
+From an [`UncertainDelay`](@ref) it is estimated, and each reference day is read
+off its own delay when that delay changes over time.
 
 ## Constructors
 
-  - `ReportingCDF(distribution; D, Δd)` — discretise a continuous reporting-delay
-    distribution via double-interval censoring (CensoredDistributions.jl) and take
-    the cumulative sum of the resulting PMF, exactly the released-CD path
-    [`LatentDelay`](@ref) uses.
+  - `ReportingCDF(distribution; max_delay, cutoff, width)` — discretise a
+    continuous reporting-delay distribution, with the keywords of
+    [`LatentDelay`](@ref), and take the cumulative sum of its masses.
+  - `ReportingCDF(delay::UncertainDelay)` — an estimated delay, whose
+    parameters are named `delay.…` in a chain.
   - `ReportingCDF(cdf)` — from a precomputed completeness vector by age (in
     `[0, 1]`; need not be monotonic).
 
@@ -2570,8 +2501,8 @@ nothing
 ## Fields
 
   - `cdf`: the reporting-completeness curve by age (`cdf[a + 1]`), in `[0, 1]`
-    (need not be monotonic). Padded with ones up to the requested length when
-    shorter.
+    (need not be monotonic), or the [`UncertainDelay`](@ref) that gives it. A
+    vector is padded with ones up to the requested length when shorter.
 
 ## `ReportingPMF`
 
@@ -2584,18 +2515,15 @@ Sampling `as_turing_model(c::ReportingPMF, n)` returns the length-`(Dmax + 1)` P
 indexed by delay, not reference day). The PMF is non-negative and sums to one;
 `Dmax = length(pmf) - 1`.
 
-It is the **fixed-delay** default used by [`ReportTriangle`](@ref): the PMF is
-precomputed once and held constant. Because the delay is supplied to
-`ReportTriangle` as a submodel — mirroring how [`RightTruncate`](@ref) takes a
-[`ReportingCDF`](@ref) — a user can instead pass any latent component producing the
-delay PMF, the seam an estimated / time-varying delay grows from.
+The PMF is worked out once and held constant.
+For a delay with priors, give [`ReportTriangle`](@ref) an
+[`UncertainDelay`](@ref) instead.
 
 ## Constructors
 
-  - `ReportingPMF(distribution; D, Δd)` — discretise a continuous reporting-delay
-    distribution into masses with `ComposableRecurrences.delay_masses` (a primary
-    event uniform over `Δd` and an interval of width `Δd`), exactly the path
-    [`LatentDelay`](@ref) uses.
+  - `ReportingPMF(distribution; max_delay, cutoff, width)` — discretise a
+    continuous reporting-delay distribution, with the keywords of
+    [`LatentDelay`](@ref).
   - `ReportingPMF(pmf)` — from a precomputed delay PMF (non-negative, sums to 1).
 
 # Examples
@@ -2679,27 +2607,24 @@ The modifier mirrors [`Ascertainment`](@ref): it wraps an inner observation mode
 draws a length-`n` correction series from a **submodel**, transforms the
 expected-observation vector, and delegates via `to_submodel(..., false)`. The
 correction `cdf_model` is any component producing a length-`n` completeness curve
-`F` (by age). The default is a fixed [`ReportingCDF`](@ref) built from a reporting
-delay distribution (the released-CD case), but because the correction is a submodel
-a user can supply a flexible non-parametric CDF — or even a non-monotonic
-correction — without changing `RightTruncate`.
+`F` (by age), which need not be monotonic. A [`ReportingCDF`](@ref) builds it
+from a fixed or an estimated reporting delay.
 
 The completeness is indexed by **age**: the most recent reference day (`t = n`,
 age `0`) is scaled by `F[1]` and the oldest (`t = 1`, age `n - 1`) by `F[n]`, so
 the age-indexed series is **reversed** onto the reference-day axis. A
 fully-reported correction (all ones) leaves the inner model unchanged.
 
-This is the **fixed-delay** variant. An estimated / time-varying delay (a latent
-correction with sampled parameters) is a planned follow-up, and is exactly the
-submodel slot generalising to it.
-
 ## Constructors
 
   - `RightTruncate(model, cdf_model)` — from an inner observation model and a
     correction component (a latent-role submodel producing the length-`n`
     completeness curve, e.g. a [`ReportingCDF`](@ref)).
-  - `RightTruncate(model, distribution; D, Δd)` — wrap a continuous reporting-delay
-    distribution in the default [`ReportingCDF`](@ref) (the released-CD path).
+  - `RightTruncate(model, distribution; max_delay, cutoff, width)` — wrap a
+    continuous reporting-delay distribution in the default
+    [`ReportingCDF`](@ref).
+  - `RightTruncate(model, delay::UncertainDelay)` — estimate the reporting
+    delay. The counts to date say little about it, so give it informative priors.
   - `RightTruncate(model, cdf::AbstractVector)` — wrap a precomputed completeness
     vector in a fixed [`ReportingCDF`](@ref).
 
@@ -2836,14 +2761,18 @@ nothing
 
 ## `SafeNegativeBinomial`
 
-A negative binomial distribution parameterised by `(r, p)` that avoids
-`InexactError` at very large means.
+A negative binomial distribution that avoids `InexactError` at very large
+means.
+`SafeNegativeBinomial(r, p)` takes the parameters of
+`Distributions.NegativeBinomial`.
+`params` gives the parameters it was built with, so `(r, p)` here, and the mean
+and cluster factor from [`NegativeBinomialMeanClust`](@ref).
 
 The package uses a mean/cluster-factor parameterisation when constructing this
 distribution from an expected count (see
 [`NegativeBinomialMeanClust`](@ref)).
 
-Construction does not validate `r`/`p`, since these may transiently be
+Construction does not validate the parameters, since these may transiently be
 out-of-domain values on the automatic-differentiation path (e.g. built from a
 sampled cluster factor while `logpdf` is evaluated). `rand` validates instead,
 raising a `DomainError` naming the invalid parameter rather than the opaque
@@ -2890,8 +2819,8 @@ level.
 stratum) transformed to ``I_0``, with the pre-window incidence decaying at the
 growth rate implied by ``\mathcal R_1``.
 Wrapping a process in `SeedingPath` changes what that slot means. The process is
-drawn at the **window shape** — `len_gen_int` values for a single series,
-`n_strata × len_gen_int` for a stratified renewal (so the process needs a strata
+drawn at the **window shape** — `n_lags` values for a single series,
+`n_strata × n_lags` for a stratified renewal (so the process needs a strata
 axis, e.g. a [`Stratify`](@ref)) — transformed by the renewal's
 `transformation`, and used directly as the initial incidence window. Nothing is
 decayed and no growth rate is implied, so the data inform the shape of the
@@ -2903,7 +2832,7 @@ in the renewal's generated quantities, whether it was drawn or decayed, so the
 seeding phase can be inspected.
 
 A geometric random walk over the seeding phase, with the default `exp`
-transformation, is `SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))`.
+transformation, is `SeedingPath(LatentSeries(RandomWalk(); init = Normal(log(50), 0.5)))`.
 
 ## Fields
 
@@ -2912,10 +2841,11 @@ transformation, is `SeedingPath(RandomWalk(; init = Normal(log(50), 0.5)))`.
 # Examples
 ```jldoctest SeedingPath; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Renewal, RandomWalk
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk
 renewal = Renewal(;
-    generation_time = [0.2, 0.3, 0.5], rt = RandomWalk(),
-    initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
+    generation_time = [0.2, 0.3, 0.5], rt = LatentSeries(RandomWalk()),
+    initialisation = SeedingPath(LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(renewal, 10)().I_seed
 nothing
 # output
@@ -2923,9 +2853,10 @@ nothing
 
 ## `SplitObservations`
 
-SplitObservations one expected series into several named observation streams — the single
-observation-composition construct for **parallel**, **cascade**, and
-**data-driven strata** composition.
+Split one expected series into several named observation streams.
+
+The streams can run in **parallel**, as a **cascade**, or as **data-driven
+strata**.
 
 Each stream is a full [`AbstractObservationModel`](@ref) (a bare error family or
 a delay / ascertainment / truncation pipeline). `SplitObservations` feeds every stream the
@@ -3069,7 +3000,7 @@ A stratified renewal needs one draw per stratum per step, which this does not pr
 
 ## Fields
 
-  - `gen_int`: the discrete generation interval, or the pmf-producing prior
+  - `generation_time`: the discrete generation interval, or the pmf-producing prior
     model when it is inferred.
   - `transformation`: the transformation between the unconstrained and
     constrained domains (default `exp`).
@@ -3186,13 +3117,13 @@ The `across` slot is where the pooling choice lives:
   - [`IID`](@ref) draws each deviation independently, giving no pooling;
   - [`FixedIntercept`](@ref)`(0.0)` fixes every deviation to zero, giving full
     pooling — every stratum then shares `shared` exactly;
-  - a [`RandomWalk`](@ref) correlates neighbouring strata, useful when the
+  - a `RandomWalk` correlates neighbouring strata, useful when the
     strata are ordered (e.g. adjacent age bands).
 
 Both slots take a raw prior (a bare `Distribution`, or a latent/prior model),
 sampled through [`as_turing_submodel`](@ref); a bare `Distribution` is
 auto-wrapped in an [`Intercept`](@ref) (a constant path), the same PATH
-convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
+convention used elsewhere (e.g. `RandomWalk`'s `ϵ_t`).
 
 ## Fields
 
@@ -3205,10 +3136,11 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 # Examples
 ```jldoctest Stratify; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy
+using ComposableTuringIDModels: Stratify, Hierarchy
+using ComposableTimeSeries: RandomWalk
 # A shared random walk in R_t-space with partially pooled per-stratum
 # deviations; the strata count (3) arrives through the shape, not a field.
-strat = Stratify(RandomWalk(), Hierarchy())
+strat = Stratify(LatentSeries(RandomWalk()), Hierarchy())
 size(as_turing_model(strat, (3, 20))())
 nothing
 # output
@@ -3265,7 +3197,7 @@ with population size ``N`` = `pop_size` and ``S_0 = N``.
 The fraction is floored because a large force of infection can take more than
 the pool holds, leaving ``S`` negative for the rest of the run.
 Adding it to a renewal gives a renewal process with a fixed population and
-susceptible depletion, e.g. `Renewal(gen_int, SusceptibleDepletion(N))`.
+susceptible depletion, e.g. `Renewal(generation_time, SusceptibleDepletion(N))`.
 
 `pop_size` is a scalar for one series, and a per-stratum vector for a
 stratified renewal.
@@ -3346,31 +3278,38 @@ nothing
 A delay whose distribution's **parameters are prior slots**, so the reporting
 delay is inferred rather than fixed.
 
-`UncertainDelay(family, params; D, Δd)` describes a continuous delay distribution
+`UncertainDelay(family, params; max_delay, width)` describes a continuous delay distribution
 `family(θ...)` whose positional parameters `θ` are drawn from the priors in
 `params` (one prior per parameter). Each prior may be a bare `Distribution` (the
 parameter is **constant** — uncertain but time-invariant) or a process (an
 [`AbstractPriorModel`](@ref), e.g. a `RandomWalk`, so the parameter is
 **time-varying**), through the same constant-vs-process seam every other component
-uses. Each draw builds the right-truncated, discretised delay PMF
-(the same `_discretised_pmf` path the fixed delay uses):
+uses. Each draw builds the discretised delay PMF, as a fixed delay does:
 
   - if every parameter is a `Distribution`, one time-invariant PMF is built and
-    `as_turing_model(u::UncertainDelay)` returns it (drawing the parameters as one
-    slot through the [`as_turing_submodel`](@ref) seam); and
+    `as_turing_model(u::UncertainDelay)` returns it; and
   - if any parameter is a process, `as_turing_model(u::UncertainDelay, n)` builds
     one PMF **per time point** — each parameter is read at time `t` via
     [`at`](@ref) (a constant stays constant, a process path is indexed), so the
     delay, and its discretised PMF, varies with time. A time-varying delay needs a
     series length, so the no-`n` method raises an error.
 
-The truncation horizon `D` is **required** and fixed: it holds the PMF length
+The longest delay `max_delay` is **required** and fixed: it holds the PMF length
 constant across draws and across time points (only the parameters vary), which the
-convolution relies on. `Δd` is the discretisation bin width.
+convolution relies on.
+The share of a drawn delay past `max_delay` is lost, so set it beyond the longest
+delay the priors make likely.
+`width` is the width of a lag.
+
+The parameters are named `param1`, `param2` and so on, in the order of `params`,
+under the name of the slot that holds the delay.
+In a [`LatentDelay`](@ref) they are `delay.param1` and `delay.param2`.
+Two estimated delays in one observation model need a
+[`PrefixObservationModel`](@ref) around the inner one to tell them apart.
 
 ## Constructor
 
-  - `UncertainDelay(family, params; D, Δd = 1.0)` — `family` is a distribution
+  - `UncertainDelay(family, params; max_delay, width = 1)` — `family` is a distribution
     constructor (e.g. `LogNormal`, `Gamma`) called as `family(θ...)`, and `params`
     is a vector or tuple of priors (a `Distribution` or a process), one per
     positional parameter of `family`.
@@ -3379,8 +3318,8 @@ convolution relies on. `Δd` is the discretisation bin width.
 
   - `params`: the priors for the delay distribution's positional parameters.
   - `family`: the distribution constructor built from the sampled parameters.
-  - `D`: the fixed right-truncation horizon (keeps the PMF length constant).
-  - `Δd`: the discretisation bin width.
+  - `max_delay`: the longest delay kept, which fixes the PMF length.
+  - `width`: the width of a lag, in the delay's own unit.
 
 # Examples
 
@@ -3389,7 +3328,8 @@ An uncertain (time-invariant) delay whose `LogNormal` parameters carry priors:
 ```jldoctest UncertainDelay; output = false
 using ComposableTuringIDModels, Distributions
 delay = UncertainDelay(
-    LogNormal, [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0)
+    LogNormal, [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)];
+    max_delay = 20)
 obs = LatentDelay(NegativeBinomialError(), delay)
 mdl = as_turing_model(obs, missing, fill(100.0, 40))
 rand(mdl)
@@ -3401,9 +3341,10 @@ A time-varying delay: the `LogNormal` meanlog is a `RandomWalk` (it drifts with
 time) while the sdlog carries a constant prior:
 
 ```jldoctest UncertainDelay; output = false
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 tv = UncertainDelay(
-    LogNormal, [RandomWalk(), truncated(Normal(0.4, 0.2), 0, Inf)]; D = 20.0)
+    LogNormal, [LatentSeries(RandomWalk()), truncated(Normal(0.4, 0.2), 0, Inf)];
+    max_delay = 20)
 tv_obs = LatentDelay(NegativeBinomialError(), tv)
 as_turing_model(tv_obs, missing, fill(100.0, 40))().y_t
 nothing
@@ -3432,63 +3373,6 @@ method here.
 using ComposableTuringIDModels
 using ComposableTuringIDModels: Hierarchy
 ComposableTuringIDModels.across_shape(Hierarchy(), (3, 20))
-nothing
-# output
-```
-
-## `arima`
-
-Build an ARIMA(p, d, q) latent process: an [`arma`](@ref) wrapped in a
-`d`-fold [`DiffLatentModel`](@ref).
-
-# Arguments
-
-  - `ar_init`: prior(s) for the AR initial conditions.
-  - `diff_init`: prior(s) for the differencing initial conditions (sets `d`).
-  - `damp`: prior(s) for the AR damping coefficients.
-  - `θ`: prior(s) for the MA coefficients.
-  - `ϵ_t`: the innovation model (default [`HierarchicalNormal`](@ref)).
-
-The differencing is the outer layer, so the ARMA parameters are namespaced
-under `diff` (`diff.damp`, `diff.θ`, `diff.init`) and the bare `init` is the
-differencing initial conditions. See [`DiffLatentModel`](@ref).
-
-# Examples
-```jldoctest arima; output = false
-using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: arima
-model = arima()
-rand(as_turing_model(model, 10))
-nothing
-# output
-```
-
-```jldoctest arima; output = false
-using DynamicPPL: VarInfo
-keys(VarInfo(as_turing_model(model, 10)))
-nothing
-# output
-```
-
-## `arma`
-
-Build an ARMA(p, q) latent process: an [`AR`](@ref) whose innovation model is an
-[`MA`](@ref).
-
-# Arguments
-
-  - `init`: prior(s) for the AR initial conditions.
-  - `damp`: prior(s) for the AR damping coefficients.
-  - `θ`: prior(s) for the MA coefficients.
-  - `ϵ_t`: the innovation model (default [`HierarchicalNormal`](@ref)).
-
-# Examples
-```jldoctest arma; output = false
-using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: arma
-model = arma(; θ = [truncated(Normal(0.0, 0.02), -1, 1)],
-    damp = [truncated(Normal(0.0, 0.02), 0, 1)])
-rand(as_turing_model(model, 10))
 nothing
 # output
 ```
@@ -3533,32 +3417,9 @@ implement `as_turing_model`, which keeps the public surface honest.
 
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-turing_model = as_turing_model(RandomWalk(), 10)
+using ComposableTimeSeries: RandomWalk
+turing_model = as_turing_model(LatentSeries(RandomWalk()), 10)
 rand(turing_model)
-nothing
-# output
-```
-
-A path model has no strata axis of its own; ask for one explicitly rather than
-guessing whether a shared path was meant to be pooled across strata.
-
-Every [`AbstractPriorModel`](@ref) speaks the length-`n` path contract
-(`as_turing_model(m, n::Int)`).
-This guard rejects a `Dims{2}` shape for any model that has not opted into a
-strata axis, so a stratum-shaped call to a plain path model fails at the point
-it is made rather than returning something silently wrong.
-Wrap the model in a `Stratify` (or a `Replicate`) to give it one.
-
-# Examples
-```jldoctest ModelShape_guard; output = false
-using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-try
-    as_turing_model(RandomWalk(), (3, 10))
-catch e
-    e
-end
 nothing
 # output
 ```
@@ -3573,8 +3434,8 @@ scalar value (a constant, no length-`n` allocation) whatever shape it is asked
 for — `n` is ignored, whether it is a length or an `(n_strata, n_time)` shape.
 A component then reads a possibly-time-varying parameter per step with
 [`at`](@ref), so the scalar stays constant while a process-valued slot
-varies — this is the single seam behind [`AR`](@ref)'s optionally-time-varying
-damping and the other per-step parameters.
+varies — this is the single seam behind an autoregression's
+optionally-time-varying damping and the other per-step parameters.
 
 For `n` **independent** draws (a white-noise process) use the explicit
 [`IID`](@ref) component; for a **single shared** value broadcast to length `n` use
@@ -3599,7 +3460,7 @@ independent draw per element.
 
 The length is fixed by the vector, so `n` must match it. This is the explicit
 way a prior slot asks for `n` independent draws with per-element priors (e.g. an
-`AR`'s per-lag damping coefficients).
+autoregression's per-lag coefficients).
 
 # Arguments
 
@@ -3646,14 +3507,15 @@ A fixed scalar `overdispersion` costs no parameter.
 The draws are named `I_raw`, prefixed by the modifier's position in the renewal's
 modifier tuple.
 
-A `Dims{2}` shape wraps the [`IID`](@ref) seam in a [`Replicate`](@ref), giving
-a `strata x time` block of standard normals, one per stratum per step, read via
-`TimeVarying(PerStratum(...))`.
+A `Dims{2}` shape draws one standard normal per stratum per step.
 Each stratum therefore gets its own noise about its own expectation, in the same
 way a [`Stratify`](@ref) or [`Replicate`](@ref) rate gives [`ImportedCases`](@ref)
 one exogenous stream per stratum.
-The draws are then named `I_raw.stratum<g>.ϵ_t` under the modifier's position,
-following `Replicate`'s own naming.
+With `G` strata the draws are one vector `I_raw.ϵ_t`, in which entry
+`(t - 1) * G + g` is stratum `g` on day `t` of the renewal, so
+`reshape(draw, G, :)` has a row for each stratum and a column for each day.
+Day 1 of the renewal is [`observation_lead_in`](@ref) days before day 1 of the
+data.
 A process-valued `overdispersion` still draws one path, so wrap it to vary that
 across strata too.
 
@@ -3695,8 +3557,7 @@ observed and expected series of different lengths. The two are right-aligned,
 so the last `min(length(y_t), length(Y_t))` entries of each are scored against
 one another: a longer `y_t` has its head left unscored (the chain's lead-in),
 and a longer `Y_t` has its head left unobserved (run-in the data does not
-cover). Expected values are nudged by a tiny constant to avoid degenerate error
-distributions.
+cover).
 
 A series with only *some* entries missing is fitted to the entries it has,
 the absent ones being marginalised out as described under
@@ -3713,7 +3574,7 @@ Sample a **constant-parameter** [`UncertainDelay`](@ref) over an axis,
 returning the same pmf at every point.
 
 Every parameter is a `Distribution` (uncertain but constant), so one pmf is
-drawn — through the no-`n` method above — and copied across the axis. This is
+drawn and copied across the axis. This is
 what lets a stratified renewal's generation-interval slot take a fully
 constant `UncertainDelay`: drawn at `n_strata`, every stratum gets the same
 (uncertain) interval, with no new component. Give one of the parameters a
@@ -3728,7 +3589,7 @@ Each parameter is drawn through the [`as_turing_submodel`](@ref) seam: a
 `Distribution` parameter draws a scalar (constant across time), while a process
 parameter (an [`AbstractPriorModel`](@ref)) draws a length-`n` path. The pmf at
 time `t` is built from each parameter read at `t` via [`at`](@ref), so the delay
-distribution — and its discretised pmf — varies with time. The fixed horizon `D`
+distribution — and its discretised pmf — varies with time. The fixed `max_delay`
 keeps every pmf the same length.
 
 Convenience 2-argument form: read the infection process's shape from the data.
@@ -3750,10 +3611,11 @@ over a blank series such as `Vector{Missing}(missing, n)`.
 # Examples
 ```jldoctest IDModel_shape; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: Stratify, RandomWalk, Hierarchy, IID
+using ComposableTuringIDModels: Stratify, Hierarchy, IID
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
     DirectInfections(;
-        Z = Stratify(RandomWalk(), Hierarchy(; across = IID(Normal(0, 0.5)))),
+        Z = Stratify(LatentSeries(RandomWalk()), Hierarchy(; across = IID(Normal(0, 0.5)))),
         initialisation = Normal(log(50), 0.2)),
     SplitObservations(PoissonError(), [1.0 1.0 1.0]))
 # One observation stream, 12 time steps: the three infection strata come
@@ -3800,13 +3662,13 @@ Because `as_turing_model` also has `Distribution` and
 `Vector{<:Distribution}` methods, the same call composes a raw prior:
 
 ```julia
-damp ~ as_turing_submodel(model.damp, p; prefix = true)   # a Distribution or a process
+φ ~ as_turing_submodel(model.φ, p; prefix = true)   # a Distribution or a process
 ```
 
 `prefix` defaults to `false` — the package standard, keeping the submodel's
 variable names flat. Two kinds of call site pass `prefix = true`:
 
-  - a **prior slot** (a component's `damp` / `init` / `θ` etc.), so the slot's
+  - a **prior slot** (a component's `φ` / `init` / `θ` etc.), so the slot's
     left-hand name namespaces the whole prior submodel and a process-valued prior
     can never collide with the host's own variables;
   - the **deliberately-prefixing** components ([`PrefixLatentModel`](@ref),
@@ -3829,7 +3691,7 @@ Inside a component's `@model` body it is used on the right of a `~`:
 
 ```julia
 latent ~ as_turing_submodel(inner_model, n)
-damp ~ as_turing_submodel(model.damp, p; prefix = true)
+φ ~ as_turing_submodel(model.φ, p; prefix = true)
 ```
 
 It returns a Turing submodel; the underlying prior submodel returns a length-`n`
@@ -3873,30 +3735,6 @@ nothing
 # output
 ```
 
-## `assert_prior_length`
-
-Assert that a vector-of-`Distribution`s prior has exactly `k` elements.
-
-Pairs with [`prior_order`](@ref): once a slot has fixed the order `k` (e.g.
-from `damp`), a second per-lag/per-element slot given as a vector (e.g.
-`init`) must match it. A single `Distribution` or a richer prior model
-broadcasts to `k` and imposes no constraint, so it always passes.
-
-# Arguments
-
-  - `p`: the prior for the slot being checked. A vector of `Distribution`s is
-    length-checked; anything else broadcasts and always passes.
-  - `k`: the required number of elements, fixed earlier by another slot.
-  - `what`: a short description of the slot, used in the assertion message.
-
-# Examples
-```jldoctest assert_prior_length; output = false
-using ComposableTuringIDModels, Distributions
-ComposableTuringIDModels.assert_prior_length([Normal(), Normal()], 2, :damp)
-nothing
-# output
-```
-
 ## `at`
 
 Read a possibly-time-varying parameter at step `t`.
@@ -3927,6 +3765,11 @@ nothing
 Build a [`BroadcastLatentModel`](@ref) for a day-of-week effect: a transformed
 inner model repeated across a 7-day period.
 
+Day 1 of the effect is the first observation in an [`IDModel`](@ref), and the
+first step of the series in a model used by itself.
+The days a delay adds before the first observation carry the same weekly pattern
+back.
+
 # Arguments
 
   - `model`: the inner latent model.
@@ -3936,8 +3779,8 @@ inner model repeated across a 7-day period.
 # Examples
 ```jldoctest broadcast_dayofweek; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk
-broadcast_dayofweek(RandomWalk())
+using ComposableTimeSeries: RandomWalk
+broadcast_dayofweek(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
@@ -3989,6 +3832,11 @@ nothing
 
 Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
 
+A week starts at the first observation in an [`IDModel`](@ref), and at the first
+step of the series in a model used by itself.
+The days a delay adds before the first observation are split into weeks back from
+it, so the earliest week can be short.
+
 # Arguments
 
   - `model`: the inner latent model.
@@ -3996,8 +3844,8 @@ Build a [`BroadcastLatentModel`](@ref) for a piecewise-constant weekly process.
 # Examples
 ```jldoctest broadcast_weekly; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk
-broadcast_weekly(RandomWalk())
+using ComposableTimeSeries: RandomWalk
+broadcast_weekly(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
@@ -4013,7 +3861,9 @@ A bare `Distribution` is wrapped in an [`Intercept`](@ref), giving one estimated
 A [`FixedIntercept`](@ref) gives a known constant.
 A process gives an effect that varies within the window, generated over `length(window)` steps rather than over the whole series.
 
-Windows touching either end of the series are ordinary cases here.
+The window counts from the first observation in an [`IDModel`](@ref), and from the first step of the series in a model used by itself.
+It is zero on the days a delay adds before the first observation.
+Windows touching either end of the observations are ordinary cases here.
 
 # Arguments
 
@@ -4023,12 +3873,59 @@ Windows touching either end of the series are ordinary cases here.
 # Examples
 ```jldoctest broadcast_window; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk, IID
-base = RandomWalk(; init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
+using ComposableTuringIDModels: IID
+using ComposableTimeSeries: RandomWalk
+base = LatentSeries(RandomWalk(); init = Normal(0, 0.1), ϵ_t = IID(Normal(0, 0.05)))
 windowed = CombineLatentModels([base, broadcast_window(Normal(1, 0.2), 20:30)])
 rand(as_turing_model(windowed, 40))
 nothing
 # output
+```
+
+## `daily_slots`
+
+The fields of a component that hold something running over the days of the
+series, as a `Tuple` of names.
+
+An effect that counts days, such as [`broadcast_dayofweek`](@ref), starts at the
+first observation of an [`IDModel`](@ref).
+It is found by following these fields down from the model.
+A field that runs over something else is left out: strata, the windows of a
+seeding path, the ages of a reporting curve, or a single level.
+
+A component of your own needs a method only if it can hold such an effect.
+Without one, a model that has an effect inside the component raises an error.
+
+# Arguments
+
+  - `model`: a component of a model.
+
+# Examples
+A component that doubles another process, and so runs over the same days:
+
+```jldoctest daily_slots; output = false
+using ComposableTuringIDModels, DynamicPPL
+using ComposableTuringIDModels: AbstractPriorModel
+struct Doubled{M} <: AbstractPriorModel
+    model::M
+end
+@model function ComposableTuringIDModels.as_turing_model(m::Doubled, n::Int)
+    x ~ as_turing_submodel(m.model, n)
+    return 2 .* x
+end
+ComposableTuringIDModels.daily_slots(::Doubled) = (:model,)
+effect = Doubled(broadcast_window(FixedIntercept(1.0), 2:3))
+infections = DirectInfections(; Z = effect, initialisation = FixedIntercept(0.0))
+as_turing_model(
+    IDModel(infections, LatentDelay(PoissonError(), [0.0, 1.0])), missing, 4
+)().Z_t
+# output
+5-element Vector{Float64}:
+ 0.0
+ 0.0
+ 2.0
+ 2.0
+ 0.0
 ```
 
 ## `data_fits`
@@ -4112,9 +4009,9 @@ that builds its own prompts from them.
 # Examples
 ```jldoctest data_requirements; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     SplitObservations((
         cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
         deaths = LatentDelay(NegativeBinomialError(), fill(1 / 20, 20)))))
@@ -4222,31 +4119,10 @@ nothing
 # output
 ```
 
-## `expected_Rt`
-
-Expected reproduction number ``R_t`` from a discrete generation interval and an
-infection series.
-
-```math
-R_t = \frac{I_t}{\sum_{i=1}^{n} I_{t-i} g_i}
-```
-
-# Arguments
-
-  - `gen_int`: the discrete generation interval weights (or a [`Renewal`](@ref)
-    model, whose generation interval is used).
-  - `infections`: the infection series (longer than the generation interval).
-
-# Examples
-```jldoctest expected_Rt; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: expected_Rt
-expected_Rt([0.2, 0.3, 0.5], [100.0, 200, 300, 400, 500])
-nothing
-# output
-```
-
 ## `forecast`
+
+    forecast([rng], model, y, chain, horizon; future = (;))
+    forecast([rng], problem, chain, horizon; future = (;))
 
 Forecast observations over a future horizon from a fitted model.
 
@@ -4265,8 +4141,8 @@ turn). The strata count, when there is one, is read from the observation model
 and `y` exactly as [`as_turing_model`](@ref) reads it at build time.
 
 This works because the package's latent processes are non-centred: a
-[`RandomWalk`](@ref), [`AR`](@ref) or [`MA`](@ref) accumulates an i.i.d. sequence
-of standard innovations, so the future innovations are independent prior draws
+[`LatentSeries`](@ref) is driven by an i.i.d. sequence of
+standard innovations, so the future innovations are independent prior draws
 that continue — rather than overwrite — the fitted trajectory. `forecast` extends
 each draw's innovation stream to the horizon length with fresh prior draws and
 then calls [`predict`](https://turinglang.org/) on the model rebuilt at length
@@ -4287,23 +4163,37 @@ predictive; the fitted latent path is unchanged either way, because `y_t` never
 feeds back into it. Pass the chain to `DynamicPPL.returned` to recover the
 extended latent trajectories per draw.
 
+A forecast gives final counts.
+With a [`RightTruncate`](@ref) the days of the data keep the share reported by
+the last of them, and the days of the horizon are reported in full.
+With a [`ReportTriangle`](@ref) every delay of every reference day is given.
+
 The extension is exact for the package's non-centred processes because their
-future innovations are independent of the fitted history. A latent whose *stored*
-stream is itself jointly correlated across time (e.g. an exact-GP `MvNormal`)
-would instead need its tail drawn conditional on the history; `forecast` detects
-that generically and errors rather than returning a mis-calibrated forecast.
+future innovations are independent of the fitted history. A latent whose
+*stored* stream is itself correlated across time would need its tail drawn
+conditional on the history, so `forecast` detects that and throws an error.
+
+`forecast` throws an `ArgumentError` for a latent process whose fitted path
+changes when the series is longer, as there is then no path to continue.
+[`HilbertSpaceGP`](@ref) and [`ExactGP`](@ref) scale time by the length of the
+series, and [`ConcatLatentModels`](@ref) splits it at a different step, so they
+cannot be forecast.
+
+A draw whose infections grow to infinity over the horizon has no observations to
+simulate, so `forecast` throws an `ArgumentError`.
 
 # Arguments
 
-  - `model`: the fitted [`IDModel`](@ref) (or an [`IDProblem`](@ref)).
+  - `rng`: random number generator for the future innovations and the predictive
+    draws, the default one if it is left out.
+  - `model`: the fitted [`IDModel`](@ref).
   - `y`: the observed series the model was fit to (length ``T``).
+  - `problem`: a fitted [`IDProblem`](@ref), which holds its model and series.
   - `chain`: the posterior samples from fitting `model` to `y`.
   - `horizon`: the number of future time points ``h`` to forecast.
 
 # Keyword arguments
 
-  - `rng`: random number generator for the future innovations and the predictive
-    draws.
   - `future`: the values over the horizon of any data field that is not a count.
     A [`BinomialError`](@ref) reads `(y = successes, N = trials)`, and future
     trial counts are data the model cannot invent, so
@@ -4313,24 +4203,19 @@ that generically and errors rather than returning a mis-calibrated forecast.
 # Examples
 ```jldoctest forecast; output = false
 using ComposableTuringIDModels, Distributions, Turing, Random
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels: forecast
-Random.seed!(1)
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal(1.0, 0.5)),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal(1.0, 0.5)),
     PoissonError())
 y = fill(5, 15)
-chain = sample(as_turing_model(model, y, length(y)), Prior(), 40;
+chain = sample(Xoshiro(1), as_turing_model(model, y, length(y)), Prior(), 40;
     progress = false)
-fc = forecast(model, y, chain, 7)
+fc = forecast(Xoshiro(1), model, y, chain, 7)
 size(fc)
 nothing
 # output
 ```
-
-Forecast from a fitted [`IDProblem`](@ref); see [`forecast`](@ref) for the model
-method. The problem holds the series it was fitted to, so only the chain and the
-horizon are needed.
 
 ## `generate_observation_error_priors`
 
@@ -4426,10 +4311,10 @@ passes only a series length `n` (no external latent path).
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels: implements_infection_interface
 implements_infection_interface(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()))
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()))
 nothing
 # output
 ```
@@ -4464,9 +4349,9 @@ nothing
 Check that `model` satisfies the [`AbstractPriorModel`](@ref) interface: it is a
 prior model and `as_turing_model(model, n)` returns a `DynamicPPL.Model`.
 
-Every [`AbstractPriorModel`](@ref) is also an `AbstractPriorModel`, so this holds
-for latent models (a latent process used directly as a prior) as well as for any
-bespoke prior submodel. A bare `Distribution` is not a prior model (it composes
+Latent processes subtype [`AbstractPriorModel`](@ref), so this holds for them as
+well as for any other prior submodel.
+A bare `Distribution` is not a prior model (it composes
 through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 
 # Arguments
@@ -4480,9 +4365,9 @@ through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: RandomWalk
+using ComposableTimeSeries: RandomWalk
 using ComposableTuringIDModels: implements_prior_interface
-implements_prior_interface(RandomWalk())
+implements_prior_interface(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
@@ -4652,13 +4537,10 @@ built to cover the deepest of them.
 
 ## Aggregations
 
-A lead-in is counted on the axis the delay sits on, and an [`Aggregate`](@ref)
-moves that axis onto reporting windows. A delay nested *inside* an aggregation
-therefore consumes windows, which are taken from the series the aggregation was
-already given, so it reports `0`: the infection series does not lengthen, and
-what the delay costs is scored windows rather than time points. A delay applied
-*outside* an aggregation sits on the time axis and lengthens the series as
-usual.
+An [`Aggregate`](@ref) needs the days its first window covers.
+A delay *inside* it is counted in windows, so it also needs the days of that
+many windows before the data, with the pattern of windows repeated back.
+A delay *outside* it is counted in days, as usual.
 
 ## Arguments
 
@@ -4728,7 +4610,7 @@ nothing
 # output
 ```
 
-## `pairwise_gen_int`
+## `pairwise_generation_time`
 
 Fold per-pair generation intervals into a coupling operator.
 
@@ -4748,11 +4630,11 @@ Lags are indexed forwards, so `[:, :, 1]` is lag 1.
     used for every pair.
 
 # Examples
-```jldoctest pairwise_gen_int; output = false
+```jldoctest pairwise_generation_time; output = false
 using ComposableTuringIDModels
-using ComposableTuringIDModels: pairwise_gen_int
+using ComposableTuringIDModels: pairwise_generation_time
 K = [0.9 0.1; 0.05 0.95]
-size(pairwise_gen_int(K, [0.2, 0.3, 0.5]))
+size(pairwise_generation_time(K, [0.2, 0.3, 0.5]))
 nothing
 # output
 ```
@@ -4768,8 +4650,8 @@ length `n`), not a scalar. A process, an explicit [`IID`](@ref)/`Intercept`,
 or a vector passes through unchanged.
 
 A component author writing a new PATH-slot constructor calls this on the raw
-argument, exactly as [`AR`](@ref), [`MA`](@ref) and [`Hierarchy`](@ref) do for
-their innovation/across slots. **Per-step PARAMETER slots** (`damp`, `θ`,
+argument, exactly as [`LatentSeries`](@ref) and [`Hierarchy`](@ref) do for
+their innovation/across slots. **Per-step PARAMETER slots** (`φ`, `θ`,
 `std`, …) keep the bare `Distribution` — a scalar constant — and must **not**
 use this; use [`IID`](@ref) for `n` independent draws instead.
 
@@ -4782,57 +4664,19 @@ nothing
 # output
 ```
 
-## `prior_order`
-
-The order (`p`/`q`/`d`) implied by a prior slot.
-
-A vector of `Distribution`s fixes the order to the vector length (one
-independent per-lag/per-element prior); a single `Distribution` or a richer
-prior model (an [`AbstractPriorModel`](@ref)) defaults to order 1. This is
-how [`AR`](@ref) and [`MA`](@ref) infer their order from `damp`/`θ` without a
-separate order argument; a component author defining a similar per-lag slot
-uses it the same way.
-
-# Examples
-```jldoctest prior_order; output = false
-using ComposableTuringIDModels, Distributions
-(ComposableTuringIDModels.prior_order(Normal()),
-    ComposableTuringIDModels.prior_order([Normal(), Normal()]))
-nothing
-# output
-```
-
-## `r_to_R`
-
-Reproduction number implied by an exponential growth rate `r` and discrete
-generation interval `w`: ``1 / \sum_i w_i e^{-r i}``.
-
-# Arguments
-
-  - `r`: the exponential growth rate.
-  - `w`: the discrete generation interval weights.
-
-# Examples
-```jldoctest r_to_R; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: r_to_R
-r_to_R(0.1, [0.2, 0.3, 0.5])
-nothing
-# output
-```
-
 ## `renewal_recurrence`
 
 Build the ComposableRecurrences `Recurrence` for a renewal process from a
 generation interval, a resolved coupling and a tuple of resolved modifiers.
 
-A vector `gen_int` is shared across strata, a `strata × lags` matrix gives one
-interval per stratum, and a `strata × strata × lags` coupling supplies one
-generation interval per ordered pair of strata (see [`pairwise_gen_int`](@ref)).
+A vector `generation_time` is shared across strata, a `strata × lags` matrix
+gives one interval per stratum, and a `strata × strata × lags` coupling supplies
+one generation interval per ordered pair of strata (see
+[`pairwise_generation_time`](@ref)).
 
 # Arguments
 
-  - `gen_int`: discrete generation interval vector or `strata × lags` matrix.
+  - `generation_time`: discrete generation interval vector or `strata × lags` matrix.
   - `coupling`: resolved coupling operator (e.g. `I`, a matrix, or a 3-D array).
   - `modifiers`: tuple of resolved ComposableRecurrences modifiers.
 
@@ -4872,9 +4716,9 @@ nothing
 Resolve a tuple of renewal modifiers into a tuple of ComposableRecurrences
 modifiers before the scan.
 
-Each modifier carrying priors is drawn in order as a submodel prefixed by its
-position (`modifier_1`, `modifier_2`, ...).
-Modifiers that draw nothing resolve without adding a submodel level.
+Each modifier is resolved in order as a submodel prefixed by its position
+(`modifier_1`, `modifier_2`, ...).
+A ComposableRecurrences modifier holds no priors and is returned as it is.
 
 # Arguments
 
@@ -5073,8 +4917,8 @@ no [`is_noise`](@ref) modifier, is its own expectation.
 # Examples
 ```jldoctest with_expected_infections; output = false
 using ComposableTuringIDModels, Distributions
-using ComposableTuringIDModels: RandomWalk
-inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+using ComposableTimeSeries: RandomWalk
+inf = DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal())
 out = ComposableTuringIDModels.with_expected_infections(inf, 5)()
 out.exp_I_t == out.I_t
 nothing
