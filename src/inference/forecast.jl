@@ -363,6 +363,17 @@ function forecast(
     return forecast(rng, problem.model, problem.data, chain, horizon; future)
 end
 function forecast(
+        ::AbstractRNG, ::IDProblem{<:AbstractObservationModel}, chain,
+        ::Integer; future::NamedTuple = (;)
+    )
+    return throw(
+        ArgumentError(
+            "forecast: this `IDProblem` holds an observation model with no " *
+                "infection process, so there is nothing to continue"
+        )
+    )
+end
+function forecast(
         problem::IDProblem, chain, horizon::Integer; future::NamedTuple = (;)
     )
     return forecast(default_rng(), problem, chain, horizon; future)

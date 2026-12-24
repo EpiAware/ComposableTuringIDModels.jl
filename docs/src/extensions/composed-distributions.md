@@ -97,6 +97,15 @@ at_report = truncated(tree; on = :report)
 
 The first two are close to 1.6, and the last is too low.
 
+An [`IDProblem`](@ref) holds the model and the list together, which is how to fit one with [Wren](@ref extension-wren):
+
+```julia
+using Wren, Enzyme
+
+problem = IDProblem(ObservedEvents(at_report), (records = listed,))
+chain = nuts(problem, 1000, 4)
+```
+
 ## Counts and records
 
 Counts and records are given together, and the delay has one pair of parameters for both.
