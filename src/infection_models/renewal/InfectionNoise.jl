@@ -142,7 +142,9 @@ function _noise_dist(noise::InfectionNoise, ι, ξ)
 end
 
 # The per-step draw the NON-CENTRED form transforms a standard normal into.
-function _noise_draw(dist, ι, ξ, z, cv_cap, cv_sharpness)
+function _noise_draw(
+        dist::Type{D}, ι, ξ, z, cv_cap, cv_sharpness
+    ) where {D}
     return _moment_draw(dist, ι, _noise_sd(ι, ξ, cv_cap, cv_sharpness), z)
 end
 
