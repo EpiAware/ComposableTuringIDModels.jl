@@ -81,7 +81,8 @@ using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
     valid_moments
 using ReproductionNumber: growth_rate, GrowthRate
 using ModifiedDistributions: apply_hazard_effects
-using SciMLBase: SciMLBase, ODEProblem, ODEFunction, solve, remake
+using SciMLBase: SciMLBase, ODEProblem, ODEFunction, ReturnCode,
+    build_solution, remake, solve
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel

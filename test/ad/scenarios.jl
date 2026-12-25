@@ -75,6 +75,101 @@ end
     end
 end
 
+# The backends take the slope of the solve from ForwardDiff, so it is checked
+# against finite differences.
+@testitem "every fitted number of an ODE process gets its gradient" tags = [:ad, :enzyme, :enzyme_forward, :enzyme_reverse, :mooncake, :mooncake_forward, :mooncake_reverse] setup = [ADHelpers, FittedODE] begin
+    # The start, the rates, the time the solve starts and a number that
+    # `sol2infs` captures.
+    function f(z)
+        size = z[6]
+        solve = process(
+            leave!, (z[5], 6.0); sol2infs = sol -> size .* sol[2, :] .+ sol.t
+        )
+        return sum(abs2, _ode_incidence(solve, z[1:2], z[3:4]))
+    end
+    at = [0.9, 0.1, 0.5, 0.2, 0.3, 4.0]
+    want = only(grad(central_fdm(5, 1), f, at))
+    @test !any(iszero, want)
+    for backend in backends
+        @test DI.gradient(f, backend, at) ≈ want rtol = 1.0e-6
+    end
+
+    # Eight stages, whose rates are a matrix.
+    function through!(du, u, p, t)
+        du .= .-p[:, 1] .* u
+        @views du[2:end] .+= p[1:(end - 1), 1] .* u[1:(end - 1)]
+        return nothing
+    end
+    stages = process(through!, (0.0, 6.0); sol2infs = sol -> sol[8, :])
+    g(z) = sum(
+        abs2, _ode_incidence(stages, z[1:8], reshape(z[9:16], 8, 1))
+    )
+    at = [8.0:-1:1; 0.3:0.1:1.0]
+    want = only(grad(central_fdm(5, 1), g, at))
+    for backend in backends
+        @test DI.gradient(g, backend, at) ≈ want rtol = 1.0e-6
+    end
+
+    # A number in the equation could be fitted or data, so it is refused.
+    function h(z)
+        extra = z[3]
+        loses!(du, u, p, t) = (leave!(du, u, p, t); du[1] -= extra; nothing)
+        solve = process(loses!, (0.0, 6.0))
+        return sum(abs2, _ode_incidence(solve, [0.9, 0.1], z[1:2]))
+    end
+    for backend in backends
+        @test_throws "holds numbers" DI.gradient(h, backend, [0.5, 0.2, 0.1])
+    end
+end
+
+@testitem "a sensealg leaves an ODE solve to SciMLSensitivity" tags = [:ad, :enzyme, :enzyme_reverse, :mooncake, :mooncake_reverse] setup = [ADHelpers, FittedODE] begin
+    using SciMLSensitivity: GaussAdjoint
+
+    decay = 0.1
+    loses!(du, u, p, t) = (leave!(du, u, p, t); du[1] -= decay; nothing)
+    solve = process(loses!, (0.0, 6.0); sensealg = GaussAdjoint())
+    f(z) = sum(abs2, _ode_incidence(solve, z[1:2], z[3:4]))
+    at = [0.9, 0.1, 0.5, 0.2]
+    want = only(grad(central_fdm(5, 1), f, at))
+    for backend in (enzyme(Reverse), AutoMooncake())
+        @test DI.gradient(f, backend, at) ≈ want rtol = 1.0e-6
+    end
+end
+
+@testsnippet FittedODE begin
+    using ADTypes: AutoEnzyme, AutoMooncake, AutoMooncakeForward
+    using ComposableTuringIDModels: AbstractPriorModel, ODEProcess,
+        _ode_incidence
+    using Enzyme: Const, Forward, Reverse, set_runtime_activity
+    using FiniteDifferences: central_fdm, grad
+    using SciMLBase: FullSpecialize, ODEFunction, ODEProblem
+    import DifferentiationInterface as DI
+
+    enzyme(mode) = AutoEnzyme(;
+        mode = set_runtime_activity(mode), function_annotation = Const
+    )
+    backends = (
+        enzyme(Forward), enzyme(Reverse), AutoMooncake(), AutoMooncakeForward(),
+    )
+
+    struct Fitted{P} <: AbstractPriorModel
+        prob::P
+    end
+    function leave!(du, u, p, t)
+        du[1] = -p[1] * u[1]
+        du[2] = p[1] * u[1] - p[2] * u[2]
+        return nothing
+    end
+    process(f!, tspan; sol2infs = sol -> sol[2, :], options...) = ODEProcess(;
+        params = Fitted(
+            ODEProblem(ODEFunction{true, FullSpecialize}(f!), ones(2), tspan)
+        ), sol2infs,
+        solver_options = (;
+            saveat = 1.0, reltol = 1.0e-11, abstol = 1.0e-11, options...,
+        )
+    )
+end
+
 @testitem "Mooncake reverse gradients (marginal)" tags = [:ad, :mooncake, :mooncake_reverse] setup = [ADHelpers] begin
     test_working_backend("Mooncake reverse")
 end

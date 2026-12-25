@@ -1,40 +1,72 @@
-# Forward-mode Enzyme through an ODE solve.
-# Enzyme cannot differentiate the solver's linear algebra, so the solve is
-# differentiated by ForwardDiff instead, which the solvers support.
-# One call gives each requested tangent direction its own derivative.
+# Enzyme through an ODE solve.
+# Enzyme's forward mode cannot differentiate the solver's linear algebra, and
+# its reverse mode needs SciMLSensitivity, which takes longer to compile and to
+# run. ForwardDiff differentiates the solve in both.
 module ComposableTuringIDModelsEnzymeODEExt
 
-using ComposableTuringIDModels: ComposableTuringIDModels
-using Enzyme: Enzyme, Const, Duplicated, BatchDuplicated
-using Enzyme.EnzymeRules: EnzymeRules
+using ComposableTuringIDModels: _differentiable_states, _ode_states
+using Enzyme: Annotation, Const, Duplicated, BatchDuplicated
+using Enzyme.EnzymeRules: EnzymeRules, needs_primal, needs_shadow, primal_type,
+    shadow_type
 using ForwardDiff: ForwardDiff
 
-# The tangent of an argument in each of the `W` directions.
-_tangents(x::Const, ::Val{W}) where {W} = ntuple(_ -> zero(x.val), Val(W))
-_tangents(x::Duplicated, ::Val{1}) = (x.dval,)
-_tangents(x::BatchDuplicated, ::Val) = x.dval
+# The derivatives of an argument in each of the `W` directions.
+_shadows(::Const, ::Val{W}) where {W} = ntuple(_ -> nothing, Val(W))
+_shadows(x::Duplicated, ::Val{1}) = (x.dval,)
+_shadows(x::BatchDuplicated, ::Val) = x.dval
 
 _shadow(::Val{1}, shadows) = only(shadows)
 _shadow(::Val, shadows) = shadows
 
 function EnzymeRules.forward(
-        config::EnzymeRules.FwdConfigWidth{W},
-        ::Const{typeof(ComposableTuringIDModels._ode_incidence)},
-        ::Type{RT}, infection::Const, u0, p
-    ) where {W, RT <: Union{Const, Duplicated, BatchDuplicated}}
-    incidence = ComposableTuringIDModels._ode_incidence
-    inf = infection.val
-    primal = incidence(inf, u0.val, p.val)
-    shadows = map(_tangents(u0, Val(W)), _tangents(p, Val(W))) do du0, dp
-        along(t) = incidence(inf, u0.val .+ t .* du0, p.val .+ t .* dp)
-        return ForwardDiff.derivative(along, 0.0)
+        config::EnzymeRules.FwdConfigWidth{W}, ::Const{typeof(_ode_states)},
+        ::Type{RT}, process::Annotation, inputs::Annotation, k::Const,
+        dims::Const
+    ) where {W, RT <: Annotation}
+    primal = _ode_states(process.val, inputs.val, k.val, dims.val)
+    needs_shadow(config) || return needs_primal(config) ? primal : nothing
+    states, retcode = primal
+    at = _differentiable_states(process.val, k.val, dims.val)
+    shadows = map(_shadows(inputs, Val(W))) do d
+        moved = d === nothing ? zero(states) :
+            ForwardDiff.derivative(h -> at(inputs.val .+ h .* d), 0.0)
+        return (moved, retcode)
     end
-    if EnzymeRules.needs_primal(config) && EnzymeRules.needs_shadow(config)
-        return RT(primal, _shadow(Val(W), shadows))
-    elseif EnzymeRules.needs_shadow(config)
-        return _shadow(Val(W), shadows)
+    shadow = _shadow(Val(W), shadows)
+    return needs_primal(config) ? RT(primal, shadow) : shadow
+end
+
+function EnzymeRules.augmented_primal(
+        config::EnzymeRules.RevConfigWidth{W}, ::Const{typeof(_ode_states)},
+        ::Type{RT}, process::Annotation, inputs::Annotation, k::Const,
+        dims::Const
+    ) where {W, RT <: Annotation}
+    primal = _ode_states(process.val, inputs.val, k.val, dims.val)
+    states, retcode = primal
+    slope = ForwardDiff.jacobian(
+        _differentiable_states(process.val, k.val, dims.val), inputs.val
+    )
+    shadows = ntuple(_ -> (zero(states), retcode), Val(W))
+    tape = (slope, shadows)
+    Returned = EnzymeRules.AugmentedReturn{
+        primal_type(config, RT), shadow_type(config, RT), typeof(tape),
+    }
+    return Returned(
+        needs_primal(config) ? primal : nothing,
+        needs_shadow(config) ? _shadow(Val(W), shadows) : nothing, tape
+    )
+end
+
+function EnzymeRules.reverse(
+        ::EnzymeRules.RevConfigWidth{W}, ::Const{typeof(_ode_states)},
+        ::Type{RT}, (slope, shadows), process::Annotation,
+        inputs::Annotation, k::Const, dims::Const
+    ) where {W, RT <: Annotation}
+    foreach(shadows, _shadows(inputs, Val(W))) do (dstates, _), dinputs
+        dinputs === nothing || (dinputs .+= slope' * vec(dstates))
+        fill!(dstates, 0)
     end
-    return EnzymeRules.needs_primal(config) ? primal : nothing
+    return (nothing, nothing, nothing, nothing)
 end
 
 end
