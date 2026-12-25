@@ -37,8 +37,8 @@ single level.
 
 Renewal is the one infection model that needs a generation interval, so it takes
 one directly through the `generation_time` keyword, which dispatches on the value:
-a discrete probability vector is used as-is, a continuous `Distribution` is
-discretised internally (see the constructor), and a pmf-producing prior model
+a discrete probability vector is used as-is, a `Distribution` is turned into
+the share of each day (see the constructor), and a pmf-producing prior model
 (e.g. an [`UncertainDelay`](@ref)) lets the generation interval itself be
 **inferred** — its distribution's parameters carry priors and the interval is
 rediscretised per draw through the [`as_turing_submodel`](@ref) seam.
@@ -125,8 +125,10 @@ A partially pooled generation interval therefore needs no new component, e.g.
 
       + a discrete probability **vector** (non-negative, sums to 1) is used
         directly as the generation interval;
-      + a continuous **`Distribution`** is discretised via double-interval
-        censoring (CensoredDistributions.jl), on lags of `width`. It runs to
+      + a **`Distribution`** gives the share of each lag of `width`. A
+        continuous one is discretised via double-interval censoring
+        (CensoredDistributions.jl), and one on whole days, such as a
+        `Poisson`, gives its probabilities. It runs to
         `max_delay` when it is given, to its upper bound when it has one, and
         otherwise until at most `cutoff` is left out. The share of day 0 is
         kept and nothing is rescaled; and
@@ -320,28 +322,18 @@ function _renewal_generation_time(interval::AbstractVector; kwargs...)
     return collect(interval)
 end
 
-# A continuous `generation_time` is discretised by double-interval censoring,
-# from day 0.
+# The share of each day, from day 0. A continuous `generation_time` is
+# discretised by double-interval censoring.
 function _renewal_generation_time(
-        gen_distribution::ContinuousDistribution; kwargs...
+        gen_distribution::UnivariateDistribution; kwargs...
     )
     masses = _delay_operator(gen_distribution; kwargs...).kernel
+    interval = _from_day_zero(masses)
     # A share of zero on day 0 would still cost the solve for the same day.
-    return iszero(first(masses)) ? masses[2:end] : _from_day_zero(masses)
+    return iszero(interval.same_day) ? (; interval.kernel, same_day = nothing) :
+        interval
 end
 
-function _renewal_generation_time(
-        gen_distribution::DiscreteUnivariateDistribution; kwargs...
-    )
-    throw(
-        ArgumentError(
-            "a generation time given as a distribution has to be " *
-                "continuous, as it is discretised here, but got " *
-                "$gen_distribution. Give its probabilities from day 1, as " *
-                "in `p = pdf.(Poisson(3), 1:14); p ./ sum(p)`"
-        )
-    )
-end
 # A discretised generation time is already in the form it is stored in.
 _renewal_generation_time(interval::_FromDayZero; kwargs...) = interval
 

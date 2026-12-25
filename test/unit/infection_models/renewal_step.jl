@@ -184,7 +184,8 @@ end
             (days, true), (g, false), (truncated(days, 1, 14), false),
         )
         stored = Renewal(; generation_time).generation_time
-        @test (stored isa NamedTuple) == same_day
+        @test (stored isa NamedTuple && stored.same_day !== nothing) ==
+            same_day
         @test run(generation_time) ≈ reproduction_number(
             Incidence(generation_time), Rt; seed = exp(3.0)
         ) rtol = 1.0e-6
@@ -206,8 +207,14 @@ end
     @model C.as_turing_model(::OwnPmf) = g
     @test run(OwnPmf()) ≈ run(g)
 
-    # A discrete law has no single meaning on the days, so it is given as a pmf.
-    @test_throws "has to be continuous" renewal(; generation_time = Poisson(3))
+    # A distribution on whole days gives its probabilities, and one with nothing
+    # on day 0 has no infections on the same day.
+    whole = Renewal(Poisson(3)).generation_time
+    @test [whole.same_day; whole.kernel] ≈
+        pdf.(Poisson(3), 0:length(whole.kernel))
+    later = truncated(Poisson(3); lower = 1)
+    @test Renewal(later).generation_time.same_day === nothing
+    @test run(later) ≈ run(pdf.(later, 1:40)) rtol = 1.0e-2
 end
 
 @testitem "strata that mix grow from the first day" setup = [Common, RenewalReference] begin
