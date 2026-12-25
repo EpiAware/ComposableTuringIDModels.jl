@@ -330,6 +330,18 @@ function _renewal_generation_time(
     return iszero(first(masses)) ? masses[2:end] : _from_day_zero(masses)
 end
 
+function _renewal_generation_time(
+        gen_distribution::DiscreteUnivariateDistribution; kwargs...
+    )
+    throw(
+        ArgumentError(
+            "a generation time given as a distribution has to be " *
+                "continuous, as it is discretised here, but got " *
+                "$gen_distribution. Give its probabilities from day 1, as " *
+                "in `p = pdf.(Poisson(3), 1:14); p ./ sum(p)`"
+        )
+    )
+end
 # A discretised generation time is already in the form it is stored in.
 _renewal_generation_time(interval::_FromDayZero; kwargs...) = interval
 

@@ -205,6 +205,9 @@ end
     struct OwnPmf <: C.AbstractPriorModel end
     @model C.as_turing_model(::OwnPmf) = g
     @test run(OwnPmf()) ≈ run(g)
+
+    # A discrete law has no single meaning on the days, so it is given as a pmf.
+    @test_throws "has to be continuous" renewal(; generation_time = Poisson(3))
 end
 
 @testitem "strata that mix grow from the first day" setup = [Common, RenewalReference] begin
