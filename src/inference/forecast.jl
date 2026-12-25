@@ -59,9 +59,9 @@ conditional on the history, so `forecast` detects that and throws an error.
 
 `forecast` throws an `ArgumentError` for a latent process whose fitted path
 changes when the series is longer, as there is then no path to continue.
-[`HilbertSpaceGP`](@ref) and [`ExactGP`](@ref) scale time by the length of the
-series, and [`ConcatLatentModels`](@ref) splits it at a different step, so they
-cannot be forecast.
+A [`HilbertSpaceGP`](@ref) needs `steps` to cover the horizon when it is fitted,
+and [`ConcatLatentModels`](@ref) splits a longer series at a different step, so
+it cannot be forecast.
 
 A draw whose infections grow to infinity over the horizon has no observations to
 simulate, so `forecast` throws an `ArgumentError`.
@@ -117,7 +117,7 @@ function forecast(
     # Conditioning on the in-sample data cannot change the horizon, because
     # `y_t` never feeds back into the latent path.
     y_blank = _forecast_series(model, y, n_time, horizon, future)
-    shape = _obs_data_shape(model.observation_model, y, n_time + horizon)
+    shape = _data_shape(model, y, n_time + horizon)
     _check_observation_count(model, y_blank, shape)
     y_t = concrete_observations(y_blank)
     model = _with_final_counts(model, n_time, horizon)
@@ -125,7 +125,7 @@ function forecast(
     fitted = _from_first_observation(model, n_time)
     model = _from_first_observation(model, n_time + horizon)
     n_fit = _series_shape(
-        model, _obs_data_shape(model.observation_model, y, n_time)
+        model, _data_shape(model, y, n_time)
     )
     continued = IDModel(
         _continue_draws(model.infection_model, last(n_fit)),
@@ -166,7 +166,9 @@ function _assert_fit_kept(
             "forecast: the fitted infections change when the series is made " *
                 "longer, so they cannot be continued. The latent process of " *
                 "this $(_node_label(infection_model)) depends on the length " *
-                "of the series: $(join(parts, ", "))."
+                "of the series: $(join(parts, ", ")). A HilbertSpaceGP can " *
+                "be continued if it is fitted with `steps` of at least " *
+                "$(last(n))."
         )
     )
 end

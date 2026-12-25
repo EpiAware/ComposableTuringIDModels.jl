@@ -72,6 +72,29 @@ nothing
   - `sol2infs`: link mapping the ODE solution to an infection series.
   - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
     `Dict` is converted to one when the process is built).
+
+# Gradients
+
+Enzyme and Mooncake differentiate the solve with ForwardDiff.
+They need a `saveat` in `solver_options`, as the default has.
+
+They refuse an equation or a callback that holds numbers, as they cannot tell a
+fitted number from data.
+Pass a fitted number in the parameters of the ODE.
+Keep data, such as a contact matrix, with SciMLSensitivity loaded and a
+`sensealg`:
+
+```julia
+solver_options = (; saveat = 1.0, sensealg = GaussAdjoint())
+```
+
+A fitted number that the equation holds then gets no gradient, with no error.
+So does a fitted `saveat`, with or without a `sensealg`.
+
+A `sensealg` is also faster in reverse mode with more than about 100 initial
+states and parameters.
+Do not set one with a compiled ReverseDiff tape, which then gives wrong
+gradients.
 """
 struct ODEProcess{
         P <: AbstractPriorModel, S, F <: Function, D <: NamedTuple,
@@ -106,14 +129,91 @@ _solver_options(options::NamedTuple) = options
 _solver_options(options::AbstractDict) = NamedTuple(options)
 
 # Solve the ODE at `(u0, p)` and read the infections off the solution.
-# Enzyme's forward mode cannot differentiate through the solver's linear
-# algebra, so the Enzyme extension that loads with ForwardDiff gives this call
-# its own forward rule.
-@noinline function _ode_incidence(infection::ODEProcess, u0, p)
-    params = infection.params
-    prob = remake_ode_problem(params, params.prob, u0, p)
+function _ode_incidence(infection::ODEProcess, u0, p)
+    prob = remake_ode_problem(infection.params, infection.params.prob, u0, p)
+    return infection.sol2infs(
+        solve(prob, infection.solver; infection.solver_options...)
+    )
+end
+
+# The extensions that load with ForwardDiff give `_ode_states` its derivative,
+# so it takes every number that can be fitted as one vector.
+# `sol2infs` reads a solution made again from the states, so that a backend
+# follows it as any other code.
+function _ode_incidence(
+        infection::ODEProcess, u0::Vector{Float64}, p::Array{Float64}
+    )
+    options = infection.solver_options
+    # A `sensealg` asks for SciMLSensitivity, and a solve with no `saveat` can
+    # be read between its steps, which the states cannot.
+    (haskey(options, :sensealg) || !haskey(options, :saveat)) && return invoke(
+        _ode_incidence, Tuple{ODEProcess, Any, Any}, infection, u0, p
+    )
+    prob = remake_ode_problem(infection.params, infection.params.prob, u0, p)
+    inputs = vcat(u0, vec(p), collect(Float64, prob.tspan))
+    # A reference, as Enzyme cannot pass on by value what holds a fitted number.
+    states, retcode = _ode_states(
+        Ref(infection), inputs, length(u0), size(p)
+    )
+    u = [states[1:(end - 1), i] for i in axes(states, 2)]
+    return infection.sol2infs(
+        build_solution(
+            prob, infection.solver, states[end, :], u; retcode
+        )
+    )
+end
+
+# The states at the times saved, a column each, with the time in the last row.
+@noinline function _ode_states(
+        process::Ref, inputs::Vector{T}, k::Int, dims::Dims
+    ) where {T}
+    infection = process[]
+    u0, p = inputs[1:k], reshape(inputs[(k + 1):(end - 2)], dims)
+    prob = remake(
+        remake_ode_problem(infection.params, infection.params.prob, u0, p);
+        tspan = (inputs[end - 1], inputs[end])
+    )
     sol = solve(prob, infection.solver; infection.solver_options...)
-    return infection.sol2infs(sol)
+    states = stack([sol.u[i]; sol.t[i]] for i in eachindex(sol.t))
+    return (states, sol.retcode)::Tuple{Matrix{T}, ReturnCode.T}
+end
+
+# The states as a function of the inputs, for ForwardDiff.
+function _differentiable_states(process::Ref, k, dims)
+    _refuse_held_numbers(process[])
+    return inputs -> first(_ode_states(process, inputs, k, dims))
+end
+
+function _refuse_held_numbers(infection::ODEProcess)
+    prob = infection.params.prob
+    callbacks = (
+        get(prob.kwargs, :callback, nothing),
+        get(infection.solver_options, :callback, nothing),
+    )
+    held = _can_hold_float(typeof(prob.f)) ||
+        any(c -> _can_hold_float(typeof(c)), callbacks)
+    held && throw(
+        ArgumentError(
+            "the equation or a callback of this ODEProcess holds numbers, " *
+                "and Enzyme and Mooncake cannot tell whether they are " *
+                "fitted. If they are, pass them in the parameters of the " *
+                "ODE. If they are data, such as a contact matrix, load " *
+                "SciMLSensitivity and set " *
+                "`solver_options = (; saveat = 1.0, sensealg = " *
+                "GaussAdjoint())`. `AutoForwardDiff()` works for both"
+        )
+    )
+    return nothing
+end
+
+# Whether a value of type `T` can hold a floating point number.
+Base.@assume_effects :foldable function _can_hold_float(::Type{T}) where {T}
+    T <: Union{Integer, Symbol, AbstractString, Nothing, Module} && return false
+    T <: Type && return false
+    isconcretetype(T) || return true
+    T <: AbstractFloat && return true
+    T <: AbstractArray && return _can_hold_float(eltype(T))
+    return any(_can_hold_float, fieldtypes(T))
 end
 
 @model function as_turing_model(infection::ODEProcess, n)

@@ -21,6 +21,16 @@ function _family_type(dist)
     )
 end
 
+# The same for a family matched to a mean and a standard deviation. One that
+# cannot be, such as `Poisson`, is refused here and not at its first draw.
+_moment_family(::Type{Normal}) = Type{Normal}
+function _moment_family(dist)
+    family = _family_type(dist)
+    mean, sd = 0.5, 0.25
+    _moment_valid(dist, mean, sd) && reparameterise(dist; mean, sd)
+    return family
+end
+
 # What an invalid moment pair routes to.
 #
 # `logpdf` is `-Inf`, so a diverging proposal is rejected silently on the

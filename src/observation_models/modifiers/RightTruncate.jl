@@ -106,8 +106,11 @@ reporting-completeness CDF. The **expected observed-so-far** is therefore
 ``\mu_t \cdot F[a + 1]``, and conditioning the inner observation error on that —
 rather than on the full ``\mu_t`` — corrects the right-truncation. Recent,
 still-maturing reference days are automatically down-weighted, while the model's
-`Y_t` remains the eventual total (so the nowcast of the eventual total is just
-`Y_t` read out as a generated quantity).
+`Y_t` remains the expected eventual total.
+
+For a nowcast, `predict` from the same model with the completeness curve
+``1 - F``, which draws the counts not yet reported, and add those to the counts
+to date.
 
 The modifier mirrors [`Ascertainment`](@ref): it wraps an inner observation model,
 draws a length-`n` correction series from a **submodel**, transforms the
