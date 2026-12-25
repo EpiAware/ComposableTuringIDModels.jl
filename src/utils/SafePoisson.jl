@@ -28,6 +28,8 @@ SafePoisson() = SafePoisson{Float64}(1.0)
 
 Base.eltype(::Type{<:SafePoisson}) = SafeInt
 
+const _SMALLEST_MEAN = 1.0e-290
+
 _poisson(d::SafePoisson) = Poisson(d.λ; check_args = false)
 
 Distributions.params(d::SafePoisson) = _poisson(d) |> params
@@ -43,9 +45,13 @@ Distributions.kurtosis(d::SafePoisson) = one(typeof(d.λ)) / d.λ
 # form gives `NaN`.
 # A mean that is negative or not finite has no counts, where the general form
 # raises an error or gives `NaN`.
+# A count above zero has the slope `x / λ - 1` in the mean, which overflows for
+# a mean close to the smallest number, so that mean counts as zero.
 function Distributions.logpdf(d::SafePoisson, x::Real)
     0 <= d.λ < Inf || return oftype(float(d.λ), -Inf)
-    return iszero(x) ? -float(d.λ) : logpdf(_poisson(d), x)
+    iszero(x) && return -float(d.λ)
+    d.λ < _SMALLEST_MEAN && return oftype(float(d.λ), -Inf)
+    return logpdf(_poisson(d), x)
 end
 Distributions.pdf(d::SafePoisson, x::Real) = exp(logpdf(d, x))
 Distributions.cdf(d::SafePoisson, x::Real) = cdf(_poisson(d), x)

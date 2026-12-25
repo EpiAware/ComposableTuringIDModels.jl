@@ -209,7 +209,8 @@ Convenience 2-argument form: read the infection process's shape from the data.
 `shape` read from `y_t` the same way [`IDProblem`](@ref) resolves it. The
 observation model states what it can of its own stratum count (see
 [`infection_strata`](@ref)), and the data is read only where the model leaves
-that count open. A plain vector, a `strata x time` matrix, or a `NamedTuple` of
+that count open. Named streams share one series of infections when the infection
+model has no strata of its own (see [`draws_strata`](@ref)). A plain vector, a `strata x time` matrix, or a `NamedTuple` of
 per-stream series gives the time length, and for stratified data the number of
 infection strata the observation model consumes. Three age strata observed as
 one hospitalisation stream is `SplitObservations(NegativeBinomialError(), [1.0 1.0 1.0])`,
@@ -242,10 +243,62 @@ function as_turing_model(model::IDModel, y_t)
     return as_turing_model(model, y_t, _data_shape(model, y_t))
 end
 
-_data_shape(model::IDModel, y_t) = _obs_data_shape(
-    model.observation_model, y_t,
-    _series_time_length(model.observation_model, y_t)
+_data_shape(model::IDModel, y_t) = _data_shape(
+    model, y_t, _series_time_length(model.observation_model, y_t)
 )
+
+function _data_shape(model::IDModel, y_t, time_steps)
+    obs = model.observation_model
+    shape = _obs_data_shape(obs, y_t, time_steps)
+    shared = shape isa Tuple && _takes_one_series(obs, shape[1]) &&
+        !draws_strata(model.infection_model)
+    return shared ? time_steps : shape
+end
+
+# Whether every stream can read the same infections.
+# Named streams can, and so can weights on one stratum. The rows of a matrix and
+# the streams of a template are strata.
+_takes_one_series(::Nothing, strata) = false
+_takes_one_series(obs::AbstractObservationModel, strata) =
+    _takes_one_series(_wrapped_model(obs), strata)
+_takes_one_series(obs::SplitObservations, strata) =
+    obs.map === nothing ? obs.streams isa NamedTuple : strata == 1
+
+@doc raw"""
+Whether a component draws a series for each stratum, and not one series.
+
+The named streams of a [`SplitObservations`](@ref) are strata when the infection
+model has strata, and several views of the same infections when it does not.
+A component has strata when it holds one that does, such as a
+[`Stratify`](@ref), a [`Replicate`](@ref) or a [`CombineInfections`](@ref).
+
+A component of your own needs a method only when it draws the
+`(n_strata, n_time)` shape by itself.
+
+# Arguments
+
+  - `model`: a component of a model.
+
+# Examples
+```jldoctest draws_strata
+using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Replicate, draws_strata
+using ComposableTimeSeries: RandomWalk
+walk = LatentSeries(RandomWalk())
+infections(Z) = DirectInfections(; Z, initialisation = Normal())
+draws_strata(infections(walk)), draws_strata(infections(Replicate(walk; n_strata = 2)))
+# output
+(false, true)
+```
+"""
+draws_strata(model) = false
+draws_strata(x::Union{Tuple, NamedTuple, AbstractVector}) =
+    any(draws_strata, x)
+draws_strata(x::Union{AbstractComposableModel, AbstractRenewalModifier}) =
+    any(i -> draws_strata(getfield(x, i)), 1:fieldcount(typeof(x)))
+draws_strata(
+    ::Union{AbstractMixingModel, CombineInfections, Replicate, Stratify}
+) = true
 
 # A reporting triangle's rows are reference days and its columns reporting
 # delays, so its time axis is the first dimension rather than the second.

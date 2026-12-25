@@ -128,21 +128,22 @@
             ), (1.0, truncated(Normal(0, 0.627); lower = 0)),
         ),
         (
-            "HilbertSpaceGP", (l, s, m, c, k) -> HilbertSpaceGP(;
-                length_scale = l, marginal_std = s, m = m, c = c, kernel = k
+            "HilbertSpaceGP", (l, s, m, c, k, n) -> HilbertSpaceGP(;
+                length_scale = l, marginal_std = s, m = m, c = c, kernel = k,
+                steps = n
             ),
-            (:length_scale, :marginal_std, :m, :c, :kernel),
+            (:length_scale, :marginal_std, :m, :c, :kernel, :steps),
             (
                 truncated(
                     Normal(0.0, 0.4), 0.01, Inf
                 ), truncated(Normal(0, 0.125); lower = 0), 20,
-                1.5, SqExponentialKernel(),
+                1.5, SqExponentialKernel(), nothing,
             ),
             (
                 truncated(
                     Normal(0.0, 0.8), 0.01, Inf
                 ), truncated(Normal(0, 0.627); lower = 0), 30,
-                2.0, Matern32Kernel(),
+                2.0, Matern32Kernel(), 50,
             ),
         ),
         (

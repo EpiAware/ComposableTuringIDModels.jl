@@ -155,9 +155,13 @@ day, the same quantity the infection pipeline produces) together with a
 reporting-delay PMF `p` drawn from a **submodel**, expands them to per-cell
 expected means `μ_{t,d} = μ_t · p[d + 1]`, and scores **only the observed cells**
 of a [`ReportingTriangle`](@ref) (`t + d ≤ now`) under a per-cell count error
-model. The not-yet-reported cells are never sampled. Because the model's `Y_t`
-stays the eventual total, the nowcast of the eventual total is just `Y_t` read out
-as a generated quantity (and the completed triangle is `μ_{t,d}` over *all* `d`).
+model. The not-yet-reported cells are never sampled in a fit, and `Y_t` stays the
+expected eventual total.
+
+For a nowcast, rebuild the model with a [`ReportingTriangle`](@ref) that has
+`missing` in the cells not yet reported and marks every cell as observed.
+`predict` then draws those cells and keeps the others, and the sum over delays is
+the total for each day.
 
 Each observed cell is an independent draw about its mean from `error_model`.
 
