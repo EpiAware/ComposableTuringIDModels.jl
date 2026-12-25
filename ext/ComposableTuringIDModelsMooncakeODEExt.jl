@@ -20,7 +20,9 @@ function Mooncake.frule!!(
     )
     x, dx = primal(inputs), tangent(inputs)
     out = _ode_states(primal(process), x, primal(k), primal(dims))
-    at = _differentiable_states(primal(process), primal(k), primal(dims))
+    at = _differentiable_states(
+        primal(process), primal(k), primal(dims), size(first(out))
+    )
     moved = zero_tangent(out)
     copyto!(
         first(moved), ForwardDiff.derivative(h -> at(x .+ h .* dx), 0.0)
@@ -35,7 +37,9 @@ function Mooncake.rrule!!(
     x = primal(inputs)
     out = zero_fcodual(_ode_states(primal(process), x, primal(k), primal(dims)))
     slope = ForwardDiff.jacobian(
-        _differentiable_states(primal(process), primal(k), primal(dims)), x
+        _differentiable_states(
+            primal(process), primal(k), primal(dims), size(first(primal(out)))
+        ), x
     )
     function states_pullback(_)
         tangent(inputs) .+= slope' * vec(first(tangent(out)))

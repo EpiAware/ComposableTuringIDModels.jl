@@ -49,7 +49,8 @@
             Normal(5.0, 2.0), 0.0, 15.0
         ), truncated(Normal(3.0, 1.0), 0.0, 15.0)
     ud(mu) = UncertainDelay(
-        LogNormal, [Normal(mu, 0.4), Normal(0.4, 0.2)]; max_delay = 10, cutoff = nothing
+        LogNormal, [Normal(mu, 0.4), Normal(0.4, 0.2)];
+        max_delay = 10, cutoff = nothing
     )
     di, di2 = DirectInfections(; Z = Normal()), DirectInfections(
             ; Z = LatentSeries(ComposableTimeSeries.RandomWalk())

@@ -54,12 +54,41 @@ end
     counts = IDModel(solved, PoissonError())
     @test length(simulate(counts, fill(5, 10)).I_t) == 10
     for n in (4, 14)
-        @test_throws "gave 10 time points where the observations need $n" simulate(
-            counts, fill(5, n)
-        )
+        @test_throws "gave 10 time points" simulate(counts, fill(5, n))
+        @test_throws "observations need $n" simulate(counts, fill(5, n))
     end
     # A delay needs days before the first observation too.
     delayed = IDModel(solved, LatentDelay(PoissonError(), [0.5, 0.3, 0.2]))
     @test_throws "need 12" simulate(delayed, fill(5, 10))
     @test length(simulate(delayed, fill(5, 8)).expected_y_t) == 8
+end
+
+@testitem "a solve that is not finished rejects the draw" setup = [Common, LogDensities] begin
+    using ForwardDiff
+
+    solved(maxiters) = ODEProcess(;
+        params = SIRParams(;
+            tspan = (0.0, 9.0), infectiousness = LogNormal(log(0.4), 0.1),
+            recovery_rate = LogNormal(log(0.1), 0.1),
+            initial_prop_infected = Beta(2, 98)
+        ), sol2infs = sol -> 1.0e3 .* sol[2, :],
+        solver_options = (; saveat = 1.0, maxiters)
+    )
+    for obs in (
+            PoissonError(), NegativeBinomialError(),
+            LatentDelay(PoissonError(), [0.5, 0.0, 0.5]),
+        )
+        n = obs isa LatentDelay ? 8 : 10
+        density(maxiters) = first(
+            log_density(
+                as_turing_model(IDModel(solved(maxiters), obs), fill(5, n))
+            )
+        )
+        x = zeros(LDP.dimension(density(3))) .- 1
+        @test LDP.logdensity(density(3), x) == -Inf
+        # The same draw, in a solve with room to finish.
+        whole = Base.Fix1(LDP.logdensity, density(10_000))
+        @test isfinite(whole(x))
+        @test all(isfinite, ForwardDiff.gradient(whole, x))
+    end
 end

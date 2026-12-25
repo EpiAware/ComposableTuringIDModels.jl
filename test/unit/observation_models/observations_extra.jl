@@ -746,7 +746,9 @@ end
 @testitem "a model with an estimated reporting delay has an inferred log density" setup = [Common, LogDensities] begin
     spread = truncated(Normal(0.4, 0.2), 0, Inf)
     steady, drifting = (
-        UncertainDelay(LogNormal, [meanlog, spread]; max_delay = 6, cutoff = nothing)
+        UncertainDelay(
+            LogNormal, [meanlog, spread]; max_delay = 6, cutoff = nothing
+        )
             for meanlog in (Normal(1.0, 0.3), walk())
     )
     # Enzyme forward can be wrong without an error when this is not inferred.
@@ -770,7 +772,9 @@ end
 
 @testitem "the parameters of an estimated delay are drawn by name" setup = [Common] begin
     meanlog, sdlog = Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)
-    delay = UncertainDelay(LogNormal, [meanlog, sdlog]; max_delay = 6, cutoff = nothing)
+    delay = UncertainDelay(
+        LogNormal, [meanlog, sdlog]; max_delay = 6, cutoff = nothing
+    )
     Y, y = collect(20.0:39.0), fill(25, 14)
 
     # The joint density is the priors' plus that of the delayed series.

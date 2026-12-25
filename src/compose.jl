@@ -163,7 +163,7 @@ end
                 "observations need $needed, which is one for each " *
                 "observation and the days before them that a delay uses. " *
                 "For an ODEProcess, change the time span of the ODE or its " *
-                "`saveat`. A solve that stops early also gives fewer"
+                "`saveat`"
         )
     )
 end
