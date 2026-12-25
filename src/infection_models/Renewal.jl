@@ -153,7 +153,7 @@ using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: RandomWalk
 gen = UncertainDelay(
     LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-    max_delay = 14)
+    max_delay = 40)
 renewal = Renewal(; generation_time = gen, rt = LatentSeries(RandomWalk()),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
