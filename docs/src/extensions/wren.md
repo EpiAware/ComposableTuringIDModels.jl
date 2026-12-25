@@ -52,6 +52,9 @@ chain = nuts(problem, 1000, 4;
     adtype = AutoEnzyme(; mode = set_runtime_activity(Reverse)))
 ```
 
+The first fit in a session compiles the gradient of the model, which can take two minutes.
+[Make the first fit start sooner](@ref faster-first-fit) shows how to keep that work between sessions.
+
 `MAP` and `MLE` find the posterior mode and the maximum likelihood estimate, with an Optimization.jl solver.
 
 ```julia

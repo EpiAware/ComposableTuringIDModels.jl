@@ -70,7 +70,19 @@ y = 3 .+ 0.5 .* randn(Xoshiro(2), 30)
     @test mean(draws) ≈ centre atol = 0.02
     @test std(draws) ≈ 1 / sqrt(precision) rtol = 0.1
 
-    best(find) = parameters(find(problem, LBFGS(); adtype = AutoForwardDiff()))
+    # Options of Wren are passed on, over the defaults set here.
+    @test isequal(
+        nuts(
+            Xoshiro(1), problem, 1000, 2; adtype = AutoForwardDiff(),
+            progress = false, reduce_copies = true
+        )[@varname(init_incidence)], draws
+    )
+    @test_throws "no_such_option" nuts(problem, 10; no_such_option = 1)
+
+    best(find; options...) = parameters(
+        find(problem, LBFGS(); adtype = AutoForwardDiff(), options...)
+    )
+    @test best(MAP; reduce_copies = true) == best(MAP)
     @test only(values(best(MAP))) ≈ centre rtol = 1.0e-6
     @test only(values(best(MLE))) ≈ mean(y) rtol = 1.0e-6
 end
