@@ -298,6 +298,7 @@ Two components widen `I_t` to an `inf_strata x time` matrix, one row per stratum
   - [`CombineInfections`](@ref) draws **several distinct** infection processes independently and stacks them.
     This is the "different many" case, such as a region-level epidemic where each region's curve is genuinely its own process.
 
+When the shape is read from the data, named streams share one series of infections unless a part of the infection model has strata.
 On the observation side, [`SplitObservations`](@ref) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](@ref) `obs_strata x inf_strata` weight.
 One mechanism therefore covers every mapping cardinality.
 Here, `map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many.
