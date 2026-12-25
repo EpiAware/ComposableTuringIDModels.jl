@@ -30,6 +30,7 @@ const TUTORIALS = [
 
 const HOW_TO_GUIDES = [
     "Installation" => "installation.md",
+    "Write your own component" => "own-component.md",
 ]
 
 const EXPLANATION = [
