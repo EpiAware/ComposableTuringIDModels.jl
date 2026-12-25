@@ -71,6 +71,7 @@ Of the 763 children, 512 fell ill over 14 days.
 [`ODEProcess`](@ref) composes those parameters with a solver and a `sol2infs` link that pulls the infected compartment out of the ODE solution.
 This is the standard SciML pattern, a problem definition composed with a solution method, specialised to probabilistically sampled parameters.
 The default solver switches between explicit and implicit methods, which keeps the solve stable when the sampler proposes stiff parameter values.
+For an ordinary epidemic model, `solver = Tsit5()` from [OrdinaryDiffEq.jl](https://docs.sciml.ai/OrdinaryDiffEq/stable/) compiles and runs faster.
 
 ```@example sir
 # Pull the infected compartment from the ODE solution. A solve that fails under
@@ -110,9 +111,8 @@ model = IDModel(sir_process, observation)
 ## Fit
 
 Fitting recovers the SIR parameters from the observed "in bed" counts.
-This page differentiates with **ForwardDiff**, not the package's recommended [Mooncake](https://chalk-lab.github.io/Mooncake.jl/) default.
-The hand-coded ODE models also sample under the reverse-mode backends once [SciMLSensitivity.jl](https://docs.sciml.ai/SciMLSensitivity/stable/) is loaded.
-Forward-mode autodiff suits a system this small, so this page uses it.
+Use ForwardDiff for an ODE model with few parameters, as here, with `adtype = AutoForwardDiff()`.
+It is faster than the other backends for one, and starts sooner.
 We draw two chains in parallel with `MCMCThreads()` so a cross-chain ``\hat R`` is available.
 Each chain starts from a draw of the prior, because a chain started far from it can get stuck at a much worse fit.
 

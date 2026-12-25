@@ -59,9 +59,9 @@ conditional on the history, so `forecast` detects that and throws an error.
 
 `forecast` throws an `ArgumentError` for a latent process whose fitted path
 changes when the series is longer, as there is then no path to continue.
-[`HilbertSpaceGP`](@ref) and [`ExactGP`](@ref) scale time by the length of the
-series, and [`ConcatLatentModels`](@ref) splits it at a different step, so they
-cannot be forecast.
+A [`HilbertSpaceGP`](@ref) needs `steps` to cover the horizon when it is fitted,
+and [`ConcatLatentModels`](@ref) splits a longer series at a different step, so
+it cannot be forecast.
 
 A draw whose infections grow to infinity over the horizon has no observations to
 simulate, so `forecast` throws an `ArgumentError`.
@@ -166,7 +166,9 @@ function _assert_fit_kept(
             "forecast: the fitted infections change when the series is made " *
                 "longer, so they cannot be continued. The latent process of " *
                 "this $(_node_label(infection_model)) depends on the length " *
-                "of the series: $(join(parts, ", "))."
+                "of the series: $(join(parts, ", ")). A HilbertSpaceGP can " *
+                "be continued if it is fitted with `steps` of at least " *
+                "$(last(n))."
         )
     )
 end

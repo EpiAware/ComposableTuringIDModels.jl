@@ -42,7 +42,13 @@ The draws have the names they have in a chain from Turing, so [`forecast`](@ref 
 Each chain starts from a draw from the prior of the model.
 Every keyword of Wren's `nuts` can be used, such as `adtype` for the automatic differentiation backend.
 The default is Wren's own, Enzyme in reverse mode, and every component here works with it.
-An ODE model also needs SciMLSensitivity loaded.
+Use ForwardDiff for an ODE model with few parameters, which is faster and starts sooner:
+
+```julia
+using ForwardDiff
+
+chain = nuts(problem, 1000, 4; adtype = AutoForwardDiff())
+```
 
 A component of your own can fail with an `EnzymeRuntimeActivityError`.
 Turn runtime activity on for that model:

@@ -44,7 +44,6 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 ReparameterisedDistributions = "7cd6e41d-e337-45a7-b8fc-acb99a44bf42"
 ReproductionNumber = "97945c65-b3c0-46ba-a2f9-046b627fc8a2"
 ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
-SciMLSensitivity = "1ed8b502-d754-442c-8d5d-10ac956f44a1"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
@@ -53,7 +52,7 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 ADFixtures = {path = "../test/ADFixtures"}
 CensoredDistributions = {rev = "3f26b2a4ebdfa0a11f936bc50e1875e0c5210a3c", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
 ComposableRecurrences = {rev = "836b05f73a25a2861d850f0933b944a56e8445e1", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
-ComposableTimeSeries = {rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
+ComposableTimeSeries = {rev = "b3fa1733bce77dda0740f0f4c88986f09b41c9ac", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
 ComposableTuringIDModels = {path = ".."}
 ModifiedDistributions = {rev = "67183ca9a45562a77a1e294b3cbb8aedd4f20508", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 ComposedDistributions = {rev = "d6ce5b14d7034ce84a7e349f1fba843f0164646d", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
@@ -106,7 +105,6 @@ Random = "1.11"
 ReparameterisedDistributions = "0.4"
 ReproductionNumber = "0.1"
 ReverseDiff = "1.17.0"
-SciMLSensitivity = "7"
 Statistics = "1"
 StatsBase = "0.34, 0.35"
 Turing = "0.46, 0.47, 0.48, 0.49"
