@@ -410,12 +410,13 @@ end
     @test_throws "infinite infections" forecast(wild, y, fit(wild, y), 4)
 end
 
-@testitem "forecast refuses a path that changes with the length" tags = [:sample] begin
+@testitem "forecast keeps the fitted path or refuses" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
     using ComposableTuringIDModels: forecast, IID
     using ComposableTimeSeries: RandomWalk
     n, h = 20, 6
     y = fill(20, n)
+    length_scale = truncated(Normal(0, 10); lower = 1)
     function fit(Z)
         model = IDModel(
             DirectInfections(; Z, initialisation = Normal(3.0, 0.1)),
@@ -426,23 +427,29 @@ end
         )
         return model, chain
     end
+    infections(model, chain, n) = map(
+        q -> q.I_t,
+        vec(returned(as_turing_model(model.infection_model, n), chain))
+    )
+    for latent in (
+            LatentSeries(RandomWalk()), ExactGP(; length_scale),
+            HilbertSpaceGP(; length_scale, steps = n + h),
+        )
+        model, chain = fit(latent)
+        fc = forecast(Xoshiro(2), model, y, chain, h)
+        for (fitted, ahead) in zip(
+                infections(model, chain, n), infections(model, fc, n + h)
+            )
+            @test ahead[1:n] ≈ fitted
+        end
+    end
     for (latent, name) in (
-            HilbertSpaceGP() => "HilbertSpaceGP", ExactGP() => "ExactGP",
+            HilbertSpaceGP(; length_scale) => "HilbertSpaceGP",
             ConcatLatentModels([IID(Normal()), IID(Normal())]) =>
                 "ConcatLatentModels",
         )
         model, chain = fit(latent)
         @test_throws "`Z` ($name)" forecast(model, y, chain, h)
-    end
-
-    model, chain = fit(LatentSeries(RandomWalk()))
-    fc = forecast(model, y, chain, h)
-    infections(chain, n) = map(
-        q -> q.I_t,
-        vec(returned(as_turing_model(model.infection_model, n), chain))
-    )
-    for (fitted, ahead) in zip(infections(chain, n), infections(fc, n + h))
-        @test ahead[1:n] ≈ fitted
     end
 end
 

@@ -93,11 +93,12 @@ end
 
 @testitem "every latent × error-model pairing keeps its names apart" setup = [Common] begin
     using ComposableTimeSeries: AR, MA
+    length_scale = truncated(Normal(0, 10); lower = 1)
     # Pins that only the Gaussian processes collide, and only on `σ`.
     latents = (
         walk(), LatentSeries(AR(1)), LatentSeries(MA(1)), IID(Normal()),
-        Intercept(Normal()), HierarchicalNormal(), HilbertSpaceGP(; m = 5),
-        ExactGP(),
+        Intercept(Normal()), HierarchicalNormal(),
+        HilbertSpaceGP(; length_scale, m = 5), ExactGP(; length_scale),
     )
     # `BinomialError` needs a trials series, so it is out of the sweep.
     errors = (PoissonError(), NegativeBinomialError(), NormalError())
