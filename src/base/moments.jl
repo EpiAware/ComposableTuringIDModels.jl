@@ -21,8 +21,8 @@ function _family_type(dist)
     )
 end
 
-# The same for a family matched to a mean and a standard deviation, which one
-# that cannot be, such as `Poisson`, fails here and not at its first draw.
+# The same for a family matched to a mean and a standard deviation. One that
+# cannot be, such as `Poisson`, is refused here and not at its first draw.
 _moment_family(::Type{Normal}) = Type{Normal}
 function _moment_family(dist)
     family = _family_type(dist)
