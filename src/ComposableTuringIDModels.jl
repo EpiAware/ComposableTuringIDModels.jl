@@ -81,7 +81,8 @@ using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
     valid_moments
 using ReproductionNumber: growth_rate, GrowthRate
 using ModifiedDistributions: apply_hazard_effects
-using SciMLBase: SciMLBase, ODEProblem, ODEFunction, solve, remake
+using SciMLBase: SciMLBase, ODEProblem, ODEFunction, ReturnCode,
+    build_solution, remake, solve
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel
@@ -155,10 +156,11 @@ public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     implements_observation_interface,
     generate_observation_error_priors, define_y_t, observation_error,
     broadcast_rule, broadcast_n, equal_dimensions,
-    spectral_density, standardised_index, pairwise_generation_time,
+    spectral_density, pairwise_generation_time,
     DataRequirements, StreamRequirement,
     Null, Intercept, forecast,
-    ModelShape, across_shape, infection_strata, observation_streams,
+    ModelShape, across_shape, draws_strata, infection_strata,
+    observation_streams,
     AbstractRenewalModifier, is_noise,
     resolve_coupling, resolve_modifiers, renewal_recurrence,
     with_expected_infections,

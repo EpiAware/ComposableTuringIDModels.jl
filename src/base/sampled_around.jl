@@ -17,7 +17,8 @@ _has_bound(prior) = minimum(prior) > -Inf || maximum(prior) < Inf
 for f in (:minimum, :maximum)
     @eval Base.$f(d::_SampledAround) = $f(d.prior)
 end
-Distributions.insupport(d::_SampledAround, x::Real) = insupport(d.prior, x)
+Distributions.insupport(d::_SampledAround, x::Real) =
+    Distributions.insupport(d.prior, x)
 Distributions.logpdf(d::_SampledAround, x::Real) = logpdf(d.prior, x)
 Base.rand(rng::AbstractRNG, d::_SampledAround) = rand(rng, d.prior)
 

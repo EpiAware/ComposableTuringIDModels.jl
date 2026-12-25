@@ -50,7 +50,16 @@ Base.maximum(d::SafeNegativeBinomial) = Inf
 for f in (:params, :partype, :mean, :var, :std, :skewness, :kurtosis)
     @eval Distributions.$f(d::SafeNegativeBinomial) = Distributions.$f(d.dist)
 end
-for f in (:logpdf, :pdf, :cdf, :ccdf, :logcdf, :logccdf)
+# A mean close to zero is treated as in `SafePoisson`. Any count above zero then
+# has a log density below -600, which is quicker to look at than the mean.
+function Distributions.logpdf(d::SafeNegativeBinomial, x::Real)
+    density = logpdf(d.dist, x)
+    -Inf < density < -600 || return density
+    x > 0 && mean(d.dist) < _SMALLEST_MEAN || return density
+    return oftype(density, -Inf)
+end
+Distributions.pdf(d::SafeNegativeBinomial, x::Real) = exp(logpdf(d, x))
+for f in (:cdf, :ccdf, :logcdf, :logccdf)
     @eval function Distributions.$f(d::SafeNegativeBinomial, x::Real)
         return Distributions.$f(d.dist, x)
     end

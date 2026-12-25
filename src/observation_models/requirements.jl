@@ -227,7 +227,7 @@ What a single observation stream requires of the data supplied for it.
   - `alignment`: `:right` when the stream right-aligns its data against its
     expected series, so a shorter series is scored at the end and the earlier
     expected values are unobserved; `:exact` when it does not
-    ([`Aggregate`](@ref), [`ReportTriangle`](@ref)), so the lengths must match.
+    ([`Aggregate`](@ref)), so the lengths must match.
   - `fields`: the fields the scoring model reads when it needs more than the
     counts, e.g. `(:y, :N)` for [`BinomialError`](@ref); empty when a plain
     series is enough.
@@ -308,12 +308,12 @@ end
 Whether a dataset fits a model: a straight yes or no.
 
 `true` when every observation supplied would be scored. A stream that
-right-aligns its data (any of the per-time-point error families) is satisfied by
+right-aligns its data (any but an [`Aggregate`](@ref)) is satisfied by
 anything up to the number of expected values it is handed, because a shorter
 series is scored at the end and the earlier expected values are simply
 unobserved. More than that would leave the head of the data unscored, which is
-`false`. An [`Aggregate`](@ref) and a [`ReportTriangle`](@ref) do not
-right-align at all, so there the length has to match exactly.
+`false`. An [`Aggregate`](@ref) does not right-align at all, so there the length
+has to match exactly.
 
 Data that is not there to disagree — a `missing` stream, simulated at whatever
 length the chain produces — fits by construction.
@@ -420,6 +420,10 @@ function _requirements(model, y_t, n::Int, strata::Int = 1)
     entries = if streams === nothing
         [_stream_requirement(:y_t, chain, lead_in, deepest, y_t, n, strata)]
     else
+        # A model around the streams can read a field of its own, so other names
+        # are not wrong here.
+        y_t isa NamedTuple && !issubset(keys(streams), keys(y_t)) &&
+            _throw_stream_names(keys(streams), y_t)
         [
             _stream_requirement(
                 k, streams[k], _stream(lead_in, k), deepest,
@@ -459,15 +463,13 @@ _needs_input_calendar(::Nothing) = false
 _needs_input_calendar(::Aggregate) = true
 
 # Whether a stream right-aligns its data against its expected series.
-# The per-time-point error families do, so a shorter series is scored at the
-# end.
-# An `Aggregate` indexes its data by a presence mask over the expected series
-# and a `ReportTriangle` asserts its reference days, so neither tolerates a
-# length that differs.
+# The error families and a `ReportTriangle` do, so a shorter series is scored at
+# the end.
+# An `Aggregate` indexes its data by a presence mask over the expected series,
+# so its length has to match.
 _alignment(model::AbstractObservationModel) = _alignment(_wrapped_model(model))
 _alignment(::Nothing) = :right
 _alignment(::Aggregate) = :exact
-_alignment(::ReportTriangle) = :exact
 
 # Pick a stream's share of a per-stream value; a value shared across streams (a
 # common lead-in, or one series reaching every stream) passes through unchanged.
@@ -595,8 +597,7 @@ _stream_axis_size(y::NamedTuple) = length(y)
 _stream_axis_size(::Any) = nothing
 
 # The infection process's `ModelShape` implied by an observation model and a
-# data value, shared by `IDProblem` and `forecast` so the two build a
-# data-driven model's shape the same way.
+# data value, before the infection model has a say in `_data_shape`.
 # The chain states what it can before any data is seen, and only what it leaves
 # open is read off the data.
 _obs_data_shape(obs, y_t, time_steps) = _shape_from_strata(
@@ -760,9 +761,8 @@ function _check_stream(r::StreamRequirement)
     r.alignment === :exact && supplied != n_max && throw(
         ArgumentError(
             "as_turing_model: stream `$(r.name)` takes exactly $n_max values " *
-                "but $supplied were supplied. An aggregation or a reporting " *
-                "triangle is indexed against the expected series rather than " *
-                "right-aligned to it."
+                "but $supplied were supplied. An aggregation is indexed " *
+                "against the expected series rather than right-aligned to it."
         )
     )
     return nothing

@@ -14,6 +14,8 @@ the problem. The observation model states what it can of its own stratum count
 (see [`infection_strata`](@ref)), and the data is read only where the model
 leaves that count open. A plain vector gives a single series, while a
 `strata x time` matrix or a `NamedTuple` of streams gives a stratified process.
+Named streams share one series of infections when the infection model has no
+strata of its own (see [`draws_strata`](@ref)).
 Data whose array dimensions mean something else does not stratify anything. A
 [`ReportTriangle`](@ref)'s rows are reference days, and a
 [`BinomialError`](@ref)'s `N` field is a trials covariate rather than a second

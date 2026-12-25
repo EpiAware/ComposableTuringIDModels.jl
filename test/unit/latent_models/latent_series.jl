@@ -251,6 +251,11 @@ end
             LDP.logdensity(first(log_density(off)), x)
     end
 
+    # A value is in the support when it is in the support of the prior.
+    around = C._SampledAround(Normal(), 2.0)
+    @test insupport(around, 0.5)
+    @test !insupport(around, NaN)
+
     # The first value can still be fixed.
     held = fix(as_turing_model(walk(), n), (; init = 3.0))
     @test first(held()) == 3.0
