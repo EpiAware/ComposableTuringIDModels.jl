@@ -74,18 +74,9 @@ The default solver switches between explicit and implicit methods, which keeps t
 For an ordinary epidemic model, `solver = Tsit5()` from [OrdinaryDiffEq.jl](https://docs.sciml.ai/OrdinaryDiffEq/stable/) compiles and runs faster.
 
 ```@example sir
-# Pull the infected compartment from the ODE solution. A solve that fails under
-# an extreme sampler proposal returns fewer than `n` saved points; map that to a
-# series the observation likelihood rejects, so the sampler steps away rather
-# than erroring on the shortened series.
-function infected(sol)
-    infs = sol[2, :]
-    length(infs) == n ? infs : fill(eltype(infs)(Inf), n)
-end
-
 sir_process = ODEProcess(
     params = sir_params,
-    sol2infs = infected,
+    sol2infs = sol -> sol[2, :],   # the infected compartment
     solver_options = Dict(:saveat => ts))
 nothing # hide
 ```

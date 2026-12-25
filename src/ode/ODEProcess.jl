@@ -73,6 +73,9 @@ nothing
   - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
     `Dict` is converted to one when the process is built).
 
+A solve that the solver gives up on rejects the draw, so `sol2infs` only sees
+finished ones.
+
 # Gradients
 
 Enzyme and Mooncake differentiate the solve with ForwardDiff.
@@ -129,11 +132,18 @@ _solver_options(options::NamedTuple) = options
 _solver_options(options::AbstractDict) = NamedTuple(options)
 
 # Solve the ODE at `(u0, p)` and read the infections off the solution.
-function _ode_incidence(infection::ODEProcess, u0, p)
+function _ode_incidence(infection::ODEProcess, u0, p, n = nothing)
     prob = remake_ode_problem(infection.params, infection.params.prob, u0, p)
-    return infection.sol2infs(
-        solve(prob, infection.solver; infection.solver_options...)
-    )
+    sol = solve(prob, infection.solver; infection.solver_options...)
+    return _infections(infection, sol, n)
+end
+
+# A solver can give up at an extreme draw. Infinite infections have no density
+# with any error model, so a sampler steps back from that draw.
+function _infections(infection::ODEProcess, sol, n)
+    successful_retcode(sol) || n === nothing ||
+        return fill(eltype(eltype(sol.u))(Inf), n)
+    return infection.sol2infs(sol)
 end
 
 # The extensions that load with ForwardDiff give `_ode_states` its derivative,
@@ -141,13 +151,14 @@ end
 # `sol2infs` reads a solution made again from the states, so that a backend
 # follows it as any other code.
 function _ode_incidence(
-        infection::ODEProcess, u0::Vector{Float64}, p::Array{Float64}
+        infection::ODEProcess, u0::Vector{Float64}, p::Array{Float64},
+        n = nothing
     )
     options = infection.solver_options
     # A `sensealg` asks for SciMLSensitivity, and a solve with no `saveat` can
     # be read between its steps, which the states cannot.
     (haskey(options, :sensealg) || !haskey(options, :saveat)) && return invoke(
-        _ode_incidence, Tuple{ODEProcess, Any, Any}, infection, u0, p
+        _ode_incidence, Tuple{ODEProcess, Any, Any, Any}, infection, u0, p, n
     )
     prob = remake_ode_problem(infection.params, infection.params.prob, u0, p)
     inputs = vcat(u0, vec(p), collect(Float64, prob.tspan))
@@ -156,11 +167,10 @@ function _ode_incidence(
         Ref(infection), inputs, length(u0), size(p)
     )
     u = [states[1:(end - 1), i] for i in axes(states, 2)]
-    return infection.sol2infs(
-        build_solution(
-            prob, infection.solver, states[end, :], u; retcode
-        )
+    sol = build_solution(
+        prob, infection.solver, states[end, :], u; retcode
     )
+    return _infections(infection, sol, n)
 end
 
 # The states at the times saved, a column each, with the time in the last row.
@@ -178,10 +188,16 @@ end
     return (states, sol.retcode)::Tuple{Matrix{T}, ReturnCode.T}
 end
 
-# The states as a function of the inputs, for ForwardDiff.
-function _differentiable_states(process::Ref, k, dims)
+# The states as a function of the inputs, for ForwardDiff. It takes its own
+# steps, so a solver close to its limit can give up here after it finished
+# without derivatives, which leaves no slope.
+function _differentiable_states(process::Ref, k, dims, shape)
     _refuse_held_numbers(process[])
-    return inputs -> first(_ode_states(process, inputs, k, dims))
+    return function (inputs)
+        states = first(_ode_states(process, inputs, k, dims))
+        return size(states) == shape ? states :
+            fill(eltype(states)(NaN), shape)
+    end
 end
 
 function _refuse_held_numbers(infection::ODEProcess)
@@ -220,6 +236,6 @@ end
     n_steps = isnothing(n) ? 0 : n
     params ~ as_turing_submodel(infection.params, n_steps)
     u0, p = params
-    I_t = _ode_incidence(infection, u0, p)
+    I_t = _ode_incidence(infection, u0, p, n)
     return (; I_t, Z_t = nothing)
 end

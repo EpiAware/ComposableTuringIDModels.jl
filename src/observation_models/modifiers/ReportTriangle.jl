@@ -234,7 +234,7 @@ A log-normal delay whose parameters are estimated from the triangle:
 ```jldoctest ReportTriangle; output = false
 delay = UncertainDelay(
     LogNormal, [Normal(1.0, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)];
-    max_delay = 10)
+    max_delay = 20)
 obs = ReportTriangle(NegativeBinomialError(), delay)
 rand(as_turing_model(obs, missing, fill(50.0, 15)))
 nothing

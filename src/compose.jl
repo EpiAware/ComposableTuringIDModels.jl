@@ -143,9 +143,29 @@ concrete_observations(y) = y
 # Hence the private `@model` plus the wrapper.
 @model function _as_turing_model_idmodel(model::IDModel, y_t, n)
     infections ~ as_turing_submodel(model.infection_model, n)
+    _check_series_length(infections.I_t, n)
     obs ~ as_turing_submodel(model.observation_model, y_t, infections.I_t)
     # Uniform observation contract: sampled series and pre-error expected.
     return _returned_quantities(infections, obs)
+end
+
+# Observations are matched to the end of the infections, so a series of another
+# length would be scored against the wrong days.
+function _check_series_length(I_t, n)
+    given = size(I_t, ndims(I_t))
+    given == _n_time(n) || _throw_series_length(given, _n_time(n))
+    return nothing
+end
+@noinline function _throw_series_length(given, needed)
+    throw(
+        DimensionMismatch(
+            "the infection process gave $given time points where the " *
+                "observations need $needed, which is one for each " *
+                "observation and the days before them that a delay uses. " *
+                "For an ODEProcess, change the time span of the ODE or its " *
+                "`saveat`"
+        )
+    )
 end
 
 # The quantities an `IDModel` returns, read out of the infection and observation

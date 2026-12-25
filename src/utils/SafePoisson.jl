@@ -43,12 +43,12 @@ Distributions.kurtosis(d::SafePoisson) = one(typeof(d.λ)) / d.λ
 # A zero count has log density `-λ`.
 # Written out, its gradient is also defined at a zero mean, where the general
 # form gives `NaN`.
-# A negative mean has no counts, where the general form raises an error and
-# `-λ` would favour it.
+# A mean that is negative or not finite has no counts, where the general form
+# raises an error or gives `NaN`.
 # A count above zero has the slope `x / λ - 1` in the mean, which overflows for
 # a mean close to the smallest number, so that mean counts as zero.
 function Distributions.logpdf(d::SafePoisson, x::Real)
-    d.λ < zero(d.λ) && return oftype(float(d.λ), -Inf)
+    0 <= d.λ < Inf || return oftype(float(d.λ), -Inf)
     iszero(x) && return -float(d.λ)
     d.λ < _SMALLEST_MEAN && return oftype(float(d.λ), -Inf)
     return logpdf(_poisson(d), x)

@@ -184,7 +184,7 @@ end
     )
     varying = UncertainDelay(
         LogNormal, [broadcast_dayofweek(counting; link = identity), Dirac(0.5)];
-        max_delay = 5
+        max_delay = 5, cutoff = nothing
     )
     flat = DirectInfections(; Z = effect, initialisation = Dirac(3.0))
     late = LatentDelay(PoissonError(), [0.0, 0.0, 0.0, 1.0])

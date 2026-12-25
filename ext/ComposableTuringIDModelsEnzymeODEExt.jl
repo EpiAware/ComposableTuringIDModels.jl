@@ -26,7 +26,9 @@ function EnzymeRules.forward(
     primal = _ode_states(process.val, inputs.val, k.val, dims.val)
     needs_shadow(config) || return needs_primal(config) ? primal : nothing
     states, retcode = primal
-    at = _differentiable_states(process.val, k.val, dims.val)
+    at = _differentiable_states(
+        process.val, k.val, dims.val, size(states)
+    )
     shadows = map(_shadows(inputs, Val(W))) do d
         moved = d === nothing ? zero(states) :
             ForwardDiff.derivative(h -> at(inputs.val .+ h .* d), 0.0)
@@ -44,7 +46,9 @@ function EnzymeRules.augmented_primal(
     primal = _ode_states(process.val, inputs.val, k.val, dims.val)
     states, retcode = primal
     slope = ForwardDiff.jacobian(
-        _differentiable_states(process.val, k.val, dims.val), inputs.val
+        _differentiable_states(
+            process.val, k.val, dims.val, size(states)
+        ), inputs.val
     )
     shadows = ntuple(_ -> (zero(states), retcode), Val(W))
     tape = (slope, shadows)
