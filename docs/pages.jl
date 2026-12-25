@@ -45,6 +45,7 @@ pages = [
     ],
     "How-to guides" => [
         "Installation" => "how-to/installation.md",
+        "Write your own component" => "how-to/own-component.md",
     ],
     "Explanation" => [
         "Overview" => "explanation/overview.md",
