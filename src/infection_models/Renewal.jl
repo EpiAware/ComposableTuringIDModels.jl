@@ -102,12 +102,19 @@ A partially pooled generation interval therefore needs no new component, e.g.
   - `modifiers`: the [`AbstractRenewalModifier`](@ref)s, or
     ComposableRecurrences modifiers, applied to each step's new infections,
     in order.
+  - `around_average`: whether a sampler moves the average log infections of the
+    series in place of the seed, as data on every day say more about it. The
+    model, and the name and value of the seed in a chain, are the same either
+    way. It has no effect with [`InfectionNoise`](@ref), a
+    [`SusceptibleDepletion`](@ref), a [`SeedingPath`](@ref), a prior with a
+    bound or a `transformation` other than `exp`.
 
 ## Constructor
 
   - `Renewal(; generation_time, modifiers = (), rt, initialisation,
-    transformation = exp, mixing = I, max_delay = nothing, cutoff = 1.0e-3,
-    width = 1)` — one keyword constructor that dispatches on `generation_time`:
+    transformation = exp, mixing = I, around_average = true,
+    max_delay = nothing, cutoff = 1.0e-3, width = 1)` — one keyword
+    constructor that dispatches on `generation_time`:
 
       + a discrete probability **vector** (non-negative, sums to 1) is used
         directly as the generation interval;
@@ -221,10 +228,13 @@ struct Renewal{
     mixing::K
     "The renewal modifiers applied to each step's new infections."
     modifiers::M
+    "Whether a sampler moves the average infections in place of the seed."
+    around_average::Bool
 
     function Renewal(
             generation_time::GenerationTime, transformation::F, rt,
-            initialisation::PriorLike, mixing::K, modifiers::M
+            initialisation::PriorLike, mixing::K, modifiers::M,
+            around_average::Bool = true
         ) where {F <: Function, K, M <: Tuple}
         # `rt` is a length-`n` path slot, so a bare `Distribution` is wrapped in
         # an `Intercept` rather than left as a scalar.
@@ -235,7 +245,8 @@ struct Renewal{
         interval = _renewal_generation_time(generation_time)
         seed = _concrete_prior(initialisation)
         return new{typeof(interval), F, typeof(path), typeof(seed), K, M}(
-            interval, transformation, path, seed, mixing, modifiers
+            interval, transformation, path, seed, mixing, modifiers,
+            around_average
         )
     end
 end
@@ -243,7 +254,8 @@ end
 function Renewal(;
         generation_time, modifiers = (), rt = LatentSeries(TS.RandomWalk()),
         initialisation = Normal(), transformation::Function = exp,
-        mixing = I, max_delay = nothing, cutoff = 1.0e-3, width = 1
+        mixing = I, around_average::Bool = true, max_delay = nothing,
+        cutoff = 1.0e-3, width = 1
     )
     # The delay settings are not fields, so the discretisation they
     # govern happens here and the constructor above sees a pmf it leaves alone.
@@ -252,7 +264,7 @@ function Renewal(;
     )
     return Renewal(
         interval, transformation, rt, initialisation,
-        mixing, _modifier_tuple(modifiers)
+        mixing, _modifier_tuple(modifiers), around_average
     )
 end
 
@@ -264,14 +276,14 @@ function Renewal(
         rt = LatentSeries(
             TS.RandomWalk()
         ), mixing = I, initialisation = Normal(),
-        transformation::Function = exp, max_delay = nothing, cutoff = 1.0e-3,
-        width = 1
+        transformation::Function = exp, around_average::Bool = true,
+        max_delay = nothing, cutoff = 1.0e-3, width = 1
     )
     return Renewal(;
         generation_time = generation_time, modifiers = modifiers, rt = rt,
         mixing = mixing, initialisation = initialisation,
-        transformation = transformation, max_delay = max_delay,
-        cutoff = cutoff, width = width
+        transformation = transformation, around_average = around_average,
+        max_delay = max_delay, cutoff = cutoff, width = width
     )
 end
 

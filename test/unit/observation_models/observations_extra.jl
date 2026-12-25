@@ -333,7 +333,7 @@ end
                 ["std", "ϵ_t"],
             ),
             (broadcast_window(HierarchicalNormal(), 3:3), ["std", "ϵ_t"]),
-            (walk(), ["init", "std", "ϵ_t"]),
+            (walk(), ["std", "ϵ_t", "init"]),
         )
         delay = ReportEffects(estimated; report_day)
         @test C.implements_prior_interface(delay)

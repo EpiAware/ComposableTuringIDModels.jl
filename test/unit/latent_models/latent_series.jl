@@ -200,3 +200,63 @@ end
     @test size(draws, 1) == n - 1
     @test cor(vec(mean(draws; dims = 2)), ρ) > 0.6
 end
+
+@testitem "a sampler moves the average of a series and nothing else changes" setup = [Common, LogDensities] begin
+    using ComposableTimeSeries: AR, ARIMA, Differencing
+    using DynamicPPL: InitFromParams, UnlinkAll
+    using Statistics: mean
+
+    n = 9
+    for (series, first_value) in (
+            RandomWalk() => @varname(init), Differencing(1) => @varname(init),
+            ARIMA(1, 1, 1) => @varname(init2),
+        )
+        moved, plain = map((true, false)) do around_average
+            as_turing_model(LatentSeries(series; around_average), n)
+        end
+        drawn = rand(Xoshiro(1), moved)
+        @test Set(keys(drawn)) == Set(keys(rand(plain)))
+        @test logjoint(moved, drawn) ≈ logjoint(plain, drawn)
+        path = fix(moved, drawn)()
+        @test path ≈ fix(plain, drawn)()
+
+        # One draw has the same density for both samplers. In place of the
+        # first value, one of them moves the average of the path.
+        function linked(model)
+            density = LogDensityFunction(model, getlogjoint_internal, LinkAll())
+            info = last(
+                DynamicPPL.init!!(
+                    model, VarInfo(), InitFromParams(drawn), LinkAll()
+                )
+            )
+            at = info[:]
+            return LDP.logdensity(density, at), at
+        end
+        (at_moved, x), (at_plain, y) = linked(moved), linked(plain)
+        @test at_moved ≈ at_plain
+        i = only(findall(.!(x .≈ y)))
+        @test x[i] ≈ mean(path)
+        @test y[i] ≈ drawn[first_value]
+    end
+
+    # A prior with a bound, and a series with no level, are sampled as they are.
+    for same in (
+            a -> LatentSeries(RandomWalk(); init = Gamma(), around_average = a),
+            a -> LatentSeries(AR(1); around_average = a),
+            a -> LatentSeries(Differencing(2); around_average = a),
+        )
+        on, off = map(a -> as_turing_model(same(a), n), (true, false))
+        density, x = log_density(on)
+        @test LDP.logdensity(density, x) ≈
+            LDP.logdensity(first(log_density(off)), x)
+    end
+
+    # A value is in the support when it is in the support of the prior.
+    around = C._SampledAround(Normal(), 2.0)
+    @test insupport(around, 0.5)
+    @test !insupport(around, NaN)
+
+    # The first value can still be fixed.
+    held = fix(as_turing_model(walk(), n), (; init = 3.0))
+    @test first(held()) == 3.0
+end

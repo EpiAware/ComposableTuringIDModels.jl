@@ -263,7 +263,7 @@ end
         max_delay = 14
     )
     seeding = SeedingPath(walk(; init = Normal(log(50), 0.5)))
-    walked = ["init", "std", "ϵ_t"]
+    walked = ["std", "ϵ_t", "init"]
     noise = InfectionNoise(; overdispersion = Exponential(0.1))
     imports = ImportedCases(Normal(-1, 0.5))
     strata = Stratify(walk(), Hierarchy())

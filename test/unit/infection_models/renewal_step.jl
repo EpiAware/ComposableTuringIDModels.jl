@@ -167,3 +167,92 @@ end
         @test all(isfinite, rates)
     end
 end
+
+@testitem "a sampler moves the average infections and nothing else changes" setup = [Common, RenewalReference, LogDensities] begin
+    using Accessors: @set
+    using ComposableTuringIDModels: InfectionNoise
+    using DynamicPPL: InitFromParams
+    using Statistics: mean
+
+    # The point a sampler has for one draw of the model.
+    function linked(model, drawn)
+        density = LogDensityFunction(model, getlogjoint_internal, LinkAll())
+        info = last(
+            DynamicPPL.init!!(
+                model, VarInfo(), InitFromParams(drawn), LinkAll()
+            )
+        )
+        return LDP.logdensity(density, info[:]), info[:]
+    end
+    seed = @varname(init_incidence)
+    shared = Stratify(walk(), Hierarchy())
+    for (moved, n) in (
+            renewal() => 9,
+            renewal(;
+                generation_time = UncertainDelay(
+                    LogNormal, [Normal(1, 0.1), Gamma(4, 0.1)]; max_delay = 9
+                )
+            ) => 9,
+            renewal(; rt = shared) => (2, 9),
+            renewal(; rt = shared, mixing = [0.9 0.1; 0.2 0.8]) => (2, 9),
+        )
+        plain = @set moved.around_average = false
+        on, off = as_turing_model(moved, n), as_turing_model(plain, n)
+        drawn = rand(Xoshiro(1), on)
+        @test logjoint(on, drawn) ≈ logjoint(off, drawn)
+        @test fix(on, drawn)().I_t ≈ fix(off, drawn)().I_t
+        (at_on, x), (at_off, y) = linked(on, drawn), linked(off, drawn)
+        @test at_on ≈ at_off
+        i = only(findall(.!(x .≈ y)))
+        @test y[i] ≈ drawn[seed]
+    end
+
+    # With one generation a day the coordinate is the average itself.
+    daily = as_turing_model(renewal(; generation_time = [1.0]), 9)
+    drawn = rand(Xoshiro(1), daily)
+    average = mean(log.(fix(daily, drawn)().I_t))
+    @test any(≈(average), last(linked(daily, drawn)))
+
+    # Nothing moves where the link between the seed and the average breaks.
+    for modifiers in (InfectionNoise(), SusceptibleDepletion(1.0e4))
+        noisy = renewal(; modifiers)
+        on = as_turing_model(noisy, 9)
+        off = as_turing_model((@set noisy.around_average = false), 9)
+        drawn = rand(Xoshiro(1), on)
+        @test last(linked(on, drawn)) ≈ last(linked(off, drawn))
+    end
+end
+
+@testitem "moving the average infections gives the same fit" tags = [:sample] setup = [Common] begin
+    using Turing: NUTS
+
+    # Two strata that mix, simulated from the model and fitted both ways.
+    model(around_average) = IDModel(
+        Renewal(;
+            generation_time = [0.2, 0.5, 0.3], mixing = [0.9 0.1; 0.2 0.8],
+            rt = Stratify(
+                LatentSeries(
+                    RandomWalk(); init = Normal(0, 0.2),
+                    ϵ_t = IID(Normal(0, 0.1))
+                ), Hierarchy()
+            ),
+            initialisation = Normal(log(100), 0.3), around_average
+        ), PoissonError()
+    )
+    truth = as_turing_model(model(true), fill(missing, 2, 15))(Xoshiro(3))
+    y = Int.(truth.generated_y_t)
+    fits = map((true, false)) do around_average
+        posterior = as_turing_model(model(around_average), y)
+        chain = sample(
+            Xoshiro(1), posterior, NUTS(300, 0.9), 1000; progress = false
+        )
+        vec(returned(posterior, chain))
+    end
+    for field in (:Z_t, :I_t), i in eachindex(truth.I_t)
+        on, off = map(fit -> [getproperty(r, field)[i] for r in fit], fits)
+        sd = std(off)
+        @test mean(on) ≈ mean(off) atol = 0.3 * sd
+        @test std(on) ≈ sd rtol = 0.3
+        @test abs(getproperty(truth, field)[i] - mean(on)) < 4 * sd
+    end
+end

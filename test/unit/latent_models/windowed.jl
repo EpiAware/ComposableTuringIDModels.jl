@@ -48,14 +48,14 @@ end
 @testitem "an estimated window draws under its prefix" setup = [Common, Windows] begin
     names(effect) = variables(as_turing_model(with(effect), 40))
     drawn = broadcast_window(Normal(1, 0.2), 20:30)
-    @test names(drawn) == ["init", "ϵ_t", "Window.intercept"]
+    @test names(drawn) == ["ϵ_t", "init", "Window.intercept"]
     @test names(TransformLatentModel(Intercept(Normal(1, 0.2)), identity)) ==
         names(drawn)
     @test count(!iszero, simulate(drawn, 40)) == 11
 
     # A process runs over the window and not the series.
     process = broadcast_window(base, 20:30)
-    @test names(process) == ["init", "ϵ_t", "Window.init", "Window.ϵ_t"]
+    @test names(process) == ["ϵ_t", "init", "Window.ϵ_t", "Window.init"]
     path = simulate(process, 40)
     @test length(path) == 40
     @test findall(!iszero, path) == 20:30

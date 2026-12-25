@@ -107,15 +107,15 @@
         ),
         ("IID", e -> IID(e), (:ϵ_t,), (Normal(),), (Normal(1.0, 2.0),)),
         (
-            "LatentSeries", (b, p, i, e) -> LatentSeries(b, p, i, e),
-            (:series, :priors, :init, :ϵ_t),
+            "LatentSeries", (b, p, i, e, a) -> LatentSeries(b, p, i, e, a),
+            (:series, :priors, :init, :ϵ_t, :around_average),
             (
                 ComposableTimeSeries.AR(1), (; φ = d1), (Normal(),),
-                HierarchicalNormal(),
+                HierarchicalNormal(), true,
             ),
             (
                 ComposableTimeSeries.AR(1; noise = false), (; φ = t1),
-                (Normal(1.0, 2.0),), IID(Normal()),
+                (Normal(1.0, 2.0),), IID(Normal()), false,
             ),
         ),
         (
@@ -290,26 +290,28 @@
             ),
         ),
         (
-            "Renewal", (g, tr, r, i, mx, mo) -> Renewal(;
+            "Renewal", (g, tr, r, i, mx, mo, a) -> Renewal(;
                 generation_time = g, transformation = tr, rt = r,
-                initialisation = i, mixing = mx, modifiers = mo
+                initialisation = i, mixing = mx, modifiers = mo,
+                around_average = a
             ),
             (
                 :generation_time, :transformation, :rt, :initialisation,
                 :mixing,
-                :modifiers,
+                :modifiers, :around_average,
             ),
             (
                 [0.4, 0.6], exp, LatentSeries(
                     ComposableTimeSeries.RandomWalk()
                 ), Normal(),
-                Gravity([100.0, 200.0], [1.0 2.0; 2.0 1.0]), (),
+                Gravity([100.0, 200.0], [1.0 2.0; 2.0 1.0]), (), true,
             ),
             (
                 [0.2, 0.8], identity, Normal(), Normal(1.0, 2.0),
                 Gravity(
                     [50.0, 400.0], [1.0 3.0; 3.0 1.0]
                 ), (ImportedCases(Normal(-1.0, 0.5)),),
+                false,
             ),
         ),
         (
