@@ -21,6 +21,15 @@
 
     # Data passes through as given.
     @test simulate(split, out.y_t, fill(10.0, 10)).y_t == out.y_t
+
+    # A misspelt or missing stream is named, in a composed model too.
+    composed(y) = as_turing_model(IDModel(direct(), split), y, 10)
+    for y in ((cases = missing, death = missing), (cases = missing,))
+        @test_throws "are named cases and deaths" composed(y)
+        @test_throws "are named cases and deaths" simulate(
+            split, y, fill(10.0, 10)
+        )
+    end
 end
 
 @testitem "where a SplitObservations sits decides what its streams share" setup = [Common] begin
