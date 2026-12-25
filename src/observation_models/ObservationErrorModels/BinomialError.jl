@@ -1,6 +1,6 @@
 # Binomial observation-error model.
 
-@doc raw"
+@doc raw"""
 A binomial observation-error model: the observed successes are binomially
 distributed about a per-time-point number of trials `N` and a success
 probability supplied by the expected series.
@@ -14,6 +14,9 @@ Unlike the count error families ([`PoissonError`](@ref),
 **count** — the expected series passed to `BinomialError` is the success
 **probability** ``p_t \in [0, 1]`` (e.g. a prevalence, test-positivity, or
 ascertainment proportion).
+A value outside that range is an error.
+A probability of exactly zero makes any success impossible, and one of exactly
+one any failure, so such data score `-Inf` as for [`PoissonError`](@ref).
 
 ## The number-of-trials `N` comes from the data
 
@@ -39,11 +42,11 @@ way the observed successes are, so it can be given with one entry per
 observation or one per expected value. Both put the same trials on the same
 time points; only the unused head differs. `N` must be long enough to cover
 every scored time point (the overlap of the two series). This matters for a
-[`Split`](@ref) branch whose lead-in is shorter than its neighbours': it gets
+[`SplitObservations`](@ref) branch whose lead-in is shorter than its neighbours': it gets
 more expected values than the caller has observations, and its `N` does not
 have to be padded to match.
 
-This follows the same `NamedTuple`-data pattern as a [`Split`](@ref) stream: the
+This follows the same `NamedTuple`-data pattern as a [`SplitObservations`](@ref) stream: the
 shared [`define_y_t`](@ref) hook unpacks the `y` field that every error model
 scores, and `BinomialError` additionally reads the `N` field it needs.
 
@@ -57,7 +60,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 struct BinomialError <: AbstractObservationErrorModel end
 
 # `BinomialError` scores the `y` field of the data NamedTuple (shared with the
@@ -75,27 +78,41 @@ _binomial_trials(N::AbstractVector{<:Integer}, n) = N
 # the last expected step.
 # One entry per observation and one per expected value then put the same trials
 # on the same time points.
-# Trials that do not reach back to the first scored step are rejected rather than
-# quietly shifted.
+# Trials that do not reach back to the first scored step are rejected rather
+# than quietly shifted.
 function _trial_dist(obs_model, p_t, N, diff_t)
     n = length(p_t)
     N_t = _binomial_trials(N, n)
     first_step = first(_scored_steps(diff_t, p_t))
     n_diff = length(N_t) - n
-    @assert first_step + n_diff >= 1 "The number of trials `N` (length $(length(N_t))) must cover every scored time point: $(n - first_step + 1) are needed to score $(n + diff_t) observations against $n expected values"
+    first_step + n_diff >= 1 || throw(
+        ArgumentError(
+            "The number of trials `N` (length $(length(N_t))) " *
+                "must cover every scored time point: " *
+                "$(n - first_step + 1) are needed to score " *
+                "$(n + diff_t) observations against $n expected " *
+                "values"
+        )
+    )
     return _TrialDist(obs_model, p_t, N_t, n_diff)
 end
 
 @model function as_turing_model(obs_model::BinomialError, y_t, Y_t)
-    @assert y_t isa NamedTuple&&haskey(y_t, :N) "BinomialError needs `y_t` to be a NamedTuple carrying the number of trials, e.g. `(y = successes, N = trials)` (use `y = missing` to simulate)"
+    (y_t isa NamedTuple&&haskey(y_t, :N)) || throw(
+        ArgumentError(
+            "BinomialError needs `y_t` to be a NamedTuple " *
+                "carrying the number of trials, e.g. `(y = " *
+                "successes, N = trials)` (use `y = missing` to " *
+                "simulate)"
+        )
+    )
 
     # Read the number of trials from the data before `y_t` is rebound to the
     # observed successes below.
     N = y_t.N
 
-    # `Y_t` is the success probability; clamp away from 0/1 to avoid a degenerate
-    # likelihood, mirroring the count families' `Y_t .+ 1e-6` nudge.
-    p_t = clamp.(Y_t, 1.0e-6, 1 - 1.0e-6)
+    # `Y_t` is the success probability.
+    p_t = float.(Y_t)
 
     # The successes always arrive in a `NamedTuple` field, so they are never a
     # model argument DynamicPPL copies.
@@ -123,4 +140,18 @@ end
     return (; y_t, expected = Y_t)
 end
 
-observation_error(::BinomialError, p_t, N_t) = Binomial(N_t, p_t)
+# A probability of one can round to just above it, for example on passing
+# through a delay whose masses sum to `1 + eps()`.
+const _PROBABILITY_TOL = 1.0e-8
+
+function observation_error(::BinomialError, p_t, N_t)
+    -_PROBABILITY_TOL <= p_t <= 1 + _PROBABILITY_TOL || throw(
+        DomainError(
+            p_t,
+            "BinomialError: each expected value is a success probability, so " *
+                "it must be between 0 and 1. Map the series onto that range " *
+                "first, for example with a `TransformObservationModel`."
+        )
+    )
+    return Binomial(N_t, clamp(p_t, zero(p_t), one(p_t)))
+end

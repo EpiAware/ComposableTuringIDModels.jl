@@ -3,17 +3,22 @@ name: Documenter
 
 on:
   push:
-    branches: main
+    branches: [main, dev]
     tags: '*'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   release:
     types: [published]
   workflow_dispatch:
 
+# A new push cancels an older pull request build. A push to `dev` or `main`
+# is never cancelled while it runs, so a build in progress finishes and the
+# newest push builds next. Cancelling it would leave the branch's docs unbuilt
+# whenever merges arrive faster than a build takes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   Documenter:
@@ -27,6 +32,7 @@ jobs:
       issues: write
     uses: EpiAware/.github/.github/workflows/documentation.yml@2df46e2dfb6b013cce25580237efa7aa5fbb181f
     with:
+      split_deploy: true
       timeout_minutes: 240
       julia_num_threads: 'auto'
     secrets:

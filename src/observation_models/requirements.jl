@@ -3,7 +3,7 @@
 # Structural accessors over an assembled observation model, with no sampling and
 # no data beyond its shape.
 
-@doc raw"
+@doc raw"""
 The number of leading time points an observation model consumes before it scores
 anything — the chain's **lead-in**.
 
@@ -28,9 +28,9 @@ the series length ([`Ascertainment`](@ref), [`RightTruncate`](@ref),
 [`PrefixObservationModel`](@ref), [`RecordExpectedObs`](@ref)) passes its inner
 model's lead-in through unchanged.
 
-## Split streams
+## SplitObservations streams
 
-[`Split`](@ref) runs its streams in parallel off one expected series, so their
+[`SplitObservations`](@ref) runs its streams in parallel off one expected series, so their
 lead-ins do not add up. Streams that consume the same amount report that shared
 lead-in as a single number. Streams that consume different amounts (a short
 infection→report delay beside a long infection→death one) have no single answer,
@@ -39,13 +39,10 @@ built to cover the deepest of them.
 
 ## Aggregations
 
-A lead-in is counted on the axis the delay sits on, and an [`Aggregate`](@ref)
-moves that axis onto reporting windows. A delay nested *inside* an aggregation
-therefore consumes windows, which are taken from the series the aggregation was
-already given, so it reports `0`: the infection series does not lengthen, and
-what the delay costs is scored windows rather than time points. A delay applied
-*outside* an aggregation sits on the time axis and lengthens the series as
-usual.
+An [`Aggregate`](@ref) needs the days its first window covers.
+A delay *inside* it is counted in windows, so it also needs the days of that
+many windows before the data, with the pattern of windows repeated back.
+A delay *outside* it is counted in days, as usual.
 
 ## Arguments
 
@@ -63,21 +60,22 @@ nothing
 Streams with different delays report one lead-in each:
 
 ```jldoctest observation_lead_in; output = false
-streams = Split((
+streams = SplitObservations((
     cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
     deaths = LatentDelay(PoissonError(), fill(1 / 20, 20))))
 observation_lead_in(streams)
 nothing
 # output
 ```
-"
+"""
 function observation_lead_in end
 
 # The single observation model a component wraps, or `nothing` for one that
 # consumes the expected series itself.
 # Read through the traversal seam, so a new length-preserving modifier needs no
 # accessor of its own.
-# A `Split` is not a link in a chain, so every walk below gives it its own
+# A `SplitObservations` is not a link in a chain, so every walk below gives it
+# its own
 # method.
 _wrapped_model(model::AbstractObservationModel) = _single_wrapped(
     wrapped_models(model)
@@ -95,7 +93,8 @@ function observation_lead_in(model::AbstractObservationModel)
 end
 
 # Add a component's own lead-in to the one it wraps.
-# The wrapped side is a plain count until a `Split` with unequal streams reports
+# The wrapped side is a plain count until a `SplitObservations` with unequal
+# streams reports
 # one per stream, after which the surrounding chain's lead-in is added to every
 # stream.
 _add_lead_in(a::Int, b::Int) = a + b
@@ -111,12 +110,13 @@ end
 # The lead-in of a delay specification is one less than the length of the PMF it
 # convolves with.
 # Every supported specification fixes that length before any parameter is drawn.
-# An `UncertainDelay` fixes it with its horizon `D` and bin width `Δd`, which is
-# why `D` is required.
+# An `UncertainDelay` fixes it with its `max_delay` and `width`, which is why
+# `max_delay` is required.
 _delay_lead_in(pmf::AbstractVector{<:Real}) = length(pmf) - 1
 _delay_lead_in(pmfs::AbstractVector{<:AbstractVector{<:Real}}) =
     _delay_lead_in(first(pmfs))
-_delay_lead_in(u::UncertainDelay) = length(0.0:(u.Δd):(u.D - u.Δd)) - 1
+_delay_lead_in(delay::Convolution) = CR.nlags(delay) - 1
+_delay_lead_in(u::UncertainDelay) = _uncertain_lags(u) - 1
 
 # Anything else is a delay component whose PMF length is not knowable before it
 # is sampled.
@@ -124,38 +124,45 @@ _delay_lead_in(u::UncertainDelay) = length(0.0:(u.Δd):(u.D - u.Δd)) - 1
 function _delay_lead_in(spec)
     throw(
         ArgumentError(
-            "The lead-in of a $(nameof(typeof(spec))) delay cannot be read " *
-                "before it is sampled. Use a fixed PMF, a per-time sequence of " *
-                "PMFs, or an `UncertainDelay` (whose horizon `D` fixes the PMF " *
-                "length)."
+            "The lead-in of a $(nameof(typeof(spec))) delay cannot be " *
+                "read before it is sampled. Use a fixed PMF, a per-time " *
+                "sequence of PMFs, or an `UncertainDelay` (whose " *
+                "`max_delay` fixes the PMF length)."
         )
     )
 end
 
-# A `Split`'s streams are parallel branches of one expected series, so they share
-# a lead-in rather than accumulating one.
+# A `SplitObservations`'s streams are parallel branches of one expected series,
+# so they
+# share a lead-in rather than accumulating one.
 # Streams that consume the same amount report it once.
 # Streams that consume different amounts report one lead-in each, because no
 # single number describes them all.
-function observation_lead_in(model::Split)
+function observation_lead_in(model::SplitObservations)
     model.streams isa NamedTuple || return observation_lead_in(model.streams)
     lead_ins = map(observation_lead_in, model.streams)
     return allequal(values(lead_ins)) ? first(values(lead_ins)) : lead_ins
 end
 
-# An aggregation moves the axis, so what it wraps consumes reporting windows
-# rather than time points.
-# Those windows come from the series the aggregation was already given, so
-# nothing about the infection series changes and the lead-in in time points is
-# zero.
-# What changes is how many windows are scored, which `_n_scored` reads off the
-# same nesting.
-# A delay applied outside an aggregation is on the time axis and is the ordinary
-# lengthening case.
-observation_lead_in(::Aggregate) = 0
+# The days before day 1 that the windows reach, for every window of the first
+# period and then for the windows before the data that a delay inside reads.
+function observation_lead_in(model::Aggregate)
+    any(model.present) || return 0
+    reach(t) = _window(model, t) > 0 ? _window(model, t) - t : 0
+    lead_in = maximum(reach, 1:length(model.aggregation); init = 0)
+    windows = _max_lead_in(observation_lead_in(model.model))
+    t = 0
+    while windows > 0
+        lead_in = max(lead_in, reach(t))
+        windows -= _window(model, t) > 0
+        t -= 1
+    end
+    return max(lead_in, 0)
+end
 
 # The lead-in the infection series has to cover.
-# A `Split`'s streams consume theirs in parallel, so the series must be long
+# A `SplitObservations`'s streams consume theirs in parallel, so the series must
+# be long
 # enough for the deepest of them.
 _series_lead_in(model) = _max_lead_in(observation_lead_in(model))
 
@@ -170,19 +177,32 @@ _observation_chain(model::AbstractObservationModel) = model
 
 # The per-stream observation models a chain fans out to, or `nothing` when it
 # scores a single series.
-# Follows the same structural path as `observation_lead_in`, so a report is keyed
-# by the same streams.
+# Follows the same structural path as `observation_lead_in`, so a report is
+# keyed by the same streams.
 _stream_models(m::AbstractObservationModel) = _stream_models(_wrapped_model(m))
 
 # The walk reached the component that consumes the expected series without
-# meeting a `Split`, so there is one stream and nothing to key a report by.
+# meeting a `SplitObservations`, so there is one stream and nothing to key a
+# report by.
 _stream_models(::Nothing) = nothing
 
 # A strata template is one model replicated across streams the data names, so
 # there are no per-stream models to key a report by either.
-_stream_models(m::Split) = m.streams isa NamedTuple ? m.streams : nothing
+_stream_models(
+    m::SplitObservations
+) = m.streams isa NamedTuple ? m.streams : nothing
 
-@doc raw"
+# The model that scores the stream `name`, or `nothing` for a chain with one
+# series or without that stream.
+_stream_model(m::AbstractObservationModel, name) =
+    _stream_model(_wrapped_model(m), name)
+_stream_model(::Nothing, name) = nothing
+function _stream_model(m::SplitObservations, name)
+    m.streams isa NamedTuple || return m.streams
+    return get(m.streams, name, nothing)
+end
+
+@doc raw"""
 What a single observation stream requires of the data supplied for it.
 
 ## Fields
@@ -192,7 +212,7 @@ What a single observation stream requires of the data supplied for it.
     time points, or reference days for a [`ReportTriangle`](@ref). This is the
     `n` the model was asked for.
   - `n_max`: the most this stream can score. It exceeds `n_required` only for a
-    [`Split`](@ref) stream whose chain consumes a shorter lead-in than its
+    [`SplitObservations`](@ref) stream whose chain consumes a shorter lead-in than its
     neighbours: one series serves every stream, so it is long enough for the
     deepest, and a shallower stream is handed extra leading expected values it
     can score if earlier data happens to exist.
@@ -207,7 +227,7 @@ What a single observation stream requires of the data supplied for it.
   - `alignment`: `:right` when the stream right-aligns its data against its
     expected series, so a shorter series is scored at the end and the earlier
     expected values are unobserved; `:exact` when it does not
-    ([`Aggregate`](@ref), [`ReportTriangle`](@ref)), so the lengths must match.
+    ([`Aggregate`](@ref)), so the lengths must match.
   - `fields`: the fields the scoring model reads when it needs more than the
     counts, e.g. `(:y, :N)` for [`BinomialError`](@ref); empty when a plain
     series is enough.
@@ -215,7 +235,7 @@ What a single observation stream requires of the data supplied for it.
     requirements were asked for without data. It counts positions in the
     series, so one that is wholly `missing` reports its length rather than
     `nothing`.
-"
+"""
 struct StreamRequirement
     "The stream's name, or `:y_t` for a single series."
     name::Symbol
@@ -233,7 +253,7 @@ struct StreamRequirement
     alignment::Symbol
     "The fields the scoring model reads, when it needs more than the counts."
     fields::Tuple{Vararg{Symbol}}
-    "The length of the supplied series, or `nothing` when asked for without data."
+    "The length of the supplied series, or `nothing` without data."
     n_supplied::Union{Int, Nothing}
 end
 
@@ -248,7 +268,7 @@ function _stream_fits(r::StreamRequirement)
     return r.n_supplied <= r.n_max
 end
 
-@doc raw"
+@doc raw"""
 What data a model needs, stream by stream.
 
 ## Fields
@@ -260,7 +280,7 @@ What data a model needs, stream by stream.
 
 Indexing by stream name returns that stream's requirement, and iterating runs
 over the streams in order.
-"
+"""
 struct DataRequirements
     "The number of observations the model was asked for."
     n::Int
@@ -284,16 +304,16 @@ function _stream_named(r::DataRequirements, name::Symbol)
     return r.streams[i]
 end
 
-@doc raw"
+@doc raw"""
 Whether a dataset fits a model: a straight yes or no.
 
 `true` when every observation supplied would be scored. A stream that
-right-aligns its data (any of the per-time-point error families) is satisfied by
+right-aligns its data (any but an [`Aggregate`](@ref)) is satisfied by
 anything up to the number of expected values it is handed, because a shorter
 series is scored at the end and the earlier expected values are simply
 unobserved. More than that would leave the head of the data unscored, which is
-`false`. An [`Aggregate`](@ref) and a [`ReportTriangle`](@ref) do not
-right-align at all, so there the length has to match exactly.
+`false`. An [`Aggregate`](@ref) does not right-align at all, so there the length
+has to match exactly.
 
 Data that is not there to disagree — a `missing` stream, simulated at whatever
 length the chain produces — fits by construction.
@@ -321,14 +341,14 @@ data_fits(obs, fill(10, 30), 30), data_fits(obs, fill(10, 40), 30)
 nothing
 # output
 ```
-"
+"""
 data_fits(r::DataRequirements) = all(_stream_fits, r.streams)
 data_fits(r::StreamRequirement) = _stream_fits(r)
 data_fits(model, y_t, n::ModelShape) = data_fits(
     data_requirements(model, y_t, n)
 )
 
-@doc raw"
+@doc raw"""
 What a caller must supply to fit a model to `n` observations.
 
 Returns a [`DataRequirements`](@ref): one [`StreamRequirement`](@ref) per
@@ -369,16 +389,17 @@ that builds its own prompts from them.
 # Examples
 ```jldoctest data_requirements; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
-    Split((
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
+    SplitObservations((
         cases = LatentDelay(PoissonError(), fill(1 / 5, 5)),
         deaths = LatentDelay(NegativeBinomialError(), fill(1 / 20, 20)))))
 data_requirements(model, 100)
 nothing
 # output
 ```
-"
+"""
 function data_requirements(model, n::ModelShape)
     return _requirements(model, missing, _n_time(n), _n_strata(n))
 end
@@ -387,6 +408,10 @@ function data_requirements(model, y_t, n::ModelShape)
     return _requirements(model, y_t, _n_time(n), _n_strata(n))
 end
 
+# A `SplitObservations`'s streams are each one series over time: `_stream` has
+# already taken
+# the stream axis off the data, so a stream's length is never a strata-major
+# count and is compared against `n_max` as it stands.
 function _requirements(model, y_t, n::Int, strata::Int = 1)
     chain = _observation_chain(model)
     lead_in = observation_lead_in(chain)
@@ -395,10 +420,14 @@ function _requirements(model, y_t, n::Int, strata::Int = 1)
     entries = if streams === nothing
         [_stream_requirement(:y_t, chain, lead_in, deepest, y_t, n, strata)]
     else
+        # A model around the streams can read a field of its own, so other names
+        # are not wrong here.
+        y_t isa NamedTuple && !issubset(keys(streams), keys(y_t)) &&
+            _throw_stream_names(keys(streams), y_t)
         [
             _stream_requirement(
                 k, streams[k], _stream(lead_in, k), deepest,
-                _stream(y_t, k), n, strata
+                _stream(y_t, k), n, 1
             ) for k in keys(streams)
         ]
     end
@@ -412,7 +441,9 @@ function _stream_requirement(
     contract = _data_contract(_consumer(model))
     # One series serves every stream, so it covers the deepest lead-in and a
     # shallower stream is handed that much more than `n`.
-    n_max = n + deepest - lead_in
+    # An aggregation reads its windows from the first observation, so it takes
+    # `n` whatever it is handed.
+    n_max = _needs_input_calendar(model) ? n : n + deepest - lead_in
     return StreamRequirement(
         name, n, n_max, _n_scored(model, n_max), lead_in, contract.shape,
         _alignment(model), contract.fields,
@@ -432,14 +463,13 @@ _needs_input_calendar(::Nothing) = false
 _needs_input_calendar(::Aggregate) = true
 
 # Whether a stream right-aligns its data against its expected series.
-# The per-time-point error families do, so a shorter series is scored at the end.
-# An `Aggregate` indexes its data by a presence mask over the expected series and
-# a `ReportTriangle` asserts its reference days, so neither tolerates a length
-# that differs.
+# The error families and a `ReportTriangle` do, so a shorter series is scored at
+# the end.
+# An `Aggregate` indexes its data by a presence mask over the expected series,
+# so its length has to match.
 _alignment(model::AbstractObservationModel) = _alignment(_wrapped_model(model))
 _alignment(::Nothing) = :right
 _alignment(::Aggregate) = :exact
-_alignment(::ReportTriangle) = :exact
 
 # Pick a stream's share of a per-stream value; a value shared across streams (a
 # common lead-in, or one series reaching every stream) passes through unchanged.
@@ -475,6 +505,121 @@ _data_contract(::BinomialError) = (shape = :series, fields = (:y, :N))
 # The delay columns are one reference day's report split by delay rather than
 # further time points.
 _data_contract(::ReportTriangle) = (shape = :triangle, fields = ())
+_reads_triangle(::Nothing) = false
+_reads_triangle(model) = _data_contract(_consumer(model)).shape === :triangle
+
+# --- the shape the infection process is built at -----------------------------
+
+# The infection strata a chain fixes for itself, before it sees any data.
+# `nothing` leaves the count to the data.
+_declared_strata(model::AbstractObservationModel) = _declared_strata(
+    _wrapped_model(model)
+)
+_declared_strata(::Nothing) = nothing
+
+# A strata template fixes nothing, because its streams arrive with the data.
+# The map's rows are its observation streams, and every path goes through
+# `infection_strata` so the streams-to-strata rule stays in one place.
+function _declared_strata(m::SplitObservations)
+    m.map === nothing || return infection_strata(m, size(m.map, 1))
+    m.streams isa NamedTuple || return nothing
+    return infection_strata(m, length(m.streams))
+end
+
+@doc raw"""
+The number of observation streams a data value holds for a model, or `nothing`
+when it holds a single series.
+
+The seam a component uses to say how its data is laid out. The count is what
+stratifies the infection process an [`IDProblem`](@ref) builds, mapped through
+[`infection_strata`](@ref).
+
+The default reads a stream axis off the value itself. A matrix is a panel with
+one row per stream, a `NamedTuple` is one entry per stream, and anything else is
+one series. A component whose data means something else says so with a method of
+its own. [`ReportTriangle`](@ref) has one, because its matrix is reference days
+by reporting delay and names no streams. An error family counts the axis of the
+`y` field [`define_y_t`](@ref) unpacks, so a [`BinomialError`](@ref)'s `(y, N)`
+is one stream and a trials covariate rather than two streams.
+
+Returning `nothing` rather than `1` is deliberate. A single series and a one-row
+panel build different infection processes and name their variables differently,
+so a value with no stream axis leaves the shape a plain length.
+
+## Arguments
+
+  - `model`: an observation model, an [`IDModel`](@ref) or an [`IDProblem`](@ref).
+  - `y_t`: the data supplied for it.
+
+# Examples
+```jldoctest observation_streams; output = false
+using ComposableTuringIDModels
+using ComposableTuringIDModels: observation_streams
+observation_streams(PoissonError(), fill(5.0, 2, 10))
+nothing
+# output
+```
+
+A reporting triangle's rows are reference days, so it names no streams:
+
+```jldoctest observation_streams; output = false
+obs = ReportTriangle(PoissonError(), [0.5, 0.3, 0.2])
+observation_streams(obs, [10 5 2; 12 6 3])
+nothing
+# output
+```
+"""
+function observation_streams(model::AbstractObservationModel, y_t)
+    return _wrapped_streams(_wrapped_model(model), y_t)
+end
+
+# The walk stops at the first component that reads the raw data rather than the
+# expected series.
+_wrapped_streams(::Nothing, y_t) = _stream_axis_size(y_t)
+_wrapped_streams(inner, y_t) = observation_streams(inner, y_t)
+
+observation_streams(::SplitObservations, y_t) = _stream_axis_size(y_t)
+
+# A reporting triangle's axes are reference days and reporting delays, so its
+# matrix names no streams however it is supplied.
+observation_streams(::ReportTriangle, y_t) = nothing
+
+# `define_y_t` unpacks an error family's observations from the `y` field
+# whatever else is supplied beside it.
+# The other fields are per-time-point covariates, not streams.
+function observation_streams(::AbstractObservationErrorModel, y_t::NamedTuple)
+    return _stream_axis_size(y_t.y)
+end
+
+# The size of a data value's stream axis, or `nothing` when it has none.
+_stream_axis_size(y::AbstractMatrix) = size(y, 1)
+_stream_axis_size(y::NamedTuple) = length(y)
+_stream_axis_size(::Any) = nothing
+
+# The infection process's `ModelShape` implied by an observation model and a
+# data value, before the infection model has a say in `_data_shape`.
+# The chain states what it can before any data is seen, and only what it leaves
+# open is read off the data.
+_obs_data_shape(obs, y_t, time_steps) = _shape_from_strata(
+    _resolved_strata(obs, y_t), time_steps
+)
+
+# SplitObservations across two methods rather than branched inside one, so
+# `_obs_data_shape`
+# returns a concrete type in a `@model` body instead of a union.
+_shape_from_strata(::Nothing, time_steps) = time_steps
+_shape_from_strata(strata::Int, time_steps) = (strata, time_steps)
+
+# The infection strata an observation model and its data imply, or `nothing` for
+# a single unstratified series.
+function _resolved_strata(obs, y_t)
+    declared = _declared_strata(obs)
+    declared === nothing || return declared
+    return _supplied_strata(obs, observation_streams(obs, y_t))
+end
+
+_supplied_strata(obs, ::Nothing) = nothing
+_supplied_strata(obs, n_streams::Int) = infection_strata(obs, n_streams)
 
 # How many of a stream's `n` supplied entries enter the likelihood.
 # One per time point everywhere except an `Aggregate`, which hands the error
@@ -484,12 +629,9 @@ _n_scored(model::AbstractObservationModel, n::Int) = _n_scored(
     _wrapped_model(model), n
 )
 _n_scored(::Nothing, n::Int) = n
-# The windows an `Aggregate` closes, less those a nested delay leaves
-# unpredicted: inside an aggregation a delay's lead-in is counted in windows.
-function _n_scored(model::Aggregate, n::Int)
-    windows = count(_present_mask(model, n))
-    return _n_scored(model.model, max(0, windows - observation_lead_in(model.model)))
-end
+# The windows an `Aggregate` closes.
+_n_scored(model::Aggregate, n::Int) =
+    _n_scored(model.model, count(_present_mask(model, n)))
 
 # The presence mask an `Aggregate` applies over `n` time points, broadcast by
 # the same rule the model itself uses so the two agree on which points report.
@@ -597,79 +739,31 @@ end
 # never enter the likelihood.
 # Fewer is not, because the data is right-aligned and a series that starts later
 # is scored at the end.
-# The one exception is a shortfall of exactly the chain's lead-in.
-#
-# This walks the chain rather than building a `DataRequirements`, since the
-# report would be built only to be discarded.
 function _check_observation_count(model, y_t, n::ModelShape)
-    chain = _observation_chain(model)
-    lead_in = observation_lead_in(chain)
-    streams = _stream_models(chain)
-    n_time = _n_time(n)
-    strata = _n_strata(n)
-    deepest = _max_lead_in(lead_in)
-    streams === nothing &&
-        return _check_stream(:y_t, chain, lead_in, deepest, y_t, n_time, strata)
-    for k in keys(streams)
-        _check_stream(
-            k, streams[k], _stream(lead_in, k), deepest, _stream(y_t, k),
-            n_time, strata
-        )
-    end
+    foreach(_check_stream, data_requirements(model, y_t, n))
     return nothing
 end
 
-function _check_stream(
-        name::Symbol, model, lead_in::Int, deepest::Int, y_t, n::Int,
-        strata::Int
-    )
-    supplied = _supplied_on_time_axis(
-        _data_contract(_consumer(model)).shape, y_t, strata
-    )
+function _check_stream(r::StreamRequirement)
+    supplied, n_max = r.n_supplied, r.n_max
     supplied === nothing && return nothing
-    n_max = n + deepest - lead_in
     supplied > n_max && throw(
         ArgumentError(
-            "as_turing_model: stream `$name` is scored against $n_max " *
+            "as_turing_model: stream `$(r.name)` is scored against $n_max " *
                 "expected values but $supplied observations were supplied, " *
                 "so the first $(supplied - n_max) would never be scored. `n` " *
                 "is the number of observations."
         )
     )
-    _check_exact_length(Val(_alignment(model)), name, supplied, n_max)
-    return _check_legacy_n_length(name, supplied, lead_in, n)
-end
-
-# An exact-length component cannot right-align at all, so a series of the wrong
-# length is a call that will fail rather than one that scores what it has.
-_check_exact_length(::Val, name, supplied, n_max) = nothing
-function _check_exact_length(::Val{:exact}, name, supplied, n_max)
-    supplied == n_max && return nothing
-    throw(
+    # An exact-length component cannot right-align at all, so a series of the
+    # wrong length is a call that will fail rather than one that scores what it
+    # has.
+    r.alignment === :exact && supplied != n_max && throw(
         ArgumentError(
-            "as_turing_model: stream `$name` takes exactly $n_max values but " *
-                "$supplied were supplied. An aggregation or a reporting " *
-                "triangle is indexed against the expected series rather than " *
-                "right-aligned to it."
+            "as_turing_model: stream `$(r.name)` takes exactly $n_max values " *
+                "but $supplied were supplied. An aggregation is indexed " *
+                "against the expected series rather than right-aligned to it."
         )
     )
-end
-
-# A shortfall of exactly the chain's lead-in is the old meaning of `n`, where `n`
-# was the infection series length and the caller added the lead-in by hand.
-# Every observation would still be scored, but against a model run over a longer
-# series than the caller means, so name it.
-function _check_legacy_n_length(name, supplied, lead_in, n)
-    (lead_in > 0 && n - supplied == lead_in) || return nothing
-    throw(
-        ArgumentError(
-            "as_turing_model: stream `$name` was given $supplied " *
-                "observations for a model asked to cover $n, short by " *
-                "exactly this chain's lead-in, which is the old " *
-                "meaning of `n`. `n` is now the number of observations, not " *
-                "the length of the infection series: pass `length(y)`. If the " *
-                "stream really does have that many fewer observations, pad " *
-                "its head with `missing`."
-        )
-    )
+    return nothing
 end

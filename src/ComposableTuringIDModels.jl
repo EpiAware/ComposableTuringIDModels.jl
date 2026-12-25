@@ -1,4 +1,4 @@
-@doc raw"
+@doc raw"""
 Composable probabilistic infectious disease modelling in Julia.
 
 `ComposableTuringIDModels` builds epidemiological models from small, reusable
@@ -14,38 +14,49 @@ This package is **ported and adapted** from the open-source, Apache-2.0 licensed
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTimeSeries: RandomWalk
 model = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 rand(as_turing_model(model, missing, 20))
 nothing
 # output
 ```
-"
+"""
 module ComposableTuringIDModels
 
 # Distributions and Turing are deliberately not blanket-reexported, so users
 # write `using ComposableTuringIDModels, Distributions, Turing`.
 # Only the names the package itself uses or extends are imported below.
 
-using DynamicPPL: DynamicPPL, @model, to_submodel, prefix
-using Turing: Turing, filldist, predict
+using DynamicPPL: DynamicPPL, @model, to_submodel, prefix, returned,
+    filldist, predict
+using DynamicPPL.Bijectors: Bijectors
 using FlexiChains: FlexiChains
-using CensoredDistributions: double_interval_censored
+# Loading CensoredDistributions activates the ComposableRecurrences extension
+# that builds the masses of a continuous delay.
+using CensoredDistributions: CensoredDistributions
+# The renewal and delay recursions run on ComposableRecurrences.
+# Its modifiers and helpers are public but not exported, so they are qualified
+# through `CR`.
+using ComposableRecurrences: ComposableRecurrences, Recurrence, Convolution,
+    TimeVarying, PerStratum, Pairwise
+const CR = ComposableRecurrences
+# `LatentSeries` runs these blocks. Their names clash with other packages, so
+# they are qualified through `TS`.
+using ComposableTimeSeries: ComposableTimeSeries
+import ComposableTimeSeries: forecast
+const TS = ComposableTimeSeries
+using TransformVariables: dimension
 # `Accessors` and `rewrap` rebuild a component through
 # `ConstructionBase.constructorof`. No component here declares one. `rewrap`'s
 # docstring says what a derived field needs instead.
 using ConstructionBase: ConstructionBase
-using LinearAlgebra: dot, cholesky, Symmetric, I, UniformScaling
-using LogExpFunctions: softmax, xexpy, log1pexp
-using OrdinaryDiffEq: ODEProblem, ODEFunction, solve, remake, AutoVern7, Rodas5P
+using LinearAlgebra: cholesky, Symmetric, I
+using LogExpFunctions: softmax, xexpy, log1pexp, log1pmx
+using OrdinaryDiffEqRosenbrock: Rodas5P
+using OrdinaryDiffEqVerner: AutoVern7
 using Random: AbstractRNG, randexp, default_rng
-
-# KernelFunctions.jl supplies the covariance kernel types.
-# The package adds only the 1-D spectral densities the Hilbert-space
-# approximation needs.
-using KernelFunctions: Kernel, SqExponentialKernel, Matern32Kernel,
-    Matern52Kernel, with_lengthscale, kernelmatrix
 
 # `ReportTriangle` accepts reports as a long-form table of rows.
 using Tables: rowtable
@@ -53,92 +64,108 @@ using Tables: rowtable
 # Distributions names used (and, for many, extended) by the package, imported
 # explicitly (not reexported).
 using Distributions: Distributions, Distribution, Sampleable,
-    UnivariateDistribution,
+    UnivariateDistribution, DiscreteUnivariateDistribution,
+    MultivariateDistribution, ContinuousMultivariateDistribution,
     ContinuousUnivariateDistribution, ContinuousDistribution,
-    Normal, Poisson, NegativeBinomial, Binomial, Gamma, truncated,
-    cdf, ccdf, logcdf, logccdf, invlogcdf, pdf, logpdf, quantile,
-    params, mean, var, std, mode, skewness, kurtosis,
+    Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
+    truncated,
+    cdf, ccdf, logcdf, logccdf, logpdf, quantile,
+    params, mean, std, mode,
     product_distribution
 using Statistics: Statistics
 
+# `reparameterise` solves a `(mean, sd)` pair for a family's native parameters,
+# `to_native` is the same solve without the validity check,
+# and `valid_moments` is the per-family predicate that says whether it can.
+using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
+    valid_moments
+using ReproductionNumber: growth_rate, GrowthRate
+using ModifiedDistributions: apply_hazard_effects
+using SciMLBase: SciMLBase, ODEProblem, ODEFunction, ReturnCode,
+    build_solution, remake, solve
+
 # --- core architecture ---
-export AbstractComposableModel, as_turing_model
-export AbstractPriorModel, AbstractLatentModel, AbstractInfectionModel,
-    AbstractObservationModel, AbstractObservationErrorModel
-export implements_prior_interface,
-    implements_infection_interface, implements_observation_interface
-export as_turing_submodel
+export as_turing_model, as_turing_submodel
 
 # --- utilities and distributions ---
-# Double-interval censoring comes from CensoredDistributions.jl and is not
-# re-exported here.
-export accumulate_scan, get_state, HalfNormal, SafePoisson, SafeNegativeBinomial,
-    NegativeBinomialMeanClust
+# Censoring comes from CensoredDistributions.jl and is not re-exported here.
+export SafePoisson, SafeNegativeBinomial, NegativeBinomialMeanClust
 
 # --- latent models ---
-export IID, HierarchicalNormal, RandomWalk, AR, MA, Intercept,
-    FixedIntercept,
-    Null, DiffLatentModel, HilbertSpaceGP, ExactGP
-# Covariance kernels are re-exported from KernelFunctions.jl.
-# `spectral_density` adds the Hilbert-space weights those kernels need.
-export SqExponentialKernel, Matern32Kernel, Matern52Kernel, spectral_density,
-    standardised_index
+export LatentSeries, HierarchicalNormal, FixedIntercept, HilbertSpaceGP,
+    ExactGP
 
-# --- latent modifiers / manipulators / combinations / broadcasting ---
+# --- latent modifiers / manipulators / broadcasting ---
 export TransformLatentModel, PrefixLatentModel, RecordExpectedLatent,
     CombineLatentModels, ConcatLatentModels, BroadcastLatentModel,
-    RepeatEach, RepeatBlock, InWindow, broadcast_rule, broadcast_n,
-    broadcast_dayofweek, broadcast_weekly, broadcast_window, equal_dimensions,
-    arma, arima, Hierarchy,
-    Stratify, Replicate
+    broadcast_dayofweek, broadcast_weekly, broadcast_window
 
 # --- infection models ---
-export DirectInfections, ExpGrowthRate, Renewal, SeedingPath,
-    RenewalStep, SusceptibleDepletion, ImportedCases,
-    R_to_r, r_to_R, expected_Rt
+export DirectInfections, ExpGrowthRate, StochasticRenewal, SeedingPath,
+    SusceptibleDepletion, ImportedCases, InfectionNoise,
+    RecordExpectedInfections
 export CombineInfections
-
-# --- coupling between strata ---
-export renewal_pressure, pairwise_gen_int, AbstractMixingModel, MixingStep,
-    Gravity, gravity
 
 # --- ODE compartmental models ---
 export SIRParams, SEIRParams, ODEProcess, CatalystODEParams
 
 # --- observation models ---
-export PoissonError, NegativeBinomialError, NormalError, BinomialError, LatentDelay,
-    UncertainDelay, observation_error, generate_observation_error_priors,
-    define_y_t
+export PoissonError, NegativeBinomialError, NormalError, LogNormalError,
+    ObservationError, BinomialError, LatentDelay, UncertainDelay
 
 # --- observation modifiers / manipulators ---
-export Ascertainment, ascertainment_dayofweek, Aggregate, RightTruncate,
-    ReportingCDF, ReportTriangle, ReportingTriangle, ReportingPMF,
-    PrefixObservationModel, RecordExpectedObs, TransformObservationModel
+export Ascertainment, ascertainment_dayofweek, RightTruncate, ReportingCDF,
+    ReportTriangle, ReportingTriangle, ReportingPMF, ReportEffects,
+    PrefixObservationModel,
+    RecordExpectedObs, TransformObservationModel
 
 # --- observation composition ---
-export Split, StrataMap
+export SplitObservations, StrataMap, ObservedEvents
 
 # --- observation diagnostics ---
 # What data a model needs, and how much of the series its delays consume.
 export data_requirements, data_fits, observation_lead_in
-export DataRequirements, StreamRequirement
 
 # --- composition ---
 export IDModel
 
 # --- inference orchestration ---
-export IDProblem, forecast
+export IDProblem
+
+# --- public, not exported ---
+# Generic component names (`IID`, `Renewal`, `Gravity` and so on) are public so
+# a `using` call does not claim them.
+# Import the ones you need, for example `using ComposableTuringIDModels: IID`.
 
 # --- extension points ---
 # Names a component author implements against but rarely calls.
 # Public but not exported, so they are documented and supported without crowding
 # the namespace of a `using` call.
-public ModelShape, across_shape, infection_strata,
-    AbstractAccumulationStep, AbstractConstantRenewalStep,
-    ConstantRenewalStep, AbstractRenewalModifier, modifier_init_state,
-    apply_modifier, renewal_foi, renewal_init_state, renewal_init_window,
+# Abstract supertypes and interface checks a component author implements
+# against, helpers that sit under the exported constructors, and names that
+# collide with common packages (`Null`, `Intercept`, `forecast`, and the
+# kernels the Gaussian processes accept).
+public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
+    kernel_matrix, IID, Hierarchy,
+    Stratify, Replicate, Renewal, Gravity, gravity, Aggregate,
+    InWindow, RepeatEach, RepeatBlock,
+    AbstractComposableModel, AbstractPriorModel, AbstractInfectionModel,
+    AbstractObservationModel, AbstractObservationErrorModel,
+    AbstractMixingModel,
+    implements_prior_interface, implements_infection_interface,
+    implements_observation_interface,
+    generate_observation_error_priors, define_y_t, observation_error,
+    broadcast_rule, broadcast_n, equal_dimensions,
+    spectral_density, pairwise_generation_time,
+    DataRequirements, StreamRequirement,
+    Null, Intercept, forecast,
+    ModelShape, across_shape, draws_strata, infection_strata,
+    observation_streams,
+    AbstractRenewalModifier, is_noise,
+    resolve_coupling, resolve_modifiers, renewal_recurrence,
+    with_expected_infections,
     MissingObservations, AbstractBroadcastRule,
-    at, path_prior, prior_order, assert_prior_length,
+    at, path_prior, daily_slots,
     wrapped_models, observation_components, rewrap, swap
 
 # --- core architecture ---
@@ -147,43 +174,24 @@ include("base/roles.jl")
 include("base/shapes.jl")
 include("base/interfaces.jl")
 include("base/priors.jl")
+include("base/moments.jl")
 include("base/prettyprinting.jl")
 
-# --- accumulation steps ---
-# Included early so every step type is defined before the model components that
-# construct them.
-include("steps/AbstractAccumulationStep.jl")
-include("steps/accumulate_scan.jl")
-include("steps/RWStep.jl")
-include("steps/ARStep.jl")
-include("steps/TVARStep.jl")
-include("steps/MAStep.jl")
-include("steps/LDStep.jl")
-include("steps/TimeVaryingLDStep.jl")
-include("steps/RenewalSteps.jl")
-include("steps/RenewalStep.jl")
-include("steps/MixingStep.jl")
-include("steps/Gravity.jl")
-include("steps/ImportedCases.jl")
-
 # --- utilities and distributions ---
-include("utils/HalfNormal.jl")
 include("utils/SafeInt.jl")
 include("utils/SafePoisson.jl")
 include("utils/SafeNegativeBinomial.jl")
-include("utils/censored_pmf.jl")
+include("utils/draw_each.jl")
 
 # --- latent models ---
 include("latent_models/models/IID.jl")
 include("latent_models/models/HierarchicalNormal.jl")
-include("latent_models/models/RandomWalk.jl")
-include("latent_models/models/AR.jl")
-include("latent_models/models/MA.jl")
+include("latent_models/models/LatentSeries.jl")
+include("latent_models/kernels.jl")
 include("latent_models/models/HilbertSpaceGP.jl")
 include("latent_models/models/ExactGP.jl")
 include("latent_models/models/Intercept.jl")
 include("latent_models/models/Null.jl")
-include("latent_models/modifiers/DiffLatentModel.jl")
 include("latent_models/modifiers/TransformLatentModel.jl")
 include("latent_models/modifiers/PrefixLatentModel.jl")
 include("latent_models/modifiers/RecordExpectedLatent.jl")
@@ -195,17 +203,23 @@ include("latent_models/manipulators/Replicate.jl")
 include("latent_models/manipulators/broadcast/LatentModel.jl")
 include("latent_models/manipulators/broadcast/rules.jl")
 include("latent_models/manipulators/broadcast/helpers.jl")
-include("latent_models/combinations/arma.jl")
-include("latent_models/combinations/arima.jl")
 
 # --- infection models ---
 include("infection_models/DirectInfections.jl")
 include("infection_models/ExpGrowthRate.jl")
 include("infection_models/SeedingPath.jl")
+include("infection_models/renewal/modifiers.jl")
+include("infection_models/renewal/mixing.jl")
+include("infection_models/renewal/Gravity.jl")
+include("infection_models/renewal/ImportedCases.jl")
+include("infection_models/renewal/InfectionNoise.jl")
 include("infection_models/Renewal.jl")
-# `utils.jl` defines the `R_to_r(::Renewal)` method, so it follows `Renewal`.
+include("infection_models/StochasticRenewal.jl")
+# `utils.jl` names both renewal models in a method signature, so it follows
+# them.
 include("infection_models/utils.jl")
 include("infection_models/CombineInfections.jl")
+include("infection_models/modifiers/RecordExpectedInfections.jl")
 
 # --- ODE compartmental models ---
 include("ode/SIRParams.jl")
@@ -218,20 +232,24 @@ include("observation_models/ObservationErrorModels/methods.jl")
 include("observation_models/ObservationErrorModels/PoissonError.jl")
 include("observation_models/ObservationErrorModels/NegativeBinomialError.jl")
 include("observation_models/ObservationErrorModels/NormalError.jl")
+include("observation_models/ObservationErrorModels/ObservationError.jl")
 include("observation_models/ObservationErrorModels/BinomialError.jl")
 include("observation_models/modifiers/LatentDelay.jl")
 include("observation_models/modifiers/ascertainment/Ascertainment.jl")
 include("observation_models/modifiers/ascertainment/helpers.jl")
 include("observation_models/modifiers/Aggregate.jl")
+include("observation_models/modifiers/ReportEffects.jl")
 include("observation_models/modifiers/RightTruncate.jl")
 include("observation_models/modifiers/ReportTriangle.jl")
 include("observation_models/modifiers/PrefixObservationModel.jl")
 include("observation_models/modifiers/RecordExpectedObs.jl")
 include("observation_models/modifiers/TransformObservationModel.jl")
-include("observation_models/Split.jl")
+include("observation_models/SplitObservations.jl")
+include("observation_models/ObservedEvents.jl")
 
 # --- composition ---
 include("compose.jl")
+include("first_observation.jl")
 
 # Included after the composition so it can dispatch on `IDModel` as well as on
 # every observation component.

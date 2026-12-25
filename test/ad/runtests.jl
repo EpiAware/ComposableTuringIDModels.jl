@@ -20,6 +20,12 @@
 using TestItemRunner
 import EpiAwarePackageTools
 
+# The AD environment is instantiated, so its manifest can be read: fail for an
+# org package that only dependencies pin by git.
+EpiAwarePackageTools.test_source_pins(
+    joinpath(@__DIR__, "..", ".."); envs = ("test/ad",)
+)
+
 # With `AD_SHARD=k/n` set (the reusable `ad.yml` sets it when a backend has
 # `ad_shards`), this job runs only the kth of n parts of the matched items:
 # they are sorted by file then name and dealt in turn. An item that splits its
@@ -27,7 +33,12 @@ import EpiAwarePackageTools
 # say) runs on every shard instead and takes its share there. Unset, every
 # matched item runs. See `EpiAwarePackageTools.ad_shard_filter`.
 selected = Symbol.(ARGS)
-wanted(ti) = isempty(selected) || any(in(ti.tags), selected)
+# The extension load check belongs to no backend, so it runs in the job of the
+# first one. A backend's own items alone decide whether its tag matched.
+first_backend = :forwarddiff
+tagged(ti) = any(in(ti.tags), selected)
+extension_check(ti) = :ad_extensions in ti.tags && first_backend in selected
+wanted(ti) = isempty(selected) || tagged(ti) || extension_check(ti)
 in_shard = EpiAwarePackageTools.ad_shard_filter(@__DIR__, wanted)
 
 if isempty(ARGS)
@@ -38,9 +49,8 @@ else
     matched = Ref(false)
     TestItemRunner.run_tests(
         @__DIR__; filter = function (ti)
-            hit = wanted(ti)
-            hit && (matched[] = true)
-            return hit && in_shard(ti)
+            tagged(ti) && (matched[] = true)
+            return wanted(ti) && in_shard(ti)
         end
     )
     matched[] || error(

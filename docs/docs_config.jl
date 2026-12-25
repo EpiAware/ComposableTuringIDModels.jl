@@ -25,11 +25,13 @@ const TUTORIALS = [
     "Time-varying damping in an AR process" => "time-varying-damping.md",
     "Partial pooling across groups" => "hierarchy-stacked.md",
     "Coupled patch models" => "patch-models.md",
-    "Renewal modifiers: depletion and importation" => "renewal-modifiers.md",
+    "Renewal modifiers" => "renewal-modifiers.md",
 ]
 
 const HOW_TO_GUIDES = [
     "Installation" => "installation.md",
+    "Make the first fit start sooner" => "faster-first-fit.md",
+    "Write your own component" => "own-component.md",
 ]
 
 const EXPLANATION = [
@@ -39,14 +41,7 @@ const EXPLANATION = [
 
 const TUTORIAL_STUBS = Pair{String, String}[]
 
-## `ad-comparison.jl` benchmarks every (backend, scenario) pair in-process,
-## serially. Expanding the matrix across all seven backends and 43+ scenarios
-## pushed that past 2h without finishing. Stubbed
-## here as an interim measure pending an artefact-based redesign that reads
-## pre-computed per-backend CI benchmark output instead of running it live
-## during the docs build -- tracked upstream in EpiAwarePackageTools.jl.
-## Drop this entry once that lands and the page is cheap again.
-const FORCE_STUB_TUTORIALS = String["ad-comparison.jl"]
+const FORCE_STUB_TUTORIALS = String[]
 
 const HEAVY_BENCHMARKS = String["ad-comparison.jl"]
 
@@ -99,9 +94,8 @@ const INDEX_REWRITES = Pair{String, String}[
 # where a plain ```julia fence renders without executing — the same arrangement
 # as the other EpiAware packages.
 #
-# COST: the last block fits `NUTS()` for 1000 draws, which dominates the build
-# time of the home page (minutes, not seconds). The draw count lives in
-# `README.md` and is deliberately not reduced here.
+# COST: the example fits a model with NUTS, which dominates the build time of the
+# home page. The draw count lives in `README.md`.
 const README_EXECUTE = true
 
 # Nothing to omit from the home page: with installation moved to the
@@ -117,3 +111,7 @@ const HISTORY_SUITES = String[]
 const HISTORY_COMMITS = 5
 
 const HISTORY_REGRESSION_THRESHOLD = 1.1
+
+# Wren needs a version of FlexiChains that Turing does not accept, so the docs
+# environment, which has Turing, cannot hold it.
+const EXTENSION_TRIGGERS_NOT_IN_DOCS = ["Wren"]

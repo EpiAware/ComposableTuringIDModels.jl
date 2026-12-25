@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Overview](@id overview)
 
 `ComposableTuringIDModels` builds an epidemiological model by assembling small parts rather than writing one bespoke model.
@@ -57,9 +61,9 @@ The three roles feed one another and plug into that single interface.
 <text x="364" y="290" font-size="11" text-anchor="middle" fill="#6b5c86">the one interface every part implements, so parts compose as submodels</text>
 <text x="419" y="336" font-size="12.5" font-weight="700" text-anchor="middle" fill="#4a4553">Swap any part to change one assumption without touching the rest</text>
 <text x="42" y="356" font-size="12" font-weight="700" fill="#6a3d8f">Latent</text>
-<rect x="36" y="362" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="376" font-size="11" fill="#6a3d8f">RandomWalk</text>
+<rect x="36" y="362" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="376" font-size="11" fill="#6a3d8f">LatentSeries</text>
 <rect x="36" y="386" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="400" font-size="11" fill="#6a3d8f">AR · MA · ARIMA</text>
-<rect x="36" y="410" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="424" font-size="11" fill="#6a3d8f">DiffLatentModel</text>
+<rect x="36" y="410" width="226" height="20" rx="6" fill="#f4eef9" stroke="#8a4faf"/><text x="46" y="424" font-size="11" fill="#6a3d8f">HilbertSpaceGP</text>
 <text x="304" y="356" font-size="12" font-weight="700" fill="#204a75">Infection</text>
 <rect x="298" y="362" width="244" height="20" rx="6" fill="#eef3fa" stroke="#2f6fb0"/><text x="308" y="376" font-size="11" fill="#204a75">DirectInfections</text>
 <rect x="298" y="386" width="244" height="20" rx="6" fill="#eef3fa" stroke="#2f6fb0"/><text x="308" y="400" font-size="11" fill="#204a75">Renewal  (drives Rt)</text>
@@ -77,18 +81,20 @@ The three roles feed one another and plug into that single interface.
 
 Because the parts share one interface, you compare modelling assumptions by swapping one struct for another and leaving the rest untouched.
 
-One latent process: an ARIMA-style differenced AR.
+One latent process: an autoregression on the daily changes.
 
 ```@example overview
 using ComposableTuringIDModels, Distributions
-latent = DiffLatentModel(; model = AR(), init = [Normal(), Normal()])
+using ComposableTimeSeries: ARIMA
+latent = LatentSeries(ARIMA(1, 1, 0);
+    init = ([Normal(0, 0.1)], [Normal(0.2, 0.1)]))
 ```
 
 Fold it into a direct-infections process observed with Poisson noise.
 
 ```@example overview
 poisson_model = IDModel(
-    DirectInfections(; Z = latent, initialisation = Normal()),
+    DirectInfections(; Z = latent, initialisation = Normal(log(20), 0.2)),
     PoissonError())
 ```
 
@@ -101,12 +107,22 @@ negbin_model = swap(
 ```
 
 Each assembly is turned into one Turing model.
-`missing` data simulates from the prior and exposes the generated quantities.
+`missing` data simulates from the prior, and the result holds the infections and the cases.
 
 ```@example overview
-turing_model = as_turing_model(poisson_model, missing, 20)
-(; generated_y_t, I_t, Z_t) = turing_model()
-Z_t
+using CairoMakie, Random
+
+fig = Figure(; size = (760, 300))
+for (i, (title, model)) in enumerate((
+    "Poisson" => poisson_model, "Negative binomial" => negbin_model))
+    Random.seed!(4)    # the same infections in both panels
+    sim = as_turing_model(model, missing, 20)()
+    ax = Axis(fig[1, i]; title, xlabel = "Day", ylabel = "Cases")
+    lines!(ax, 1:20, sim.I_t; color = :purple, label = "infections")
+    scatter!(ax, 1:20, sim.generated_y_t; color = :black, label = "cases")
+    i == 2 && Legend(fig[1, 3], ax)
+end
+fig
 ```
 
 ## Where to go next

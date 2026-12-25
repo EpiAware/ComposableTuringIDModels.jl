@@ -59,8 +59,8 @@ as_turing_model(model, args...; kwargs...)  # returns a DynamicPPL.Model
 
 - Every model struct implements one `@model function as_turing_model(m::MyModel, ...)`.
 - Compose via submodels of `as_turing_model(component, ...)`.
-- Keep backend-agnostic pieces backend-agnostic (`accumulate_scan`,
-  `AbstractAccumulationStep` step structs, distribution/utility helpers).
+- Recursions and convolutions run on ComposableRecurrences.jl; keep the
+  distribution and utility helpers backend-agnostic.
 - Collapse the deep abstract hierarchy. A single light supertype (e.g.
   `AbstractComposableModel`) for shared behaviour/printing is fine; the deep
   `AbstractTuring*` tree is not needed.
@@ -81,7 +81,7 @@ as_turing_model(model, args...; kwargs...)  # returns a DynamicPPL.Model
   Pass `false` as the standard on *every* submodel conversion to preserve the
   existing variable names/behaviour. The only exceptions are the components that
   deliberately prefix their streams (`PrefixLatentModel`, `PrefixObservationModel`,
-  the `Split` observation composition, the old `prefix_submodel` call sites) —
+  the `SplitObservations` observation composition, the old `prefix_submodel` call sites) —
   implement their prefixing explicitly via `DynamicPPL.prefix` / `to_submodel`'s
   prefix argument.
 

@@ -1,6 +1,7 @@
 # PACKAGE-OWNED — scaffold writes this once and never overwrites it.
 #
-# Benchmark suite for ComposableTuringIDModels. Defines a BenchmarkTools `BenchmarkGroup`
+# Benchmark suite for ComposableTuringIDModels. Defines a BenchmarkTools
+# `BenchmarkGroup`
 # named `SUITE` that the managed `run.jl` / `compare.jl` consume.
 #
 # Groups:
@@ -15,6 +16,8 @@
 
 using BenchmarkTools
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: RandomWalk, AR
 using Distributions
 using Random: MersenneTwister
 using Turing: NUTS, sample
@@ -36,11 +39,16 @@ const N = 30
 # models are conditioned on data simulated from the prior with a fixed seed.
 function _eval_models()
     direct = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     renewal = IDModel(
-        Renewal(; generation_time = GEN_INT, rt = RandomWalk(), initialisation = Normal()),
+        Renewal(
+            ; generation_time = GEN_INT, rt = LatentSeries(RandomWalk()),
+            initialisation = Normal()
+        ),
         NegativeBinomialError()
     )
     y_direct = as_turing_model(direct, missing, N)(
@@ -50,8 +58,8 @@ function _eval_models()
         MersenneTwister(2)
     ).generated_y_t
     return [
-        ("AR latent", as_turing_model(AR(), N)),
-        ("RandomWalk latent", as_turing_model(RandomWalk(), N)),
+        ("AR latent", as_turing_model(LatentSeries(AR(1)), N)),
+        ("RandomWalk latent", as_turing_model(LatentSeries(RandomWalk()), N)),
         ("DirectInfections+Poisson", as_turing_model(direct, y_direct, N)),
         ("Renewal+NegativeBinomial", as_turing_model(renewal, y_renewal, N)),
     ]
@@ -73,7 +81,9 @@ end
 
 let samp_grp = SUITE["Sampling"] = BenchmarkGroup()
     model = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     y = as_turing_model(model, missing, N)(MersenneTwister(3)).generated_y_t
@@ -95,7 +105,9 @@ let samp_grp = SUITE["Sampling"] = BenchmarkGroup()
     # revision. Seeding removes the variance this benchmark controls; it
     # cannot rule the collapse out, since runner contention alone can blow the
     # budget.
-    samp_grp["NUTS (DirectInfections+Poisson, 50 draws)"] = @benchmarkable sample(
+    samp_grp[
+        "NUTS (DirectInfections+Poisson, 50 draws)",
+    ] = @benchmarkable sample(
         MersenneTwister(4), $cond, NUTS(), 50; progress = false
     )
 end
@@ -128,15 +140,29 @@ const _AD_BACKENDS = [
 # (scenario name, model, is_AR_based?)
 function _ad_scenarios()
     direct = IDModel(
-        DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
         PoissonError()
     )
     y = as_turing_model(direct, missing, N)().generated_y_t
+    delayed = LatentDelay(
+        PoissonError(),
+        UncertainDelay(
+            LogNormal,
+            [Normal(0.8, 0.2), truncated(Normal(0.5, 0.1); lower = 0)];
+            max_delay = 10
+        )
+    )
     return [
-        ("AR latent logjoint", as_turing_model(AR(), N), true),
+        ("AR latent logjoint", as_turing_model(LatentSeries(AR(1)), N), true),
         (
             "DirectInfections+Poisson posterior",
             as_turing_model(direct, y, N), false,
+        ),
+        (
+            "Estimated delay posterior",
+            as_turing_model(delayed, fill(20, N), fill(20.0, N + 10)), false,
         ),
     ]
 end

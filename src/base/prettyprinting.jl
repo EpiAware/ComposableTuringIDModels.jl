@@ -48,8 +48,8 @@ end
 # never reaches.
 _node_label(model) = string(nameof(typeof(model)))
 
-# Recursively print the component children beneath an already-printed node, using
-# box-drawing connectors and an accumulated `prefix` for indentation.
+# Recursively print the component children beneath an already-printed node,
+# using box-drawing connectors and an accumulated `prefix` for indentation.
 # `trailing` holds already-formatted lines for siblings that are not components
 # and so have no subtree of their own, such as the data an `IDProblem` carries.
 function _print_component_tree(
@@ -82,4 +82,5 @@ end
 
 # Compact rendering, for a model nested inside an array, a tuple or an error
 # message.
-Base.show(io::IO, model::AbstractComposableModel) = print(io, nameof(typeof(model)))
+Base.show(io::IO, model::AbstractComposableModel) =
+    print(io, nameof(typeof(model)))

@@ -97,20 +97,14 @@ function markdown_table(df)
 end
 
 backend_entries = ADFixtures.backends()
-scenario_list = ADFixtures.scenarios()
-
-## The registry's optional bookkeeping accessors (see the ADRegistry
-## contract): a missing accessor means no broken or skipped scenarios.
-function _optional(name, default)
-    return isdefined(ADFixtures, name) ? getfield(ADFixtures, name)() : default
-end
-global_broken = Set(String.(_optional(:broken_scenario_names, String[])))
-backend_broken = _optional(
-    :backend_broken_scenarios, Dict{String, Set{String}}()
-)
-backend_skip = _optional(
-    :backend_skip_scenarios, Dict{String, Set{String}}()
-);
+scenario_list = ADFixtures.scenarios();
+## A package can keep the page cheap by benchmarking a subset: an optional
+## `ADFixtures.benchmark_scenario_names()` returns the scenario names to keep,
+## and the managed page itself stays unedited.
+if isdefined(ADFixtures, :benchmark_scenario_names)
+    keep_names = Set(String.(ADFixtures.benchmark_scenario_names()))
+    scenario_list = filter(s -> s.name in keep_names, scenario_list)
+end;
 
 md"""
 ```@raw html
@@ -130,6 +124,8 @@ The figures are the prepared per-call cost.
 Each is the fastest of the recorded samples, whether this build measured it or read it from the benchmark run.
 DifferentiationInterface prepares each backend once, recording a tape for ReverseDiff and compiling a rule for Enzyme and Mooncake.
 We time the reused operator, so that one-off preparation is excluded.
+Where this build measures them, garbage collection is paused inside each timed sample, so timings exclude it.
+Bytes allocated are still reported.
 This matches repeated use such as an MCMC run, where preparation is amortised over many gradient calls.
 Each backend's time and allocations are then divided by the baseline backend's value on the same scenario.
 The baseline (ForwardDiff wherever the registry has it) sits at 1.0 by construction.
@@ -160,40 +156,194 @@ else
     )
 end
 
-## Measure every (backend, scenario) pair here, one backend at a time.
-function measure_backends()
-    parts = map(backend_entries) do entry
-        excluded = union(
-            global_broken,
-            get(backend_broken, entry.name, Set{String}()),
-            get(backend_skip, entry.name, Set{String}())
-        )
-        scens = filter(s -> !(s.name in excluded), scenario_list)
+## Measure every (backend, scenario) pair here, one backend at a time, each in
+## a fresh Julia process. A compiler abort inside one backend (Enzyme's LLVM
+## passes can abort the process) then ends that process only, and the memory
+## its compilation held is returned before the next backend starts. The worker
+## loads the same registry, so it measures what this page would have measured
+## in process.
+const BACKEND_WORKER = raw"""
+using ADFixtures
+import DifferentiationInterfaceTest as DIT
+using Chairmarks
+using DataFramesMeta
+import EpiAwarePackageTools
+name, names_file, out_file = ARGS
+keep = Set(readlines(names_file))
+entry = only(e for e in ADFixtures.backends() if e.name == name)
+excluded = EpiAwarePackageTools.ad_excluded_scenarios(ADFixtures, name)
+scens = filter(
+    s -> s.name in keep && !(s.name in excluded), ADFixtures.scenarios()
+)
+## Each scenario is written as it goes, with the one about to run named first,
+## so a worker that crashes leaves behind which scenario it was on.
+##
+## Collection is paused inside each timed sample: Enzyme forward can segfault
+## when the garbage collector starts mid-call. Bytes are still counted.
+Chairmarks.DEFAULTS.gc = false
+open(out_file, "w") do io
+    mark(scenario) = (println(io, "running\t", scenario); flush(io))
+    ## Warm-up: one gradient per scenario before anything is timed. The first
+    ## call compiles the objective, which should not count as benchmark time. It
+    ## also keeps Julia 1.13 from inferring the objective inside the benchmark
+    ## closure, which can run away in the compiler (`append_edges!`) on a large
+    ## objective. `DIT.DI` is DifferentiationInterface, which the docs
+    ## environment reaches through DifferentiationInterfaceTest.
+    for s in scens
+        s isa DIT.Scenario{:gradient} || continue
+        mark(s.name)
+        DIT.DI.gradient(s.f, entry.backend, s.x, s.contexts...)
+    end
+    for s in scens
+        mark(s.name)
         part = DataFrame(
             DIT.benchmark_differentiation(
-                [entry.backend], scens;
-                logging = false,
-                benchmark_test = false,
+                [entry.backend], [s];
+                logging = false, benchmark_test = false,
                 benchmark_seconds = 0.5
             )
         )
-        ## Label rows with the registry's backend name, which distinguishes
-        ## configurations (e.g. Enzyme forward vs reverse) sharing a package.
-        part[!, :backend_label] .= entry.name
-        part
-    end
-    return @chain vcat(parts...) begin
-        @rsubset :operator == ^(:gradient)
-        @rtransform begin
-            :backend = :backend_label
-            :scenario = :scenario.name
-            :time_us = :time * 1.0e6
-            :bytes_kb = :bytes / 1024
+        for row in eachrow(part)
+            row.operator == :gradient || continue
+            println(
+                io,
+                join(("row", row.scenario.name, row.time, row.bytes), '\t')
+            )
         end
-        @rsubset isfinite(:time_us) && isfinite(:bytes_kb)
-        @select :backend :scenario :time_us :bytes_kb
+        flush(io)
     end
 end
+"""
+
+## crash-report:start
+## A worker that dies on a signal (Enzyme forward can segfault when the garbage
+## collector starts mid-call) is a crash. The build goes on without that
+## backend: the page says it crashed and CI gets a warning annotation. It is not
+## retried. A worker that exits with a Julia error is a bug, and fails the build.
+live_failures = Pair{String, String}[]
+failure_output = String[]
+crashes = NamedTuple{
+    (:backend, :reason, :scenario), Tuple{String, String, String},
+}[]
+
+## The signal that ended a worker, or `nothing` when it did not crash. An exit
+## code of 128 or more is the shell's way of reporting a signal.
+function crash_reason(proc)
+    proc.termsignal != 0 && return "signal $(proc.termsignal)"
+    proc.exitcode >= 128 && return "signal $(proc.exitcode - 128)"
+    return nothing
+end
+
+## The rows a worker wrote, and the scenario it was on when it stopped.
+function read_worker(out_file)
+    rows = Tuple{String, Float64, Float64}[]
+    current = "the first scenario"
+    isfile(out_file) || return rows, current
+    for line in eachline(out_file)
+        fields = split(line, '\t')
+        if fields[1] == "running" && length(fields) == 2
+            current = String(fields[2])
+        elseif fields[1] == "row" && length(fields) == 4
+            push!(
+                rows,
+                (
+                    String(fields[2]), parse(Float64, fields[3]),
+                    parse(Float64, fields[4]),
+                )
+            )
+        end
+    end
+    return rows, current
+end
+
+## Record a crash and raise a GitHub warning annotation for it. The page runs in
+## a process whose output is captured into the page, so the annotation goes to
+## the file the runner prints once the page is done, when it names one.
+function report_crash(backend, reason, scenario)
+    push!(crashes, (; backend, reason, scenario))
+    annotation = "::warning title=AD backend crashed::$backend crashed " *
+        "($reason) while measuring $scenario"
+    file = get(ENV, "EPIAWARE_ANNOTATIONS", "")
+    if isempty(file)
+        println(annotation)
+    else
+        open(io -> println(io, annotation), file, "a")
+    end
+    return nothing
+end
+
+## A failed worker's output from its error onwards, where the exception is, or
+## else its last lines.
+function output_excerpt(log_file)
+    lines = readlines(log_file)
+    at = findfirst(startswith("ERROR"), lines)
+    at === nothing && return join(last(lines, 20), "\n")
+    return join(lines[at:min(at + 29, end)], "\n")
+end
+
+## One backend's rows as `(scenario, time in seconds, bytes)`, or `nothing`
+## when its process crashed or failed.
+function measure_backend(entry, names_file)
+    out_file = tempname()
+    log_file = tempname()
+    ## Colour codes would end up in the build error.
+    cmd = `$(Base.julia_cmd()) --color=no --project=$(Base.active_project()) -e $BACKEND_WORKER $(entry.name) $names_file $out_file`
+    proc = run(pipeline(ignorestatus(cmd); stdout = log_file, stderr = log_file))
+    rows, scenario = read_worker(out_file)
+    success(proc) && return rows
+    reason = crash_reason(proc)
+    output = output_excerpt(log_file)
+    if reason === nothing
+        reason = "exit code $(proc.exitcode)"
+        push!(live_failures, entry.name => reason)
+        ## A cell's warnings are captured into the page, so the output goes in
+        ## the build error, which reaches the CI log.
+        push!(failure_output, "$(entry.name), on $scenario:\n$output")
+    else
+        @warn "AD backend $(entry.name) crashed ($reason) on $scenario" output
+        report_crash(entry.name, reason, scenario)
+    end
+    return nothing
+end
+
+function measure_backends()
+    names_file = tempname()
+    write(names_file, join((s.name for s in scenario_list), '\n'))
+    rows = NamedTuple{
+        (:backend, :scenario, :time_us, :bytes_kb), Tuple{String, String, Float64, Float64},
+    }[]
+    for entry in backend_entries
+        measured = measure_backend(entry, names_file)
+        measured === nothing && continue
+        for (scenario, time, bytes) in measured
+            ## Label rows with the registry's backend name, which distinguishes
+            ## configurations (e.g. Enzyme forward vs reverse) sharing a package.
+            time_us = time * 1.0e6
+            bytes_kb = bytes / 1024
+            (isfinite(time_us) && isfinite(bytes_kb)) || continue
+            push!(rows, (; backend = entry.name, scenario, time_us, bytes_kb))
+        end
+    end
+    isempty(live_failures) || error(
+        "AD backends stopped while being measured: ",
+        join((string(n, " (", r, ")") for (n, r) in live_failures), ", "),
+        ".\n\n", join(failure_output, "\n\n")
+    )
+    return DataFrame(rows)
+end
+
+## The crashed backends in words, for the top of the results. Empty with none.
+function crash_note()
+    isempty(crashes) && return ""
+    lines = [
+        "- `$(c.backend)` crashed ($(c.reason)) while measuring " *
+            "`$(c.scenario)`."
+            for c in crashes
+    ]
+    return "**A backend crashed while being measured, so its numbers are " *
+        "missing.**\n\n" * join(lines, "\n")
+end
+## crash-report:end
 
 ## Both paths land on the same four columns, so everything below is the same
 ## whichever one ran. The published rows are already keyed by scenario and
@@ -269,7 +419,7 @@ end
 
 ## What this build is missing, as prose: empty when it has every backend the
 ## registry declares, or when it measured them here rather than reading them.
-status_note = published === nothing ? "" :
+status_note = published === nothing ? crash_note() :
     EpiAwarePackageTools.ad_benchmark_note(published)
 ## Trailing `;` because this is the last statement of the chunk: without it
 ## Literate emits the string itself into the page as a stray output block.
@@ -290,7 +440,18 @@ Geometric mean of the relative cost across the scenarios each backend can handle
 `Scenarios` reports coverage, since a partial backend averages only over the scenarios it differentiates.
 """
 
-have_data ? markdown_table(summarise(rel, n_total)) :
+## A crashed backend keeps a row, so the table shows it rather than leaving it
+## out.
+function with_crashes(summary)
+    isempty(crashes) && return summary
+    table = DataFrame([n => string.(summary[!, n]) for n in names(summary)])
+    for c in crashes
+        push!(table, (c.backend, "crashed ($(c.reason))", "", "0/$(n_total)"))
+    end
+    return table
+end
+
+have_data ? markdown_table(with_crashes(summarise(rel, n_total))) :
     MarkdownOutput(no_data_text)
 
 md"""
@@ -427,8 +588,9 @@ Above it, switch to a reverse-mode backend through the sampler's `adtype`.
 For example, use `sample(model, NUTS(; adtype = AutoMooncake()), 1000)`.
 The surest choice is to benchmark the backends on your own model.
 
-Where the registry enables Enzyme, the standard configuration defers per-value activity decisions to runtime.
-It is set as follows.
+Where the registry enables Enzyme, the standard rows use plain `Enzyme.Forward` and `Enzyme.Reverse`, with no runtime activity.
+Runtime activity defers per-value activity decisions to runtime, which hides activity bugs that users on plain `AutoEnzyme` then hit.
+A package that needs it lists the `*_runtime` backend beside the strict one, with the reason in its broken or skip entry.
 
 ```julia
 using ADTypes, Enzyme

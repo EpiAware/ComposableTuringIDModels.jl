@@ -8,13 +8,13 @@
 # The helpers below construct the model but do not sample it, so they are cheap
 # conformance checks.
 
-@doc raw"
+@doc raw"""
 Check that `model` satisfies the [`AbstractPriorModel`](@ref) interface: it is a
 prior model and `as_turing_model(model, n)` returns a `DynamicPPL.Model`.
 
-Every [`AbstractLatentModel`](@ref) is also an `AbstractPriorModel`, so this holds
-for latent models (a latent process used directly as a prior) as well as for any
-bespoke prior submodel. A bare `Distribution` is not a prior model (it composes
+Latent processes subtype [`AbstractPriorModel`](@ref), so this holds for them as
+well as for any other prior submodel.
+A bare `Distribution` is not a prior model (it composes
 through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 
 # Arguments
@@ -28,17 +28,19 @@ through [`as_turing_submodel`](@ref) instead), so this returns `false` for one.
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
-implements_prior_interface(RandomWalk())
+using ComposableTimeSeries: RandomWalk
+using ComposableTuringIDModels: implements_prior_interface
+implements_prior_interface(LatentSeries(RandomWalk()))
 nothing
 # output
 ```
-"
+"""
 function implements_prior_interface(model; n::Int = 10)
     model isa AbstractPriorModel || return false
     return as_turing_model(model, n) isa DynamicPPL.Model
 end
 
-@doc raw"
+@doc raw"""
 Check that `model` satisfies the [`AbstractInfectionModel`](@ref) interface: it is
 an infection model and `as_turing_model(model, n)` returns a `DynamicPPL.Model`.
 
@@ -59,18 +61,20 @@ passes only a series length `n` (no external latent path).
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTimeSeries: RandomWalk
+using ComposableTuringIDModels: implements_infection_interface
 implements_infection_interface(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()))
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()))
 nothing
 # output
 ```
-"
+"""
 function implements_infection_interface(model; n = 10)
     model isa AbstractInfectionModel || return false
     return as_turing_model(model, n) isa DynamicPPL.Model
 end
 
-@doc raw"
+@doc raw"""
 Check that `model` satisfies the [`AbstractObservationModel`](@ref) interface: it
 is an observation model and `as_turing_model(model, y_t, Y_t)` returns a
 `DynamicPPL.Model`.
@@ -88,12 +92,15 @@ is an observation model and `as_turing_model(model, y_t, Y_t)` returns a
 # Examples
 ```jldoctest; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: implements_observation_interface
 implements_observation_interface(PoissonError())
 nothing
 # output
 ```
-"
-function implements_observation_interface(model; y_t = missing, Y_t = fill(10.0, 10))
+"""
+function implements_observation_interface(
+        model; y_t = missing, Y_t = fill(10.0, 10)
+    )
     model isa AbstractObservationModel || return false
     return as_turing_model(model, y_t, Y_t) isa DynamicPPL.Model
 end

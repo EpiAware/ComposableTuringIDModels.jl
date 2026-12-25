@@ -1,262 +1,169 @@
-# The renewal accumulation step.
-#
-# `RenewalStep` is the renewal step: an internal `ConstantRenewalStep` force-of-
-# infection core with modifiers composing on top. With no modifiers it matches the
-# plain renewal exactly; with a `SusceptibleDepletion` modifier it is a renewal
-# with a fixed population. The `Renewal` helper composes modifiers onto the step.
+# The renewal recurrence, checked against renewal loops written by hand.
 
-@testitem "renewal_foi matches the ConstantRenewalStep recurrence" begin
-    using ComposableTuringIDModels: ConstantRenewalStep, renewal_foi
-    rev_gen = reverse([0.2, 0.3, 0.5])
-    step = ConstantRenewalStep(rev_gen)
-    window = [1.0, 2.0, 3.0]
-    Rt = 1.4
-    # The extracted FOI is exactly the new-incidence term the step commits.
-    state = (; val = last(window), window = window)
-    @test renewal_foi(step, window, Rt) ≈ step(state, Rt).val
-end
+@testsnippet RenewalReference begin
+    using ComposableTuringIDModels: renewal_recurrence, with_expected_infections
+    using LinearAlgebra: I, dot
+    import ComposableRecurrences as CR
 
-@testitem "RenewalStep with no modifiers matches the plain renewal core" begin
-    using ComposableTuringIDModels: ConstantRenewalStep, RenewalStep,
-        accumulate_scan, renewal_init_state
-    rev_gen = reverse([0.2, 0.3, 0.5])
-    core = ConstantRenewalStep(rev_gen)
-    step = RenewalStep(core)   # no modifiers -> plain renewal
-    Rt = [1.5, 1.2, 1.0, 0.8]
-    init = renewal_init_state(step, 5.0, 0.1, length(rev_gen))
-    init_core = renewal_init_state(core, 5.0, 0.1, length(rev_gen))
-    # Identical seed state and identical output: the default path is unchanged.
-    @test init == init_core
-    @test accumulate_scan(step, init, Rt) == accumulate_scan(core, init, Rt)
-end
-
-@testitem "RenewalStep with depletion matches the reference recurrence" begin
-    using ComposableTuringIDModels: ConstantRenewalStep, RenewalStep,
-        SusceptibleDepletion, accumulate_scan,
-        renewal_init_state
-    using LinearAlgebra: dot
-    rev_gen = reverse([0.2, 0.3, 0.5])
-    N = 1000.0
-    Rt = [1.6, 1.4, 1.2, 1.0, 0.9, 0.8]
-
-    core = ConstantRenewalStep(rev_gen)
-    step = RenewalStep(core, (SusceptibleDepletion(N),))
-    init = renewal_init_state(step, 5.0, 0.1, length(rev_gen))
-    comp = accumulate_scan(step, init, Rt)
-
-    # Explicit reference: the S/N-scaled renewal recurrence, hand-rolled. Guards
-    # against drift in either the FOI core or the depletion modifier.
-    function depletion_reference(Rt, window0, S0, rev_gen, N)
-        window = copy(window0)
-        S = S0
-        ref = similar(Rt)
-        for (k, r) in enumerate(Rt)
-            inc = max(S / N, 1.0e-6) * r * dot(window, rev_gen)
-            S -= inc
-            window = vcat(window[2:end], inc)
-            ref[k] = inc
+    g = [0.2, 0.3, 0.5]
+    # I_t = R_t Σ_i g_i I_{t-i}, from a window of past incidence, oldest first,
+    # drawn as a hazard from a pool of `N`.
+    function by_hand(window, Rt; N = Inf)
+        window, S = copy(window), N
+        return map(Rt) do R
+            asked = R * dot(window, reverse(g))
+            new = isinf(N) ? asked : S * (1 - exp(-asked / N))
+            S -= new
+            window = [window[2:end]; new]
+            new
         end
-        return ref
     end
-    ref = depletion_reference(Rt, init.window, only(init.substates), rev_gen, N)
-
-    @test comp ≈ ref
-    @test only(init.substates) ≈ N          # seeded with the full population
-    # Depletion never raises incidence above the unconstrained renewal path.
-    plain = accumulate_scan(
-        core, (; val = last(init.window), window = init.window), Rt
-    )
-    @test all(comp .<= plain .+ 1.0e-8)
 end
 
-@testitem "RenewalStep with depletion is ForwardDiff-differentiable" begin
-    using ComposableTuringIDModels: ConstantRenewalStep, RenewalStep,
-        SusceptibleDepletion, accumulate_scan,
-        renewal_init_state
-    using ForwardDiff
-    rev_gen = reverse([0.2, 0.3, 0.5])
-    N = 1000.0
-    step = RenewalStep(ConstantRenewalStep(rev_gen), (SusceptibleDepletion(N),))
-    # Differentiate the summed infection path with respect to the Rt path; the
-    # composed recurrence must stay AD-friendly (no mutation of tracked state).
-    f = function (Rt)
-        init = renewal_init_state(step, 5.0, 0.1, length(rev_gen))
-        sum(accumulate_scan(step, init, Rt))
+@testitem "the renewal recurrence matches a loop written by hand" setup = [Common, RenewalReference] begin
+    using ForwardDiff: gradient
+    using ReproductionNumber: GrowthRate, growth_rate
+
+    Rt = [1.6, 1.4, 1.2, 1.0, 0.9, 0.8]
+    # The window decays into the seed at the growth rate the first R_t implies.
+    r = growth_rate(GrowthRate(g), first(Rt))
+    window = CR.exponential_history(5.0, r, length(g))
+    @test window ≈ 5.0 .* exp.(-r .* [2, 1, 0])
+    # The last pool all but runs out.
+    for (N, scale) in ((Inf, 1), (1000.0, 1), (20.0, 10))
+        modifiers = isinf(N) ? () : (simulate(SusceptibleDepletion(N), 6),)
+        run(Rt) = renewal_recurrence(g, I, modifiers)(Rt; history = window)
+        @test run(scale .* Rt) ≈ by_hand(window, scale .* Rt; N)
+        @test gradient(sum ∘ run, scale .* Rt) ≈
+            gradient(R -> sum(by_hand(window, R; N)), scale .* Rt)
     end
-    g = ForwardDiff.gradient(f, [1.6, 1.4, 1.2, 1.0])
-    @test all(isfinite, g)
-    @test length(g) == 4
 end
 
-@testitem "Renewal composes modifiers onto a RenewalStep" begin
-    using ComposableTuringIDModels: RenewalStep, ConstantRenewalStep,
-        SusceptibleDepletion, Renewal, RandomWalk
-    gen_int = [0.2, 0.3, 0.5]
-    plain = Renewal(gen_int; rt = RandomWalk())
-    depleting = Renewal(
-        gen_int, SusceptibleDepletion(1000.0);
-        rt = RandomWalk()
-    )
-    # With no modifiers the step is the bare force-of-infection core, whichever
-    # constructor built it.
-    @test plain.recurrent_step isa ConstantRenewalStep
-    @test isempty(plain.modifiers)
-    @test Renewal(; generation_time = gen_int).recurrent_step isa
-        ConstantRenewalStep
-    @test depleting.recurrent_step isa RenewalStep
-    @test depleting.recurrent_step.core isa ConstantRenewalStep
-    @test only(depleting.recurrent_step.modifiers) isa SusceptibleDepletion
-end
-
-@testitem "Renewal susceptible depletion bends incidence below the no-depletion path" begin
-    using ComposableTuringIDModels
-    using DynamicPPL: fix
-    using Random
-    Random.seed!(48)
-    gen_int = [0.2, 0.3, 0.5]
-    # Pin R_t high and constant so, without depletion, incidence grows unbounded.
-    logR = log(2.0)
-    plain = Renewal(gen_int; rt = FixedIntercept(logR))
-    depleting = Renewal(
-        gen_int, SusceptibleDepletion(500.0);
-        rt = FixedIntercept(logR)
-    )
-    fixinit = (init_incidence = log(1.0),)
-    I_plain = fix(as_turing_model(plain, 40), fixinit)().I_t
-    I_dep = fix(as_turing_model(depleting, 40), fixinit)().I_t
-    @test all(isfinite, I_dep)
-    @test all(>=(0), I_dep)
-    # Depletion holds late incidence far below the unlimited-growth path.
-    @test I_dep[end] < I_plain[end]
-    # With a finite population the epidemic peaks and turns over, so late
-    # incidence falls below the peak (impossible under unbounded growth).
-    @test I_dep[end] < maximum(I_dep)
-end
-
-@testitem "Renewal with susceptible depletion samples under NUTS" tags = [:sample] begin
-    using ComposableTuringIDModels, Distributions, Turing, Random
-    Random.seed!(482)
-    gen_int = [0.2, 0.3, 0.5]
-    model = IDModel(
-        Renewal(
-            gen_int, SusceptibleDepletion(1000.0);
-            rt = RandomWalk(), initialisation = Normal()
-        ),
-        PoissonError()
-    )
-    y = as_turing_model(model, missing, 20)().generated_y_t
-    # A few NUTS steps exercise the composed-step gradient path (ForwardDiff).
-    chn = sample(as_turing_model(model, y, 20), NUTS(), 30; progress = false)
-    @test chn !== nothing
-end
-
-@testitem "Renewal combines a continuous generation time with a modifier" begin
-    using ComposableTuringIDModels, Distributions
-    using ComposableTuringIDModels: RenewalStep
-    # A continuous generation time discretised by the constructor, carrying a
-    # modifier: the two compose in either constructor form.
-    renewal = Renewal(
-        Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-        D_gen = 15.0, rt = RandomWalk(), initialisation = Normal(log(50), 0.2)
-    )
-    @test renewal.gen_int isa AbstractVector
-    @test sum(renewal.gen_int) ≈ 1
-    @test renewal.recurrent_step isa RenewalStep
-    @test only(renewal.recurrent_step.modifiers) isa SusceptibleDepletion
-    # One discretisation path: the interval matches the modifier-free model's,
-    # so a modifier does not force a second discretisation outside the package.
-    base = Renewal(; generation_time = Gamma(2, 1.5), D_gen = 15.0)
-    @test renewal.gen_int == base.gen_int
-    # The keyword form takes the same modifiers.
-    kw = Renewal(;
-        generation_time = Gamma(2, 1.5), D_gen = 15.0,
-        modifiers = SusceptibleDepletion(1000.0), rt = RandomWalk(),
-        initialisation = Normal(log(50), 0.2)
-    )
-    @test kw.gen_int == renewal.gen_int
-    @test only(kw.modifiers) isa SusceptibleDepletion
-    out = as_turing_model(renewal, 20)()
-    @test length(out.I_t) == 20
-    @test all(isfinite, out.I_t)
-end
-
-@testitem "Renewal composes a modifier onto an inferred generation interval" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using DynamicPPL: fix
-    gen = UncertainDelay(
-        LogNormal,
-        [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)]; D = 14.0
-    )
-    # No interval is baked, so the modifiers are held on the model and the step
-    # is rebuilt with them per draw.
-    depleting = Renewal(
-        gen, SusceptibleDepletion(50.0);
-        rt = FixedIntercept(log(2.0)), initialisation = Normal(log(10), 0.1)
-    )
-    plain = Renewal(
-        gen; rt = FixedIntercept(log(2.0)),
-        initialisation = Normal(log(10), 0.1)
-    )
-    @test isnothing(depleting.recurrent_step)
-    @test only(depleting.modifiers) isa SusceptibleDepletion
-    @test isempty(plain.modifiers)
-    fixinit = (init_incidence = log(10.0),)
-    Random.seed!(51)
-    depleted = fix(as_turing_model(depleting, 25), fixinit)().I_t
-    Random.seed!(51)
-    undepleted = fix(as_turing_model(plain, 25), fixinit)().I_t
-    @test all(isfinite, depleted)
-    # A small population bites: depletion holds incidence below the plain path.
-    @test last(depleted) < last(undepleted)
-end
-
-@testitem "the modifiers keyword rejects a value that is not a modifier" begin
-    using ComposableTuringIDModels, Distributions
-    gen_int = [0.2, 0.3, 0.5]
-    # The positional form is constrained by its signature; the keyword form has
-    # to say so itself rather than failing inside the step's seam.
-    @test_throws "AbstractRenewalModifier" Renewal(;
-        generation_time = gen_int, modifiers = (Normal(),)
-    )
-    @test_throws "AbstractRenewalModifier" Renewal(;
-        generation_time = gen_int, modifiers = [SusceptibleDepletion(1.0e3), 1]
-    )
-    # A single modifier, a tuple and a vector of them are all accepted.
-    for mods in (
-            SusceptibleDepletion(1.0e3), (SusceptibleDepletion(1.0e3),),
-            [SusceptibleDepletion(1.0e3)],
+@testitem "a Renewal takes any generation time with any modifiers" setup = [Common, RenewalReference] begin
+    depletion = SusceptibleDepletion(1000.0)
+    @test isempty(Renewal(g; rt = walk()).modifiers)
+    # One modifier, a tuple and a vector are all taken, by keyword or position.
+    built = [
+        Renewal(; generation_time = g, modifiers)
+            for modifiers in (depletion, (depletion,), [depletion])
+    ]
+    for model in [built; Renewal(g, depletion)]
+        @test only(model.modifiers) === depletion
+    end
+    for wrong in ((Normal(),), [depletion, 1])
+        @test_throws "AbstractRenewalModifier" Renewal(;
+            generation_time = g, modifiers = wrong
         )
-        r = Renewal(; generation_time = gen_int, modifiers = mods)
-        @test only(r.modifiers) isa SusceptibleDepletion
+    end
+
+    # A distribution is made into the same interval with or without them.
+    interval = Renewal(;
+        generation_time = Gamma(2, 1.5), max_delay = 15
+    ).generation_time
+    @test sum(interval) ≈ 1
+    positional = Renewal(Gamma(2, 1.5), depletion; max_delay = 15)
+    @test positional.generation_time == interval
+
+    # An estimated interval is drawn each time under its own name.
+    estimated = UncertainDelay(
+        LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
+        max_delay = 14
+    )
+    @test Renewal(estimated).generation_time isa UncertainDelay
+    level = (; rt = FixedIntercept(log(2.0)), initialisation = Dirac(log(10.0)))
+    for generation_time in (g, Gamma(2, 1.5), estimated)
+        run(modifiers...) = as_turing_model(
+            Renewal(generation_time, modifiers...; level...), 25
+        )(Xoshiro(51)).I_t
+        # A small population turns the epidemic over.
+        plain, depleted = run(), run(SusceptibleDepletion(50.0))
+        @test issorted(plain)
+        @test all(>=(0), depleted)
+        @test sum(depleted) <= 50 + 1.0e-3
+        @test last(depleted) < maximum(depleted)
     end
 end
 
-@testitem "Renewal widens its rt slot on both construction paths" begin
-    using ComposableTuringIDModels, Distributions, Random
-    using ComposableTuringIDModels: path_prior
-    Random.seed!(344)
-
-    # The positional constructor must widen a bare `Distribution` in the `rt`
-    # PATH slot exactly as the keyword one does. Left to Julia's generated
-    # constructor it does not: the slot draws a single scalar, which reaches
-    # the scan as an `R_t` with no time axis.
-    gi = [0.2, 0.3, 0.5]
-    kw = Renewal(;
-        generation_time = gi, rt = Normal(0, 0.1), initialisation = Normal()
-    )
-    pos = Renewal(
-        gi, exp, Normal(0, 0.1), Normal(), kw.recurrent_step, kw.mixing, ()
-    )
-
-    @test typeof(pos.rt) == typeof(kw.rt)
-    @test pos.rt isa Intercept
-    n = 20
-    @test length(as_turing_model(kw, n)().I_t) == n
-    @test length(as_turing_model(pos, n)().I_t) == n
-    # Rebuilding from stored fields is a no-op, so `Accessors.@set` is safe.
-    @test path_prior(kw.rt) === kw.rt
-    # Widening runs before `new`, so the slot's role guard still fires.
+@testitem "a Renewal widens its rt slot by every constructor" setup = [Common, RenewalReference] begin
+    d = Normal(0, 0.1)
+    keyword = renewal(; rt = d)
+    positional = Renewal(g, exp, d, Normal(), keyword.mixing, ())
+    for model in (keyword, positional)
+        @test model.rt isa Intercept
+        # A bare distribution would give an R_t with no time axis.
+        @test length(simulate(model, 20).I_t) == 20
+    end
     @test_throws TypeError Renewal(
-        gi, exp, PoissonError(), Normal(), kw.recurrent_step, kw.mixing, ()
+        g, exp, PoissonError(), Normal(), keyword.mixing, ()
     )
+end
+
+@testitem "the expectation stops at the first modifier that draws" setup = [Common, RenewalReference] begin
+    # A modifier that says it draws and doubles, so that the force of infection,
+    # the draw and the incidence after depletion can be told apart.
+    struct Doubling <: C.AbstractRenewalModifier end
+    CR.init(::Doubling, θ, history) = 0.0
+    CR.step(::Doubling, θ, v, s) = (2 * v, s)
+    CR.ntrace(::Doubling, S) = S
+    CR.trace(::Doubling, θ, v, s, v′, s′) = (v,)
+    C.is_noise(::Doubling) = true
+    @model C.as_turing_model(d::Doubling, n) = d
+
+    N, Rt = 1000.0, [1.6, 1.4, 1.2, 1.0, 0.9]
+    model = Renewal(
+        g, Doubling(), SusceptibleDepletion(N);
+        rt = IID(Normal()), transformation = identity,
+        initialisation = Normal(log(5.0), 0.0)
+    )
+    out = fix(with_expected_infections(model, length(Rt)), (; ϵ_t = Rt))()
+
+    function expectations(window, S)
+        return map(Rt) do R
+            expected = R * dot(window, reverse(g))
+            infected = S * (1 - exp(-2 * expected / N))
+            S -= infected
+            window = [window[2:end]; infected]
+            (; expected, infected)
+        end
+    end
+    days = expectations(out.I_seed, N)
+    @test out.exp_I_t ≈ getfield.(days, :expected)
+    @test out.I_t ≈ getfield.(days, :infected)
+end
+
+@testitem "renewal models return Rt, alone and composed" setup = [Common, RenewalReference] begin
+    strata = Replicate(walk(); n_strata = 2)
+    for (model, n) in (
+            (Renewal(g; rt = walk()), 8),
+            (StochasticRenewal(g; rt = walk()), 8),
+            (Renewal(g; rt = strata), (2, 8)),
+        )
+        for built in (
+                as_turing_model(model, n), with_expected_infections(model, n),
+                as_turing_model(IDModel(model, PoissonError()), missing, n),
+            )
+            out = built(Xoshiro(1))
+            @test size(out.Rt) == Tuple(n)
+            @test out.Rt == exp.(out.Z_t)
+        end
+    end
+end
+
+@testitem "a renewal samples under NUTS with each kind of modifier" tags = [:sample] setup = [Common, RenewalReference] begin
+    using Turing
+    Random.seed!(482)
+    for modifiers in (
+            (), (SusceptibleDepletion(1000.0),),
+            (ImportedCases(Normal(0.0, 0.1)),),
+        )
+        model = IDModel(renewal(; modifiers), PoissonError())
+        y = simulate(model, missing, 20).generated_y_t
+        chain = sample(
+            as_turing_model(model, y, 20), NUTS(), 30; progress = false
+        )
+        @test size(chain, 1) == 30
+        modifiers isa Tuple{ImportedCases} || continue
+        rates = vec(chain[@varname(modifier_1.import_rates)])
+        @test all(isfinite, rates)
+    end
 end

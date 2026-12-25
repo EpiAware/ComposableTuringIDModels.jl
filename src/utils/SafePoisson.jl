@@ -1,6 +1,6 @@
 # Poisson distribution that avoids `InexactError` at very large means.
 
-@doc raw"
+@doc raw"""
 A Poisson distribution parameterised by its mean `λ` that avoids `InexactError`
 for very large means.
 
@@ -16,8 +16,8 @@ logpdf(d, 100)
 nothing
 # output
 ```
-"
-struct SafePoisson{T <: Real} <: SafeDiscreteUnivariateDistribution
+"""
+struct SafePoisson{T <: Real} <: DiscreteUnivariateDistribution
     λ::T
 
     SafePoisson{T}(λ::Real) where {T <: Real} = new{T}(λ)
@@ -25,6 +25,10 @@ struct SafePoisson{T <: Real} <: SafeDiscreteUnivariateDistribution
 end
 
 SafePoisson() = SafePoisson{Float64}(1.0)
+
+Base.eltype(::Type{<:SafePoisson}) = SafeInt
+
+const _SMALLEST_MEAN = 1.0e-290
 
 _poisson(d::SafePoisson) = Poisson(d.λ; check_args = false)
 
@@ -36,10 +40,24 @@ Distributions.mode(d::SafePoisson) = floor(d.λ)
 Distributions.var(d::SafePoisson) = d.λ
 Distributions.skewness(d::SafePoisson) = one(typeof(d.λ)) / sqrt(d.λ)
 Distributions.kurtosis(d::SafePoisson) = one(typeof(d.λ)) / d.λ
-Distributions.logpdf(d::SafePoisson, x::Real) = logpdf(_poisson(d), x)
-Distributions.pdf(d::SafePoisson, x::Integer) = pdf(_poisson(d), x)
-Distributions.cdf(d::SafePoisson, x::Integer) = cdf(_poisson(d), x)
-Distributions.ccdf(d::SafePoisson, x::Integer) = ccdf(_poisson(d), x)
+# A zero count has log density `-λ`.
+# Written out, its gradient is also defined at a zero mean, where the general
+# form gives `NaN`.
+# A negative mean has no counts, where the general form raises an error and
+# `-λ` would favour it.
+# A count above zero has the slope `x / λ - 1` in the mean, which overflows for
+# a mean close to the smallest number, so that mean counts as zero.
+function Distributions.logpdf(d::SafePoisson, x::Real)
+    d.λ < zero(d.λ) && return oftype(float(d.λ), -Inf)
+    iszero(x) && return -float(d.λ)
+    d.λ < _SMALLEST_MEAN && return oftype(float(d.λ), -Inf)
+    return logpdf(_poisson(d), x)
+end
+Distributions.pdf(d::SafePoisson, x::Real) = exp(logpdf(d, x))
+Distributions.cdf(d::SafePoisson, x::Real) = cdf(_poisson(d), x)
+Distributions.ccdf(d::SafePoisson, x::Real) = ccdf(_poisson(d), x)
+Distributions.logcdf(d::SafePoisson, x::Real) = logcdf(_poisson(d), x)
+Distributions.logccdf(d::SafePoisson, x::Real) = logccdf(_poisson(d), x)
 function Distributions.quantile(d::SafePoisson, q::Real)
     _require_finite_for_int(d.λ, "quantile(::SafePoisson, ...)")
     return quantile(_poisson(d), q)
@@ -47,7 +65,6 @@ end
 
 Base.minimum(d::SafePoisson) = 0
 Base.maximum(d::SafePoisson) = Inf
-Distributions.insupport(d::SafePoisson, x::Integer) = x >= 0
 
 # Poisson sampling that stays exact for arbitrarily large means.
 # Both branches floor to an integer via `_safe_int_floor`, which promotes to
@@ -69,39 +86,6 @@ function _count_rand(rng::AbstractRNG, λ)
     return n
 end
 
-# log(1+x) - x, accurate over the reduced range used by `_log1pmx`.
-function _log1pmx_kernel(x::Float64)
-    r = x / (x + 2.0)
-    t = r * r
-    w = @evalpoly(
-        t, 6.66666666666666667e-1, 4.0e-1,
-        2.85714285714285714e-1, 2.22222222222222222e-1, 1.81818181818181818e-1,
-        1.53846153846153846e-1, 1.33333333333333333e-1, 1.17647058823529412e-1
-    )
-    hxsq = 0.5 * x * x
-    return r * (hxsq + w * t) - hxsq
-end
-
-function _log1pmx(x::Float64)
-    if !(-0.7 < x < 0.9)
-        return log1p(x) - x
-    elseif x > 0.315
-        u = (x - 0.5) / 1.5
-        return _log1pmx_kernel(u) - 9.4534891891835618e-2 - 0.5 * u
-    elseif x > -0.227
-        return _log1pmx_kernel(x)
-    elseif x > -0.4
-        u = (x + 0.25) / 0.75
-        return _log1pmx_kernel(u) - 3.76820724517809274e-2 + 0.25 * u
-    elseif x > -0.6
-        u = (x + 0.5) * 2.0
-        return _log1pmx_kernel(u) - 1.93147180559945309e-1 + 0.5 * u
-    else
-        u = (x + 0.625) / 0.375
-        return _log1pmx_kernel(u) - 3.55829253011726237e-1 + 0.625 * u
-    end
-end
-
 # Procedure F of the Ahrens-Dieter algorithm.
 function _procf(λ, K::SafeInt, s::Float64)
     ω = 0.3989422804014327 / s
@@ -118,7 +102,7 @@ function _procf(λ, K::SafeInt, s::Float64)
         δ = 0.08333333333333333 / K
         δ -= 4.8 * δ^3
         V = (λ - K) / K
-        px = K * _log1pmx(V) - δ
+        px = K * log1pmx(V) - δ
         py = 0.3989422804014327 / sqrt(K)
     end
     X = (K - λ + 0.5) / s
@@ -157,6 +141,7 @@ function _ad_rand(rng::AbstractRNG, λ)
 end
 
 function Base.rand(rng::AbstractRNG, d::SafePoisson)
+    _require_finite_for_int(d.λ, "rand(::SafePoisson, ...)")
     d.λ >= zero(d.λ) || throw(
         DomainError(d.λ, "SafePoisson: λ (the mean) must be non-negative.")
     )

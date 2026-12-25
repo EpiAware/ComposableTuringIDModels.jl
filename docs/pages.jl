@@ -41,10 +41,12 @@ pages = [
         "Time-varying damping in an AR process" => "tutorials/time-varying-damping.md",
         "Partial pooling across groups" => "tutorials/hierarchy-stacked.md",
         "Coupled patch models" => "tutorials/patch-models.md",
-        "Renewal modifiers: depletion and importation" => "tutorials/renewal-modifiers.md",
+        "Renewal modifiers" => "tutorials/renewal-modifiers.md",
     ],
     "How-to guides" => [
         "Installation" => "how-to/installation.md",
+        "Make the first fit start sooner" => "how-to/faster-first-fit.md",
+        "Write your own component" => "how-to/own-component.md",
     ],
     "Explanation" => [
         "Overview" => "explanation/overview.md",
@@ -55,7 +57,11 @@ pages = [
         "Internal API" => "lib/internals.md",
         "Extensions" => [
             "Catalyst + ModelingToolkit" => "extensions/catalyst.md",
+            "ComposedDistributions + DistributionsInference + LoweredDistributions" => "extensions/composed-distributions.md",
             "Enzyme" => "extensions/enzyme.md",
+            "Enzyme + ForwardDiff" => "extensions/enzyme-ode.md",
+            "EnzymeCore + LogDensityProblems + Wren" => "extensions/wren.md",
+            "ForwardDiff + Mooncake" => "extensions/mooncake-ode.md",
         ],
         "References" => "reference/references.md",
     ],

@@ -1,77 +1,14 @@
-@testitem "continuous distributions discretise into valid PMFs (CensoredDistributions)" begin
+@testitem "a generation time distribution discretises into a valid PMF" begin
     using ComposableTuringIDModels, Distributions
-    # Renewal and LatentDelay discretise a continuous distribution into a PMF via
-    # CensoredDistributions.double_interval_censored (internal `_discretised_pmf`).
-    pmf = ComposableTuringIDModels._discretised_pmf(Gamma(2.0, 1.0); D = 10.0)
-    @test isapprox(sum(pmf), 1.0)
-    @test all(>=(0), pmf)
-
-    renewal = Renewal(; generation_time = Gamma(2.0, 1.0), D_gen = 10.0)
-    @test isapprox(sum(renewal.gen_int), 1.0)
-    @test all(>=(0), renewal.gen_int)
-
-    obs = LatentDelay(PoissonError(), truncated(Normal(5.0, 2.0), 0.0, Inf))
-    @test isapprox(sum(obs.delay), 1.0)
-    @test all(>=(0), obs.delay)
-end
-
-@testitem "_discretised_pmf takes D from a truncated distribution's support" begin
-    using ComposableTuringIDModels, Distributions
-    # When `D` is not supplied, a finite `maximum(dist)` (e.g. a
-    # caller-truncated distribution) should set the horizon directly rather
-    # than being re-derived from a quantile, which silently shortens the PMF.
-    gen = Gamma(1.5625, 1.92) + 1.0 # mean 3, sd 2.4, shifted
-    truncated_gen = truncated(gen, nothing, 15.0)
-
-    explicit = ComposableTuringIDModels._discretised_pmf(gen; Δd = 1.0, D = 15.0)
-    from_support = ComposableTuringIDModels._discretised_pmf(truncated_gen; Δd = 1.0)
-    explicit_upper = ComposableTuringIDModels._discretised_pmf(
-        truncated_gen; Δd = 1.0, upper = 1.0
-    )
-
-    @test length(explicit) == 15
-    @test length(from_support) == 15
-    @test length(explicit_upper) == 15
-    @test isapprox(explicit, from_support; atol = 1.0e-12)
-    @test isapprox(explicit, explicit_upper; atol = 1.0e-12)
-end
-
-@testitem "_discretised_pmf rounds a misaligned support bound up to Δd" begin
-    using ComposableTuringIDModels, Distributions
-    # A bounded distribution's `maximum` need not land on a Δd grid point
-    # (e.g. truncating at 15.5 with Δd = 1.0). The PMF horizon must still be
-    # a multiple of Δd, or the bins `0, Δd, …, D-Δd` misalign with the
-    # right-truncation applied inside `double_interval_censored` and the
-    # final bin covers a partial, non-Δd-wide interval.
-    gen = Gamma(1.5625, 1.92) + 1.0
-    truncated_gen = truncated(gen, nothing, 15.5)
-
-    pmf = ComposableTuringIDModels._discretised_pmf(truncated_gen; Δd = 1.0)
-
-    # Horizon rounds 15.5 up to 16.0, giving 16 unit-width bins, so no mass
-    # between the true bound (15.5) and the rounded horizon (16.0) is lost:
-    # the distribution has no density past its own maximum.
-    @test length(pmf) == 16
-    @test isapprox(sum(pmf), 1.0)
-    @test all(>=(0), pmf)
-
-    # A non-unit Δd that also does not divide the bound exactly.
-    truncated_small = truncated(gen, nothing, 15.5)
-    pmf_small = ComposableTuringIDModels._discretised_pmf(
-        truncated_small; Δd = 0.3
-    )
-    # ceil(15.5 / 0.3) = 52, so the horizon is 15.6 and there are 52 bins.
-    @test length(pmf_small) == 52
-    @test isapprox(sum(pmf_small), 1.0)
-    @test all(>=(0), pmf_small)
-end
-
-@testitem "expected_Rt inverts the renewal relationship" begin
-    using ComposableTuringIDModels
-    gen_int = [0.2, 0.3, 0.5]
-    rt = expected_Rt(gen_int, [100.0, 200, 300, 400, 500])
-    @test length(rt) == 2
-    @test all(>(0), rt)
+    using ComposableTuringIDModels: Renewal
+    interval(d; kwargs...) =
+        Renewal(; generation_time = d, kwargs...).generation_time
+    g = interval(Gamma(2.0, 1.0))
+    @test sum(g) ≈ 1
+    @test all(>=(0), g)
+    # Lag 0 is dropped, so a bound of 15 days gives 15 lags.
+    @test length(interval(truncated(Gamma(2.0, 1.0); upper = 15))) == 15
+    @test_throws "max_delay = 2" interval(Gamma(2.0, 1.0); max_delay = 2)
 end
 
 @testitem "_safe_int_floor rejects non-finite input with a clear DomainError" begin
@@ -86,17 +23,42 @@ end
     @test _safe_int_floor(exp(48.0)) == floor(BigInt, exp(48.0))
 end
 
+@testitem "a count scores with a finite slope at any mean" begin
+    using ComposableTuringIDModels: NegativeBinomialMeanClust, SafePoisson
+    using Distributions, ForwardDiff
+
+    for count in (SafePoisson, μ -> NegativeBinomialMeanClust(μ, 0.04))
+        density(logμ, y) = logpdf(count(exp(logμ)), y)
+        slope(logμ, y) = ForwardDiff.derivative(x -> density(x, y), logμ)
+        for exponent in (-280, -300, -308, -320)
+            logμ = exponent * log(10)
+            @test isfinite(slope(logμ, 3))
+            @test isfinite(density(logμ, 3)) == (exponent > -290)
+            @test density(logμ, 0) ≈ 0 atol = 1.0e-200
+        end
+        @test slope(-280 * log(10), 3) ≈ 3
+    end
+end
+
 @testitem "SafePoisson and SafeNegativeBinomial reject non-finite rates" begin
-    using ComposableTuringIDModels, Distributions, Random
-    Random.seed!(140)
-    # A non-finite `SafePoisson` rate must raise a `DomainError`.
-    @test_throws DomainError rand(SafePoisson(Inf))
-    @test_throws DomainError rand(SafePoisson(NaN))
-    # `SafeNegativeBinomial` samples through an inner `SafePoisson` whose rate
-    # is a Gamma mixing draw. Degenerate `r`/`p` make that draw non-finite, so
-    # it reaches the same guard.
-    @test_throws DomainError rand(SafeNegativeBinomial(Inf, 0.5))
-    @test_throws DomainError rand(SafeNegativeBinomial(1.0, 0.0))
+    using ComposableTuringIDModels, Distributions
+    # The message says the value is not finite, for `NaN` as well as `Inf`.
+    for d in (
+            SafePoisson(Inf), SafePoisson(NaN),
+            SafeNegativeBinomial(Inf, 0.5), SafeNegativeBinomial(NaN, 0.5),
+            SafeNegativeBinomial(1.0, NaN), NegativeBinomialMeanClust(NaN, 0.1),
+            NegativeBinomialMeanClust(Inf, 0.1),
+            NegativeBinomialMeanClust(10.0, NaN),
+        )
+        @test_throws ["DomainError", "non-finite"] rand(d)
+    end
+    # A finite value out of range is named as such.
+    @test_throws "non-negative" rand(SafePoisson(-1.0))
+    @test_throws "success probability" rand(SafeNegativeBinomial(1.0, 0.0))
+    @test_throws "mean must not" rand(NegativeBinomialMeanClust(-1.0, 0.1))
+    @test_throws "cluster factor must not" rand(
+        NegativeBinomialMeanClust(10.0, -0.1)
+    )
 end
 
 @testitem "quantile and mode reject non-finite parameters, not just rand" begin
@@ -121,4 +83,61 @@ end
     end
     @test mode(SafeNegativeBinomial(3.0, 0.4)) ==
         mode(NegativeBinomial(3.0, 0.4))
+end
+
+@testitem "the safe counts censor and truncate as their families do" begin
+    using ComposableTuringIDModels, Distributions
+
+    pairs = (
+        (SafePoisson(5.0), Poisson(5.0)),
+        (SafeNegativeBinomial(5.0, 0.5), NegativeBinomial(5.0, 0.5)),
+    )
+    for (safe, plain) in pairs
+        for bounds in ((; lower = 2), (; upper = 6), (; lower = 2, upper = 6))
+            for f in (censored, truncated), x in 0:8
+                @test logpdf(f(safe; bounds...), x) ≈
+                    logpdf(f(plain; bounds...), x)
+            end
+        end
+        @test sum(pdf.(truncated(safe; lower = 2, upper = 6), 2:6)) ≈ 1
+        # A count distribution has a cdf between the integers too.
+        for g in (cdf, ccdf, logcdf, logccdf)
+            @test g(safe, 2.5) ≈ g(plain, 2.5)
+        end
+        @test !insupport(safe, 2.5)
+        @test eltype(safe) == Union{Int, BigInt}
+    end
+    # A draw past the `Int` range is still a whole number.
+    @test rand(SafePoisson(1.0e30)) isa BigInt
+end
+
+@testitem "a count has no density at a negative mean" begin
+    using ComposableTuringIDModels, Distributions
+    using ForwardDiff: derivative
+    for count in (SafePoisson, μ -> NegativeBinomialMeanClust(μ, 0.1))
+        for μ in (-5.0, -20.0, -1.0e-8), k in (0, 3)
+            @test logpdf(count(μ), k) == -Inf
+            @test pdf(count(μ), k) == 0
+            @test isfinite(derivative(m -> logpdf(count(m), k), -μ))
+        end
+        @test logpdf(count(0.0), 0) == 0
+        @test derivative(μ -> logpdf(count(μ), 0), 1.0) < 0
+    end
+end
+
+@testitem "a path below zero infections is rejected and not favoured" begin
+    using ComposableTuringIDModels, Distributions, DynamicPPL
+
+    level(x) = DirectInfections(;
+        Z = FixedIntercept(x), transformation = identity,
+        initialisation = FixedIntercept(0.0)
+    )
+    score(x, error) = loglikelihood(
+        as_turing_model(IDModel(level(x), error), zeros(Int, 5), 5), (;)
+    )
+    counts = NegativeBinomialError(; cluster_factor = FixedIntercept(0.3))
+    for error in (PoissonError(), counts)
+        @test score(-2.0, error) == -Inf
+        @test isfinite(score(2.0, error))
+    end
 end

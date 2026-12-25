@@ -56,7 +56,7 @@ Catalyst reads off the species and rate parameters we then attach priors to.
 Loading `Catalyst` activates the extension that backs [`CatalystODEParams`](@ref), though the type itself is a normal, exported `ComposableTuringIDModels` component.
 We hand it the network, a solver time span, and a prior per species and per rate, as symbolic-handle ⇒ spec pairs.
 A spec is either a `Distribution` (sampled, and named after its symbol in the chain, `β`, `γ`) or a plain number (a fixed value, not sampled, here the empty recovered class `R(0)`).
-The `(u0, p)` sampling contract is the same as the hand-coded parameter models, so it drops straight into an [`ODEProcess`](@ref).
+The `(u0, p)` sampling contract is the same as the hand-coded parameter models, so it drops directly into an [`ODEProcess`](@ref).
 
 We fit the classic influenza outbreak in an English boarding school [chatzilena2019contemporary](@citep), taking the children confined to bed each day as a proxy for the infectious compartment.
 
@@ -81,7 +81,7 @@ nothing # hide
 
 Catalyst **sorts** the species and parameters when it builds the problem, so the internal layout is generally not the order you wrote the network in.
 We never rely on that order.
-[`CatalystODEParams`](@ref) samples into **symbolic** `symbol => value` maps that `remake` places by name, and the `sol2infs` link indexes the solution **symbolically** with the network's own handle, so it pulls the infectious compartment out by identity rather than by a hard-coded position.
+The [`CatalystODEParams`](@ref) samples into **symbolic** `symbol => value` maps that `remake` places by name, and the `sol2infs` link indexes the solution **symbolically** with the network's own handle, so it pulls the infectious compartment out by identity rather than by a hard-coded position.
 
 ```@example catalyst
 sir_process = ODEProcess(
@@ -102,27 +102,21 @@ model = IDModel(sir_process, observation)
 nothing # hide
 ```
 
-!!! warning "Use forward-mode autodiff for ODE models"
-    The rest of these docs recommend Mooncake as the default AD backend, but ODE infection models are the exception and sample under **ForwardDiff** today.
-    Reverse-mode **Mooncake-driven NUTS through the ODE solver is not yet supported** for the hand-coded *or* the Catalyst model.
-    This is a pre-existing Turing/`SciMLSensitivity` integration gap (tracked in [issue #46](https://github.com/EpiAware/ComposableTuringIDModels.jl/issues/46)) rather than anything introduced by Catalyst.
+!!! warning "Use forward-mode autodiff for the Catalyst model"
+    The rest of these docs recommend Mooncake as the default AD backend, but the Catalyst ODE model samples under **ForwardDiff** today.
+    The hand-coded ODE models also sample with Mooncake and Enzyme.
+    The Catalyst extension does not yet, because it remakes the problem with symbolic parameter maps and indexes the solution symbolically, which the reverse backends cannot differentiate.
     We therefore pass `AutoForwardDiff()` to NUTS explicitly.
+
+Each chain starts from a draw of the prior, because a chain started far from it can get stuck at a much worse fit.
 
 ```@example catalyst
 posterior = as_turing_model(model, y_obs, n)
 chain = sample(
     posterior, NUTS(0.95; adtype = AutoForwardDiff()),
-    MCMCThreads(), 250, 2; progress = false)
+    MCMCThreads(), 250, 2;
+    initial_params = fill(InitFromPrior(), 2), progress = false)
 nothing # hide
-```
-
-The basic reproduction number ``R_0 = \beta / \gamma`` is a deterministic function of the rates, formed per draw from the ``\beta`` and ``\gamma`` columns.
-
-```@example catalyst
-using Statistics
-β = vec(chain[@varname(β)])
-γ = vec(chain[@varname(γ)])
-(β = mean(β), γ = mean(γ), R0 = mean(β ./ γ))
 ```
 
 ## Prior versus posterior
@@ -146,54 +140,35 @@ Both rates collapse from broad priors onto tight, correlated posteriors.
 ## Posterior trajectories
 
 A compartmental model has no time-varying ``R_t``, so the infection signal is the infectious proportion ``I(t)`` solved from the ODE.
-`returned` re-runs the fitted model over the chain to recover ``I_t`` per draw.
-The posterior-predictive in-bed counts come from `predict` on the model with the observations set to `missing`.
-Two small helpers reduce the per-draw trajectories to credible bands.
+`predict` on the model with `missing` observations draws new counts for each posterior sample, and `returned` gives the infections and the predicted counts for each.
 
-```@setup catalyst
-const CI_QS = [0.025, 0.25, 0.5, 0.75, 0.975]
+One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
 
-function credible_bands(mat; qs = CI_QS)
-    reduce(hcat, (map(eachrow(mat)) do row
-        vals = collect(skipmissing(row))
-        isempty(vals) ? missing : quantile(vals, q)
-    end for q in qs))
+```@example catalyst
+using Statistics
+
+function ci_ribbon!(ax, ts, paths; color, label)
+    qs = [0.025, 0.25, 0.5, 0.75, 0.975]
+    b = mapslices(row -> quantile(row, qs), paths; dims = 2)
+    band!(ax, ts, b[:, 1], b[:, 5]; color = (color, 0.15))
+    band!(ax, ts, b[:, 2], b[:, 4]; color = (color, 0.3))
+    lines!(ax, ts, b[:, 3]; color = color, linewidth = 2, label = label)
 end
-
-function ci_ribbon!(ax, ts, bands; color, label)
-    keep = findall(!ismissing, view(bands, :, 3))
-    x, b = ts[keep], Float64.(bands[keep, :])
-    band!(ax, x, b[:, 1], b[:, 5]; color = (color, 0.15))
-    band!(ax, x, b[:, 2], b[:, 4]; color = (color, 0.3))
-    lines!(ax, x, b[:, 3]; color = color, linewidth = 2, label = label)
-end
-
-function predictive_bands(pred, n)
-    ndraws = length(vec(pred[@varname(y_t[n])]))
-    rows = map(1:n) do i
-        try
-            permutedims(vec(pred[@varname(y_t[i])]))
-        catch
-            fill(missing, 1, ndraws)
-        end
-    end
-    credible_bands(reduce(vcat, rows))
-end
+nothing # hide
 ```
 
 ```@example catalyst
-gens = vec(returned(posterior, chain))
-It = credible_bands(reduce(hcat, (g.I_t for g in gens)))
-
-pred = predict(as_turing_model(model, fill(missing, n), n), chain)
-yt = predictive_bands(pred, n)
+blank = as_turing_model(model, missing, n)
+draws = vec(returned(blank, predict(blank, chain)))
 
 fig = Figure(; size = (760, 620))
 ax1 = Axis(fig[1, 1]; ylabel = "Infectious proportion I(t)")
-ci_ribbon!(ax1, ts, It; color = :purple, label = "posterior median")
+ci_ribbon!(ax1, ts, stack(d -> d.I_t, draws); color = :purple,
+    label = "posterior median")
 axislegend(ax1; position = :rt)
 ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Children in bed")
-ci_ribbon!(ax2, ts, yt; color = :teal, label = "posterior predictive")
+ci_ribbon!(ax2, ts, stack(d -> d.generated_y_t, draws); color = :teal,
+    label = "posterior predictive")
 scatter!(ax2, ts, y_obs; color = :black, markersize = 7, label = "observed")
 axislegend(ax2; position = :rt)
 fig
@@ -242,11 +217,22 @@ seir_model = IDModel(
 seir_chain = sample(
     as_turing_model(seir_model, y_obs, n),
     NUTS(0.95; adtype = AutoForwardDiff()),
-    MCMCThreads(), 200, 2; progress = false)
-βe = vec(seir_chain[@varname(β)])
-αe = vec(seir_chain[@varname(α)])
-γe = vec(seir_chain[@varname(γ)])
-(β = mean(βe), α = mean(αe), γ = mean(γe), R0 = mean(βe ./ γe))
+    MCMCThreads(), 200, 2;
+    initial_params = fill(InitFromPrior(), 2), progress = false)
+nothing # hide
+```
+
+```@example catalyst
+seir_blank = as_turing_model(seir_model, missing, n)
+seir_draws = vec(returned(seir_blank, predict(seir_blank, seir_chain)))
+
+fig = Figure(; size = (760, 300))
+ax = Axis(fig[1, 1]; xlabel = "Day", ylabel = "Children in bed")
+ci_ribbon!(ax, ts, stack(d -> d.generated_y_t, seir_draws); color = :teal,
+    label = "SEIR posterior predictive")
+scatter!(ax, ts, y_obs; color = :black, markersize = 7, label = "observed")
+axislegend(ax; position = :rt)
+fig
 ```
 
 Adding a fourth compartment, a vaccinated class, or a second strain is a matter of writing a different reaction network and passing it to the same type, and the vector field and Jacobian follow automatically.

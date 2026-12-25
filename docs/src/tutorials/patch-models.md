@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # [Coupled patch models](@id tutorial-patches)
 
 A spatial or age-stratified epidemic runs several patches over one time axis.
@@ -11,18 +15,21 @@ So does [observing several streams](@ref tutorial-split), including the weight m
 
 ```@example patches
 using ComposableTuringIDModels, Distributions, Random, Statistics
+using ComposableTuringIDModels: IID, Hierarchy, Stratify, Replicate,
+    Renewal, Gravity, gravity
+using ComposableTimeSeries: RandomWalk
 using CairoMakie
 Random.seed!(2026)
 
 n_strata, n_time = 3, 30
 days = 1:n_time
-gen_int = [0.2, 0.3, 0.3, 0.2]
+generation_time = [0.2, 0.3, 0.3, 0.2]
 patch_colours = [:steelblue, :darkorange, :seagreen]
 
 # One innovation prior, reused by every stage, so the stages differ only in the
 # layer being added.
-walk = RandomWalk(init = Normal(log(1.15), 0.05),
-    ϵ_t = HierarchicalNormal(std = HalfNormal(0.03)))
+walk = LatentSeries(RandomWalk(); init = Normal(log(1.15), 0.05),
+    ϵ_t = HierarchicalNormal(std = truncated(Normal(0, 0.0376); lower = 0)))
 nothing # hide
 ```
 
@@ -48,10 +55,10 @@ nothing # hide
 
 ```@example patches
 Random.seed!(11)
-independent = Renewal(gen_int; rt = Replicate(walk),
+independent = Renewal(generation_time; rt = Replicate(walk; n_strata),
     initialisation = Normal(log(50.0), 0.2))
 sim_ind = as_turing_model(independent, (n_strata, n_time))()
-patch_lines(exp.(sim_ind.Z_t); ylabel = "Rₜ",
+patch_lines(sim_ind.Rt; ylabel = "Rₜ",
     title = "Independent patches: three unrelated paths")
 ```
 
@@ -70,7 +77,7 @@ rt_process = Stratify(walk,
     Hierarchy(; mean = Normal(0.0, 0.1), across = IID(Normal(0.0, 0.2))))
 pooled = @set independent.rt = rt_process
 sim_pooled = as_turing_model(pooled, (n_strata, n_time))()
-patch_lines(exp.(sim_pooled.Z_t); ylabel = "Rₜ",
+patch_lines(sim_pooled.Rt; ylabel = "Rₜ",
     title = "Shared process: one shape, three levels")
 ```
 
@@ -81,7 +88,7 @@ Swap `across` for `IID` to pool nothing, or `FixedIntercept(0.0)` to collapse th
 
 A shared `R_t` is still not coupling.
 Each patch's incidence so far depends only on its own history.
-[`Renewal`](@ref)'s `mixing` slot changes that.
+The [`Renewal`](@ref)'s `mixing` slot changes that.
 Every step convolves each patch's own incidence history with the generation interval, and `K` then redistributes the resulting pressures across patches.
 
 ```math
@@ -126,17 +133,17 @@ Patch 3 lifts furthest and patch 2 a little, in proportion to the column of `K` 
 
 ## Observing the patches
 
-[`Split`](@ref) observes each row of the infection matrix as its own stream.
+[`SplitObservations`](@ref) observes each row of the infection matrix as its own stream.
 One error model given without stream names is used for every patch, and each stream's parameters are namespaced by stream.
 
 ```@example patches
 Random.seed!(11)
-patches = IDModel(
-    coupled, Split(NegativeBinomialError(cluster_factor = HalfNormal(0.1))))
+negbin = NegativeBinomialError(
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0))
+patches = IDModel(coupled, SplitObservations(negbin))
 
 Ymiss = Matrix{Union{Missing, Float64}}(missing, n_strata, n_time)
 sim = as_turing_model(patches, Ymiss)()
-Rt_true = exp.(sim.Z_t)
 Ydata = Float64.(reduce(vcat,
     [permutedims(sim.generated_y_t[Symbol(:group, g)]) for g in 1:n_strata]))
 
@@ -172,30 +179,22 @@ chain = sample(
 nothing # hide
 ```
 
-`Z_t` is a generated quantity, so the fitted `R_t` path is read back per draw and turned into credible bands.
+`returned` gives the fitted `Rt` for each posterior draw.
 
 ```@example patches
 draws = vec(returned(posterior, chain))
-Rt_stack = cat((exp.(d.Z_t) for d in draws)...; dims = 3)
 
-credible_bands(mat; qs = [0.1, 0.5, 0.9]) = reduce(hcat,
-    (map(row -> quantile(row, q), eachrow(mat)) for q in qs))
-
-patch_bands = [credible_bands(Rt_stack[g, :, :]) for g in 1:n_strata]
-band_matrix(k) = permutedims(reduce(hcat, (b[:, k] for b in patch_bands)))
-Rt_lo, Rt_med, Rt_hi = band_matrix(1), band_matrix(2), band_matrix(3)
-nothing # hide
-```
-
-```@example patches
 fig_fit = Figure(; size = (760, 640))
 for g in 1:n_strata
+    Rt = stack(d -> d.Rt[g, :], draws)
+    lo, med, hi = eachcol(
+        mapslices(row -> quantile(row, [0.1, 0.5, 0.9]), Rt; dims = 2))
     ax_fit = Axis(fig_fit[g, 1]; ylabel = "Patch $g  Rₜ",
         xlabel = g == n_strata ? "Day" : "")
-    band!(ax_fit, days, Rt_lo[g, :], Rt_hi[g, :]; color = (:purple, 0.25))
-    lines!(ax_fit, days, Rt_med[g, :]; color = :purple, linewidth = 2,
+    band!(ax_fit, days, lo, hi; color = (:purple, 0.25))
+    lines!(ax_fit, days, med; color = :purple, linewidth = 2,
         label = "posterior median")
-    lines!(ax_fit, days, Rt_true[g, :]; color = :black, linestyle = :dash,
+    lines!(ax_fit, days, sim.Rt[g, :]; color = :black, linestyle = :dash,
         linewidth = 2, label = "simulated truth")
     hlines!(ax_fit, [1.0]; color = :grey, linestyle = :dot)
     g == 1 && axislegend(ax_fit; position = :lt)
@@ -209,8 +208,8 @@ Where the truth sits inside the band the process is recovered at this signal-to-
 ## Other couplings
 
 `K` above was a matrix written down by hand.
-[`Gravity`](@ref) builds one instead from population sizes and pairwise distances, with the three exponents drawn rather than fixed.
-[`gravity`](@ref) is the same calculation as a function, so the shape a set of exponents implies can be seen without fitting anything.
+The [`Gravity`](@ref) builds one instead from population sizes and pairwise distances, with the three exponents drawn rather than fixed.
+The [`gravity`](@ref) function is the same calculation as a function, so the shape a set of exponents implies can be seen without fitting anything.
 
 ```@example patches
 pop = [1.0e5, 5.0e4, 2.0e5]
@@ -232,16 +231,17 @@ fig_grav
 ```
 
 A larger distance exponent concentrates each patch's force on itself.
-`gravity` works in units of the mean population and returns rows summing to one, so `K` says only where a patch's force comes from and `R_t` carries its size.
+The `gravity` function works in units of the mean population and returns rows summing to one, so `K` says only where a patch's force comes from and `R_t` carries its size.
 Without that split the two are confounded, since any overall scale on `K` does what scaling `R_t` does.
 
 Handing the model rather than the matrix draws the exponents alongside everything else.
 
 ```@example patches
 Random.seed!(11)
-movement = Gravity(pop, dist; α = HalfNormal(0.5), β = HalfNormal(0.5),
-    γ = HalfNormal(1.0))
-gravity_model = Renewal(gen_int; rt = rt_process,
+population_prior = truncated(Normal(0, 0.627); lower = 0)
+movement = Gravity(pop, dist; α = population_prior, β = population_prior,
+    γ = truncated(Normal(0, 1.25); lower = 0))
+gravity_model = Renewal(generation_time; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = movement)
 sim_grav = as_turing_model(gravity_model, (n_strata, n_time))()
 patch_lines(sim_grav.I_t; ylabel = "Iₜ",
@@ -249,16 +249,16 @@ patch_lines(sim_grav.I_t; ylabel = "Iₜ",
 ```
 
 The exponents are namespaced under `mixing` in the chain, so a fixed and an inferred coupling differ there and nowhere else.
-`within` sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable.
+The `within` keyword sets how much of a patch's force is its own, and has to be non-zero for `α` to be identifiable.
 Three patches give only three off-diagonal entries to learn from, and the two population exponents trade off against each other over that little data, so a real application needs more patches or one exponent held fixed.
 
 Infections can also arrive from outside the modelled system altogether.
-[`ImportedCases`](@ref) with a stratified rate covers that.
+The [`ImportedCases`](@ref) with a stratified rate covers that.
 The rate is drawn before the scan, never depletes a susceptible pool, and comes from no patch's own transmission chain.
 
 ```@example patches
 Random.seed!(11)
-exogenous = Renewal(gen_int,
+exogenous = Renewal(generation_time,
     ImportedCases(Stratify(FixedIntercept(-2.0), IID(Normal(0.0, 0.3))));
     rt = rt_process, initialisation = Normal(log(50.0), 0.2), mixing = K)
 sim_exo = as_turing_model(exogenous, (n_strata, n_time))()
@@ -269,29 +269,37 @@ patch_lines(sim_exo.I_t ./ sim_coupled.I_t;
 
 ## Writing a coupling
 
-A coupling is a method of [`renewal_pressure`](@ref) taking the convolved incidence window and returning the pressure on each patch.
+A coupling is a ComposableRecurrences coupling: a type with a `forward!` method for the `Pressure` role.
+It takes each patch's generation-interval convolution `p` and writes the pressure on each patch into `q`.
 Here the patches sit on a ring, and each takes a share of its two neighbours.
 
 ```@example patches
-using LinearAlgebra: I
+import ComposableRecurrences as CR
 
 struct Ring{T}
     weight::T
 end
 
-function ComposableTuringIDModels.renewal_pressure(
-        m::Ring, g, window::AbstractMatrix
-    )
-    own = renewal_pressure(I, g, window)
-    return own .+ m.weight .* (circshift(own, 1) .+ circshift(own, -1))
+function CR.forward!(m::Ring, ::CR.Pressure, q, p, t)
+    n = length(p)
+    for a in eachindex(q)
+        left, right = p[mod1(a - 1, n)], p[mod1(a + 1, n)]
+        q[a] = p[a] + m.weight * (left + right)
+    end
+    return nothing
 end
+
+CR.islinear(::Ring) = true
 ```
+
+The pressure is linear in `p` and does not depend on time, and `islinear` says so.
+ComposableRecurrences then builds the coupling matrix from `forward!` and differentiates it like a fixed matrix, so the coupling needs no pullback of its own.
 
 It is passed exactly where the matrix and the [`Gravity`](@ref) model were.
 
 ```@example patches
 Random.seed!(11)
-ring = Renewal(gen_int; rt = rt_process,
+ring = Renewal(generation_time; rt = rt_process,
     initialisation = Normal(log(50.0), 0.2), mixing = Ring(0.05))
 sim_ring = as_turing_model(ring, (n_strata, n_time))()
 patch_lines(sim_ring.I_t ./ sim_pooled.I_t;

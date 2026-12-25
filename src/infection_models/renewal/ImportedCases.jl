@@ -1,0 +1,146 @@
+# A scan is a deterministic function, so the rate is drawn once before the
+# scan through the modifier seam (`as_turing_model(mod, n)`), which returns the
+# ComposableRecurrences `Transform(+, ι)` of the drawn path.
+#
+# The prior is on the UNCONSTRAINED scale and is mapped through the modifier's
+# own `transformation` before being added.
+# An importation rate cannot be negative, and a slot that accepts any latent
+# process has to make that hold structurally, because an unconstrained process
+# spends much of its time below zero.
+
+@doc raw"""
+Imported-cases modifier for a [`Renewal`](@ref).
+
+Adds an externally seeded importation rate to the renewal incidence,
+
+```math
+\iota_t = g(\tilde\iota_t), \qquad
+I_t = \iota_t + \mathcal R_t \sum_{i=1}^{n-1} I_{t-i} g_i,
+```
+
+so infections can arrive from outside the modelled population — the mechanism
+behind a renewal process that would otherwise die out from a zero initial
+incidence, and behind reintroduction after local elimination.
+
+For infection arriving from another *modelled* stratum, rather than from
+outside the system altogether, use the renewal `mixing` slot instead;
+handing this modifier a [`Stratify`](@ref) rate
+gives a `strata × time` importation rate, one exogenous stream per stratum,
+read per step with [`at`](@ref) exactly as a shared rate is.
+
+`importation_rate` is a per-step parameter slot holding the **unconstrained**
+rate ``\tilde\iota_t``, read at step ``t`` with [`at`](@ref): a bare
+`Distribution` is one unknown constant shared across time, a
+`Vector{<:Distribution}` or a latent process (e.g. a `RandomWalk`) is a
+length-`n` path. The modifier maps whatever it gets onto the positive rate
+``\iota_t`` with its own `transformation` ``g`` (default `exp`), so importation
+is positive by construction and *any* latent process can drive it — a
+time-varying ``\iota_t`` stays positive even as the underlying path crosses
+zero.
+
+The rate is drawn before the scan through the modifier seam (see
+[`AbstractRenewalModifier`](@ref)), giving the ComposableRecurrences
+`Transform(+, ι)` modifier that adds ``\iota_t`` at step ``t``.
+Where it sits in the modifier tuple therefore decides how it composes:
+placed *after* a [`SusceptibleDepletion`](@ref) the imports are added to
+the depleted incidence, so they are not scaled by the susceptible fraction
+and do not themselves deplete the pool; placed *before* it they are treated
+as part of the incidence the pool depletes.
+
+The drawn rate is named `import_rates`, prefixed by the modifier's **position**
+in the renewal's modifier tuple, so its posterior is read from a chain as
+
+```julia
+model = Renewal(generation_time, SusceptibleDepletion(N), ImportedCases(Normal());
+    rt = LatentSeries(RandomWalk()), initialisation = Normal())
+# `modifier_2` because importation is the second modifier; `exp` puts the
+# draws back on the scale of imports per unit time.
+exp.(vec(chain[@varname(modifier_2.import_rates)]))
+```
+
+Inserting or reordering modifiers renames it.
+
+Nothing clamps the incidence afterwards: the renewal recursion stays positive
+because ``\iota_t`` is, which is `transformation`'s job. Passing
+`transformation = identity` hands that job to you, and a rate that goes negative
+then subtracts from the incidence.
+
+# Arguments
+
+  - `importation_rate`: the unconstrained importation-rate prior — a
+    `Distribution`, a `Vector{<:Distribution}`, or any prior/latent process.
+
+# Keyword Arguments
+
+  - `transformation`: the map from the unconstrained rate onto the positive
+    importation rate (default `exp`).
+
+# Examples
+
+The rate's prior joins the renewal's parameters under the modifier's position,
+here `modifier_1.import_rates`:
+
+```jldoctest ImportedCases; output = false
+using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal
+r = Renewal([0.2, 0.3, 0.5], ImportedCases(Normal(-1.0, 0.5));
+    rt = FixedIntercept(0.0), initialisation = Normal())
+keys(rand(as_turing_model(r, 5)))
+nothing
+# output
+```
+
+## Fields
+
+  - `importation_rate`: the unconstrained importation-rate prior.
+  - `transformation`: the map onto the positive importation rate.
+"""
+struct ImportedCases{I <: PriorLike, F <: Function} <: AbstractRenewalModifier
+    "The unconstrained importation-rate prior."
+    importation_rate::I
+    "The map from the unconstrained rate onto the positive rate."
+    transformation::F
+
+    # The fields in declaration order, which is the form a field-wise rebuild
+    # supplies and the keyword constructor below has no signature for.
+    function ImportedCases(
+            importation_rate::PriorLike, transformation::Function
+        )
+        return new{typeof(importation_rate), typeof(transformation)}(
+            importation_rate, transformation
+        )
+    end
+end
+
+function ImportedCases(
+        importation_rate::PriorLike; transformation::Function = exp
+    )
+    return ImportedCases(importation_rate, transformation)
+end
+
+@doc raw"""
+Sample the importation rate ahead of the scan.
+
+Draws the unconstrained rate slot through [`as_turing_submodel`](@ref) — a bare
+`Distribution` giving one constant rate, a process giving a length-`n` path —
+maps it onto the positive scale with the modifier's `transformation`, and
+returns the ComposableRecurrences `Transform(+, ι)` the scan uses.
+The map is broadcast, so a constant stays a scalar (no length-`n`
+allocation), a path is read per time and a `strata × time` rate per stratum
+and time.
+
+# Arguments
+
+  - `mod`: the [`ImportedCases`](@ref) modifier.
+  - `n`: the length of the renewal series.
+"""
+@model function as_turing_model(mod::ImportedCases, n)
+    import_rates ~ as_turing_submodel(mod.importation_rate, n; prefix = true)
+    return CR.Transform(+, _time_param(mod.transformation.(import_rates)))
+end
+
+# A rate read at each step: one constant, one value per time, or one per
+# stratum and time.
+_time_param(x::Real) = x
+_time_param(x::AbstractVector) = TimeVarying(x)
+_time_param(x::AbstractMatrix) = TimeVarying(PerStratum(x))

@@ -73,6 +73,30 @@ end
     get(cfg, :bullets, true) && test_readme_bullets(cfg.path)
 end
 
+@testitem "Quality: docs prose" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # `docs` is an optional `QA_CONFIG` field: `(; ignore = [...])` names
+    # files, relative to the package root, to skip, and `banned`,
+    # `max_sentence_words` and `dirs` change the checks. `(; enabled = false)`
+    # switches the check off, with a comment saying why.
+    cfg = hasproperty(QA_CONFIG, :docs) ? QA_CONFIG.docs : (;)
+    flags = (:enabled,)
+    get(cfg, :enabled, true) && test_docs_prose(
+        joinpath(@__DIR__, "..", "..");
+        (k => v for (k, v) in pairs(cfg) if k ∉ flags)...
+    )
+end
+
+@testitem "Quality: docs logo" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # On by default. `docs_logo = false` in `qa_config.jl` switches it off,
+    # with a comment saying why.
+    enabled = hasproperty(QA_CONFIG, :docs_logo) ? QA_CONFIG.docs_logo : true
+    enabled && test_docs_logo(joinpath(@__DIR__, "..", ".."))
+end
+
 @testitem "Quality: docs pages in sync" tags = [:quality] begin
     using EpiAwarePackageTools
     include(joinpath(@__DIR__, "qa_config.jl"))
@@ -128,4 +152,46 @@ end
             broken = get(ext, :broken, false)
         )
     end
+end
+
+@testitem "Quality: no development history in comments" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # `history` is an optional `QA_CONFIG` field: `(; ignore = [...])` names
+    # files, relative to the package root, to skip.
+    cfg = hasproperty(QA_CONFIG, :history) ? QA_CONFIG.history : (;)
+    test_comment_history(joinpath(@__DIR__, "..", ".."); cfg...)
+end
+
+@testitem "Quality: source style" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # `style` is an optional `QA_CONFIG` field: `(; ignore = [...])` names
+    # files, relative to the package root, to skip, and `max_width` and `dirs`
+    # change the column limit and the directories scanned.
+    cfg = hasproperty(QA_CONFIG, :style) ? QA_CONFIG.style : (;)
+    root = joinpath(@__DIR__, "..", "..")
+    EpiAwarePackageTools.test_source_style(root; cfg...)
+end
+
+@testitem "Quality: source paths" tags = [:quality] begin
+    using EpiAwarePackageTools
+    EpiAwarePackageTools.test_source_paths(joinpath(@__DIR__, "..", ".."))
+end
+
+@testitem "Quality: source pins" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # `pins` is an optional `QA_CONFIG` field: `(; ignore = ["Name"])` names
+    # packages to leave out, and `(; enabled = false)` switches the check off,
+    # with a comment saying why.
+    cfg = hasproperty(QA_CONFIG, :pins) ? QA_CONFIG.pins : (;)
+    get(cfg, :enabled, true) && EpiAwarePackageTools.test_source_pins(
+        joinpath(@__DIR__, "..", ".."); ignore = get(cfg, :ignore, String[])
+    )
+end
+
+@testitem "Quality: no release-notes file" tags = [:quality] begin
+    using EpiAwarePackageTools
+    test_no_news_file(joinpath(@__DIR__, "..", ".."))
 end

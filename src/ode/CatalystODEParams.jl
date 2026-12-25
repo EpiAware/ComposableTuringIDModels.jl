@@ -3,9 +3,10 @@
 # `Base.get_extension`.
 # Its fields name no `Catalyst` or `ModelingToolkit` types, so this file has no
 # heavy-stack dependency.
-# Everything that does need Catalyst lives in `ComposableTuringIDModelsCatalystExt`.
+# Everything that does need Catalyst lives in
+# `ComposableTuringIDModelsCatalystExt`.
 
-@doc raw"
+@doc raw"""
 Declarative, model-agnostic ODE parameter component built from **any** `Catalyst`
 `ReactionSystem`, usable as the parameter component of an [`ODEProcess`](@ref) in
 place of the hand-coded [`SIRParams`](@ref) / [`SEIRParams`](@ref).
@@ -25,12 +26,13 @@ bookkeeping, so species / parameter ordering inside the compiled problem is neve
 assumed. Index the resulting solution symbolically too, with the network's own
 handles: `sol2infs = sol -> sol[rn.I, :]`.
 
-!!! note \"Optional extension\"
+!!! note "Optional extension"
     The constructor and sampling logic load only when `Catalyst` and
     `ModelingToolkit` are present (`using ComposableTuringIDModels, Catalyst,
-    ModelingToolkit`). The heavy symbolic stack stays out of the default install;
-    the hand-coded models remain the zero-latency default. Constructing a
-    `CatalystODEParams` before loading `Catalyst` raises an informative error.
+    ModelingToolkit`). The heavy symbolic stack stays out of the default
+    install; the hand-coded models remain the zero-latency default.
+    Constructing a `CatalystODEParams` before loading `Catalyst` raises an
+    informative error.
 
 # Arguments
 
@@ -42,11 +44,11 @@ handles: `sol2infs = sol -> sol[rn.I, :]`.
   - `u0_priors`: the initial conditions, as symbolic-handle ⇒ spec pairs
     (`[rn.S => Beta(...), rn.R => 0.0, ...]`). Each spec is either a
     `Distribution` (sampled, as a flat variable named after the species) or a
-    plain `Real` (a fixed initial value, not sampled). Every species of `rn` must
-    appear.
+    plain `Real` (a fixed initial value, not sampled). Every species of `rn`
+    must appear.
   - `p_priors`: the rate parameters, as symbolic-handle ⇒ spec pairs
-    (`[rn.β => LogNormal(...), ...]`), each a `Distribution` (sampled) or a fixed
-    `Real`. Every parameter of `rn` must appear.
+    (`[rn.β => LogNormal(...), ...]`), each a `Distribution` (sampled) or a
+    fixed `Real`. Every parameter of `rn` must appear.
 
 # Fields
 
@@ -56,7 +58,8 @@ handles: `sol2infs = sol -> sol[rn.I, :]`.
 
 # Examples
 ```julia
-using ComposableTuringIDModels, Catalyst, ModelingToolkit, OrdinaryDiffEq, Distributions
+using ComposableTuringIDModels, Catalyst, ModelingToolkit
+using OrdinaryDiffEq, Distributions
 sir = @reaction_network begin
     β, S + I --> 2I
     γ, I --> R
@@ -64,11 +67,13 @@ end
 params = CatalystODEParams(sir;
     tspan = (0.0, 30.0),
     u0_priors = [sir.S => Beta(99, 1), sir.I => Beta(1, 99), sir.R => 0.0],
-    p_priors = [sir.β => LogNormal(log(0.3), 0.1), sir.γ => LogNormal(log(0.1), 0.1)])
+    p_priors = [
+        sir.β => LogNormal(log(0.3), 0.1), sir.γ => LogNormal(log(0.1), 0.1),
+    ])
 process = ODEProcess(params = params, sol2infs = sol -> sol[sir.I, :])
 ```
-"
-struct CatalystODEParams{P, U, R} <: AbstractLatentModel
+"""
+struct CatalystODEParams{P, U, R} <: AbstractPriorModel
     "The `ODEProblem` built from the reaction network (auto symbolic Jacobian)."
     prob::P
     "Per-species specs (symbolic handle, flat name, prior-or-fixed)."
