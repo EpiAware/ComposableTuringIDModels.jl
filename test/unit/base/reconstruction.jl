@@ -420,6 +420,12 @@
             (err, [0.6, 0.4]), (err2, [0.2, 0.3, 0.5]),
         ),
         (
+            "ReportEffects", (d, r) -> ReportEffects(d, r), (
+                :delay, :report_day,
+            ),
+            ([0.6, 0.4], Normal()), ([0.2, 0.3, 0.5], IID(Normal())),
+        ),
+        (
             "ReportingCDF", c -> ReportingCDF(c), (:cdf,), ([0.5, 1.0],),
             ([0.2, 0.6, 1.0],),
         ),
@@ -549,7 +555,8 @@ end
             :ObservationError, :ObservedEvents, :PoissonError,
             :PrefixLatentModel, :PrefixObservationModel,
             :RecordExpectedInfections, :RecordExpectedLatent,
-            :RecordExpectedObs, :Renewal, :Replicate, :ReportTriangle,
+            :RecordExpectedObs, :Renewal, :Replicate, :ReportEffects,
+            :ReportTriangle,
             :ReportingCDF, :ReportingPMF, :RightTruncate, :SEIRParams,
             :SIRParams, :SeedingPath, :SplitObservations, :StochasticRenewal,
             :Stratify,

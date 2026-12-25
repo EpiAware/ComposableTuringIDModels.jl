@@ -50,7 +50,9 @@ nothing
 # output
 ```
 """
-function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
+@inline function gravity(pop, dist; α = 1.0, β = 1.0, γ = 2.0, within = 1.0)
+    # Inlined, because Enzyme's forward mode takes the value of a keyword
+    # argument that is a global with no type as its derivative too.
     n = length(pop)
     size(dist) == (n, n) || throw(
         DimensionMismatch("`dist` must be $n x $n for $n strata")

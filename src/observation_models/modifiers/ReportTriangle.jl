@@ -133,7 +133,8 @@ function _pmf_Dmax(delay)
     throw(
         ArgumentError(
             "ReportTriangle needs a delay with a longest delay: a pmf, a " *
-                "distribution, a ReportingPMF or an UncertainDelay; got a " *
+                "distribution, a ReportingPMF, an UncertainDelay or " *
+                "ReportEffects; got a " *
                 "$(nameof(typeof(delay)))"
         )
     )
@@ -154,9 +155,13 @@ day, the same quantity the infection pipeline produces) together with a
 reporting-delay PMF `p` drawn from a **submodel**, expands them to per-cell
 expected means `μ_{t,d} = μ_t · p[d + 1]`, and scores **only the observed cells**
 of a [`ReportingTriangle`](@ref) (`t + d ≤ now`) under a per-cell count error
-model. The not-yet-reported cells are never sampled. Because the model's `Y_t`
-stays the eventual total, the nowcast of the eventual total is just `Y_t` read out
-as a generated quantity (and the completed triangle is `μ_{t,d}` over *all* `d`).
+model. The not-yet-reported cells are never sampled in a fit, and `Y_t` stays the
+expected eventual total.
+
+For a nowcast, rebuild the model with a [`ReportingTriangle`](@ref) that has
+`missing` in the cells not yet reported and marks every cell as observed.
+`predict` then draws those cells and keeps the others, and the sum over delays is
+the total for each day.
 
 Each observed cell is an independent draw about its mean from `error_model`.
 
@@ -165,6 +170,8 @@ The delay is fixed when it is a PMF or a distribution, held in a
 With an [`UncertainDelay`](@ref) it is estimated from the triangle, and its
 parameters are named `delay.…` in a chain.
 If one of those parameters is a process, each reference day has its own delay.
+With [`ReportEffects`](@ref) around it, the delay also changes with the day of the
+report.
 
 The delay is not rescaled to add up to one by its longest delay.
 Any share past it is missing from the triangle but still counted in `Y_t`, so a
@@ -177,8 +184,8 @@ triangle's per-cell means and the right-truncation nowcast share one delay.
 ## Constructors
 
   - `ReportTriangle(error_model, delay_model)` — from a
-    [`ReportingPMF`](@ref) or an [`UncertainDelay`](@ref); `Dmax` is read from
-    it.
+    [`ReportingPMF`](@ref), an [`UncertainDelay`](@ref) or
+    [`ReportEffects`](@ref); `Dmax` is read from it.
   - `ReportTriangle(error_model, pmf::AbstractVector)` — wrap a precomputed delay
     PMF (non-negative, sums to 1) in the default [`ReportingPMF`](@ref).
   - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` —
@@ -196,6 +203,8 @@ y_t = define_y_t(obs, reports, Y_t; now = now)      # from (reference, delay, co
 ```
 
 A count matrix can also be given as it is.
+Its last reference day is lined up with the last expected value, as a series is,
+so expected values before its first one are not observed.
 For several groups use [`SplitObservations`](@ref), with a matrix or a
 `ReportingTriangle` for each one, such as `(young = N1, old = N2)`.
 
@@ -394,11 +403,10 @@ end
 # count matrix's element type is not known at inference time.
 function as_turing_model(obs_model::ReportTriangle, y_t, Y_t)
     tri = define_y_t(obs_model, y_t, Y_t)
-    n = length(Y_t)
-    size(tri.observed, 1) == n || throw(
+    days = size(tri.observed, 1)
+    days <= length(Y_t) || throw(
         DimensionMismatch(
-            "The triangle has $(size(tri.observed, 1)) reference " *
-                "days; Y_t has $n"
+            "The triangle has $days reference days; Y_t has $(length(Y_t))"
         )
     )
     counts = concrete_observations(tri.counts)
@@ -411,13 +419,17 @@ end
 # day or from one per day.
 _delay_mass(pmf::AbstractVector{<:Real}, t, d) = pmf[d + 1]
 _delay_mass(pmfs::AbstractVector{<:AbstractVector}, t, d) = pmfs[t][d + 1]
+_delay_mass(pmfs::AbstractMatrix, t, d) = pmfs[d + 1, t]
 
 # `y_t` is the bare count matrix so the tilde below scores `y_t[t, d + 1]`, a
 # model argument.
 # DynamicPPL then treats concrete cells as conditioned observations rather than
 # latent variables to link, and `missing` ones as predictive draws to fill in.
 @model function _report_triangle_model(obs_model, y_t, observed, Dmax, Y_t)
-    n = length(Y_t)
+    # The last reference day is the last expected value, so expected values
+    # before the first reference day are not observed.
+    n = size(observed, 1)
+    before = length(Y_t) - n
 
     delay ~ as_turing_submodel(obs_model.delay_model, n; prefix = true)
 
@@ -433,11 +445,11 @@ _delay_mass(pmfs::AbstractVector{<:AbstractVector}, t, d) = pmfs[t][d + 1]
         observed[t, d + 1] || continue
         # Expected cell mean: eventual total × reporting-delay PMF at this
         # delay.
-        μ = float(Y_t[t] * _delay_mass(delay, t, d))
+        μ = float(Y_t[before + t] * _delay_mass(delay, t, d))
         y_t[t, d + 1] ~ observation_error(obs_model.error_model, μ, priors...)
     end
     # `expected` is the eventual-total series `Y_t` (uniform contract).
     return (; y_t = ReportingTriangle(y_t, observed, Dmax), expected = Y_t)
 end
 
-_estimates_delay(model::ReportTriangle) = model.delay_model isa UncertainDelay
+_estimates_delay(model::ReportTriangle) = model.delay_model isa _DrawnDelay

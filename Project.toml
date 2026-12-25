@@ -15,6 +15,7 @@ DynamicPPL = "366bfd00-2699-11ea-058f-f148b4cae6d8"
 FlexiChains = "4a37a8b9-6e57-4b92-8664-298d46e639f7"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 LogExpFunctions = "2ab3a3ac-af41-5b50-aa03-7779005ae688"
+ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 OrdinaryDiffEqRosenbrock = "43230ef6-c299-4910-a778-202eb28ce4ce"
 OrdinaryDiffEqVerner = "79d7bb75-1356-48c1-b8c0-6832512096c2"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
@@ -47,6 +48,7 @@ ComposableTuringIDModelsWrenExt = ["Wren", "EnzymeCore", "LogDensityProblems"]
 
 [sources]
 ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "f48273250ecb5a9421ec46995746b9c4c09acbdc"}
+ModifiedDistributions = {rev = "67183ca9a45562a77a1e294b3cbb8aedd4f20508", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "186188cfc1b2e56c985f8077ddced09b122d954f"}
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "3f26b2a4ebdfa0a11f936bc50e1875e0c5210a3c"}
 ComposedDistributions = {rev = "d6ce5b14d7034ce84a7e349f1fba843f0164646d", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
@@ -85,6 +87,7 @@ LogExpFunctions = "0.3.29, 1.0"
 LogDensityProblems = "2"
 LoweredDistributions = "0.2"
 ModelingToolkit = "11"
+ModifiedDistributions = "0.2"
 Mooncake = "0.5.45"
 OrdinaryDiffEqRosenbrock = "2"
 OrdinaryDiffEqVerner = "2"

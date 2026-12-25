@@ -27,6 +27,8 @@ off its own delay when that delay changes over time.
     [`LatentDelay`](@ref), and take the cumulative sum of its masses.
   - `ReportingCDF(delay::UncertainDelay)` — an estimated delay, whose
     parameters are named `delay.…` in a chain.
+  - `ReportingCDF(delay::ReportEffects)` — a delay with effects of the report
+    day.
   - `ReportingCDF(cdf)` — from a precomputed completeness vector by age (in
     `[0, 1]`; need not be monotonic).
 
@@ -45,7 +47,7 @@ nothing
     (need not be monotonic), or the [`UncertainDelay`](@ref) that gives it. A
     vector is padded with ones up to the requested length when shorter.
 """
-struct ReportingCDF{T <: Union{AbstractVector{<:Real}, UncertainDelay}} <:
+struct ReportingCDF{T <: Union{AbstractVector{<:Real}, _DrawnDelay}} <:
     AbstractPriorModel
     "The reporting-completeness CDF by age, or the delay that gives it."
     cdf::T
@@ -61,7 +63,7 @@ struct ReportingCDF{T <: Union{AbstractVector{<:Real}, UncertainDelay}} <:
         # completeness curve so a user can supply a non-monotonic one.
         return new{T}(cdf)
     end
-    ReportingCDF(delay::T) where {T <: UncertainDelay} = new{T}(delay)
+    ReportingCDF(delay::T) where {T <: _DrawnDelay} = new{T}(delay)
 end
 
 function ReportingCDF(distribution::ContinuousDistribution; kwargs...)
@@ -76,7 +78,7 @@ end
     return nF >= n ? F[1:n] : vcat(F, ones(eltype(F), n - nF))
 end
 
-@model function as_turing_model(c::ReportingCDF{<:UncertainDelay}, n::Int)
+@model function as_turing_model(c::ReportingCDF{<:_DrawnDelay}, n::Int)
     delay ~ as_turing_submodel(c.cdf, n; prefix = true)
     return _completeness_by_age(delay, n)
 end
@@ -85,10 +87,12 @@ end
 # The reference day of age `a` is `n - a`.
 function _completeness_by_age(pmfs, n)
     return map(0:(n - 1)) do a
-        pmf = pmfs[n - a]
+        pmf = _day_pmf(pmfs, n - a)
         sum(@view pmf[1:min(a + 1, end)])
     end
 end
+_day_pmf(pmfs::AbstractVector, t) = pmfs[t]
+_day_pmf(pmfs::AbstractMatrix, t) = @view pmfs[:, t]
 
 @doc raw"""
 Correct an underlying observation model for **right-truncation** (not-yet-reported
@@ -102,8 +106,11 @@ reporting-completeness CDF. The **expected observed-so-far** is therefore
 ``\mu_t \cdot F[a + 1]``, and conditioning the inner observation error on that —
 rather than on the full ``\mu_t`` — corrects the right-truncation. Recent,
 still-maturing reference days are automatically down-weighted, while the model's
-`Y_t` remains the eventual total (so the nowcast of the eventual total is just
-`Y_t` read out as a generated quantity).
+`Y_t` remains the expected eventual total.
+
+For a nowcast, `predict` from the same model with the completeness curve
+``1 - F``, which draws the counts not yet reported, and add those to the counts
+to date.
 
 The modifier mirrors [`Ascertainment`](@ref): it wraps an inner observation model,
 draws a length-`n` correction series from a **submodel**, transforms the
@@ -127,6 +134,8 @@ fully-reported correction (all ones) leaves the inner model unchanged.
     [`ReportingCDF`](@ref).
   - `RightTruncate(model, delay::UncertainDelay)` — estimate the reporting
     delay. The counts to date say little about it, so give it informative priors.
+  - `RightTruncate(model, delay::ReportEffects)` — a delay with effects of the
+    report day.
   - `RightTruncate(model, cdf::AbstractVector)` — wrap a precomputed completeness
     vector in a fixed [`ReportingCDF`](@ref).
 
@@ -168,7 +177,7 @@ function RightTruncate(
     return RightTruncate(model, ReportingCDF(distribution; kwargs...))
 end
 
-function RightTruncate(model::AbstractObservationModel, delay::UncertainDelay)
+function RightTruncate(model::AbstractObservationModel, delay::_DrawnDelay)
     _check_one_estimated_delay(model)
     return RightTruncate(model, ReportingCDF(delay))
 end
@@ -204,5 +213,5 @@ end
 end
 
 _estimates_delay(model::RightTruncate) =
-    model.cdf_model isa ReportingCDF{<:UncertainDelay} ||
+    model.cdf_model isa ReportingCDF{<:_DrawnDelay} ||
     _estimates_delay(model.model)

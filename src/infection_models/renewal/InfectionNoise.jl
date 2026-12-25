@@ -85,7 +85,7 @@ struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
 
     # An inner constructor so no default one is generated. The family has to
     # reach the field as `Type{F}` rather than as a `UnionAll`, see
-    # `_family_type`.
+    # `_moment_family`.
     function InfectionNoise(
             dist, overdispersion, cv_cap::C, cv_sharpness::C
         ) where {C}
@@ -96,7 +96,7 @@ struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
                     "gradient sampler cannot. Use `LogNormal` or `Gamma`."
             )
         )
-        return new{_family_type(dist), typeof(overdispersion), C}(
+        return new{_moment_family(dist), typeof(overdispersion), C}(
             dist, overdispersion, cv_cap, cv_sharpness
         )
     end
