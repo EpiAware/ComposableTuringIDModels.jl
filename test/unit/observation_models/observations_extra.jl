@@ -322,6 +322,30 @@ end
     end
 end
 
+@testitem "ReportEffects is right for a delay much shorter than the longest" setup = [Common] begin
+    n, longest = 6, 30
+    effects = [5 * sin(t) for t in 1:(n + longest)]
+    fixed(x) = TransformLatentModel(FixedIntercept(0.0), _ -> x)
+    given = LogNormal(log(2.0), 0.07)
+    pmf = simulate(ReportingPMF(given; max_delay = longest), n)
+    @test sum(pmf[5:end]) < 1.0e-6
+    # Summed from the last day back, no share still to report is lost to
+    # rounding.
+    left = reverse(cumsum(reverse(big.(pmf))))
+    function expected(t)
+        still = big(1.0)
+        return map(eachindex(pmf)) do d
+            odds = (left[d] - pmf[d]) / pmf[d] * exp(-effects[t + d - 1])
+            h = iszero(pmf[d]) || d == lastindex(pmf) ? big(1.0) : 1 / (1 + odds)
+            mass = still * h
+            still -= mass
+            Float64(mass)
+        end
+    end
+    delay = ReportEffects(given; report_day = fixed(effects), max_delay = longest)
+    @test simulate(delay, n) ≈ stack(expected, 1:n) rtol = 1.0e-8
+end
+
 @testitem "ReportEffects takes any process and names what it draws" setup = [Common] begin
     estimated = UncertainDelay(
         LogNormal, [Normal(1, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)];

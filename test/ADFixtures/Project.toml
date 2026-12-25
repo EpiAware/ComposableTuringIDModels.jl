@@ -20,6 +20,7 @@ Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
 LoweredDistributions = "8539b7eb-0b85-40d0-a8a6-65093c3d0137"
+ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 ReparameterisedDistributions = "7cd6e41d-e337-45a7-b8fc-acb99a44bf42"
@@ -35,7 +36,8 @@ ComposableTuringIDModels = {path = "../.."}
 ComposedDistributions = {rev = "d6ce5b14d7034ce84a7e349f1fba843f0164646d", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
 DistributionsInference = {rev = "3946095f0f1fd42e2b001659f2ecfdbe1d5705b7", url = "https://github.com/EpiAware/DistributionsInference.jl"}
 LoweredDistributions = {rev = "e75e07f7e611b97245c0f6a364d346eb31e0686d", url = "https://github.com/EpiAware/LoweredDistributions.jl"}
-ReparameterisedDistributions = {rev = "c01b04baff54e0bec1c61af548b4d5300e39d733", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
+ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+ReparameterisedDistributions = {rev = "a3db773dc587e1e27d69ad9e6ccdc402ebb20cb6", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
 ReproductionNumber = {rev = "91a2332f71bb6d9122524a61aafa17cfcdae8736", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
 
 [compat]
@@ -54,6 +56,7 @@ Enzyme = "0.13.199"
 ForwardDiff = "1.4.5"
 LogDensityProblems = "2.2.0"
 LoweredDistributions = "0.2"
+ModifiedDistributions = "0.2"
 Mooncake = "0.5.45"
 Random = "1.11.0"
 ReparameterisedDistributions = "0.4"

@@ -12,6 +12,7 @@ Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
+ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 ReparameterisedDistributions = "7cd6e41d-e337-45a7-b8fc-acb99a44bf42"
@@ -24,8 +25,9 @@ CensoredDistributions = {rev = "3f26b2a4ebdfa0a11f936bc50e1875e0c5210a3c", url =
 ComposableRecurrences = {rev = "836b05f73a25a2861d850f0933b944a56e8445e1", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
 ComposableTimeSeries = {rev = "b3fa1733bce77dda0740f0f4c88986f09b41c9ac", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
 ComposableTuringIDModels = {path = ".."}
-EpiAwarePackageTools = {rev = "43dd5ea7923df7d62a46c454f5115eef3b0e62bd", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
-ReparameterisedDistributions = {rev = "c01b04baff54e0bec1c61af548b4d5300e39d733", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
+EpiAwarePackageTools = {rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+ReparameterisedDistributions = {rev = "a3db773dc587e1e27d69ad9e6ccdc402ebb20cb6", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
 ReproductionNumber = {rev = "91a2332f71bb6d9122524a61aafa17cfcdae8736", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
 
 [compat]
@@ -33,5 +35,6 @@ CensoredDistributions = "0.3"
 ComposableRecurrences = "0.3"
 ComposableTimeSeries = "0.1"
 EpiAwarePackageTools = "0.6"
+ModifiedDistributions = "0.2"
 ReparameterisedDistributions = "0.4"
 ReproductionNumber = "0.1"
