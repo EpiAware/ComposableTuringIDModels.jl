@@ -12,6 +12,8 @@ struct _SampledAround{D <: UnivariateDistribution, T <: Real} <:
     offset::T
 end
 
+_has_bound(prior) = minimum(prior) > -Inf || maximum(prior) < Inf
+
 for f in (:minimum, :maximum)
     @eval Base.$f(d::_SampledAround) = $f(d.prior)
 end

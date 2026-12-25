@@ -440,8 +440,7 @@ _adds_level(
 # bound is linked to another scale, where the average means nothing.
 function _level_prior(model, path)
     prior = last(model.init)
-    moves = model.around_average && minimum(prior) == -Inf &&
-        maximum(prior) == Inf
+    moves = model.around_average && !_has_bound(prior)
     return _SampledAround(prior, moves ? mean(path) : zero(mean(path)))
 end
 
