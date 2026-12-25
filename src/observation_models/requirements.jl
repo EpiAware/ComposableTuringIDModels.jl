@@ -595,8 +595,7 @@ _stream_axis_size(y::NamedTuple) = length(y)
 _stream_axis_size(::Any) = nothing
 
 # The infection process's `ModelShape` implied by an observation model and a
-# data value, shared by `IDProblem` and `forecast` so the two build a
-# data-driven model's shape the same way.
+# data value, before the infection model has a say in `_data_shape`.
 # The chain states what it can before any data is seen, and only what it leaves
 # open is read off the data.
 _obs_data_shape(obs, y_t, time_steps) = _shape_from_strata(
