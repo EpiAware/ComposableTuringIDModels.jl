@@ -20,6 +20,9 @@ struct _Density{D}
     density::D
 end
 EnzymeRules.inactive_type(::Type{<:_Density}) = true
+# For Enzyme, Wren copies each argument for every gradient, or compiles another
+# gradient to find that it need not. A constant never needs the copy.
+WrenCore._needs_copy(::Type{<:_Density}) = false
 
 function _Density(problem::IDProblem, objective)
     return _Density(
@@ -57,11 +60,6 @@ function WrenCore.get_latent(source::_FromModelPrior, vn, right, ::Val)
 end
 WrenCore.scope(source::_FromModelPrior, vn) = source
 
-# Wren tries to save copies of a model's data by compiling more gradients.
-# The model is a constant here, so there is nothing to save, and the default is
-# not to try.
-const _NO_COPIES = (; reduce_copies = false)
-
 function Wren.nuts(
         rng::AbstractRNG, problem::IDProblem, niters::Integer,
         nchains::Integer = 1; kwargs...
@@ -69,7 +67,7 @@ function Wren.nuts(
     target = _Density(problem, getlogjoint_internal)
     chain = Wren.nuts(
         rng, _wren_model(target), niters, nchains;
-        init = _FromModelPrior(target, rng), _NO_COPIES..., kwargs...
+        init = _FromModelPrior(target, rng), kwargs...
     )
     return _named_chain(target, chain)
 end
@@ -119,7 +117,7 @@ function _optimize(
     target = _Density(problem, objective)
     fit = Wren.MAP(
         _wren_model(target), solver;
-        init = _FromModelPrior(target, rng), _NO_COPIES..., kwargs...
+        init = _FromModelPrior(target, rng), kwargs...
     )
     θ = collect(only(values(fit.parameters)))
     named = ParamsWithStats(θ, target.density).params
