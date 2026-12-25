@@ -15,7 +15,8 @@ The [`ReportTriangle`](@ref) is the **joint** correction.
 It keeps the full reference-day × reporting-delay triangle and scores it cell by cell, the epinowcast-style nowcast.
 The two share one reporting-delay kernel, so the triangle's observed row-sums are exactly the observed-so-far totals the marginal correction conditions on.
 Both leave the renewal infection process and its latent ``R_t`` untouched.
-Both keep the model's ``Y_t`` as the eventual total, so the nowcast is ``Y_t`` read back out.
+Both keep the model's ``Y_t`` as the expected eventual total.
+The nowcast is a count, so it is what has been reported plus a draw of what has not.
 
 ## The two corrections
 
@@ -165,13 +166,48 @@ end
 nothing # hide
 ```
 
+## Nowcast the counts
+
+The reports to date are known, so a nowcast keeps them and draws the rest for each posterior draw.
+It can then never fall below what has been reported, and it covers the noise in the counts as well as the uncertainty in ``Y_t``.
+
+For the triangle, the cells not yet reported are given as `missing` and every cell is marked as observed.
+`predict` draws the missing cells and leaves the others as they are, and the sum over delays is the total for each reference day.
+
+```@example nowcast
+nowcast_data = ReportingTriangle(
+    ifelse.(mask, reported_triangle, missing), trues(n, Dmax + 1), Dmax)
+nowcast_posterior = as_turing_model(tri_model, nowcast_data, n)
+completed = vec(returned(
+    nowcast_posterior, predict(nowcast_posterior, chains.report_triangle)))
+triangle_nowcast = stack(completed) do draw
+    vec(sum(draw.generated_y_t.counts; dims = 2))
+end
+nothing # hide
+```
+
+The marginal correction has only a total for each day, so it draws the share not yet reported, ``1 - F``, and adds it to the reports to date.
+That share is zero for a day older than the longest delay.
+This treats what is still to come as independent of the reports to date, as the triangle does for its cells, although with negative binomial counts the reports to date also say something about the rest.
+
+```@example nowcast
+unreported = zeros(n)
+unreported[1:(Dmax + 1)] = max.(1 .- cumsum(pmf), 0)
+rest_model = @set naive_model.observation_model =
+    RightTruncate(error, unreported)
+rest = as_turing_model(rest_model, missing, n)
+drawn_rest = vec(returned(rest, predict(rest, chains.right_truncate)))
+truncate_nowcast = observed_so_far .+ stack(d -> d.generated_y_t, drawn_rest)
+nothing # hide
+```
+
 ## Posterior prediction, nowcast, and Rt
 
 Three views of the fits share the reference-day axis with the recent window shaded.
 The **``R_t``** panel plots all four fits.
-The **nowcast** panel plots the eventual totals ``Y_t = I_t`` under the two corrections against the true eventual totals and the observed-so-far totals.
+The **nowcast** panel plots the nowcast counts under the two corrections against the true eventual totals and the observed-so-far totals.
 The **posterior prediction** panel plots the [`RightTruncate`](@ref) model's predicted observed-so-far totals against the data it was fitted to.
-`returned` gives `Rt` and `I_t` for each posterior draw, and `predict` on the model with `missing` observations draws the new totals.
+`returned` gives `Rt` for each posterior draw, and `predict` on the model with `missing` observations draws the new totals.
 
 One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
 
@@ -212,10 +248,10 @@ axislegend(ax1; position = :rt, nbanks = 2)
 
 ax2 = Axis(fig[2, 1]; ylabel = "Eventual cases (nowcast)")
 vspan!(ax2, n - 6, n; color = (:grey, 0.15))
-ci_ribbon!(ax2, ts, stack(d -> d.I_t, draws.right_truncate); color = :seagreen,
+ci_ribbon!(ax2, ts, truncate_nowcast; color = :seagreen,
     label = "right-truncate")
-ci_ribbon!(ax2, ts, stack(d -> d.I_t, draws.report_triangle);
-    color = :steelblue, label = "report-triangle")
+ci_ribbon!(ax2, ts, triangle_nowcast; color = :steelblue,
+    label = "report-triangle")
 lines!(ax2, ts, Float64.(eventual); color = :black, linewidth = 2,
     label = "true eventual")
 scatter!(ax2, ts, observed_so_far; color = :grey, markersize = 6,
@@ -233,7 +269,8 @@ fig
 ```
 
 In the shaded recent window the naive ``R_t`` (crimson) dips below the complete-data reference (black), while the two corrections lift the recent ``R_t`` back up off that spurious decline.
-The nowcast panel shows the same story on the count scale, the corrections lifting the reconstructed eventual totals above the truncated observed-so-far towards the true eventual line.
+The nowcast panel shows the same story on the count scale, the corrections adding the cases not yet reported to the observed-so-far totals and so reaching the true eventual line.
+Older days are fully reported, so their nowcast is the count itself with no spread.
 The posterior-predictive panel confirms the [`RightTruncate`](@ref) fit reproduces the observed-so-far series it saw.
 
 ## Shared parameters
