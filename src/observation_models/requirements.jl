@@ -465,8 +465,8 @@ _needs_input_calendar(::Aggregate) = true
 # Whether a stream right-aligns its data against its expected series.
 # The error families and a `ReportTriangle` do, so a shorter series is scored at
 # the end.
-# An `Aggregate` indexes its data by a presence mask over the expected series, so
-# its length has to match.
+# An `Aggregate` indexes its data by a presence mask over the expected series,
+# so its length has to match.
 _alignment(model::AbstractObservationModel) = _alignment(_wrapped_model(model))
 _alignment(::Nothing) = :right
 _alignment(::Aggregate) = :exact
