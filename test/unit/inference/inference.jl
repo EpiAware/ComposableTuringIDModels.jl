@@ -225,6 +225,7 @@ end
             # Named streams of an infection model with no strata share its one
             # series, and so do weights on one stratum.
             (direct(), named, blank, (12,)),
+            (direct(), LatentDelay(named, [0.5, 0.5]), blank, (13,)),
             (
                 direct(), SplitObservations(PoissonError(), [0.7; 0.3;;]),
                 (a = blank, b = blank), (12,),
@@ -292,10 +293,8 @@ end
             ),
             # Two streams of the same infections.
             (
-                direct(),
-                SplitObservations(
-                    (a = counts, b = LatentDelay(counts, [0.5, 0.5]))
-                ), (a = fill(5, T), b = fill(5, T)),
+                direct(), SplitObservations((a = counts, b = counts)),
+                (a = fill(5, T), b = fill(5, T)),
             ),
             # The parameters of an estimated interval do not grow with the
             # series.
