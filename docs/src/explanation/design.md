@@ -241,6 +241,9 @@ chain = sample(posterior, NUTS(; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 1_000, 2)
 ```
 
+In a component of your own, make any working array inside `as_turing_model`, and do not fill one that the component holds.
+Enzyme takes what a component holds as constant, so its gradient can then be wrong with no error, and ForwardDiff and ReverseDiff stop with an error.
+
 The standard Turing tools all apply unchanged: `rand` for prior draws, `fix` to pin parameters, `condition` to condition on values, and `sample` for inference.
 
 ## [What data a model needs](@id lead-in)
