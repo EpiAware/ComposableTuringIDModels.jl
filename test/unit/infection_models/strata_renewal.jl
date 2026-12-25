@@ -48,7 +48,7 @@ end
     for meanlog in (Normal(1.5, 0.2), Hierarchy())
         interval = UncertainDelay(
             LogNormal, [meanlog, truncated(Normal(0.3, 0.05), 0, Inf)];
-            max_delay = 10
+            max_delay = 10, cutoff = nothing
         )
         model = renewal(;
             generation_time = interval,

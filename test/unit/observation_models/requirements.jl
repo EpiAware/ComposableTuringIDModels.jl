@@ -9,7 +9,7 @@
     split(cases, deaths) = SplitObservations((; cases, deaths))
     priors = UncertainDelay(
         LogNormal, [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)];
-        max_delay = 8
+        max_delay = 8, cutoff = nothing
     )
     uneven = split(delayed, LatentDelay(counts, delay(9)))
 

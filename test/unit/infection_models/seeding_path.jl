@@ -47,7 +47,7 @@ end
 @testitem "a SeedingPath draws a value for each lag" setup = [Common, Seeding] begin
     interval = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        max_delay = 14
+        max_delay = 14, cutoff = nothing
     )
     strata = Stratify(walk(), Hierarchy())
     for (model, n, window) in (

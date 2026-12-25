@@ -42,3 +42,24 @@ end
     @test isnothing(out.Z_t)
     @test ["β", "γ"] ⊆ variables(model)
 end
+
+@testitem "an ODE solved for other days than the data is refused" setup = [Common] begin
+    solved = ODEProcess(;
+        params = SIRParams(;
+            tspan = (0.0, 9.0), infectiousness = LogNormal(log(0.4), 0.1),
+            recovery_rate = LogNormal(log(0.1), 0.1),
+            initial_prop_infected = Beta(2, 98)
+        ), sol2infs = sol -> 1.0e3 .* sol[2, :]
+    )
+    counts = IDModel(solved, PoissonError())
+    @test length(simulate(counts, fill(5, 10)).I_t) == 10
+    for n in (4, 14)
+        @test_throws "gave 10 time points where the observations need $n" simulate(
+            counts, fill(5, n)
+        )
+    end
+    # A delay needs days before the first observation too.
+    delayed = IDModel(solved, LatentDelay(PoissonError(), [0.5, 0.3, 0.2]))
+    @test_throws "need 12" simulate(delayed, fill(5, 10))
+    @test length(simulate(delayed, fill(5, 8)).expected_y_t) == 8
+end
