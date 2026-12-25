@@ -67,9 +67,9 @@ struct ObservationError{D, S <: PriorLike} <: AbstractObservationErrorModel
 
     # An inner constructor so no default one is generated. The family has to
     # reach the field as `Type{F}` rather than as a `UnionAll`, see
-    # `_family_type`.
+    # `_moment_family`.
     function ObservationError(dist, sd::PriorLike, relative::Bool)
-        return new{_family_type(dist), typeof(sd)}(dist, sd, relative)
+        return new{_moment_family(dist), typeof(sd)}(dist, sd, relative)
     end
 end
 
