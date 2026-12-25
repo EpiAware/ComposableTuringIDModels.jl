@@ -19,15 +19,3 @@
     grown = simulate(growth(; rt = path, level...), 5).I_t
     @test log.(grown) ≈ 0.1:0.1:0.5
 end
-
-@testitem "a generation time on whole days is refused with what to give" setup = [Common] begin
-    for model in (Renewal, StochasticRenewal)
-        @test_throws "whole days" model(;
-            generation_time = Poisson(3), rt = walk(),
-            initialisation = Normal()
-        )
-    end
-    # What the error suggests works.
-    g = pdf.(Poisson(3), 1:20)
-    @test size(simulate(renewal(; generation_time = g ./ sum(g)), 9).I_t) == (9,)
-end

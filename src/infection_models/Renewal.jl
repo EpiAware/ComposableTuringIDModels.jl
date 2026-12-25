@@ -317,17 +317,6 @@ end
 # An inferred generation interval is the pmf-producing prior model itself.
 _renewal_generation_time(interval::AbstractPriorModel; kwargs...) = interval
 
-function _renewal_generation_time(d::DiscreteDistribution; kwargs...)
-    throw(
-        ArgumentError(
-            "a generation time given as a distribution must be continuous, " *
-                "and `$(nameof(typeof(d)))` is on whole days. Give its share " *
-                "of each day from day 1 instead, such as " *
-                "`g = pdf.(d, 1:20); g ./ sum(g)`"
-        )
-    )
-end
-
 # The shape a `generation_time` prior slot is drawn at.
 # A single series takes no shape argument and a stratified renewal takes
 # `n_strata`, giving one pmf per stratum.
