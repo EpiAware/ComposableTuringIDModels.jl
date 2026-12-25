@@ -11,6 +11,7 @@ using ComposableTuringIDModels: Gravity, Hierarchy, Renewal, Stratify, forecast
 using ComposedDistributions: sequential, uncertain
 import DistributionsInference, LoweredDistributions
 import Enzyme, ForwardDiff
+using DynamicPPL: LogDensityProblems
 using Optimization: Optimization
 using OptimizationOptimJL: LBFGS
 using Test
@@ -89,6 +90,47 @@ end
 const EXTENSION = Base.get_extension(
     ComposableTuringIDModels, :ComposableTuringIDModelsWrenExt
 )
+
+# A component of a user's own that holds data.
+struct Regression{M} <: ComposableTuringIDModels.AbstractPriorModel
+    x::M
+end
+@model function ComposableTuringIDModels.as_turing_model(m::Regression, n::Int)
+    β ~ product_distribution(fill(Normal(0, 0.1), size(m.x, 2)))
+    return m.x * β
+end
+
+@testset "a gradient does not copy the data of the model" begin
+    model = IDModel(
+        DirectInfections(;
+            Z = Regression(randn(Xoshiro(1), 12, 2000)),
+            initialisation = Normal(3, 0.2)
+        ),
+        PoissonError()
+    )
+    target = EXTENSION._Density(
+        IDProblem(model, fill(20, 12)), DynamicPPL.getlogjoint_internal
+    )
+    source = EXTENSION._FromModelPrior(target, Xoshiro(1))
+    θ = fill(0.001, 2001)
+    function value_and_gradient(adtype; options...)
+        density = WrenCore.VecModel(
+            EXTENSION._wren_model(target), adtype;
+            latent_source = source, options...
+        )
+        run() = LogDensityProblems.logdensity_and_gradient(density, θ)
+        run()
+        return run(), @allocated(run())
+    end
+    enzyme = AutoEnzyme(; mode = Enzyme.Reverse)
+    (_, right), _ = value_and_gradient(AutoForwardDiff())
+    for options in ((;), (; reduce_copies = false))
+        (_, gradient), bytes = value_and_gradient(enzyme; options...)
+        @test gradient ≈ right
+        # The data are 192 kB, and the draws and their gradient 16 kB each.
+        @test bytes < 192_000
+    end
+end
 
 @testset "the default backend takes models with every kind of part" begin
     delay(meanlog) = UncertainDelay(

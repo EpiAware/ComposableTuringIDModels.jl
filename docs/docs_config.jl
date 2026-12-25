@@ -30,6 +30,7 @@ const TUTORIALS = [
 
 const HOW_TO_GUIDES = [
     "Installation" => "installation.md",
+    "Make the first fit start sooner" => "faster-first-fit.md",
     "Write your own component" => "own-component.md",
 ]
 

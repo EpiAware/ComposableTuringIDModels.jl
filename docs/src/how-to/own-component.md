@@ -65,6 +65,12 @@ ComposableTuringIDModels.daily_slots(::Step) = (:before, :change)
 nothing # hide
 ```
 
+A component that draws a series for each stratum itself also needs `ComposableTuringIDModels.draws_strata` to be `true` for it.
+
+Make any working array inside `as_turing_model`, and do not fill one that the component holds.
+Enzyme can take what a component holds as constant, and its gradient is then wrong with no error.
+ForwardDiff and ReverseDiff stop with an error.
+
 ## An observation error
 
 An error model needs a distribution for an observation given its expected value, and priors for its other parameters.
