@@ -4,9 +4,9 @@
 
 ## Scope
 
-The extension gives Mooncake forward mode a rule for the incidence from an ODE solve.
-Mooncake has no forward rule for the stiff solver's linear algebra, which the default composite solver reaches whenever a draw is stiff.
-The rule differentiates the solve with ForwardDiff instead.
+The extension gives Mooncake a rule, in both directions, for the incidence from an [`ODEProcess`](@ref).
+The rule differentiates the solve with ForwardDiff, in the initial state and the parameters.
+SciMLSensitivity is not needed.
 Load `Mooncake` and `ForwardDiff` alongside ComposableTuringIDModels to get the rule.
 It adds no user-facing functions.
 
