@@ -233,15 +233,15 @@ end
         @test stream.n_supplied == stream.n_required == n
         @test stream.fields == (obs === binomial ? (:y, :N) : ())
         @test stream.shape === (obs === triangle ? :triangle : :series)
-        # A triangle is not lined up with the end, so its days are exact.
-        @test stream.alignment === (obs === triangle ? :exact : :right)
+        @test stream.alignment === :right
     end
     @test data_fits(binomial, (y = missing, N = 20), n)
     @test data_fits(triangle, missing, n)
-    @test !data_fits(triangle, fill(2, n - 1, 3), n)
+    @test data_fits(triangle, fill(2, n - 1, 3), n)
+    @test !data_fits(triangle, fill(2, n + 1, 3), n)
     delayed = LatentDelay(triangle, pmf)
     @test data_fits(delayed, cells, n)
-    @test !data_fits(delayed, fill(2, n - 4, 3), n)
+    @test !data_fits(delayed, fill(2, n + 1, 3), n)
 end
 
 @testitem "data_requirements reports a split stream by stream" setup = [Common] begin
