@@ -152,6 +152,11 @@ end
     # fail deep inside the moment solve, so it is rejected at the constructor.
     @test_throws ArgumentError InfectionNoise(; dist = LogNormal(0.0, 1.0))
     @test_throws ArgumentError ObservationError(Normal(0.0, 1.0))
+    # So is a family that a mean and a standard deviation do not describe.
+    for family in (Poisson, NegativeBinomial, Cauchy, Uniform)
+        @test_throws "mean and sd" ObservationError(family)
+    end
+    @test_throws "mean and sd" InfectionNoise(; dist = Cauchy)
     # The family itself is stored in the type domain, which is what keeps the
     # draw's return type concrete.
     @test fieldtype(

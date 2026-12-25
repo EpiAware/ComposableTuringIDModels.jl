@@ -420,6 +420,10 @@ function _requirements(model, y_t, n::Int, strata::Int = 1)
     entries = if streams === nothing
         [_stream_requirement(:y_t, chain, lead_in, deepest, y_t, n, strata)]
     else
+        # A model around the streams can read a field of its own, so other names
+        # are not wrong here.
+        y_t isa NamedTuple && !issubset(keys(streams), keys(y_t)) &&
+            _throw_stream_names(keys(streams), y_t)
         [
             _stream_requirement(
                 k, streams[k], _stream(lead_in, k), deepest,
