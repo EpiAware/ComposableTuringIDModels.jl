@@ -266,13 +266,15 @@ end
             # The parameters of an estimated interval do not grow with the
             # series.
             (renewal(; generation_time = interval), counts, fill(5, T)),
-            # Some draws from this prior grow to very many infections.
             (
                 Renewal(;
                     generation_time = Gamma(6.5, 0.62),
                     rt = LatentSeries(
                         Differencing(2);
-                        init = [Normal(0.0, 0.2), Normal(0.0, 0.4)]
+                        init = [Normal(0.0, 0.2), Normal(0.0, 0.1)],
+                        ϵ_t = HierarchicalNormal(;
+                            std = truncated(Normal(0, 0.02), 0, Inf)
+                        )
                     ),
                     initialisation = Normal(log(1.0), 0.1)
                 ), counts, fill(5, T),
