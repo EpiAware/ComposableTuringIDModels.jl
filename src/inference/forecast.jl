@@ -117,7 +117,7 @@ function forecast(
     # Conditioning on the in-sample data cannot change the horizon, because
     # `y_t` never feeds back into the latent path.
     y_blank = _forecast_series(model, y, n_time, horizon, future)
-    shape = _obs_data_shape(model.observation_model, y, n_time + horizon)
+    shape = _data_shape(model, y, n_time + horizon)
     _check_observation_count(model, y_blank, shape)
     y_t = concrete_observations(y_blank)
     model = _with_final_counts(model, n_time, horizon)
@@ -125,7 +125,7 @@ function forecast(
     fitted = _from_first_observation(model, n_time)
     model = _from_first_observation(model, n_time + horizon)
     n_fit = _series_shape(
-        model, _obs_data_shape(model.observation_model, y, n_time)
+        model, _data_shape(model, y, n_time)
     )
     continued = IDModel(
         _continue_draws(model.infection_model, last(n_fit)),

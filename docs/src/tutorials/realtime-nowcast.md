@@ -188,6 +188,7 @@ nothing # hide
 
 The marginal correction has only a total for each day, so it draws the share not yet reported, ``1 - F``, and adds it to the reports to date.
 That share is zero for a day older than the longest delay.
+This treats what is still to come as independent of the reports to date, as the triangle does for its cells, although with negative binomial counts the reports to date also say something about the rest.
 
 ```@example nowcast
 unreported = zeros(n)
