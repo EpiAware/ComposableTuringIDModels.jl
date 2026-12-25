@@ -23,6 +23,23 @@ end
     @test _safe_int_floor(exp(48.0)) == floor(BigInt, exp(48.0))
 end
 
+@testitem "a count scores with a finite slope at any mean" begin
+    using ComposableTuringIDModels: NegativeBinomialMeanClust, SafePoisson
+    using Distributions, ForwardDiff
+
+    for count in (SafePoisson, μ -> NegativeBinomialMeanClust(μ, 0.04))
+        density(logμ, y) = logpdf(count(exp(logμ)), y)
+        slope(logμ, y) = ForwardDiff.derivative(x -> density(x, y), logμ)
+        for exponent in (-280, -300, -308, -320)
+            logμ = exponent * log(10)
+            @test isfinite(slope(logμ, 3))
+            @test isfinite(density(logμ, 3)) == (exponent > -290)
+            @test density(logμ, 0) ≈ 0 atol = 1.0e-200
+        end
+        @test slope(-280 * log(10), 3) ≈ 3
+    end
+end
+
 @testitem "SafePoisson and SafeNegativeBinomial reject non-finite rates" begin
     using ComposableTuringIDModels, Distributions
     # The message says the value is not finite, for `NaN` as well as `Inf`.
