@@ -29,7 +29,7 @@ ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 SciMLSensitivity = "1ed8b502-d754-442c-8d5d-10ac956f44a1"
 
 [sources]
-CensoredDistributions = {rev = "3f26b2a4ebdfa0a11f936bc50e1875e0c5210a3c", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
+CensoredDistributions = {rev = "3cd1b98028d89def103056714a21d01f64252950", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
 ComposableRecurrences = {rev = "836b05f73a25a2861d850f0933b944a56e8445e1", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
 ComposableTimeSeries = {rev = "b3fa1733bce77dda0740f0f4c88986f09b41c9ac", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
 ComposableTuringIDModels = {path = "../.."}
