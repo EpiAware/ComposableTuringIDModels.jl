@@ -24,13 +24,15 @@ delay composes exactly like a prior anywhere else in the model.
 ## Constructors
   - `LatentDelay(model, pmf)` — from a fixed delay PMF (non-negative, sums to 1).
   - `LatentDelay(model, distribution; max_delay = nothing, cutoff = 1.0e-3,
-    width = 1)` — discretise a fixed continuous delay distribution once, with a
+    width = 1)` — discretise a fixed delay distribution once, with a
     primary event uniform over `width` (CensoredDistributions.jl).
     The delay runs to its upper bound when it has one, as a `truncated`
     distribution does, and otherwise until at most `cutoff` of it is left out.
     `max_delay` sets the longest delay kept, whatever the distribution, and one
     that leaves out more than `cutoff` is an error.
     The share left out is lost rather than spread over the delays kept.
+    A distribution on whole days gives its own share of each day, such as a
+    delay from `double_interval_censored` with an `interval` of one day.
   - `LatentDelay(model, pmfs::AbstractVector{<:AbstractVector})` — a deterministic
     time-varying delay from a per-time sequence of PMFs (one per time point, all
     the same length, each non-negative and summing to 1).
@@ -106,11 +108,11 @@ function LatentDelay(
     return LatentDelay{typeof(model), typeof(pmf)}(model, pmf)
 end
 
-# Fixed continuous distribution: discretise once at construction.
+# Fixed distribution: discretise once at construction.
 # The masses sum to less than one by the share past the last lag, so they are
 # held as the operator they build and not as a PMF, which must sum to one.
 function LatentDelay(
-        model::AbstractObservationModel, distribution::ContinuousDistribution;
+        model::AbstractObservationModel, distribution::UnivariateDistribution;
         kwargs...
     )
     return LatentDelay(model, _delay_operator(distribution; kwargs...))

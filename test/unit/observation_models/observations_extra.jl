@@ -462,6 +462,36 @@ end
     @test_throws "sum to 1" LatentDelay(PoissonError(), masses(d))
 end
 
+@testitem "a delay on whole days gives its own share of each day" setup = [Common] begin
+    using CensoredDistributions: double_interval_censored, primary_censored
+
+    d, day = Gamma(5.0, 1.0), Uniform(0, 1)
+    censored(; kwargs...) = double_interval_censored(d, day; kwargs...)
+    delayed(d) = LatentDelay(PoissonError(), d)
+    # Censoring by hand gives what an uncensored delay is turned into.
+    @test delayed(censored(; interval = 1)).delay.kernel ≈
+        delayed(d).delay.kernel
+    for given in (censored(; interval = 1, upper = 15), Poisson(4))
+        shares = pdf.(given, 0:15)
+        kernel = delayed(given).delay.kernel
+        @test kernel ≈ shares[eachindex(kernel)]
+        @test ReportingPMF(given).pmf.kernel == kernel
+        @test ReportingCDF(given).cdf == cumsum(kernel)
+        for component in (RightTruncate, ReportTriangle)
+            @test component(PoissonError(), given) isa component
+        end
+    end
+    # A delay censored in part, or by the week, has no share for each day.
+    for component in (LatentDelay, RightTruncate, ReportTriangle)
+        @test_throws "a second time" component(
+            PoissonError(), primary_censored(d, day)
+        )
+        @test_throws "interval 7" component(
+            PoissonError(), censored(; interval = 7)
+        )
+    end
+end
+
 @testitem "LatentDelay recovers an uncertain delay's parameters" tags = [:sample] setup = [Common] begin
     using Turing, Statistics
     Random.seed!(20240716)
