@@ -107,7 +107,7 @@ axislegend(ax1; position = :lt)
 fig
 ```
 
-![](isszlyl.png){width=760px height=560px}
+![](dkxujzw.png){width=760px height=560px}
 
 The plain renewal grows exponentially without bound. Susceptible depletion turns that growth over, because as susceptibles are used up the effective reproduction number falls below one and incidence peaks and declines. Importation keeps seeding the epidemic instead of leaving it to grow from the initial incidence alone. That front-loads it, so it peaks earlier and higher and spends the susceptible pool sooner.
 
@@ -151,19 +151,19 @@ axislegend(ax3; position = :rt)
 fig2
 ```
 
-![](ipqepoo.png){width=760px height=300px}
+![](azmxfce.png){width=760px height=300px}
 
 ## Stochastic infections
 
-Both modifiers so far transform the incidence the renewal equation implies, and the result is still one number per day. [`InfectionNoise`](/lib/public#ComposableTuringIDModels.InfectionNoise) instead gives infections a distribution of their own, matched to the first two moments of a negative binomial about the renewal expectation $\iota_t$. It composes positionally like the others, so a noisy, depleting, seeded renewal is one more argument.
+Both modifiers so far transform the incidence the renewal equation implies, and the result is still one number per day. [`InfectionNoise`](/lib/public#ComposableTuringIDModels.InfectionNoise) instead gives infections a distribution of their own, matched to the first two moments of a negative binomial about the renewal expectation $\iota_t$. It composes positionally like the others, so a noisy, depleting, seeded renewal is one more argument. It goes before a depletion, so that the pool loses the infections that happened.
 
 ```julia
 noise = InfectionNoise(; overdispersion = 0.2)
 noisy = IDModel(
     renewal(
+        noise,
         SusceptibleDepletion(pop_size),
-        ImportedCases(FixedIntercept(log(2.0))),
-        noise
+        ImportedCases(FixedIntercept(log(2.0)))
     ),
     obs
 )
@@ -189,13 +189,13 @@ axislegend(ax4; position = :lt)
 fig3
 ```
 
-![](inytjsi.png){width=760px height=300px}
+![](ihgcprz.png){width=760px height=300px}
 
 ## Centred and non-centred
 
 A modifier is a deterministic function of the incidence reaching it, so as a modifier the noise has to be non-centred. The sampled parameters are standard normals and the location and scale are applied inside the scan.
 
-[`StochasticRenewal`](/lib/public#ComposableTuringIDModels.StochasticRenewal) runs the same specification centred. It draws `I_t` with the expectation in hand, so infections are themselves the sampled parameters and the likelihood informs them directly. It takes [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal)'s arguments with a `noise` keyword added, and the deterministic modifiers compose onto it unchanged. Reach for it first, and for the modifier when a non-centred draw is wanted or when the renewal is stratified.
+[`StochasticRenewal`](/lib/public#ComposableTuringIDModels.StochasticRenewal) runs the same specification centred. It samples the numbers drawn, `drawn_I_t`, around their expectation, so the likelihood informs them directly. Without a depletion they are the infections, and with one they go through the pool first. It takes [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal)'s arguments with a `noise` keyword added, and the deterministic modifiers compose onto it unchanged. Reach for it first, and for the modifier when a non-centred draw is wanted or when the renewal is stratified.
 
 ```julia
 stochastic = IDModel(
@@ -233,9 +233,9 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.05
+[36m[1m└ [22m[39m  ϵ = 0.2
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.05
+[36m[1m└ [22m[39m  ϵ = 0.2
 ```
 
 The rate is namespaced by the modifier's position on the renewal step, so several modifiers carrying priors can never collide. Exponentiating the draws puts it back on the scale of infections per day, where the true value was two.
@@ -253,7 +253,7 @@ axislegend(ax5; position = :rt)
 fig4
 ```
 
-![](fkigdpw.png){width=760px height=300px}
+![](wdzbxdp.png){width=760px height=300px}
 
 `predict` on the model with `missing` observations draws new reports for each posterior sample, and `returned` gives each draw's reported series. `obs_days` puts those reports on the infection process's day axis.
 
@@ -283,23 +283,26 @@ axislegend(ax6; position = :rt)
 fig5
 ```
 
-![](cdcpngt.png){width=760px height=300px}
+![](wyvmpwr.png){width=760px height=300px}
 
 ## Fitting the stochastic renewal
 
-Nothing about the fit changes when the infections are stochastic. The model is passed to `sample` the same way, and the noise specification is the one used to simulate. What changes is that infections are no longer a deterministic function of the other parameters, so they carry a posterior of their own and are recovered by name from the chain.
+Nothing about the fit changes when the infections are stochastic. The model is passed to `sample` the same way, and the noise specification is the one used to simulate. What changes is that infections are no longer a deterministic function of the other parameters, so they carry a posterior of their own. The chain holds the numbers drawn before the pool, and `returned` gives the infections they make.
 
 ```julia
 y_stochastic = sim_stochastic.generated_y_t
+fitted_stochastic = as_turing_model(stochastic, y_stochastic, n)
 chain_stochastic = sample(
-    as_turing_model(stochastic, y_stochastic, n),
+    fitted_stochastic,
     NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 250, 2; progress = false
 )
 
+infections = [
+    draw.I_t for draw in vec(returned(fitted_stochastic, chain_stochastic))
+]
 infection_bands = mapslices(
-    row -> quantile(row, [0.05, 0.5, 0.95]),
-    stack(vec(chain_stochastic[:I_t])); dims = 2
+    row -> quantile(row, [0.05, 0.5, 0.95]), stack(infections); dims = 2
 )
 
 fig6 = Figure(; size = (760, 300))
@@ -322,7 +325,7 @@ axislegend(ax7; position = :lt)
 fig6
 ```
 
-![](rpebugb.png){width=760px height=300px}
+![](efhmrac.png){width=760px height=300px}
 
 The simulated path sits inside the 90% interval on most days.
 

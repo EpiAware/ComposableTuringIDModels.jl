@@ -125,7 +125,7 @@ end
 fig
 ```
 
-![](unhbvcp.png){width=760px height=300px}
+![](saxlmzz.png){width=760px height=300px}
 
 ## Where to go next
 - [Composable design](/explanation/design#Composable-design) explains the `as_turing_model` protocol and how parts nest as submodels in more detail.

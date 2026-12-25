@@ -68,7 +68,7 @@ axislegend(ax)
 fig
 ```
 
-![](dkxujzw.png){width=760px height=300px}
+![](isszlyl.png){width=760px height=300px}
 
 ## The infection process in isolation
 
@@ -87,7 +87,7 @@ axislegend(ax; position = :lt)
 fig
 ```
 
-![](azmxfce.png){width=760px height=300px}
+![](ipqepoo.png){width=760px height=300px}
 
 Reported cases are overdispersed counts of the latent infections. The prior is placed on the cluster factor $\sqrt{1/\phi}$, which is roughly the coefficient of variation of the observation noise and so easier to reason about a priori.
 
@@ -135,7 +135,7 @@ scatter!(ax, 1:n, y_obs; color = :black)
 fig
 ```
 
-![](ihgcprz.png){width=760px height=300px}
+![](inytjsi.png){width=760px height=300px}
 
 ## Fit
 
@@ -150,14 +150,12 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0015625
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 10 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.0015625
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 5 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 11 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 5 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
@@ -187,25 +185,25 @@ summarystats(chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       0.0227   0.2062     1.0051  -0.3107  0.0210   0.3686          [90m│[39m
-[90m│[39m  init[2]       -0.0010  0.1972     0.9988  -0.3334  -0.0018  0.3160          [90m│[39m
-[90m│[39m  φ[1]          0.8118   0.0416     1.0017  0.7372   0.8138   0.8772          [90m│[39m
-[90m│[39m  φ[2]          0.0819   0.0364     1.0160  0.0270   0.0798   0.1473          [90m│[39m
-[90m│[39m  std           0.4232   0.0487  …  1.0100  0.3460   0.4214   0.5064          [90m│[39m
-[90m│[39m  ϵ_t[1]        0.3619   0.7625     1.0051  -0.9344  0.4016   1.4797          [90m│[39m
-[90m│[39m  ϵ_t[2]        0.9969   0.8281     1.0016  -0.5548  1.0111   2.3704          [90m│[39m
-[90m│[39m  ϵ_t[3]        1.1736   0.8618     1.0026  -0.3195  1.2084   2.4831          [90m│[39m
-[90m│[39m  ϵ_t[4]        1.2875   0.8459     1.0130  -0.1761  1.2625   2.6799          [90m│[39m
+[90m│[39m  init[1]       0.0280   0.1888     0.9997  -0.2589  0.0303   0.3265          [90m│[39m
+[90m│[39m  init[2]       -0.0127  0.1874     1.0042  -0.3172  -0.0079  0.2877          [90m│[39m
+[90m│[39m  φ[1]          0.8158   0.0426     1.0279  0.7489   0.8159   0.8852          [90m│[39m
+[90m│[39m  φ[2]          0.0830   0.0383     1.0224  0.0222   0.0815   0.1468          [90m│[39m
+[90m│[39m  std           0.4241   0.0506  …  1.0033  0.3493   0.4232   0.5047          [90m│[39m
+[90m│[39m  ϵ_t[1]        0.5829   0.8367     1.0054  -0.7480  0.5791   1.9851          [90m│[39m
+[90m│[39m  ϵ_t[2]        0.8919   0.9032     1.0366  -0.5851  0.9199   2.4236          [90m│[39m
+[90m│[39m  ϵ_t[3]        1.1060   0.8352     1.0046  -0.3256  1.1424   2.4418          [90m│[39m
+[90m│[39m  ϵ_t[4]        1.2727   0.8967     1.0048  -0.2083  1.3066   2.7347          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[28]       -0.0328  0.4240     0.9991  -0.6785  -0.0313  0.6574          [90m│[39m
-[90m│[39m  ϵ_t[29]       0.1718   0.4091     1.0005  -0.5227  0.1615   0.8334          [90m│[39m
-[90m│[39m  ϵ_t[30]       -0.3549  0.4381  …  1.0024  -1.0775  -0.3731  0.3426          [90m│[39m
-[90m│[39m  ϵ_t[31]       0.1810   0.4449     1.0039  -0.5366  0.1887   0.9418          [90m│[39m
-[90m│[39m  ϵ_t[32]       0.5273   0.4348     1.0028  -0.1708  0.5426   1.2722          [90m│[39m
-[90m│[39m  ϵ_t[33]       0.6220   0.4566     1.0113  -0.1104  0.6189   1.3165          [90m│[39m
-[90m│[39m  ϵ_t[34]       1.3002   0.4554     1.0000  0.5659   1.3055   2.0376          [90m│[39m
-[90m│[39m  init_incide…  -0.0288  0.0903  …  1.0079  -0.1885  -0.0293  0.1146          [90m│[39m
-[90m│[39m  cluster_fac…  0.0821   0.0707     1.0653  0.0016   0.0627   0.2146          [90m│[39m
+[90m│[39m  ϵ_t[28]       -0.0391  0.4307     1.0138  -0.7259  -0.0044  0.5526          [90m│[39m
+[90m│[39m  ϵ_t[29]       0.1716   0.4002     1.0099  -0.4544  0.1738   0.7810          [90m│[39m
+[90m│[39m  ϵ_t[30]       -0.3157  0.4153  …  1.0118  -0.9543  -0.3401  0.4131          [90m│[39m
+[90m│[39m  ϵ_t[31]       0.1962   0.4309     1.0142  -0.5318  0.2076   0.8620          [90m│[39m
+[90m│[39m  ϵ_t[32]       0.5290   0.4576     1.0087  -0.1728  0.5135   1.2751          [90m│[39m
+[90m│[39m  ϵ_t[33]       0.6847   0.4581     1.0124  0.0459   0.6658   1.4439          [90m│[39m
+[90m│[39m  ϵ_t[34]       1.3196   0.4082     1.0274  0.6541   1.3168   1.9757          [90m│[39m
+[90m│[39m  init_incide…  -0.0344  0.0965  …  0.9985  -0.1894  -0.0327  0.1220          [90m│[39m
+[90m│[39m  cluster_fac…  0.0800   0.0637     1.1659  0.0067   0.0661   0.2071          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -224,7 +222,7 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](wdzbxdp.png){width=1035px height=962px}
+![](fkigdpw.png){width=1035px height=963px}
 
 The innovation scale $\sigma$ (`std`) is sharply updated away from its prior, so the data are informative about how much $\log R_t$ moves. The autoregressive damping (`φ`), the cluster factor and the initial infections stay closer to their priors on this short window.
 
@@ -262,13 +260,13 @@ axislegend(ax2; position = :lt)
 fig
 ```
 
-![](wyvmpwr.png){width=760px height=620px}
+![](cdcpngt.png){width=760px height=620px}
 
 The posterior-predictive band tracks the observed South Korean series closely. The $R_t$ path recovers the first-wave turn-over, with an early rise well above one, a fall through $R_t = 1$ as the wave peaks, and a decline below one as cases drop.
 
 ## Forecasting the next weeks
 
-The same fitted model forecasts out of sample in one call. The latent autoregression is non-centred, so [`forecast`](/lib/public#ComposableTimeSeries.forecast) carries each posterior draw forward and then draws the future reported cases. It holds the fitted parameters and the in-sample $\log R_t$ path fixed, and continues the process over the horizon with fresh prior innovations. The forecast is read in the same way as the fit, from a blank model that runs over the horizon too. Cases are on a log scale because the forecast interval widens quickly.
+The same fitted model forecasts out of sample in one call. The latent autoregression is non-centred, so [`forecast`](/lib/public#ComposableTimeSeries.forecast-Tuple{IDModel,%20Any,%20Any,%20Integer}) carries each posterior draw forward and then draws the future reported cases. It holds the fitted parameters and the in-sample $\log R_t$ path fixed, and continues the process over the horizon with fresh prior innovations. The forecast is read in the same way as the fit, from a blank model that runs over the horizon too. Cases are on a log scale because the forecast interval widens quickly.
 
 ```julia
 h = 14
@@ -291,7 +289,7 @@ axislegend(ax2; position = :lt)
 fig
 ```
 
-![](efhmrac.png){width=760px height=620px}
+![](rpebugb.png){width=760px height=620px}
 
 ## Swap a component
 

@@ -178,7 +178,7 @@ as_turing_model(mod::MyModifier, n)  # ⇒ a DynamicPPL.Model returning the
 
 where `n` is the renewal's [`ModelShape`](@ref).
 A deterministic modifier samples nothing and returns its ComposableRecurrences
-form, as [`SusceptibleDepletion`](@ref) returns a floored `Depletion`.
+form, as [`SusceptibleDepletion`](@ref) returns a `Depletion`.
 A modifier carrying priors draws them here, through
 [`as_turing_submodel`](@ref), and returns a modifier holding the drawn values,
 as [`ImportedCases`](@ref) returns a `Transform(+, ι)` of the drawn
@@ -670,108 +670,49 @@ nothing
 
 ## `ExactGP`
 
-An **exact Gaussian-process** latent process.
-
-The exact counterpart of [`HilbertSpaceGP`](@ref). Where the Hilbert-space model
-approximates the GP by a short weighted sum of fixed basis functions, this model
-forms the full ``n \times n`` covariance matrix ``K`` from the covariance
-`kernel` and draws the path from it directly, so it is the *exact* GP the
-Hilbert-space model approximates:
+A Gaussian process, for a latent process that changes smoothly.
 
 ```math
-K_{ij} = \sigma^2\, k(x_i, x_j; \ell), \qquad
-f = L z, \quad L L^\top = K + \tau\sigma^2 I,
-\quad z_i \sim \mathrm{Normal}(0, 1).
+K_{st} = \sigma^2\, k(|s - t| / \ell), \qquad
+f = L z, \quad L L^\top = K, \quad z_t \sim \mathrm{Normal}(0, 1)
 ```
 
-The nugget ``\tau`` is *relative*: it scales with ``\sigma^2``, the diagonal of
-``K``. A fixed absolute nugget is swamped once the sampler visits a large
-``\sigma``, and the Cholesky factorisation then throws on a matrix that is only
-numerically indefinite, ending the chain; a nugget with an absolute floor
-instead dominates the covariance at small ``\sigma``. Scaling it leaves the
-relative variance inflation at ``\tau`` throughout. A floor of
-``\tau\,\varepsilon`` is added so the factorisation stays defined at
-``\sigma = 0`` exactly, where ``K`` vanishes.
+The cost of each evaluation grows with the cube of the length of the series.
+[`HilbertSpaceGP`](@ref) approximates the same process and suits a longer one.
 
-The path is drawn non-centred: standard-normal weights ``z`` are pushed through
-the Cholesky factor ``L`` of the covariance. As with [`HilbertSpaceGP`](@ref)
-this keeps only ``\ell``, ``\sigma`` and the length-`n` weights ``z`` sampled, a
-parameterisation NUTS handles well. Unlike the Hilbert-space model, the
-covariance and its Cholesky factorisation depend on the sampled ``\ell`` and
-``\sigma``, so they are rebuilt on **every** log-density evaluation at ``O(n^3)``
-cost. That is the price of exactness, and the reason the Hilbert-space
-approximation exists; this model is the accuracy reference to compare it against,
-best suited to short series.
+A longer series leaves the path at the earlier steps as it is, so
+[`forecast`](@ref) continues it from any fit.
 
-Kernels are the package's own types (`SqExponentialKernel`, `Matern32Kernel`,
-`Matern52Kernel`), the same kernels [`HilbertSpaceGP`](@ref) uses. The kernel sees the standardised index
-[`standardised_index`](@ref), exactly as in [`HilbertSpaceGP`](@ref), so the
-length scale ``\ell`` is scale-free and means the same thing for both models.
-That grid depends only on `n`, so — again as in [`HilbertSpaceGP`](@ref) —
-[`as_turing_model`](@ref) builds it once and captures it rather than rebuilding
-it inside the `@model` body; only the covariance and its factorisation are
-per-evaluation work.
+A small amount is added to the diagonal of ``K`` to keep its factorisation
+stable.
+It is `jitter` times ``\sigma^2``, so it stays small beside any ``\sigma``.
 
-## Fields
+A chain holds the length scale as `ℓ`, the standard deviation as `σ` and the
+draws as `z`.
+[`NormalError`](@ref) has a `σ` too, so wrap the process in
+[`PrefixLatentModel`](@ref) when using both.
 
-  - `length_scale`: prior for the length scale ``\ell``; it must put no mass
-    below zero, since the covariance is not positive definite at
-    ``\ell \le 0``. Checked at construction.
-  - `marginal_std`: prior for the marginal standard deviation ``\sigma``; it
-    must put no mass below zero. Checked at construction.
-  - `kernel`: the covariance kernel, a `Kernel` (default
-    `SqExponentialKernel()`).
-  - `jitter`: relative diagonal nugget ``\tau`` for a stable Cholesky factor
-    (default `1e-6`); the amount added is ``\tau\sigma^2``.
+# Keyword Arguments
 
-## Sampled variables
-
-``\ell`` and ``\sigma`` are sampled under those names, and the `n` weights as
-`z`, so a chain reads as `chain[:σ]` and a value is pinned with
-`fix(model, (ℓ = 0.5, σ = 0.5))`.
-
-Those names reach the top level of a composed model unprefixed, where `σ`
-collides with the `σ` of an error model such as [`NormalError`](@ref) and
-`check_model` fails. Wrap the process in [`PrefixLatentModel`](@ref) and its
-hyperparameters become `gp.ℓ` and `gp.σ`. [Composable design](@ref) covers
-why names are generic and prefixes local.
+  - `length_scale`: prior for the length scale ``\ell``, in time steps. It has
+    no default.
+  - `marginal_std`: prior for the standard deviation ``\sigma`` of the path.
+  - `kernel`: the covariance kernel, `SqExponentialKernel()` by default.
+    `Matern52Kernel()` and `Matern32Kernel()` give rougher paths.
+  - `jitter`: the share of ``\sigma^2`` added to the diagonal.
 
 # Examples
 ```jldoctest ExactGP; output = false
 using ComposableTuringIDModels, Distributions
-gp = ExactGP()
-mdl = as_turing_model(gp, 30)
-rand(mdl)
+gp = ExactGP(; length_scale = truncated(Normal(0, 14); lower = 1))
+rand(as_turing_model(gp, 30))
 nothing
 # output
 ```
 
-A rougher prior with a Matérn-3/2 kernel:
-```jldoctest ExactGP; output = false
-using ComposableTuringIDModels: Matern32Kernel
-gp_matern = ExactGP(kernel = Matern32Kernel())
-length(as_turing_model(gp_matern, 30)())
-nothing
-# output
-```
+## Fields
 
-Composed with an error model that owns a `σ` of its own, prefixed so the two
-scales stay apart:
-```jldoctest ExactGP; output = false
-using ComposableTuringIDModels: Renewal
-using DynamicPPL: VarInfo
-composed = IDModel(
-    Renewal(;
-        generation_time = [0.3, 0.4, 0.3],
-        rt = PrefixLatentModel(; model = gp, prefix = "gp"),
-        initialisation = Normal()
-    ),
-    NormalError()
-)
-keys(VarInfo(as_turing_model(composed, fill(10.0, 20), 20)))
-nothing
-# output
-```
+The fields are the keyword arguments.
 
 ## `ExpGrowthRate`
 
@@ -966,154 +907,61 @@ nothing
 
 ## `HilbertSpaceGP`
 
-A **Hilbert-space approximate Gaussian process** (HSGP) latent process.
-
-A Gaussian process places a prior over functions and is a natural latent process
-for a smoothly varying quantity such as ``\log R_t``. An exact GP is impractical
-inside a sampler: it needs an ``n \times n`` covariance factorisation that costs
-``O(n^3)`` per leapfrog step. This model uses the **Hilbert-space basis-function
-approximation** of [riutortmayol2023practical](@citep), which writes the GP as a
-short weighted sum of fixed basis functions
+An approximate Gaussian process, for a latent process that changes smoothly.
 
 ```math
-f(x) \approx \sum_{j=1}^{m} \phi_j(x)\, \sqrt{S(\sqrt{\lambda_j})}\; \beta_j,
-\qquad \beta_j \sim \mathrm{Normal}(0, 1),
+f_t = \sum_{j=1}^{m} \phi_j(t)\, w_j(\ell, \sigma)\, \beta_j,
+\qquad \beta_j \sim \mathrm{Normal}(0, 1)
 ```
 
-where the eigenfunctions ``\phi_j`` and eigenvalues ``\lambda_j`` of the Laplacian
-on the interval ``[-L, L]`` are
+The path is a weighted sum of `m` fixed waves ``\phi_j``, and the weights
+``w_j`` make its covariance close to that of the `kernel`
+[riutortmayol2023practical](@citep).
+This costs far less than [`ExactGP`](@ref) for a long series.
+The waves are computed by
+[ComposableTimeSeries](https://github.com/EpiAware/ComposableTimeSeries.jl).
 
-```math
-\phi_j(x) = \sqrt{\tfrac{1}{L}}\, \sin\!\Big(\sqrt{\lambda_j}\,(x + L)\Big),
-\qquad \sqrt{\lambda_j} = \frac{\pi j}{2 L},
-```
+The approximation is good when `m` is at least ``1.75\, L / \ell`` for the
+squared-exponential kernel and ``3.42\, L / \ell`` for `Matern32Kernel`, where
+``L`` is `c` times half the number of steps.
+With too few waves the path varies less than ``\sigma`` says, which biases the
+estimate of ``\sigma`` upwards.
+A length scale close to the length of the series needs a larger `c` instead.
 
-and ``S`` is the spectral density of the chosen covariance `kernel`. The kernels are
-`SqExponentialKernel` (the default), which gives very smooth paths, and
-`Matern52Kernel` and `Matern32Kernel`, which give rougher ones. Only the
-[`spectral_density`](@ref) changes between kernels; the basis is shared. The
-Gaussian-process case study checks the basis against the Gram matrix
-[`kernel_matrix`](@ref) builds
-from the same kernel, and compares this model against [`ExactGP`](@ref).
+The waves depend on the number of steps they cover.
+To [`forecast`](@ref) the process, set `steps` to the length of the fitted
+series plus the horizon.
 
-Only ``\ell``, ``\sigma`` and the ``m`` weights ``\beta`` are sampled; the basis
-``\phi_j`` and eigenvalues ``\lambda_j`` depend only on `n`, `m` and the boundary
-factor `c`, **not** on any sampled parameter. [`as_turing_model`](@ref) therefore
-builds them outside the `@model` body and captures them, so nothing in the basis
-is differentiated and each log-density evaluation only reweights and combines a
-fixed matrix. (Composed inside another model — a [`Renewal`](@ref) whose `rt`
-slot is this GP — the enclosing `@model` reconstructs its submodels on every
-evaluation, so the basis is rebuilt *inside* the traced call. It still depends
-on no sampled parameter, but it is executed and taped like the rest of the body,
-so it is not free; the Gaussian-process case study measures what that costs.)
-The latent path is a cheap matrix–vector product of a fixed basis against a
-small set of standard-normal weights — a non-centred parameterisation that is
-fast and samples well under NUTS, including with
-[Mooncake](https://chalk-lab.github.io/Mooncake.jl/) reverse-mode AD.
+A chain holds the length scale as `ℓ`, the standard deviation as `σ` and the
+weights as `β`.
+[`NormalError`](@ref) has a `σ` too, so wrap the process in
+[`PrefixLatentModel`](@ref) when using both.
 
-The accuracy/speed trade-off is controlled by two numbers
-[riutortmayol2023practical](@citep): the number of basis functions `m` (more
-basis functions resolve shorter length scales, at linear cost) and the boundary
-factor `c` (the domain is extended to ``L = c\,S`` beyond the half-range ``S`` of
-the standardised inputs, so that boundary effects do not distort the fit).
-Because the inputs are standardised to unit standard deviation (see
-[`standardised_index`](@ref)), ``\ell`` is scale-free — measured in standard
-deviations of the inputs, not raw time steps — so a fixed `m` stays adequate as
-the series length changes.
+# Keyword Arguments
 
-The two act at opposite ends of the length-scale range, and each sets the floor
-on accuracy where the other cannot help. A **short** ``\ell`` needs a larger `m`:
-the basis has to resolve wiggles finer than ``2L/m``. A **long** ``\ell`` —
-comparable to the standardised half-range ``S \approx \sqrt 3`` — needs a larger
-`c`, because the approximation is periodic on ``[-L, L]`` and a slowly varying
-path feels that boundary; adding basis functions does nothing for it. Below
-`c = 1.2` that boundary error cannot be cleared by any `m`, so the constructor
-rejects it.
-
-!!! warning "The defaults are tuned for the squared-exponential kernel"
-    With `m = 20` and `c = 1.5` the squared-exponential covariance is
-    reconstructed to a few parts in ten thousand for ``\ell`` between roughly
-    0.3 and 0.5, degrading to 1.6% at ``\ell = 0.2`` and 26% at ``\ell = 0.1``
-    (where `m` is what fixes it: `m = 60` brings ``\ell = 0.1`` back to three
-    parts in ten thousand) and to 1.5% at ``\ell = 0.8`` (where `c` sets the
-    floor instead). **The Matérn kernels are markedly worse at the same `m`** —
-    their spectral density has an algebraic rather than Gaussian tail, so the
-    truncated basis discards more of it. At ``\ell = 0.3`` the `Matern32Kernel`
-    error is about 2.5%, roughly 110 times the squared-exponential figure, and
-    at ``\ell = 0.5`` it is still 0.6%; `Matern52Kernel` sits between the two.
-
-    A truncated basis loses variance rather than adding it, so where `m` is too
-    small the process is systematically **under-dispersed**: at `m = 20` the
-    implied marginal standard deviation against a nominal ``\sigma = 1`` is
-    0.99/0.96/0.97 (squared-exponential / Matérn-3/2 / Matérn-5/2) at
-    ``\ell = 0.2`` and 0.89/0.84/0.86 at ``\ell = 0.1``, which biases the
-    inferred ``\sigma`` upward without being visible in a plot of the fit. The
-    default ``\ell`` prior puts roughly a fifth of its mass below 0.15, so raise
-    `m` for a fit that settles on a short length scale, and raise it further for
-    a Matérn kernel. The prior's floor of 0.05 is a numerical guard on the
-    spectral density, not a claim that a 20-function basis resolves that scale.
-
-## Fields
-
-  - `length_scale`: prior for the length scale ``\ell``; it must put no mass
-    below zero, since ``\ell \le 0`` has no spectral density. Checked at
-    construction.
-  - `marginal_std`: prior for the marginal standard deviation ``\sigma``; it
-    must put no mass below zero. Checked at construction.
-  - `m`: number of basis functions.
-  - `c`: boundary factor; the GP is approximated on ``[-L, L]`` with
-    ``L = c S``.
-  - `kernel`: the covariance kernel, a `Kernel` (default
-    `SqExponentialKernel()`).
-
-## Sampled variables
-
-``\ell`` and ``\sigma`` are sampled under those names, and the `m` basis
-weights as `β`, so a chain reads as `chain[:σ]` and a value is pinned with
-`fix(model, (ℓ = 0.5, σ = 0.5))`.
-
-Those names reach the top level of a composed model unprefixed, where `σ`
-collides with the `σ` of an error model such as [`NormalError`](@ref) and
-`check_model` fails. Wrap the process in [`PrefixLatentModel`](@ref) and its
-hyperparameters become `gp.ℓ` and `gp.σ`. [Composable design](@ref) covers
-why names are generic and prefixes local.
+  - `length_scale`: prior for the length scale ``\ell``, in time steps. It has
+    no default.
+  - `marginal_std`: prior for the standard deviation ``\sigma`` of the path.
+  - `m`: the number of waves.
+  - `c`: how far the waves reach beyond the series, at least 1.2 times half its
+    length.
+  - `kernel`: the covariance kernel, `SqExponentialKernel()` by default.
+    `Matern52Kernel()` and `Matern32Kernel()` give rougher paths.
+  - `steps`: the number of steps the waves cover, the length of the series by
+    default.
 
 # Examples
 ```jldoctest HilbertSpaceGP; output = false
 using ComposableTuringIDModels, Distributions
-gp = HilbertSpaceGP()
-mdl = as_turing_model(gp, 30)
-rand(mdl)
+gp = HilbertSpaceGP(; length_scale = truncated(Normal(0, 14); lower = 1))
+rand(as_turing_model(gp, 30))
 nothing
 # output
 ```
 
-A rougher prior with a Matérn-3/2 kernel:
-```jldoctest HilbertSpaceGP; output = false
-using ComposableTuringIDModels: Matern32Kernel
-gp_matern = HilbertSpaceGP(kernel = Matern32Kernel())
-length(as_turing_model(gp_matern, 30)())
-nothing
-# output
-```
+## Fields
 
-Composed with an error model that owns a `σ` of its own, prefixed so the two
-scales stay apart:
-```jldoctest HilbertSpaceGP; output = false
-using ComposableTuringIDModels: Renewal
-using DynamicPPL: VarInfo
-composed = IDModel(
-    Renewal(;
-        generation_time = [0.3, 0.4, 0.3],
-        rt = PrefixLatentModel(; model = gp, prefix = "gp"),
-        initialisation = Normal()
-    ),
-    NormalError()
-)
-keys(VarInfo(as_turing_model(composed, fill(10.0, 20), 20)))
-nothing
-# output
-```
+The fields are the keyword arguments.
 
 ## `IDModel`
 
@@ -1171,7 +1019,7 @@ nothing
 
 ## `IDProblem`
 
-A composed model and the data it is fitted to.
+A model and the data it is fitted to.
 
 An [`IDModel`](@ref) says what the process is. The data says how long it runs
 and how many streams it has. Holding the two together means
@@ -1183,6 +1031,8 @@ the problem. The observation model states what it can of its own stratum count
 (see [`infection_strata`](@ref)), and the data is read only where the model
 leaves that count open. A plain vector gives a single series, while a
 `strata x time` matrix or a `NamedTuple` of streams gives a stratified process.
+Named streams share one series of infections when the infection model has no
+strata of its own (see [`draws_strata`](@ref)).
 Data whose array dimensions mean something else does not stratify anything. A
 [`ReportTriangle`](@ref)'s rows are reference days, and a
 [`BinomialError`](@ref)'s `N` field is a trials covariate rather than a second
@@ -1201,11 +1051,17 @@ using Accessors
 fitted = @set problem.data = y
 ```
 
+An observation model that needs no infections can take the place of the
+[`IDModel`](@ref), such as an [`ObservedEvents`](@ref) fitted to a line list.
+It has no infection process to size, so [`data_requirements`](@ref) and
+[`forecast`](@ref ComposableTuringIDModels.forecast) refuse it.
+
 Printing an `IDProblem` shows the component tree and a summary of the data.
 
 # Arguments
 
-  - `model`: the composed [`IDModel`](@ref).
+  - `model`: the composed [`IDModel`](@ref), or an observation model that needs
+    no infections.
   - `data`: the observations. A vector, a `strata x time` matrix, or a
     `NamedTuple` of streams.
 
@@ -1229,7 +1085,7 @@ nothing
 
 ## Fields
 
-  - `model`: the composed [`IDModel`](@ref).
+  - `model`: the composed [`IDModel`](@ref), or the observation model.
   - `data`: the observations.
 
 ## `IID`
@@ -1390,8 +1246,11 @@ The default `LogNormal` keeps infections positive by construction, so no truncat
 `Normal` gives the linear form, but infections can then fall below zero, most often when few are expected.
 A Poisson or negative binomial count has a log density of `-Inf` at a negative mean, so the sampler rejects those paths, and simulating from one is an error.
 Use `LogNormal` when infections are low, or `Gamma` with a [`StochasticRenewal`](@ref).
-Any family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
+Any continuous family `ReparameterisedDistributions` registers for `(:mean, :sd)` works with `StochasticRenewal` and forward simulation.
 Non-centred gradient sampling on `Renewal` also requires a parameter-differentiable `quantile` (`LogNormal` and `Normal` work; families such as `Gamma` do not until `EpiAwareADTools` supports `quantile_ad_safe`).
+
+With a [`SusceptibleDepletion`](@ref) the noise is drawn first and the number drawn then goes through the pool, so ``\iota_t`` is the number expected if everyone were susceptible.
+`Normal` noise is then an error, because a negative number would add to the pool.
 
 The same specification drives both parameterisations.
 
@@ -1484,8 +1343,8 @@ delay composes exactly like a prior anywhere else in the model.
     primary event uniform over `width` (CensoredDistributions.jl).
     The delay runs to its upper bound when it has one, as a `truncated`
     distribution does, and otherwise until at most `cutoff` of it is left out.
-    `max_delay` caps its length, and a cap that leaves out more than `cutoff`
-    is an error.
+    `max_delay` sets the longest delay kept, whatever the distribution, and one
+    that leaves out more than `cutoff` is an error.
     The share left out is lost rather than spread over the delays kept.
   - `LatentDelay(model, pmfs::AbstractVector{<:AbstractVector})` — a deterministic
     time-varying delay from a per-time sequence of PMFs (one per time point, all
@@ -1860,6 +1719,29 @@ nothing
   - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
     `Dict` is converted to one when the process is built).
 
+# Gradients
+
+Enzyme and Mooncake differentiate the solve with ForwardDiff.
+They need a `saveat` in `solver_options`, as the default has.
+
+They refuse an equation or a callback that holds numbers, as they cannot tell a
+fitted number from data.
+Pass a fitted number in the parameters of the ODE.
+Keep data, such as a contact matrix, with SciMLSensitivity loaded and a
+`sensealg`:
+
+```julia
+solver_options = (; saveat = 1.0, sensealg = GaussAdjoint())
+```
+
+A fitted number that the equation holds then gets no gradient, with no error.
+So does a fitted `saveat`, with or without a `sensealg`.
+
+A `sensealg` is also faster in reverse mode with more than about 100 initial
+states and parameters.
+Do not set one with a compiled ReverseDiff tape, which then gives wrong
+gradients.
+
 ## `ObservationError`
 
 An observation-error model parameterised by the moments of any family.
@@ -1912,6 +1794,95 @@ nothing
   - `dist`: the observation family.
   - `sd`: the prior for the spread.
   - `relative`: whether the spread scales with the expected value.
+
+## `ObservedEvents`
+
+Counts by day and individual records, such as a line list, of the events of a
+tree.
+
+The tree comes from ComposedDistributions and holds the delays between events and
+the chance of each outcome.
+A parameter given a prior with `uncertain` is estimated, and named after its step
+in a chain, such as `events.onset_report.mu`.
+It is drawn once, and the counts and the records are both scored with it.
+
+## Counts
+
+`counts` names an observation model for each event that is counted.
+The expected series the model is given is that of the first event of the tree, and
+the expected count of a later event is that series delayed along the tree.
+`max_delay` is the longest delay kept, from the first event to any other.
+The share of a delay past it is left out.
+It is an error if that is more than `cutoff` for the delays as they are written
+in the tree.
+The delays drawn in a fit are not checked, so set `max_delay` beyond the longest
+delay the priors make likely.
+
+Someone who is in both the counts and the records is used twice.
+
+## Records
+
+How a record comes to be in the data is part of the tree:
+
+  - `tree` alone is for cases that are in the data from their first event.
+    An event that is missing had not happened by the cut-off date.
+  - `truncated(tree; on = :report)` is for cases that are only in the data once
+    they have had that event, as in a list of reported cases.
+
+Using `tree` alone for a list of reported cases gives delays that are too short,
+without an error.
+
+## The `y_t` data contract
+
+`y_t` is a `NamedTuple` with a series for each event in `counts`, and the table
+`records` if there are any.
+A table has a row for each record and these columns:
+
+| Column | Meaning |
+|:--|:--|
+| one for each event of the tree | the day it happened, or `missing` |
+| `cut_off` | the last day the records cover |
+| `n` (optional) | how many identical records the row stands for |
+
+Days are numbers, counted from any day.
+An event is known to its day, so day 3 means from 3 up to 4.
+
+# Arguments
+
+  - `tree`: the event tree, or the tree truncated on one of its events.
+  - `counts`: an observation model for each event that is counted, or nothing
+    for records alone.
+
+# Keyword Arguments
+
+  - `max_delay`: the longest delay kept in days, needed with `counts`.
+  - `cutoff`: the largest share of a delay that `max_delay` may leave out, 0.001
+    by default, or `nothing` for any share.
+
+# Examples
+```julia
+using ComposableTuringIDModels, ComposedDistributions, DistributionsInference
+using Distributions, LoweredDistributions
+tree = sequential(:onset_report => uncertain(LogNormal(1.0, 0.5);
+    mu = Normal(1, 0.5), sigma = truncated(Normal(0.5, 0.2), 0, Inf)))
+table = (onset = [0, 1, 1], report = [3, 2, 6], cut_off = [10, 10, 10])
+
+# Records alone.
+events = ObservedEvents(truncated(tree; on = :report))
+as_turing_model(events, (records = table,), missing)
+
+# Counts of reports as well, from 30 days of expected onsets.
+events = ObservedEvents(truncated(tree; on = :report),
+    (report = NegativeBinomialError(),); max_delay = 21)
+as_turing_model(events, (report = fill(9, 9), records = table), fill(10.0, 30))
+```
+
+## Fields
+
+  - `tree`: the event tree.
+  - `counts`: the observation models of the counted events, or `nothing`.
+  - `max_delay`: the longest delay kept, or `nothing` without counts.
+  - `cutoff`: the largest share of a delay that may be left out.
 
 ## `PoissonError`
 
@@ -2004,9 +1975,10 @@ The wrapped model runs unchanged, keeping its own variable names, and the
 expectation is tracked with `:=` so a chain recovers it as `chain[:exp_I_t]`.
 Where the wrapped model draws infections, as a [`StochasticRenewal`](@ref) does
 and as a [`Renewal`](@ref) carrying an [`InfectionNoise`](@ref) modifier does,
-`exp_I_t` is the incidence entering the draw, so it is
-post-[`SusceptibleDepletion`](@ref) and pre-noise. Where the model draws none it
-is the committed series itself.
+`exp_I_t` is the incidence entering the draw.
+With a [`SusceptibleDepletion`](@ref) that is the number expected if everyone
+were susceptible, because the number drawn goes through the pool afterwards.
+Where the model draws none it is the committed series itself.
 
 A model used unwrapped computes no expectation at all.
 
@@ -2200,8 +2172,8 @@ A partially pooled generation interval therefore needs no new component, e.g.
         directly as the generation interval;
       + a continuous **`Distribution`** is discretised via double-interval
         censoring (CensoredDistributions.jl), on lags of `width`. It runs to
-        its upper bound when it has one and otherwise until at most `cutoff`
-        of it is left out, capped at `max_delay`. The delay-0 bin is dropped
+        `max_delay` when it is given, to its upper bound when it has one, and
+        otherwise until at most `cutoff` is left out. The delay-0 bin is dropped
         and the remainder renormalised; and
       + a pmf-producing **prior model** (an [`AbstractPriorModel`](@ref) such as
         an [`UncertainDelay`](@ref)) is held as-is and sampled per draw, giving an
@@ -2372,6 +2344,74 @@ nothing
 # output
 ```
 
+## `ReportEffects`
+
+A reporting delay with effects of the **report day**, such as fewer reports at
+weekends.
+
+A [`ReportTriangle`](@ref) or a [`RightTruncate`](@ref) takes it in place of its
+delay.
+The effects act on the discrete hazard of the delay, which is the chance that an
+event not reported yet is reported on a given day.
+With ``h_{t,d}`` the hazard at delay ``d`` of reference day ``t`` and
+``\beta_s`` the effect of report day ``s``,
+
+```math
+\operatorname{logit}(h^{*}_{t,d}) = \operatorname{logit}(h_{t,d}) + \beta_{t+d}.
+```
+
+A positive effect brings reports forward to that day, and a negative one puts
+them off to later days.
+Every event is reported by the longest delay, which takes any share of the delay
+past it.
+The delay of each reference day therefore adds up to one.
+
+`report_day` is any latent process, drawn over the days from the first reference
+day to the last report of the last one:
+
+| Effect | `report_day` |
+|:--|:--|
+| Day of the week | `broadcast_dayofweek(HierarchicalNormal(); link = identity)` |
+| A holiday on day 12 | `broadcast_window(HierarchicalNormal(), 12:12)` |
+| Drift over time | `LatentSeries(RandomWalk())` |
+
+It is on the logit scale, so give [`broadcast_dayofweek`](@ref)
+`link = identity`.
+Its default gives effects that multiply.
+Days after the last report have no data, so their effects come from the prior.
+
+The parameters are named `delay.…` for the delay and `delay.report_day.…` for the
+effects.
+
+# Arguments
+
+  - `delay`: the delay before the effects, as [`ReportTriangle`](@ref) takes it: a
+    pmf, a distribution, a [`ReportingPMF`](@ref) or an
+    [`UncertainDelay`](@ref).
+
+# Keyword Arguments
+
+  - `report_day`: the latent process that gives the effects.
+  - `max_delay`, `cutoff`, `width`: how a distribution is discretised, as for
+    [`LatentDelay`](@ref).
+
+# Examples
+```jldoctest ReportEffects; output = false
+using ComposableTuringIDModels, Distributions
+delay = ReportEffects(
+    truncated(LogNormal(1.0, 0.5); upper = 10);
+    report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity))
+obs = ReportTriangle(NegativeBinomialError(), delay)
+rand(as_turing_model(obs, missing, fill(50.0, 15)))
+nothing
+# output
+```
+
+## Fields
+
+  - `delay`: the delay before the effects.
+  - `report_day`: the latent process that gives the effects.
+
 ## `ReportTriangle`
 
 A **2D reporting-triangle** observation model (epinowcast-style nowcasting), the
@@ -2382,9 +2422,13 @@ day, the same quantity the infection pipeline produces) together with a
 reporting-delay PMF `p` drawn from a **submodel**, expands them to per-cell
 expected means `μ_{t,d} = μ_t · p[d + 1]`, and scores **only the observed cells**
 of a [`ReportingTriangle`](@ref) (`t + d ≤ now`) under a per-cell count error
-model. The not-yet-reported cells are never sampled. Because the model's `Y_t`
-stays the eventual total, the nowcast of the eventual total is just `Y_t` read out
-as a generated quantity (and the completed triangle is `μ_{t,d}` over *all* `d`).
+model. The not-yet-reported cells are never sampled in a fit, and `Y_t` stays the
+expected eventual total.
+
+For a nowcast, rebuild the model with a [`ReportingTriangle`](@ref) that has
+`missing` in the cells not yet reported and marks every cell as observed.
+`predict` then draws those cells and keeps the others, and the sum over delays is
+the total for each day.
 
 Each observed cell is an independent draw about its mean from `error_model`.
 
@@ -2393,6 +2437,8 @@ The delay is fixed when it is a PMF or a distribution, held in a
 With an [`UncertainDelay`](@ref) it is estimated from the triangle, and its
 parameters are named `delay.…` in a chain.
 If one of those parameters is a process, each reference day has its own delay.
+With [`ReportEffects`](@ref) around it, the delay also changes with the day of the
+report.
 
 The delay is not rescaled to add up to one by its longest delay.
 Any share past it is missing from the triangle but still counted in `Y_t`, so a
@@ -2405,8 +2451,8 @@ triangle's per-cell means and the right-truncation nowcast share one delay.
 ## Constructors
 
   - `ReportTriangle(error_model, delay_model)` — from a
-    [`ReportingPMF`](@ref) or an [`UncertainDelay`](@ref); `Dmax` is read from
-    it.
+    [`ReportingPMF`](@ref), an [`UncertainDelay`](@ref) or
+    [`ReportEffects`](@ref); `Dmax` is read from it.
   - `ReportTriangle(error_model, pmf::AbstractVector)` — wrap a precomputed delay
     PMF (non-negative, sums to 1) in the default [`ReportingPMF`](@ref).
   - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` —
@@ -2424,6 +2470,8 @@ y_t = define_y_t(obs, reports, Y_t; now = now)      # from (reference, delay, co
 ```
 
 A count matrix can also be given as it is.
+Its last reference day is lined up with the last expected value, as a series is,
+so expected values before its first one are not observed.
 For several groups use [`SplitObservations`](@ref), with a matrix or a
 `ReportingTriangle` for each one, such as `(young = N1, old = N2)`.
 
@@ -2486,6 +2534,8 @@ off its own delay when that delay changes over time.
     [`LatentDelay`](@ref), and take the cumulative sum of its masses.
   - `ReportingCDF(delay::UncertainDelay)` — an estimated delay, whose
     parameters are named `delay.…` in a chain.
+  - `ReportingCDF(delay::ReportEffects)` — a delay with effects of the report
+    day.
   - `ReportingCDF(cdf)` — from a precomputed completeness vector by age (in
     `[0, 1]`; need not be monotonic).
 
@@ -2600,8 +2650,11 @@ reporting-completeness CDF. The **expected observed-so-far** is therefore
 ``\mu_t \cdot F[a + 1]``, and conditioning the inner observation error on that —
 rather than on the full ``\mu_t`` — corrects the right-truncation. Recent,
 still-maturing reference days are automatically down-weighted, while the model's
-`Y_t` remains the eventual total (so the nowcast of the eventual total is just
-`Y_t` read out as a generated quantity).
+`Y_t` remains the expected eventual total.
+
+For a nowcast, `predict` from the same model with the completeness curve
+``1 - F``, which draws the counts not yet reported, and add those to the counts
+to date.
 
 The modifier mirrors [`Ascertainment`](@ref): it wraps an inner observation model,
 draws a length-`n` correction series from a **submodel**, transforms the
@@ -2625,6 +2678,8 @@ fully-reported correction (all ones) leaves the inner model unchanged.
     [`ReportingCDF`](@ref).
   - `RightTruncate(model, delay::UncertainDelay)` — estimate the reporting
     delay. The counts to date say little about it, so give it informative priors.
+  - `RightTruncate(model, delay::ReportEffects)` — a delay with effects of the
+    report day.
   - `RightTruncate(model, cdf::AbstractVector)` — wrap a precomputed completeness
     vector in a fixed [`ReportingCDF`](@ref).
 
@@ -2992,8 +3047,15 @@ Infections are the sampled parameter, so the likelihood informs them directly.
 The same noise applied through the renewal modifier seam can only be non-centred, which is the worse parameterisation when the data are informative about the latent path.
 Reach for this first, and for the modifier only when a non-centred draw is wanted or when the renewal is stratified.
 
+The noise is drawn after the modifiers up to the first depletion, and the number drawn then goes through that and the rest.
+`StochasticRenewal(g, SusceptibleDepletion(N))` is so the same model as `Renewal(g, InfectionNoise(), SusceptibleDepletion(N))`.
+The numbers drawn are one variable for the whole series, `drawn_I_t`, and the infections are the `I_t` that the model returns.
+The two are the same without a depletion.
+
 The default `LogNormal` noise family keeps infections positive, which is where the centred draw's support constraint comes from.
 A `Normal` family has no such bound.
+
+The noise family has to be continuous.
 
 Single-series only.
 A stratified renewal needs one draw per stratum per step, which this does not provide.
@@ -3036,7 +3098,7 @@ nothing
 # output
 ```
 
-Infections carry their own variable in the chain:
+The infections drawn are a variable in the chain:
 
 ```jldoctest StochasticRenewal; output = false
 keys(rand(Xoshiro(1), as_turing_model(sr, 12)))
@@ -3172,7 +3234,7 @@ What a single observation stream requires of the data supplied for it.
   - `alignment`: `:right` when the stream right-aligns its data against its
     expected series, so a shorter series is scored at the end and the earlier
     expected values are unobserved; `:exact` when it does not
-    ([`Aggregate`](@ref), [`ReportTriangle`](@ref)), so the lengths must match.
+    ([`Aggregate`](@ref)), so the lengths must match.
   - `fields`: the fields the scoring model reads when it needs more than the
     counts, e.g. `(:y, :N)` for [`BinomialError`](@ref); empty when a plain
     series is enough.
@@ -3185,17 +3247,17 @@ What a single observation stream requires of the data supplied for it.
 
 Susceptible-depletion modifier for a [`Renewal`](@ref).
 
-Scales the proposed incidence by the available susceptible fraction and depletes
-the susceptible pool,
+The infections of a day are drawn from a pool of susceptibles, which they then
+leave,
 
 ```math
-I_t = \max\left(\frac{S_{t-1}}{N}, 10^{-6}\right) \, R_t \sum_{i=1}^{n-1} I_{t-i} g_i,
-\qquad S_t = S_{t-1} - I_t,
+I_t = S_{t-1} \left(1 - e^{-x_t / N}\right), \qquad
+x_t = R_t \sum_{i=1}^{n-1} I_{t-i} g_i, \qquad S_t = S_{t-1} - I_t,
 ```
 
 with population size ``N`` = `pop_size` and ``S_0 = N``.
-The fraction is floored because a large force of infection can take more than
-the pool holds, leaving ``S`` negative for the rest of the run.
+``x_t`` is the number there would be if everyone were susceptible.
+The infections are never more than the susceptibles left.
 Adding it to a renewal gives a renewal process with a fixed population and
 susceptible depletion, e.g. `Renewal(generation_time, SusceptibleDepletion(N))`.
 
@@ -3205,12 +3267,40 @@ Each stratum then depletes its own pool.
 A scalar given to a stratified renewal is shared by every stratum, so each
 depletes a separate pool of the same size.
 
+`depletion` is another form of the draw from the pool, as in ReproductionNumber.
+`ComposableRecurrences.Floor()` scales by the share left,
+``I_t = \max(S_{t-1} / N, 10^{-6})\, x_t``, and can take more than the pool holds.
+
+With [`InfectionNoise`](@ref) the noise comes first: ``x_t`` is drawn, and the
+drawn number then goes through the pool, as in the R package
+[epidemia](https://arxiv.org/abs/2110.12461).
+Write `Renewal(generation_time, InfectionNoise(), SusceptibleDepletion(N))`.
+The pool loses the infections that happened, so infections and susceptibles add
+up to the population.
+Noise given after the depletion is an error, and so is `Floor()` or a family that
+can be negative with noise.
+Infections then vary a little less than if they were drawn around their number
+after the pool.
+With the default noise, the spread of the share infected is about 14% smaller in
+a population of 2,000 when half are infected, 3% smaller in one of 100,000, and
+about 40% smaller when nearly all of the 2,000 are.
+
 It samples nothing, and resolves to ComposableRecurrences'
-`Depletion(N, Floor())`.
+`Depletion(N, depletion)`.
+
+# Arguments
+
+  - `pop_size`: the population size, one value or one per stratum.
+
+# Keyword Arguments
+
+  - `depletion`: the form of the draw from the pool,
+    `ComposableRecurrences.Hazard()` by default.
 
 ## Fields
 
   - `pop_size`: the population size, one value or one per stratum.
+  - `depletion`: the form of the draw from the pool.
 
 ## `TransformLatentModel`
 
@@ -3306,6 +3396,10 @@ under the name of the slot that holds the delay.
 In a [`LatentDelay`](@ref) they are `delay.param1` and `delay.param2`.
 Two estimated delays in one observation model need a
 [`PrefixObservationModel`](@ref) around the inner one to tell them apart.
+
+A delay that changes with time is discretised once for each time point.
+When reports to a nowcast depend on the day they arrive, such as the day of the
+week, use [`ReportEffects`](@ref), which discretises a fixed delay once.
 
 ## Constructor
 
@@ -3475,8 +3569,8 @@ nothing
 # output
 ```
 
-Resolve a [`SusceptibleDepletion`](@ref) into the floored
-ComposableRecurrences `Depletion` the recurrence applies.
+Resolve a [`SusceptibleDepletion`](@ref) into the ComposableRecurrences
+`Depletion` the recurrence applies.
 
 # Arguments
 
@@ -3598,7 +3692,8 @@ Convenience 2-argument form: read the infection process's shape from the data.
 `shape` read from `y_t` the same way [`IDProblem`](@ref) resolves it. The
 observation model states what it can of its own stratum count (see
 [`infection_strata`](@ref)), and the data is read only where the model leaves
-that count open. A plain vector, a `strata x time` matrix, or a `NamedTuple` of
+that count open. Named streams share one series of infections when the infection
+model has no strata of its own (see [`draws_strata`](@ref)). A plain vector, a `strata x time` matrix, or a `NamedTuple` of
 per-stream series gives the time length, and for stratified data the number of
 infection strata the observation model consumes. Three age strata observed as
 one hospitalisation stream is `SplitObservations(NegativeBinomialError(), [1.0 1.0 1.0])`,
@@ -3630,7 +3725,9 @@ nothing
 Build the `DynamicPPL.Model` for an [`IDProblem`](@ref).
 
 The problem holds the data, so `as_turing_model(problem)` is
-`as_turing_model(problem.model, problem.data)`. There is no method taking data
+`as_turing_model(problem.model, problem.data)`, or
+`as_turing_model(problem.model, problem.data, missing)` for an observation model
+with no infections. There is no method taking data
 alongside the problem. Fitting the same model to a different series is a
 different problem, built with `Accessors`:
 
@@ -3933,12 +4030,12 @@ as_turing_model(
 Whether a dataset fits a model: a straight yes or no.
 
 `true` when every observation supplied would be scored. A stream that
-right-aligns its data (any of the per-time-point error families) is satisfied by
+right-aligns its data (any but an [`Aggregate`](@ref)) is satisfied by
 anything up to the number of expected values it is handed, because a shorter
 series is scored at the end and the earlier expected values are simply
 unobserved. More than that would leave the head of the data unscored, which is
-`false`. An [`Aggregate`](@ref) and a [`ReportTriangle`](@ref) do not
-right-align at all, so there the length has to match exactly.
+`false`. An [`Aggregate`](@ref) does not right-align at all, so there the length
+has to match exactly.
 
 Data that is not there to disagree — a `missing` stream, simulated at whatever
 length the chain produces — fits by construction.
@@ -4096,6 +4193,34 @@ nothing
 # output
 ```
 
+## `draws_strata`
+
+Whether a component draws a series for each stratum, and not one series.
+
+The named streams of a [`SplitObservations`](@ref) are strata when the infection
+model has strata, and several views of the same infections when it does not.
+A component has strata when it holds one that does, such as a
+[`Stratify`](@ref), a [`Replicate`](@ref) or a [`CombineInfections`](@ref).
+
+A component of your own needs a method only when it draws the
+`(n_strata, n_time)` shape by itself.
+
+# Arguments
+
+  - `model`: a component of a model.
+
+# Examples
+```jldoctest draws_strata
+using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Replicate, draws_strata
+using ComposableTimeSeries: RandomWalk
+walk = LatentSeries(RandomWalk())
+infections(Z) = DirectInfections(; Z, initialisation = Normal())
+draws_strata(infections(walk)), draws_strata(infections(Replicate(walk; n_strata = 2)))
+# output
+(false, true)
+```
+
 ## `equal_dimensions`
 
 Partition `n` elements into `m` segments of as-equal-as-possible length.
@@ -4148,6 +4273,9 @@ each draw's innovation stream to the horizon length with fresh prior draws and
 then calls [`predict`](https://turinglang.org/) on the model rebuilt at length
 ``T + h``.
 
+A [`StochasticRenewal`](@ref) samples its infections themselves, so its new days
+are drawn one after another around what the fitted days make likely.
+
 The observations are drawn rather than inferred. Nothing about `y_t` is a
 parameter of the fitted model, so the horizon cannot be read out of the
 posterior; it is *generated* from it, by replaying each draw through the model
@@ -4175,9 +4303,9 @@ conditional on the history, so `forecast` detects that and throws an error.
 
 `forecast` throws an `ArgumentError` for a latent process whose fitted path
 changes when the series is longer, as there is then no path to continue.
-[`HilbertSpaceGP`](@ref) and [`ExactGP`](@ref) scale time by the length of the
-series, and [`ConcatLatentModels`](@ref) splits it at a different step, so they
-cannot be forecast.
+A [`HilbertSpaceGP`](@ref) needs `steps` to cover the horizon when it is fitted,
+and [`ConcatLatentModels`](@ref) splits a longer series at a different step, so
+it cannot be forecast.
 
 A draw whose infections grow to infinity over the horizon has no observations to
 simulate, so `forecast` throws an `ArgumentError`.
@@ -4781,74 +4909,32 @@ nothing
 
 ## `spectral_density`
 
-Spectral density ``S(\omega)`` of a [`HilbertSpaceGP`](@ref) covariance `kernel` at
-frequency `ω`, for marginal standard deviation `σ` and length scale `ℓ`.
+Spectral density ``S(\omega)`` of a covariance `kernel` with unit length scale
+and unit variance, at the angular frequency `ω`.
 
-The kernels are the package's own types. A kernel enters the Hilbert-space approximation only through this spectral
-density — the Fourier transform of the stationary covariance — so switching kernel
-just reweights the shared basis by ``\sqrt{S(\sqrt{\lambda_j})}``. Adding a new
-kernel means adding a `spectral_density` method; nothing else changes.
-
-`ω` may be a scalar or a vector (the call broadcasts). The one-dimensional
-squared-exponential, Matérn-3/2 and Matérn-5/2 spectral densities are
-[riutortmayol2023practical](@citep)
+[`HilbertSpaceGP`](@ref) knows a kernel only through this function, so a new
+kernel works with it once it has a method.
+The densities are those of [riutortmayol2023practical](@citet):
 
 ```math
-S_{\mathrm{SE}}(\omega) = \sigma^2 \sqrt{2\pi}\, \ell \,
-    \exp\!\Big(-\tfrac{1}{2}\ell^2\omega^2\Big), \qquad
-S_{3/2}(\omega) = \sigma^2 \frac{4\nu_\ell^3}{(\nu_\ell^2 + \omega^2)^2}, \qquad
-S_{5/2}(\omega) = \sigma^2 \frac{16}{3}\frac{\nu_\ell^5}{(\nu_\ell^2 + \omega^2)^3},
+S_{\mathrm{SE}}(\omega) = \sqrt{2\pi}\, e^{-\omega^2 / 2}, \qquad
+S_{3/2}(\omega) = \frac{4\, \nu^3}{(\nu^2 + \omega^2)^2}, \; \nu = \sqrt{3},
+\qquad
+S_{5/2}(\omega) = \frac{16}{3} \frac{\nu^5}{(\nu^2 + \omega^2)^3}, \;
+\nu = \sqrt{5}.
 ```
-
-with ``\nu_\ell = \sqrt{2p+1}/\ell`` for Matérn order ``p``. The
-squared-exponential (`SqExponentialKernel`) gives infinitely differentiable, very
-smooth paths; `Matern32Kernel` (once-differentiable) and `Matern52Kernel`
-(twice-differentiable) give progressively rougher ones — the three choices most
-often used for a smooth epidemiological latent process.
-[`HilbertSpaceGP`](@ref) weights each basis function by ``\sqrt{S(\sqrt{\lambda_j})}``.
-
-Requires ``\ell > 0`` and ``\sigma \ge 0``. Both are asserted rather than
-allowed through: at ``\ell = 0`` the Matérn densities are ``\infty/\infty`` and
-return `NaN`, which would silently propagate into the basis weights. A new
-method should assert the same.
-
-# Examples
-```jldoctest spectral_density; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: spectral_density, SqExponentialKernel
-spectral_density(SqExponentialKernel(), [0.0, 1.0, 2.0], 1.0, 0.8)
-nothing
-# output
-```
-
-## `standardised_index`
-
-Standardise the integer index ``1:n`` to zero mean and unit standard deviation.
-
-This is the input grid both [`HilbertSpaceGP`](@ref) and [`ExactGP`](@ref) hand
-to their covariance kernel, so a given length scale ``\ell`` means the same
-thing for both. It also makes ``\ell`` scale-free: the half-range approaches
-``\sqrt 3`` as ``n`` grows rather than scaling like ``(n-1)/2``, so a short
-``\ell`` stays representable by a fixed number of basis functions ``m``
-regardless of series length.
-
-It is public so that a comparison against another Gaussian-process
-implementation — an [AbstractGPs.jl](https://juliagaussianprocesses.github.io/AbstractGPs.jl/)
-`GP`, say — can be built on the same coordinates rather than on a
-reimplementation of this formula. Requires `n > 1`, since the standard deviation
-of a single point is zero.
 
 # Arguments
 
-  - `n`: the series length.
+  - `kernel`: a [`Kernel`](@ref), such as `Matern32Kernel()`.
+  - `ω`: the angular frequency, in radians per length scale.
 
 # Examples
-```jldoctest standardised_index; output = false
-using ComposableTuringIDModels
-using ComposableTuringIDModels: standardised_index
-standardised_index(5)
-nothing
+```jldoctest spectral_density; output = false
+using ComposableTuringIDModels: spectral_density, SqExponentialKernel
+spectral_density(SqExponentialKernel(), 0.0) ≈ sqrt(2π)
 # output
+true
 ```
 
 ## `swap`

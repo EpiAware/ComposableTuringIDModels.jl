@@ -17,7 +17,6 @@ Documentation for `ComposableTuringIDModels`'s internal interface.
 - [`ComposableTuringIDModels._require_finite_for_int`](#ComposableTuringIDModels._require_finite_for_int)
 - [`ComposableTuringIDModels._soft_upper`](#ComposableTuringIDModels._soft_upper)
 - [`ComposableTuringIDModels.concrete_observations`](#ComposableTuringIDModels.concrete_observations)
-- [`ComposableTuringIDModels.hsgp_basis`](#ComposableTuringIDModels.hsgp_basis)
 - [`ComposableTuringIDModels.remake_ode_problem`](#ComposableTuringIDModels.remake_ode_problem)
 
 ## Internal API
@@ -99,12 +98,6 @@ A gap in a fitted series is marginalised out, as described under [`MissingObserv
 
 **Arguments**
 - `y`: the data argument to narrow — an `AbstractArray`, a `NamedTuple` of them, or a scalar (e.g. `missing`, returned unchanged).
-
-ComposableTuringIDModels.hsgp_basis
-
-Build the Hilbert-space GP basis for `n` evenly spaced inputs.
-
-Returns `(Φ, sqrt_λ)` where `Φ` is the $n \times m$ matrix of eigenfunctions $\phi_j$ evaluated at the standardised inputs and `sqrt_λ` is the length-`m` vector of $\sqrt{\lambda_j}$. The integer indices $t = 1, \ldots, n$ are **standardised** to zero mean and unit standard deviation, so the length scale $\ell$ is scale-free: the half-range $S = \max_i |x_i|$ approaches $\sqrt 3$ as $n$ grows rather than scaling like $(n-1)/2$, and the GP is approximated on $[-L, L]$ with $L = c S$. Standardising keeps a fixed $\ell$ prior (and a fixed `m`) meaningful across series lengths: $\ell$ is measured in standard deviations of the inputs, not raw time steps. Both outputs depend only on `n`, `m` and `c` — none of the sampled parameters — so [`HilbertSpaceGP`](/lib/public#ComposableTuringIDModels.HilbertSpaceGP) calls this once per model construction rather than from inside the `@model` body; see [`HilbertSpaceGP`](/lib/public#ComposableTuringIDModels.HilbertSpaceGP) for what that leaves when the GP is composed inside another model. Requires `n > 1` so the standard deviation (and hence $S$) is positive; `n = 1` would give $S = L = 0$ and a basis of `NaN`.
 
 ComposableTuringIDModels.remake_ode_problem
 

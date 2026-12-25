@@ -38,14 +38,6 @@ IDModel
 └─ observation: NegativeBinomialError
 ```
 
-```
-IDModel
-├─ infection: Renewal
-│  └─ rt: LatentSeries(RandomWalk)
-│     └─ ϵ_t: HierarchicalNormal
-└─ observation: NegativeBinomialError
-```
-
 A model has two parts. The infection part is a renewal process whose log reproduction number follows a random walk, unless you give it another process. The observation part says how cases vary around infections.
 
 `as_turing_model` joins the model to the data and gives a Turing model, which Turing samples.
@@ -93,7 +85,7 @@ draw(
 )
 ```
 
-![](pzbazjk.png){width=600px height=450px}
+![](pmfmqjb.png){width=600px height=450px}
 
 `Rt` falls through the outbreak and drops below 1 after cases peak.
 
@@ -108,15 +100,6 @@ delayed = IDModel(
 ```
 
 ```ansi
-IDModel
-├─ infection: Renewal
-│  └─ rt: LatentSeries(RandomWalk)
-│     └─ ϵ_t: HierarchicalNormal
-└─ observation: LatentDelay
-   └─ model: PoissonError
-```
-
-```
 IDModel
 ├─ infection: Renewal
 │  └─ rt: LatentSeries(RandomWalk)

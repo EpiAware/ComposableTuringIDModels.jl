@@ -2,7 +2,7 @@
 
 In real time the most recent days of a surveillance series are **incomplete**. A case with reference day $t$ is only counted after a reporting delay, so on day $\text{now}$ we have seen a fraction of the cases that will eventually be attributed to recent days. Fitting a renewal model to this _right-truncated_ tail without correction produces the familiar artefact of real-time estimation, an apparent late down-turn in $R_t$ that is really the not-yet-reported counts [[3](/reference/references#abbott2020estimating)].
 
-This package corrects right-truncation two ways, and this tutorial fits and compares both on the same simulated data. The [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) is the **marginal** correction. It keeps only each reference day's observed-so-far _total_ and scales the expected count by the reporting-delay CDF, the EpiNow2-style CDF-scaling nowcast. The [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) is the **joint** correction. It keeps the full reference-day × reporting-delay triangle and scores it cell by cell, the epinowcast-style nowcast. The two share one reporting-delay kernel, so the triangle's observed row-sums are exactly the observed-so-far totals the marginal correction conditions on. Both leave the renewal infection process and its latent $R_t$ untouched. Both keep the model's $Y_t$ as the eventual total, so the nowcast is $Y_t$ read back out.
+This package corrects right-truncation two ways, and this tutorial fits and compares both on the same simulated data. The [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) is the **marginal** correction. It keeps only each reference day's observed-so-far _total_ and scales the expected count by the reporting-delay CDF, the EpiNow2-style CDF-scaling nowcast. The [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) is the **joint** correction. It keeps the full reference-day × reporting-delay triangle and scores it cell by cell, the epinowcast-style nowcast. The two share one reporting-delay kernel, so the triangle's observed row-sums are exactly the observed-so-far totals the marginal correction conditions on. Both leave the renewal infection process and its latent $R_t$ untouched. Both keep the model's $Y_t$ as the expected eventual total. The nowcast is a count, so it is what has been reported plus a draw of what has not.
 
 ## The two corrections
 
@@ -89,7 +89,7 @@ draw(data(tri_df) *
     axis = (xlabel = "Reference day", ylabel = "Reporting delay (days)"))
 ```
 
-![](pmfmqjb.png){width=600px height=450px}
+![](tjldxtz.png){width=600px height=450px}
 
 The same truncation reads as a shortfall in the tail when the observed-so-far row-sums are drawn against the eventual totals.
 
@@ -103,7 +103,7 @@ draw(data(comp_df) * mapping(:reference, :count, color = :series) *
      visual(Lines); axis = (xlabel = "Reference day", ylabel = "Cases"))
 ```
 
-![](tjldxtz.png){width=600px height=450px}
+![](mffcexe.png){width=600px height=450px}
 
 ## Three fits
 
@@ -155,19 +155,17 @@ end
 [36m[1m└ [22m[39m  ϵ = 0.00625
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.00625
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 3 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 3 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.025
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.00625
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.025
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0125
@@ -179,9 +177,38 @@ end
 [36m[1m└ [22m[39m  ϵ = 0.003125
 ```
 
+## Nowcast the counts
+
+The reports to date are known, so a nowcast keeps them and draws the rest for each posterior draw. It can then never fall below what has been reported, and it covers the noise in the counts as well as the uncertainty in $Y_t$.
+
+For the triangle, the cells not yet reported are given as `missing` and every cell is marked as observed. `predict` draws the missing cells and leaves the others as they are, and the sum over delays is the total for each reference day.
+
+```julia
+nowcast_data = ReportingTriangle(
+    ifelse.(mask, reported_triangle, missing), trues(n, Dmax + 1), Dmax)
+nowcast_posterior = as_turing_model(tri_model, nowcast_data, n)
+completed = vec(returned(
+    nowcast_posterior, predict(nowcast_posterior, chains.report_triangle)))
+triangle_nowcast = stack(completed) do draw
+    vec(sum(draw.generated_y_t.counts; dims = 2))
+end
+```
+
+The marginal correction has only a total for each day, so it draws the share not yet reported, $1 - F$, and adds it to the reports to date. That share is zero for a day older than the longest delay. This treats what is still to come as independent of the reports to date, as the triangle does for its cells, although with negative binomial counts the reports to date also say something about the rest.
+
+```julia
+unreported = zeros(n)
+unreported[1:(Dmax + 1)] = max.(1 .- cumsum(pmf), 0)
+rest_model = @set naive_model.observation_model =
+    RightTruncate(error, unreported)
+rest = as_turing_model(rest_model, missing, n)
+drawn_rest = vec(returned(rest, predict(rest, chains.right_truncate)))
+truncate_nowcast = observed_so_far .+ stack(d -> d.generated_y_t, drawn_rest)
+```
+
 ## Posterior prediction, nowcast, and Rt
 
-Three views of the fits share the reference-day axis with the recent window shaded. The **$R_t$** panel plots all four fits. The **nowcast** panel plots the eventual totals $Y_t = I_t$ under the two corrections against the true eventual totals and the observed-so-far totals. The **posterior prediction** panel plots the [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) model's predicted observed-so-far totals against the data it was fitted to. `returned` gives `Rt` and `I_t` for each posterior draw, and `predict` on the model with `missing` observations draws the new totals.
+Three views of the fits share the reference-day axis with the recent window shaded. The **$R_t$** panel plots all four fits. The **nowcast** panel plots the nowcast counts under the two corrections against the true eventual totals and the observed-so-far totals. The **posterior prediction** panel plots the [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) model's predicted observed-so-far totals against the data it was fitted to. `returned` gives `Rt` for each posterior draw, and `predict` on the model with `missing` observations draws the new totals.
 
 One helper draws the posterior median with 50% and 95% bands from a `time × draws` matrix.
 
@@ -221,10 +248,10 @@ axislegend(ax1; position = :rt, nbanks = 2)
 
 ax2 = Axis(fig[2, 1]; ylabel = "Eventual cases (nowcast)")
 vspan!(ax2, n - 6, n; color = (:grey, 0.15))
-ci_ribbon!(ax2, ts, stack(d -> d.I_t, draws.right_truncate); color = :seagreen,
+ci_ribbon!(ax2, ts, truncate_nowcast; color = :seagreen,
     label = "right-truncate")
-ci_ribbon!(ax2, ts, stack(d -> d.I_t, draws.report_triangle);
-    color = :steelblue, label = "report-triangle")
+ci_ribbon!(ax2, ts, triangle_nowcast; color = :steelblue,
+    label = "report-triangle")
 lines!(ax2, ts, Float64.(eventual); color = :black, linewidth = 2,
     label = "true eventual")
 scatter!(ax2, ts, observed_so_far; color = :grey, markersize = 6,
@@ -241,9 +268,9 @@ axislegend(ax3; position = :lt)
 fig
 ```
 
-![](mffcexe.png){width=780px height=820px}
+![](lztxioo.png){width=780px height=820px}
 
-In the shaded recent window the naive $R_t$ (crimson) dips below the complete-data reference (black), while the two corrections lift the recent $R_t$ back up off that spurious decline. The nowcast panel shows the same story on the count scale, the corrections lifting the reconstructed eventual totals above the truncated observed-so-far towards the true eventual line. The posterior-predictive panel confirms the [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) fit reproduces the observed-so-far series it saw.
+In the shaded recent window the naive $R_t$ (crimson) dips below the complete-data reference (black), while the two corrections lift the recent $R_t$ back up off that spurious decline. The nowcast panel shows the same story on the count scale, the corrections adding the cases not yet reported to the observed-so-far totals and so reaching the true eventual line. Older days are fully reported, so their nowcast is the count itself with no spread. The posterior-predictive panel confirms the [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) fit reproduces the observed-so-far series it saw.
 
 ## Shared parameters
 
@@ -263,7 +290,22 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](lztxioo.png){width=861px height=789px}
+![](unhbvcp.png){width=861px height=789px}
+
+## When reports depend on the day they arrive
+
+Reports are often fewer at weekends, whichever day the cases began. [`ReportEffects`](/lib/public#ComposableTuringIDModels.ReportEffects) adds an effect of the report day to a delay, and both corrections take it in place of the delay.
+
+```julia
+weekend_delay = ReportEffects(delay_pmf;
+    report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity))
+weekend_obs = ReportTriangle(error, weekend_delay)
+weekend_model = @set naive_model.observation_model = weekend_obs
+weekend_posterior = as_turing_model(
+    weekend_model, define_y_t(weekend_obs, reported_triangle, eventual), n)
+```
+
+This model is fitted in the same way as the others, and estimates the effects with the rest of its parameters.
 
 ## References
 1. S. Abbott, J. Hellewell, R. N. Thompson, K. Sherratt, H. P. Gibbs, N. I. Bosse, J. D. Munday, S. Meakin, E. L. Doughty, J. Y. Chun and others. _Estimating the time-varying reproduction number of SARS-CoV-2              using national and subnational case counts_. [Wellcome Open Research **5**, 112](https://doi.org/10.12688/wellcomeopenres.16006.2) (2020).

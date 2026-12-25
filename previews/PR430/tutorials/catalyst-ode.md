@@ -86,7 +86,7 @@ model = IDModel(sir_process, observation)
 ```
 
 >
-> The rest of these docs recommend Mooncake as the default AD backend, but the Catalyst ODE model samples under **ForwardDiff** today. The hand-coded ODE models sample under the reverse-mode backends once SciMLSensitivity.jl is loaded. The Catalyst extension does not yet, because it remakes the problem with symbolic parameter maps and indexes the solution symbolically, which the reverse backends cannot differentiate. We therefore pass `AutoForwardDiff()` to NUTS explicitly.
+> The rest of these docs recommend Mooncake as the default AD backend, but the Catalyst ODE model samples under **ForwardDiff** today. The hand-coded ODE models also sample with Mooncake and Enzyme. The Catalyst extension does not yet, because it remakes the problem with symbolic parameter maps and indexes the solution symbolically, which the reverse backends cannot differentiate. We therefore pass `AutoForwardDiff()` to NUTS explicitly.
 >
 
 Each chain starts from a draw of the prior, because a chain started far from it can get stuck at a much worse fit.
@@ -106,7 +106,7 @@ chain = sample(
 [36m[1m└ [22m[39m  ϵ = 0.025
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mVerbosity toggle: dt_epsilon
 [33m[1m│ [22m[39m Initial timestep too small (near machine epsilon), using default: dt = 1.0e-6
-[33m[1m└ [22m[39m[90m@ OrdinaryDiffEqCore ~/.julia/packages/OrdinaryDiffEqCore/qtqBu/src/initdt.jl:23[39m
+[33m[1m└ [22m[39m[90m@ OrdinaryDiffEqCore ~/.julia/packages/OrdinaryDiffEqCore/COAsM/src/initdt.jl:23[39m
 ```
 
 ## Prior versus posterior

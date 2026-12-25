@@ -14,12 +14,12 @@ Both are latent models in their own right, so giving one a series length returns
 ```julia
 using ComposableTuringIDModels, Distributions, Random
 using ComposableTuringIDModels: Renewal
-using ComposableTuringIDModels: standardised_index
 using ComposableTuringIDModels: kernel_matrix, SqExponentialKernel
 Random.seed!(202)
 
-hsgp = HilbertSpaceGP(m = 20, c = 1.5)
-exact = ExactGP()
+length_scale = truncated(Normal(0, 14); lower = 1)
+hsgp = HilbertSpaceGP(; length_scale)
+exact = ExactGP(; length_scale)
 
 using CairoMakie
 fig = Figure(; size = (760, 300))
@@ -35,9 +35,9 @@ fig
 
 ![](xwedxtm.png){width=760px height=300px}
 
-Both sample a length scale $\ell$ and a marginal standard deviation $\sigma$. [`HilbertSpaceGP`](/lib/public#ComposableTuringIDModels.HilbertSpaceGP) then draws $m$ standard-normal basis weights $\beta$, and [`ExactGP`](/lib/public#ComposableTuringIDModels.ExactGP) draws $n$ weights $z$ that it pushes through the Cholesky factor of the full covariance. Both are non-centred parameterisations, which NUTS handles well.
+Both sample a length scale $\ell$ and a marginal standard deviation $\sigma$. The length scale is in time steps, days here, and is about how long the path takes to change direction. It has no default, because it depends on the setting. This prior expects $R_t$ to change over one to three weeks, as behaviour and control measures do, and rules out changes from one day to the next. [`HilbertSpaceGP`](/lib/public#ComposableTuringIDModels.HilbertSpaceGP) then draws $m$ standard-normal basis weights $\beta$, and [`ExactGP`](/lib/public#ComposableTuringIDModels.ExactGP) draws $n$ weights $z$ that it pushes through the Cholesky factor of the full covariance. Both are non-centred parameterisations, which NUTS handles well.
 
-The basis depends only on `n`, `m` and `c`, so [`as_turing_model`](/lib/public#ComposableTuringIDModels.as_turing_model) builds it before returning the model and only the matrix-vector product is differentiated. The exact GP rebuilds and differentiates its covariance and Cholesky factor on every evaluation, which is why it is slower.
+The basis depends on no parameter, so only the matrix-vector product is differentiated. The exact GP rebuilds and differentiates its covariance and Cholesky factor on every evaluation, which is why it is slower.
 
 ## Kernels and accuracy
 
@@ -50,16 +50,16 @@ using LinearAlgebra
 using Turing: fix
 
 function covariance_error(ℓ, m; n = 40)
-    K_true = kernel_matrix(SqExponentialKernel(), standardised_index(n), ℓ)
-    basis = as_turing_model(HilbertSpaceGP(; m), n)
+    K_true = kernel_matrix(SqExponentialKernel(), 1:n, ℓ)
+    basis = as_turing_model(HilbertSpaceGP(; length_scale, m), n)
     paths = stack(β -> fix(basis, (ℓ = ℓ, σ = 1.0, β = β))(),
         eachcol(Matrix(1.0I, m, m)))
     return norm(paths * paths' - K_true) / norm(K_true)
 end
 
-ℓs = 0.05:0.025:1.0
+ℓs = 1:0.25:15
 fig = Figure(; size = (760, 320))
-ax = Axis(fig[1, 1]; xlabel = "Length scale ℓ",
+ax = Axis(fig[1, 1]; xlabel = "Length scale ℓ (days)",
     ylabel = "Relative covariance error", yscale = log10)
 for (m, color) in zip((10, 20, 60), (:teal, :purple, :darkorange))
     lines!(ax, ℓs, covariance_error.(ℓs, m); color, linewidth = 2,
@@ -71,7 +71,7 @@ fig
 
 ![](wbcfgya.png){width=760px height=320px}
 
-A short length scale needs more basis functions, because the basis cannot resolve wiggles finer than $2L/m$. A long one feels the $[-L, L]$ boundary and needs a wider `c`, which more basis functions do not fix. The default $\ell$ prior puts about a third of its mass below 0.2, so a fit that settles on a short length scale wants a larger `m` than the default 20.
+A short length scale needs more basis functions, because the basis cannot resolve wiggles finer than $2L/m$. A long one feels the $[-L, L]$ boundary and needs a wider `c`, which more basis functions do not fix. A series of 40 days with a length scale below 3 days wants more than the default 20 functions.
 
 ## Simulate from an exact GP
 
@@ -83,14 +83,14 @@ Passing `missing` observations makes the composed model a prior simulator, `fix`
 si = Gamma(6.5, 0.62)
 obs = NegativeBinomialError(
     cluster_factor = truncated(Normal(0, 0.125); lower = 0))
-n = 70
+n = 50
 
 id_model(latent) = IDModel(Renewal(; generation_time = si, rt = latent,
         initialisation = Normal(log(50), 0.1)), obs)
 
 Random.seed!(10)
-sim = fix(as_turing_model(id_model(ExactGP()), fill(missing, n), n),
-    (ℓ = 0.55, σ = 0.55))()
+sim = fix(as_turing_model(id_model(exact), fill(missing, n), n),
+    (ℓ = 11.0, σ = 0.55))()
 y_obs = sim.generated_y_t
 
 fig_sim = Figure(; size = (760, 480))
@@ -98,7 +98,7 @@ ax_rt = Axis(fig_sim[1, 1]; ylabel = "Reproduction number Rₜ")
 lines!(ax_rt, 1:n, sim.Rt; color = :black, linewidth = 2,
     label = "simulated truth")
 hlines!(ax_rt, [1.0]; color = :grey, linestyle = :dash)
-axislegend(ax_rt; position = :rt)
+axislegend(ax_rt; position = :lb)
 ax_y = Axis(fig_sim[2, 1]; xlabel = "Day", ylabel = "Reported cases")
 scatter!(ax_y, 1:n, y_obs; color = :black, markersize = 7,
     label = "simulated observations")
@@ -110,7 +110,7 @@ fig_sim
 
 ## Fit both GPs and compare
 
-Conditioning on the counts and sampling with NUTS recovers the posterior, differentiated with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), the recommended backend for this package. The exact GP is fitted to the first 60 days only, because its cost grows with the cube of the series length.
+Conditioning on the counts and sampling with NUTS recovers the posterior, differentiated with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/), the recommended backend for this package. The exact GP is fitted to the first 40 days only, because its cost grows with the cube of the series length.
 
 ```julia
 using Turing, Mooncake, Statistics
@@ -120,12 +120,12 @@ function fit_gp(latent, n_fit)
     posterior = as_turing_model(id_model(latent), y_obs[1:n_fit], n_fit)
     return sample(posterior,
         NUTS(0.9; adtype = AutoMooncake(; config = nothing)),
-        MCMCThreads(), 300, 2;
+        MCMCThreads(), 200, 2;
         initial_params = fill(InitFromPrior(), 2), progress = false)
 end
 
 Random.seed!(1)
-n_exact = 60
+n_exact = 40
 hsgp_chain = fit_gp(hsgp, n)
 exact_chain = fit_gp(exact, n_exact)
 ```
@@ -135,21 +135,21 @@ exact_chain = fit_gp(exact, n_exact)
 [36m[1m└ [22m[39m  ϵ = 0.0015625
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0015625
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.00078125
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.00078125
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 7 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 8 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 15 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.00625
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.00625
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 11 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 7 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 18 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
@@ -186,7 +186,7 @@ ci_ribbon!(ax1, 1:n_exact, stack(d -> d.Rt, exact_draws); color = :purple,
 lines!(ax1, 1:n, sim.Rt; color = :black, linewidth = 2, linestyle = :dash,
     label = "truth")
 hlines!(ax1, [1.0]; color = :grey, linestyle = :dash)
-axislegend(ax1; position = :rt)
+axislegend(ax1; position = :lb)
 
 ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases")
 ci_ribbon!(ax2, 1:n, stack(d -> d.generated_y_t, hsgp_draws); color = :teal,
@@ -199,6 +199,40 @@ fig
 ![](mgfqfyc.png){width=760px height=620px}
 
 The two fits agree where they overlap, and both follow the simulated $R_t$.
+
+## Forecast
+
+The exact GP was fitted to the first 40 days, so [`forecast`](/lib/public#ComposableTimeSeries.forecast-Tuple{IDModel,%20Any,%20Any,%20Integer}) can be compared with the 10 days that followed. It keeps each fitted path and draws the days after it from the process given that path.
+
+```julia
+using ComposableTuringIDModels: forecast
+
+fc = forecast(id_model(exact), y_obs[1:n_exact], exact_chain, n - n_exact)
+fc_draws = vec(returned(as_turing_model(id_model(exact), missing, n), fc))
+ahead = (n_exact + 1):n
+
+fig = Figure(; size = (760, 620))
+ax1 = Axis(fig[1, 1]; ylabel = "Reproduction number Rₜ")
+ci_ribbon!(ax1, 1:n, stack(d -> d.Rt, fc_draws); color = :purple,
+    label = "ExactGP")
+lines!(ax1, 1:n, sim.Rt; color = :black, linewidth = 2, linestyle = :dash,
+    label = "truth")
+vlines!(ax1, [n_exact + 0.5]; color = :grey, linestyle = :dash)
+axislegend(ax1; position = :lb)
+ax2 = Axis(fig[2, 1]; xlabel = "Day", ylabel = "Reported cases",
+    yscale = Makie.pseudolog10, yticks = [0, 100, 1_000, 10_000, 100_000])
+ci_ribbon!(ax2, ahead, stack(d -> d.generated_y_t[ahead], fc_draws);
+    color = :purple, label = "forecast")
+scatter!(ax2, 1:n, y_obs; color = :black, markersize = 7, label = "observed")
+axislegend(ax2; position = :lt)
+fig
+```
+
+![](wxficuu.png){width=760px height=620px}
+
+The reproduction number turns down just after the fit ends, which the counts up to then do not show. The forecast expects growth to go on, and its interval widens enough to hold what followed.
+
+The basis functions of [`HilbertSpaceGP`](/lib/public#ComposableTuringIDModels.HilbertSpaceGP) depend on how many days they cover, so to forecast it, fit it with `steps` set to the fitted days plus the horizon.
 
 ## Cost
 
@@ -230,7 +264,7 @@ axislegend(ax; position = :lt)
 fig
 ```
 
-![](wxficuu.png){width=760px height=320px}
+![](zleugik.png){width=760px height=320px}
 
 >
 > This example uses a short sampler run and simulated data to stay fast to build. For a real analysis you would use more iterations, check convergence diagnostics, tune the number of basis functions `m` to the expected smoothness, and supply observed data.

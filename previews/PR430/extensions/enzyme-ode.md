@@ -4,7 +4,7 @@
 
 ## Scope
 
-The extension gives Enzyme forward mode a rule for the incidence from an ODE solve. Enzyme cannot differentiate the solver's linear algebra, so the rule differentiates the solve with ForwardDiff instead. One call returns the derivative for each requested tangent direction. Load `Enzyme` and `ForwardDiff` alongside ComposableTuringIDModels to get the rule. It adds no user-facing functions.
+The extension gives Enzyme a rule, in both directions, for the incidence from an [`ODEProcess`](/lib/public#ComposableTuringIDModels.ODEProcess). The rule differentiates the solve with ForwardDiff, in the initial state and the parameters. SciMLSensitivity is not needed. Load `Enzyme` and `ForwardDiff` alongside ComposableTuringIDModels to get the rule. It adds no user-facing functions.
 
 ## Public API
 
