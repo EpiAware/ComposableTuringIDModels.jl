@@ -21,6 +21,15 @@
 
     # Data passes through as given.
     @test simulate(split, out.y_t, fill(10.0, 10)).y_t == out.y_t
+
+    # A misspelt or missing stream is named, in a composed model too.
+    composed(y) = as_turing_model(IDModel(direct(), split), y, 10)
+    for y in ((cases = missing, death = missing), (cases = missing,))
+        @test_throws "are named cases and deaths" composed(y)
+        @test_throws "are named cases and deaths" simulate(
+            split, y, fill(10.0, 10)
+        )
+    end
 end
 
 @testitem "where a SplitObservations sits decides what its streams share" setup = [Common] begin
@@ -227,4 +236,32 @@ end
     ahead = forecast(Xoshiro(1), mixed, data, chain, 2)
     @test size(first(ahead[@varname(young.y_t)])) == (n + 2, 3)
     @test length(first(ahead[@varname(old.y_t)])) == n + 2
+end
+
+@testitem "a triangle is lined up with the last expected value" setup = [Common] begin
+    n, pmf = 6, [0.5, 0.3, 0.2]
+    counts = [10 * d + t for t in 1:n, d in 0:2]
+    triangle = ReportTriangle(PoissonError(), pmf)
+    score(obs, y, Y) = loglikelihood(as_turing_model(obs, y, Y), (;))
+    Y = collect(20.0:2:34.0)
+    @test score(triangle, counts, Y) == score(triangle, counts, Y[3:end])
+    @test_throws DimensionMismatch score(triangle, counts, Y[1:5])
+
+    # The effect of a report day stays on its day.
+    tenfold = broadcast_window(FixedIntercept(log(10.0)), 2:2)
+    changing = ReportTriangle(
+        PoissonError(), ReportEffects(pmf; report_day = tenfold)
+    )
+    @test score(changing, counts, Y) == score(changing, counts, Y[3:end])
+
+    # Beside a stream with a delay it is given more expected values than days.
+    beside = SplitObservations(
+        (new = triangle, late = LatentDelay(PoissonError(), pmf))
+    )
+    flat = direct(; Z = FixedIntercept(log(30.0)), initialisation = Dirac(0.0))
+    data = (new = counts, late = counts[:, 1])
+    model(shape) = as_turing_model(IDModel(flat, beside), data, shape)
+    @test loglikelihood(model(n), (; init_incidence = 0.0)) ≈
+        score(triangle, counts, fill(30.0, n)) +
+        sum(logpdf.(Poisson(30.0), data.late))
 end
