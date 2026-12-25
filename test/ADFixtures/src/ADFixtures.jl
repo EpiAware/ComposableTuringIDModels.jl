@@ -95,24 +95,39 @@ function _models()
             AR(2); φ = [Normal(0.5, 0.1), truncated(Normal(0.2, 0.1), 0, 1)]
         ), n
     )
-    hsgp = as_turing_model(HilbertSpaceGP(; m = 8), n)
+    hsgp = as_turing_model(
+        HilbertSpaceGP(; length_scale = Gamma(2, 3), m = 8), n
+    )
     hsgp_matern = as_turing_model(
-        HilbertSpaceGP(; m = 8, kernel = Matern52Kernel()), n
+        HilbertSpaceGP(
+            ; length_scale = Gamma(2, 3), m = 8, kernel = Matern52Kernel()
+        ), n
+    )
+    # At a long length scale the density of the last waves rounds to zero.
+    hsgp_long = as_turing_model(
+        HilbertSpaceGP(; length_scale = truncated(Normal(90, 1); lower = 1)),
+        30
     )
     # The exact GP the Hilbert-space model approximates. Its gradient runs
     # through `kernelmatrix` and a `cholesky(Symmetric(...))` of a matrix built
     # from the sampled `ℓ`/`σ` — the most AD-sensitive path of the two GPs, and
     # the one the Gaussian-process case study drives under Mooncake.
-    exactgp = as_turing_model(ExactGP(), n)
+    exactgp = as_turing_model(ExactGP(; length_scale = Gamma(2, 3)), n)
     # Moving-average: exercises the causal `Convolution` of the innovations
     # with `[1; θ]`.
     ma = as_turing_model(LatentSeries(MA(1)), 8)
+    ma_walk = as_turing_model(
+        LatentSeries(MA(1); θ = LatentSeries(RandomWalk())), 8
+    )
     # Non-centred hierarchical normal: `σ ~ prior`, `η = σ ⋅ ϵ` — the simplest
     # scale-mixture latent (and the default innovation model everything reuses).
     hier = as_turing_model(HierarchicalNormal(), 8)
     # A Gaussian process as the second differences of a series.
     diffgp = as_turing_model(
-        LatentSeries(Differencing(2); ϵ_t = HilbertSpaceGP(; m = 8)), 8
+        LatentSeries(
+            Differencing(2);
+            ϵ_t = HilbertSpaceGP(; length_scale = Gamma(2, 3), m = 8)
+        ), 8
     )
     # Day-of-week broadcast: a `TransformLatentModel` (7·softmax) inner process
     # repeated across a 7-day period (`RepeatEach`).
@@ -795,8 +810,10 @@ function _models()
         ("AR latent with mixed priors logjoint", mixed_ar),
         ("HilbertSpaceGP latent logjoint", hsgp),
         ("HilbertSpaceGP Matern latent logjoint", hsgp_matern),
+        ("HilbertSpaceGP long length scale logjoint", hsgp_long),
         ("ExactGP latent logjoint", exactgp),
         ("MA latent logjoint", ma),
+        ("MA random walk coefficient logjoint", ma_walk),
         ("HierarchicalNormal latent logjoint", hier),
         ("Differenced GP latent logjoint", diffgp),
         ("BroadcastLatentModel day-of-week latent logjoint", bdow),

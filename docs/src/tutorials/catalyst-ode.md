@@ -104,7 +104,7 @@ nothing # hide
 
 !!! warning "Use forward-mode autodiff for the Catalyst model"
     The rest of these docs recommend Mooncake as the default AD backend, but the Catalyst ODE model samples under **ForwardDiff** today.
-    The hand-coded ODE models sample under the reverse-mode backends once SciMLSensitivity.jl is loaded.
+    The hand-coded ODE models also sample with Mooncake and Enzyme.
     The Catalyst extension does not yet, because it remakes the problem with symbolic parameter maps and indexes the solution symbolically, which the reverse backends cannot differentiate.
     We therefore pass `AutoForwardDiff()` to NUTS explicitly.
 

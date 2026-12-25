@@ -53,8 +53,9 @@ using DynamicPPL: DebugUtils, VarInfo
 
 renewal(rt) = Renewal(;
     generation_time = [0.3, 0.4, 0.3], rt = rt, initialisation = Normal())
+gp = HilbertSpaceGP(; length_scale = truncated(Normal(0, 7); lower = 1))
 bare = as_turing_model(
-    IDModel(renewal(HilbertSpaceGP()), NormalError()), fill(10.0, 20), 20)
+    IDModel(renewal(gp), NormalError()), fill(10.0, 20), 20)
 keys(VarInfo(bare))
 ```
 
@@ -72,7 +73,7 @@ The [`PrefixLatentModel`](@ref) wraps a latent process so its variables are name
 ```@example prefixing
 prefixed = as_turing_model(
     IDModel(
-        renewal(PrefixLatentModel(; model = HilbertSpaceGP(), prefix = "gp")),
+        renewal(PrefixLatentModel(; model = gp, prefix = "gp")),
         NormalError()
     ), fill(10.0, 20), 20)
 keys(VarInfo(prefixed))
@@ -299,6 +300,7 @@ Two components widen `I_t` to an `inf_strata x time` matrix, one row per stratum
   - [`CombineInfections`](@ref) draws **several distinct** infection processes independently and stacks them.
     This is the "different many" case, such as a region-level epidemic where each region's curve is genuinely its own process.
 
+When the shape is read from the data, named streams share one series of infections unless a part of the infection model has strata.
 On the observation side, [`SplitObservations`](@ref) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](@ref) `obs_strata x inf_strata` weight.
 One mechanism therefore covers every mapping cardinality.
 Here, `map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many.

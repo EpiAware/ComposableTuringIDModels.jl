@@ -88,13 +88,10 @@ end
 @testitem "IDProblem refuses streams that disagree" setup = [Common] begin
     using Accessors: @set
 
-    # One infection stratum behind both streams, so `cases` gives the number of
-    # observations and `deaths` can contradict it.
+    # `cases` gives the number of observations and `deaths` can contradict it.
     streams = IDModel(
         direct(),
-        SplitObservations(
-            (cases = PoissonError(), deaths = PoissonError()), [1.0; 1.0;;]
-        )
+        SplitObservations((cases = PoissonError(), deaths = PoissonError()))
     )
     counts(cases, deaths) = (cases = fill(5, cases), deaths = fill(1, deaths))
     blank = Vector{Missing}(missing, 20)
@@ -210,6 +207,7 @@ end
     cells = [10 5 2; 12 6 3; 14 7 4; 16 8 5]
     trials = (y = fill(5, 12), N = fill(20, 12))
     blank = Vector{Missing}(missing, 12)
+    named = SplitObservations((a = PoissonError(), b = PoissonError()))
     for (infection, obs, data, shape) in (
             (direct(), triangle, cells, (4,)),
             (
@@ -223,10 +221,14 @@ end
                 strata, SplitObservations(PoissonError(), [1.0 1.0 1.0]),
                 Matrix{Union{Missing, Float64}}(missing, 1, 12), (3, 12),
             ),
+            (strata, named, blank, (2, 12)),
+            # Named streams of an infection model with no strata share its one
+            # series, and so do weights on one stratum.
+            (direct(), named, blank, (12,)),
+            (direct(), LatentDelay(named, [0.5, 0.5]), blank, (13,)),
             (
-                strata,
-                SplitObservations((a = PoissonError(), b = PoissonError())),
-                blank, (2, 12),
+                direct(), SplitObservations(PoissonError(), [0.7; 0.3;;]),
+                (a = blank, b = blank), (12,),
             ),
         )
         model = IDModel(infection, obs)
@@ -236,6 +238,32 @@ end
             )
             @test size(built().I_t) == shape
         end
+    end
+    # Rows of data and weights on several strata need infections with strata.
+    for (obs, data) in (
+            (PoissonError(), fill(5, 2, 12)),
+            (SplitObservations(PoissonError()), fill(5, 2, 12)),
+            (SplitObservations(PoissonError(), [0.7 0.3]), fill(5, 1, 12)),
+        )
+        @test_throws "strata axis" as_turing_model(
+            IDModel(direct(), obs), data
+        )()
+    end
+end
+
+@testitem "an infection model has strata when a part of it does" setup = [Common] begin
+    using ComposableTuringIDModels: draws_strata
+
+    pair = Replicate(walk(); n_strata = 2)
+    for (model, strata) in (
+            (direct(), false), (renewal(), false),
+            (direct(; Z = Stratify(walk(), Hierarchy())), true),
+            (direct(; Z = TransformLatentModel(pair, x -> 2 .* x)), true),
+            (Renewal([0.5, 0.5], ImportedCases(pair)), true),
+            (CombineInfections([direct(), direct()]), true),
+            (RecordExpectedInfections(direct(; Z = pair)), true),
+        )
+        @test draws_strata(model) == strata
     end
 end
 
@@ -261,6 +289,11 @@ end
             (strata, counts, fill(5, 2, T)),
             (
                 strata, SplitObservations((a = counts, b = counts)),
+                (a = fill(5, T), b = fill(5, T)),
+            ),
+            # Two streams of the same infections.
+            (
+                direct(), SplitObservations((a = counts, b = counts)),
                 (a = fill(5, T), b = fill(5, T)),
             ),
             # The parameters of an estimated interval do not grow with the
@@ -379,12 +412,13 @@ end
     @test_throws "infinite infections" forecast(wild, y, fit(wild, y), 4)
 end
 
-@testitem "forecast refuses a path that changes with the length" tags = [:sample] begin
+@testitem "forecast keeps the fitted path or refuses" tags = [:sample] begin
     using ComposableTuringIDModels, Distributions, Turing, Random
     using ComposableTuringIDModels: forecast, IID
     using ComposableTimeSeries: RandomWalk
     n, h = 20, 6
     y = fill(20, n)
+    length_scale = truncated(Normal(0, 10); lower = 1)
     function fit(Z)
         model = IDModel(
             DirectInfections(; Z, initialisation = Normal(3.0, 0.1)),
@@ -395,23 +429,29 @@ end
         )
         return model, chain
     end
+    infections(model, chain, n) = map(
+        q -> q.I_t,
+        vec(returned(as_turing_model(model.infection_model, n), chain))
+    )
+    for latent in (
+            LatentSeries(RandomWalk()), ExactGP(; length_scale),
+            HilbertSpaceGP(; length_scale, steps = n + h),
+        )
+        model, chain = fit(latent)
+        fc = forecast(Xoshiro(2), model, y, chain, h)
+        for (fitted, ahead) in zip(
+                infections(model, chain, n), infections(model, fc, n + h)
+            )
+            @test ahead[1:n] ≈ fitted
+        end
+    end
     for (latent, name) in (
-            HilbertSpaceGP() => "HilbertSpaceGP", ExactGP() => "ExactGP",
+            HilbertSpaceGP(; length_scale) => "HilbertSpaceGP",
             ConcatLatentModels([IID(Normal()), IID(Normal())]) =>
                 "ConcatLatentModels",
         )
         model, chain = fit(latent)
         @test_throws "`Z` ($name)" forecast(model, y, chain, h)
-    end
-
-    model, chain = fit(LatentSeries(RandomWalk()))
-    fc = forecast(model, y, chain, h)
-    infections(chain, n) = map(
-        q -> q.I_t,
-        vec(returned(as_turing_model(model.infection_model, n), chain))
-    )
-    for (fitted, ahead) in zip(infections(chain, n), infections(fc, n + h))
-        @test ahead[1:n] ≈ fitted
     end
 end
 
