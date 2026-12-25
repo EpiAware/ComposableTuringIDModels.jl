@@ -1,13 +1,14 @@
-@testitem "a generation time distribution discretises into a valid PMF" begin
+@testitem "a generation time distribution discretises into its masses" begin
     using ComposableTuringIDModels, Distributions
     using ComposableTuringIDModels: Renewal
     interval(d; kwargs...) =
         Renewal(; generation_time = d, kwargs...).generation_time
     g = interval(Gamma(2.0, 1.0))
-    @test sum(g) ≈ 1
-    @test all(>=(0), g)
-    # Lag 0 is dropped, so a bound of 15 days gives 15 lags.
-    @test length(interval(truncated(Gamma(2.0, 1.0); upper = 15))) == 15
+    @test g.same_day + sum(g.kernel) ≈ 1 atol = 1.0e-3
+    @test all(>=(0), g.kernel)
+    # A bound of 15 days gives 15 lags after the day of infection.
+    bounded = interval(truncated(Gamma(2.0, 1.0); upper = 15))
+    @test length(bounded.kernel) == 15
     @test_throws "max_delay = 2" interval(Gamma(2.0, 1.0); max_delay = 2)
 end
 
