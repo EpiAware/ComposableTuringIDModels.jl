@@ -222,3 +222,36 @@ end
         @test last(linked(on, drawn)) ≈ last(linked(off, drawn))
     end
 end
+
+@testitem "moving the average infections gives the same fit" tags = [:sample] setup = [Common] begin
+    using Turing: NUTS
+
+    # Two strata that mix, simulated from the model and fitted both ways.
+    model(around_average) = IDModel(
+        Renewal(;
+            generation_time = [0.2, 0.5, 0.3], mixing = [0.9 0.1; 0.2 0.8],
+            rt = Stratify(
+                LatentSeries(
+                    RandomWalk(); init = Normal(0, 0.2),
+                    ϵ_t = IID(Normal(0, 0.1))
+                ), Hierarchy()
+            ),
+            initialisation = Normal(log(100), 0.3), around_average
+        ), PoissonError()
+    )
+    truth = as_turing_model(model(true), fill(missing, 2, 15))(Xoshiro(3))
+    fits = map((true, false)) do around_average
+        posterior = as_turing_model(model(around_average), Int.(truth.generated_y_t))
+        chain = sample(
+            Xoshiro(1), posterior, NUTS(300, 0.9), 1000; progress = false
+        )
+        vec(returned(posterior, chain))
+    end
+    for field in (:Z_t, :I_t), i in eachindex(truth.I_t)
+        on, off = map(fit -> [getproperty(r, field)[i] for r in fit], fits)
+        sd = std(off)
+        @test mean(on) ≈ mean(off) atol = 0.3 * sd
+        @test std(on) ≈ sd rtol = 0.3
+        @test abs(getproperty(truth, field)[i] - mean(on)) < 4 * sd
+    end
+end

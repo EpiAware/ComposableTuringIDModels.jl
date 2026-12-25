@@ -113,7 +113,8 @@ A partially pooled generation interval therefore needs no new component, e.g.
 
   - `Renewal(; generation_time, modifiers = (), rt, initialisation,
     transformation = exp, mixing = I, around_average = true,
-    max_delay = nothing, cutoff = 1.0e-3, width = 1)` — one keyword constructor that dispatches on `generation_time`:
+    max_delay = nothing, cutoff = 1.0e-3, width = 1)` — one keyword
+    constructor that dispatches on `generation_time`:
 
       + a discrete probability **vector** (non-negative, sums to 1) is used
         directly as the generation interval;

@@ -290,26 +290,28 @@
             ),
         ),
         (
-            "Renewal", (g, tr, r, i, mx, mo) -> Renewal(;
+            "Renewal", (g, tr, r, i, mx, mo, a) -> Renewal(;
                 generation_time = g, transformation = tr, rt = r,
-                initialisation = i, mixing = mx, modifiers = mo
+                initialisation = i, mixing = mx, modifiers = mo,
+                around_average = a
             ),
             (
                 :generation_time, :transformation, :rt, :initialisation,
                 :mixing,
-                :modifiers,
+                :modifiers, :around_average,
             ),
             (
                 [0.4, 0.6], exp, LatentSeries(
                     ComposableTimeSeries.RandomWalk()
                 ), Normal(),
-                Gravity([100.0, 200.0], [1.0 2.0; 2.0 1.0]), (),
+                Gravity([100.0, 200.0], [1.0 2.0; 2.0 1.0]), (), true,
             ),
             (
                 [0.2, 0.8], identity, Normal(), Normal(1.0, 2.0),
                 Gravity(
                     [50.0, 400.0], [1.0 3.0; 3.0 1.0]
                 ), (ImportedCases(Normal(-1.0, 0.5)),),
+                false,
             ),
         ),
         (
