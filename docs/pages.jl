@@ -46,6 +46,7 @@ pages = [
     "How-to guides" => [
         "Installation" => "how-to/installation.md",
         "Make the first fit start sooner" => "how-to/faster-first-fit.md",
+        "Write your own component" => "how-to/own-component.md",
     ],
     "Explanation" => [
         "Overview" => "explanation/overview.md",

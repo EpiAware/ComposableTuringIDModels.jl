@@ -91,4 +91,4 @@ nuts(problem, 10, 2; adtype = AutoMooncake(), progress = false)
 ```
 
 Name Mooncake here, because the default of `nuts` is Enzyme.
-Compiled code from Enzyme cannot be kept in this way, and Julia crashes in the next session when it is used.
+Do not put a gradient from Enzyme in the package, as Julia can crash in the next session when the compiled code is used.

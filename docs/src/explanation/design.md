@@ -241,9 +241,6 @@ chain = sample(posterior, NUTS(; adtype = AutoMooncake(; config = nothing)),
     MCMCThreads(), 1_000, 2)
 ```
 
-In a component of your own, make any working array inside `as_turing_model`, and do not fill one that the component holds.
-Enzyme takes what a component holds as constant, so its gradient can then be wrong with no error, and ForwardDiff and ReverseDiff stop with an error.
-
 The standard Turing tools all apply unchanged: `rand` for prior draws, `fix` to pin parameters, `condition` to condition on values, and `sample` for inference.
 
 ## [What data a model needs](@id lead-in)
@@ -259,6 +256,7 @@ Effects that count days start at the first observation, whatever the delays.
 This holds for a [`broadcast_dayofweek`](@ref), [`broadcast_weekly`](@ref) or [`broadcast_window`](@ref) effect and for the segments of a [`ConcatLatentModels`](@ref).
 Inside an [`Aggregate`](@ref) they count its windows, and across strata they count strata.
 A component of your own that can hold such an effect says which of its fields run over days with a method of [`daily_slots`](@ref ComposableTuringIDModels.daily_slots).
+[Write your own component](@ref own-component) shows how.
 The [`observation_lead_in`](@ref) function reads the number off an assembled model, and [`data_requirements`](@ref) reports what a caller must supply:
 
 ```@example design
