@@ -302,23 +302,21 @@ function _split_expected(m::SplitObservations, Y_t, names)
     return _split_expected(StrataMap(strata, m.map), names)
 end
 
-function _check_stream_names(names, y_t::NamedTuple)
-    Set(names) == Set(keys(y_t)) || throw(
+function _throw_stream_names(names, y_t)
+    throw(
         ArgumentError(
             "the data is named $(join(keys(y_t), ", ", " and ")), but the " *
                 "streams of the SplitObservations are named " *
                 "$(join(names, ", ", " and "))"
         )
     )
-    return nothing
 end
-_check_stream_names(names, y_t) = nothing
 
 # A `NamedTuple` splits by name and an `AbstractMatrix` by row, matching
 # `_split_names`'s matrix branch.
 # Anything else is shared to every stream.
 function _split_y_t(names, y_t::NamedTuple)
-    _check_stream_names(Symbol.(names), y_t)
+    Set(Symbol.(names)) == Set(keys(y_t)) || _throw_stream_names(names, y_t)
     return [y_t[Symbol(nm)] for nm in names]
 end
 function _split_y_t(names, y_t::AbstractMatrix)
