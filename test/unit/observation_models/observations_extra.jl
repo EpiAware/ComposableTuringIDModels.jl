@@ -336,13 +336,16 @@ end
         still = big(1.0)
         return map(eachindex(pmf)) do d
             odds = (left[d] - pmf[d]) / pmf[d] * exp(-effects[t + d - 1])
-            h = iszero(pmf[d]) || d == lastindex(pmf) ? big(1.0) : 1 / (1 + odds)
+            last_day = iszero(pmf[d]) || d == lastindex(pmf)
+            h = last_day ? big(1.0) : 1 / (1 + odds)
             mass = still * h
             still -= mass
             Float64(mass)
         end
     end
-    delay = ReportEffects(given; report_day = fixed(effects), max_delay = longest)
+    delay = ReportEffects(
+        given; report_day = fixed(effects), max_delay = longest
+    )
     @test simulate(delay, n) ≈ stack(expected, 1:n) rtol = 1.0e-8
 end
 
