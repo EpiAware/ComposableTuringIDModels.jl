@@ -240,8 +240,9 @@ end
         ), PoissonError()
     )
     truth = as_turing_model(model(true), fill(missing, 2, 15))(Xoshiro(3))
+    y = Int.(truth.generated_y_t)
     fits = map((true, false)) do around_average
-        posterior = as_turing_model(model(around_average), Int.(truth.generated_y_t))
+        posterior = as_turing_model(model(around_average), y)
         chain = sample(
             Xoshiro(1), posterior, NUTS(300, 0.9), 1000; progress = false
         )

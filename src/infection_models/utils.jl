@@ -51,8 +51,9 @@ end
 # The prior of the seed, sampled as the average log infections over the series.
 #
 # Data over the whole series say more about that average than about the day
-# before it. It is worked out from the growth that each day's reproduction number
-# gives, which is close enough for a coordinate and costs no second renewal.
+# before it. It is worked out from the growth that each day's reproduction
+# number gives, which is close enough for a coordinate and costs no second
+# renewal.
 # Noise and a pool that runs out break that link.
 _around_infections(infection::StochasticRenewal, Z_t, interval) =
     infection.initialisation
