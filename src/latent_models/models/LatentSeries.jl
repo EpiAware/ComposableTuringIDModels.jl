@@ -338,7 +338,9 @@ _starting_values(drawn::AbstractVector) = drawn
 # This gives the start of the series and the history each block continues from.
 _start(::Tuple{}, ::Tuple{}, parameters, path) = path, ()
 function _start(blocks::Tuple, inits::Tuple, parameters, path)
-    out, history = _start_block(first(blocks), first(inits), parameters, path)
+    block = first(blocks)
+    own = parameters[keys(_series_space(block))]
+    out, history = _start_block(block, first(inits), own, path)
     start, histories = _start(
         Base.tail(blocks), Base.tail(inits), parameters, out
     )
