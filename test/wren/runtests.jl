@@ -91,44 +91,45 @@ const EXTENSION = Base.get_extension(
     ComposableTuringIDModels, :ComposableTuringIDModelsWrenExt
 )
 
-# A component of a user's own that holds data.
+# A component of a user's own that holds data, of which it uses `n` rows.
 struct Regression{M} <: ComposableTuringIDModels.AbstractPriorModel
     x::M
 end
 @model function ComposableTuringIDModels.as_turing_model(m::Regression, n::Int)
     β ~ product_distribution(fill(Normal(0, 0.1), size(m.x, 2)))
-    return m.x * β
+    return view(m.x, 1:n, :) * β
 end
 
 @testset "a gradient does not copy the data of the model" begin
-    model = IDModel(
-        DirectInfections(;
-            Z = Regression(randn(Xoshiro(1), 12, 2000)),
-            initialisation = Normal(3, 0.2)
-        ),
-        PoissonError()
-    )
-    target = EXTENSION._Density(
-        IDProblem(model, fill(20, 12)), DynamicPPL.getlogjoint_internal
-    )
-    source = EXTENSION._FromModelPrior(target, Xoshiro(1))
-    θ = fill(0.001, 2001)
-    function value_and_gradient(adtype; options...)
+    θ = [0.1, 0.2, 0.3]
+    function gradient_and_bytes(x, adtype; options...)
+        model = IDModel(
+            DirectInfections(;
+                Z = Regression(x), initialisation = Normal(3, 0.2)
+            ), PoissonError()
+        )
+        target = EXTENSION._Density(
+            IDProblem(model, fill(20, 12)), DynamicPPL.getlogjoint_internal
+        )
         density = WrenCore.VecModel(
             EXTENSION._wren_model(target), adtype;
-            latent_source = source, options...
+            latent_source = EXTENSION._FromModelPrior(target, Xoshiro(1)),
+            options...
         )
         run() = LogDensityProblems.logdensity_and_gradient(density, θ)
         run()
-        return run(), @allocated(run())
+        return last(run()), @allocated(run())
     end
+    large = randn(Xoshiro(1), 100_000, 2)
+    small = large[1:12, :]
     enzyme = AutoEnzyme(; mode = Enzyme.Reverse)
-    (_, right), _ = value_and_gradient(AutoForwardDiff())
+    right, _ = gradient_and_bytes(small, AutoForwardDiff())
     for options in ((;), (; reduce_copies = false))
-        (_, gradient), bytes = value_and_gradient(enzyme; options...)
+        _, bytes = gradient_and_bytes(small, enzyme; options...)
+        gradient, more = gradient_and_bytes(large, enzyme; options...)
         @test gradient ≈ right
-        # The data are 192 kB, and the draws and their gradient 16 kB each.
-        @test bytes < 192_000
+        # Coverage and bounds checks allocate too, but the same for both.
+        @test more - bytes < sizeof(large) / 10
     end
 end
 
