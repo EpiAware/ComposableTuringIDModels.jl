@@ -101,9 +101,9 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.025
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.025
 ```
 
 The posterior gives the transmission and recovery rates directly, and the basic reproduction number $R_0 = \beta / \gamma$ is a deterministic function of them. The outbreak was explosive: each case infected several others early on.

@@ -2,7 +2,7 @@
 
 This page is for anyone opening an issue or pull request on `ComposableTuringIDModels`.
 
-`ComposableTuringIDModels` follows the EpiAware [contributing guide](https://github.com/EpiAware/.github/blob/main/CONTRIBUTING.md) and [ColPrac](https://github.com/SciML/ColPrac). Open issues and pull requests on [GitHub](https://github.com/EpiAware/ComposableTuringIDModels.jl).
+`ComposableTuringIDModels` follows the EpiAware [contributing guide](https://github.com/EpiAware/.github/blob/main/CONTRIBUTING.md) and [ColPrac](https://github.com/SciML/ColPrac). Open issues and pull requests on [GitHub](https://github.com/EpiAware/ComposableTuringIDModels.jl). [Governance](https://github.com/EpiAware/.github/blob/main/GOVERNANCE.md) says who agrees a change.
 
 ## What a pull request needs
 - One change per pull request.

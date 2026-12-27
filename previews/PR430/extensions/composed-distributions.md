@@ -126,7 +126,7 @@ at_report = truncated(tree; on = :report)
 ```
 
 ```ansi
-(followed = 1.59, listed = 1.62, wrong = 1.4)
+(followed = 1.6, listed = 1.62, wrong = 1.4)
 ```
 
 The first two are close to 1.6, and the last is too low.
@@ -144,7 +144,7 @@ from_inference(tree, chain, mean; prefix = :events)
 
 ```ansi
 Sequential (1 steps)
-└─ onset_report: LogNormal(1.6154268823844387, 0.5290690797037212)
+└─ onset_report: LogNormal(1.6154268823844389, 0.5290690797037212)
 
 ```
 
