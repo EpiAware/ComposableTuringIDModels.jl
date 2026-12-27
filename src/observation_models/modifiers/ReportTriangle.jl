@@ -87,7 +87,7 @@ For a delay with priors, give [`ReportTriangle`](@ref) an
 ## Constructors
 
   - `ReportingPMF(distribution; max_delay, cutoff, width)` — discretise a
-    continuous reporting-delay distribution, with the keywords of
+    reporting-delay distribution, with the keywords of
     [`LatentDelay`](@ref).
   - `ReportingPMF(pmf)` — from a precomputed delay PMF (non-negative, sums to 1).
 
@@ -122,7 +122,7 @@ struct ReportingPMF{T <: Union{AbstractVector{<:Real}, Convolution}} <:
     ReportingPMF(delay::T) where {T <: Convolution} = new{T}(delay)
 end
 
-function ReportingPMF(distribution::ContinuousDistribution; kwargs...)
+function ReportingPMF(distribution::UnivariateDistribution; kwargs...)
     return ReportingPMF(_delay_operator(distribution; kwargs...))
 end
 
@@ -178,7 +178,7 @@ Any share past it is missing from the triangle but still counted in `Y_t`, so a
 long delay that is cut short gives a higher total than a rescaled one would.
 Truncate a fixed distribution to rescale it.
 
-A distribution is discretised as [`LatentDelay`](@ref) discretises it, so the
+A distribution is read as [`LatentDelay`](@ref) reads it, so the
 triangle's per-cell means and the right-truncation nowcast share one delay.
 
 ## Constructors
@@ -189,7 +189,7 @@ triangle's per-cell means and the right-truncation nowcast share one delay.
   - `ReportTriangle(error_model, pmf::AbstractVector)` — wrap a precomputed delay
     PMF (non-negative, sums to 1) in the default [`ReportingPMF`](@ref).
   - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` —
-    wrap a continuous reporting-delay distribution in a
+    wrap a reporting-delay distribution in a
     [`ReportingPMF`](@ref).
 
 ## The `y_t` data contract
@@ -277,7 +277,7 @@ end
 
 function ReportTriangle(
         error_model::AbstractObservationErrorModel,
-        distribution::ContinuousDistribution; kwargs...
+        distribution::UnivariateDistribution; kwargs...
     )
     return ReportTriangle(error_model, ReportingPMF(distribution; kwargs...))
 end

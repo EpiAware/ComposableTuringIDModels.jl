@@ -34,6 +34,7 @@ pages = [
         "Renewal model with negative-binomial reporting" => "tutorials/renewal-negbin.md",
         "Reporting delays and day-of-week effects" => "tutorials/delays-dayofweek.md",
         "Real-time nowcasting: correcting right-truncation" => "tutorials/realtime-nowcast.md",
+        "From a line list to a nowcast" => "tutorials/line-list-nowcast.md",
         "An SIR compartmental model" => "tutorials/sir-ode.md",
         "Declarative compartmental models with Catalyst" => "tutorials/catalyst-ode.md",
         "Multiple observation streams: cases, deaths, and strata" => "tutorials/split-observations.md",

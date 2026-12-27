@@ -23,7 +23,7 @@ off its own delay when that delay changes over time.
 ## Constructors
 
   - `ReportingCDF(distribution; max_delay, cutoff, width)` — discretise a
-    continuous reporting-delay distribution, with the keywords of
+    reporting-delay distribution, with the keywords of
     [`LatentDelay`](@ref), and take the cumulative sum of its masses.
   - `ReportingCDF(delay::UncertainDelay)` — an estimated delay, whose
     parameters are named `delay.…` in a chain.
@@ -66,7 +66,7 @@ struct ReportingCDF{T <: Union{AbstractVector{<:Real}, _DrawnDelay}} <:
     ReportingCDF(delay::T) where {T <: _DrawnDelay} = new{T}(delay)
 end
 
-function ReportingCDF(distribution::ContinuousDistribution; kwargs...)
+function ReportingCDF(distribution::UnivariateDistribution; kwargs...)
     return ReportingCDF(cumsum(_delay_operator(distribution; kwargs...).kernel))
 end
 
@@ -130,7 +130,7 @@ fully-reported correction (all ones) leaves the inner model unchanged.
     correction component (a latent-role submodel producing the length-`n`
     completeness curve, e.g. a [`ReportingCDF`](@ref)).
   - `RightTruncate(model, distribution; max_delay, cutoff, width)` — wrap a
-    continuous reporting-delay distribution in the default
+    reporting-delay distribution in the default
     [`ReportingCDF`](@ref).
   - `RightTruncate(model, delay::UncertainDelay)` — estimate the reporting
     delay. The counts to date say little about it, so give it informative priors.
@@ -171,7 +171,7 @@ struct RightTruncate{M <: AbstractObservationModel, C <: AbstractPriorModel} <:
 end
 
 function RightTruncate(
-        model::AbstractObservationModel, distribution::ContinuousDistribution;
+        model::AbstractObservationModel, distribution::UnivariateDistribution;
         kwargs...
     )
     return RightTruncate(model, ReportingCDF(distribution; kwargs...))
