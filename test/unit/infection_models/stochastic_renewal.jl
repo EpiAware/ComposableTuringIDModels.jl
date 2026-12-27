@@ -260,7 +260,7 @@ end
     # nothing else would fail.
     interval = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        max_delay = 14
+        max_delay = 14, cutoff = nothing
     )
     seeding = SeedingPath(walk(; init = Normal(log(50), 0.5)))
     walked = ["init", "std", "ϵ_t"]
