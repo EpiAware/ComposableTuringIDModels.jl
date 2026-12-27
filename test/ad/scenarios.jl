@@ -147,6 +147,26 @@ end
     end
 end
 
+@testitem "ReverseDiff steps back from an ODE solve that gives up" tags = [:ad, :reversediff] setup = [ADHelpers, FittedODE] begin
+    using ADTypes: AutoReverseDiff
+    using SciMLSensitivity: SciMLSensitivity
+
+    limited(maxiters) = process(leave!, (0.0, 6.0); maxiters)
+    total(solve, z) = sum(_ode_incidence(solve, z[1:2], z[3:4], 7))
+    at = [0.9, 0.1, 0.5, 0.2]
+    whole, short = limited(1000), limited(1)
+    @test total(short, at) == Inf
+    value, gradient = DI.value_and_gradient(
+        z -> total(whole, z), AutoReverseDiff(), at
+    )
+    @test value ≈ total(whole, at) rtol = 1.0e-6
+    want = only(grad(central_fdm(5, 1), z -> total(whole, z), at))
+    @test gradient ≈ want rtol = 1.0e-4
+    @test first(
+        DI.value_and_gradient(z -> total(short, z), AutoReverseDiff(), at)
+    ) == Inf
+end
+
 @testsnippet FittedODE begin
     using ADTypes: AutoEnzyme, AutoMooncake, AutoMooncakeForward
     using ComposableTuringIDModels: AbstractPriorModel, ODEProcess,

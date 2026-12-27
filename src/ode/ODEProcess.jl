@@ -141,10 +141,15 @@ end
 # A solver can give up at an extreme draw. Infinite infections have no density
 # with any error model, so a sampler steps back from that draw.
 function _infections(infection::ODEProcess, sol, n)
-    successful_retcode(sol) || n === nothing ||
-        return fill(eltype(eltype(sol.u))(Inf), n)
+    n === nothing || !_gave_up(sol, n) || return fill(_state_type(sol)(Inf), n)
     return infection.sol2infs(sol)
 end
+_gave_up(sol::AbstractSciMLSolution, n) = !successful_retcode(sol)
+_state_type(sol::AbstractSciMLSolution) = eltype(eltype(sol.u))
+# ReverseDiff gives the states with no return code, and too few of them when the
+# solver stops early.
+_gave_up(states::AbstractArray, n) = last(size(states)) < n
+_state_type(states::AbstractArray) = eltype(states)
 
 # The extensions that load with ForwardDiff give `_ode_states` its derivative,
 # so it takes every number that can be fitted as one vector.
