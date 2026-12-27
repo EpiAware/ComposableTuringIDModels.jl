@@ -106,7 +106,7 @@ chain = sample(
 [36m[1m└ [22m[39m  ϵ = 0.025
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mVerbosity toggle: dt_epsilon
 [33m[1m│ [22m[39m Initial timestep too small (near machine epsilon), using default: dt = 1.0e-6
-[33m[1m└ [22m[39m[90m@ OrdinaryDiffEqCore ~/.julia/packages/OrdinaryDiffEqCore/COAsM/src/initdt.jl:23[39m
+[33m[1m└ [22m[39m[90m@ OrdinaryDiffEqCore ~/.julia/packages/OrdinaryDiffEqCore/Yhe8j/src/initdt.jl:23[39m
 ```
 
 ## Prior versus posterior

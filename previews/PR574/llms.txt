@@ -35,6 +35,8 @@ Public symbols (117): `AbstractBroadcastRule`, `AbstractComposableModel`, `Abstr
 ## How-to guides
 
 - [Installation](how-to/installation.md): Install `ComposableTuringIDModels` with [Turing](https://turinglang.org), which samples the models it builds, by running the following command in the Julia REPL.
+- [Make the first fit start sooner](how-to/faster-first-fit.md): Julia compiles the gradient of a model the first time it is used in a session, which can take longer than the sampling.
+- [Write your own component](how-to/own-component.md): A component is a struct with a method of [`as_turing_model`](/lib/public#ComposableTuringIDModels.as_turing_model) that returns a Turing model.
 
 ## Explanation
 

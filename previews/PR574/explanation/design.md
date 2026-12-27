@@ -227,9 +227,9 @@ as_turing_model(recording, 20)().exp_I_t[1:3]
 
 ```ansi
 3-element Vector{Float64}:
- 2.059385767619244
- 2.5042793681903586
- 2.749078156828804
+ 0.7262062264765613
+ 0.990949378703264
+ 1.208846419378322
 ```
 
 Where the incidence stops being an expectation is set by the `is_noise` trait on each modifier. The recorded value is the one entering the first modifier that draws, so under `(InfectionNoise, SusceptibleDepletion)` it is before both the draw and the depletion. Noise comes before a depletion, so that the pool loses the infections that happened. A model whose chain draws nothing commits its own expectation, so wrapping a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) or a plain [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) records `I_t` itself.
@@ -249,9 +249,9 @@ as_turing_model(seeding, 20)().I_seed
 
 ```ansi
 3-element Vector{Float64}:
- 28.658088709272565
- 26.97668632598204
- 30.88101486548585
+ 87.51947989727954
+ 79.46883872168101
+ 94.97344040555137
 ```
 
 The window is returned as `I_seed`, whether it was drawn or decayed, and is not part of `I_t`.
@@ -277,7 +277,7 @@ The `n` passed to `as_turing_model` is the number of **observations**. That is n
 
 The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and leaves `n` expected values to compare with the observations after the delays, so every observation is scored. When streams have different delays, a stream with a shorter one has more expected values than observations, and the last `n` are used.
 
-Effects that count days start at the first observation, whatever the delays. This holds for a [`broadcast_dayofweek`](/lib/public#ComposableTuringIDModels.broadcast_dayofweek), [`broadcast_weekly`](/lib/public#ComposableTuringIDModels.broadcast_weekly) or [`broadcast_window`](/lib/public#ComposableTuringIDModels.broadcast_window) effect and for the segments of a [`ConcatLatentModels`](/lib/public#ComposableTuringIDModels.ConcatLatentModels). Inside an [`Aggregate`](/lib/public#ComposableTuringIDModels.Aggregate) they count its windows, and across strata they count strata. A component of your own that can hold such an effect says which of its fields run over days with a method of [`daily_slots`](/lib/public#ComposableTuringIDModels.daily_slots). The [`observation_lead_in`](/lib/public#ComposableTuringIDModels.observation_lead_in) function reads the number off an assembled model, and [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reports what a caller must supply:
+Effects that count days start at the first observation, whatever the delays. This holds for a [`broadcast_dayofweek`](/lib/public#ComposableTuringIDModels.broadcast_dayofweek), [`broadcast_weekly`](/lib/public#ComposableTuringIDModels.broadcast_weekly) or [`broadcast_window`](/lib/public#ComposableTuringIDModels.broadcast_window) effect and for the segments of a [`ConcatLatentModels`](/lib/public#ComposableTuringIDModels.ConcatLatentModels). Inside an [`Aggregate`](/lib/public#ComposableTuringIDModels.Aggregate) they count its windows, and across strata they count strata. A component of your own that can hold such an effect says which of its fields run over days with a method of [`daily_slots`](/lib/public#ComposableTuringIDModels.daily_slots). [Write your own component](/how-to/own-component#own-component) shows how. The [`observation_lead_in`](/lib/public#ComposableTuringIDModels.observation_lead_in) function reads the number off an assembled model, and [`data_requirements`](/lib/public#ComposableTuringIDModels.data_requirements) reports what a caller must supply:
 
 ```julia
 delayed = LatentDelay(
