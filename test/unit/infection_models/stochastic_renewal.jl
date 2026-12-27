@@ -324,3 +324,16 @@ end
         @test !any(iszero, gradients)
     end
 end
+
+@testitem "infections that overflow have no density" setup = [Common, LogDensities] begin
+    model = IDModel(
+        StochasticRenewal(
+            [0.2, 0.5, 0.3]; rt = LatentSeries(RandomWalk()),
+            initialisation = Normal(3.0, 0.3)
+        ), NegativeBinomialError()
+    )
+    y = round.(Int, range(20, 90; length = 20))
+    density, x = log_density(as_turing_model(model, y))
+    # Reproduction numbers here reach 1e239.
+    @test LDP.logdensity(density, 4 .* randn(Xoshiro(5), length(x))) == -Inf
+end

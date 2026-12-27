@@ -59,9 +59,10 @@ const _GEN_INT = [0.2, 0.3, 0.5]
 
 # A model whose gradient is also right far from the data, where a warm-up can
 # take a sampler.
+# Much further out the infections overflow, and the density is `-Inf`.
 const _FAR_OUT = (;
     name = "StochasticRenewal far from the data",
-    point = 4 .* randn(Random.Xoshiro(5), 43),
+    point = 3 .* randn(Random.Xoshiro(5), 43),
 )
 
 # Build the registry's models once. Conditioned (posterior) scenarios use data
@@ -1293,6 +1294,30 @@ Add an entry only with a measured failure.
 """
 function backend_broken_scenarios()
     return Dict{String, Set{String}}()
+end
+
+@doc """
+    replay_points()
+
+The points to replay a compiled tape at, for a scenario that cannot use the
+harness's own.
+
+They are the harness's points with a shift of 0.8 in every element in place of
+its 1.2.
+The larger shift takes the infections of this scenario to about 1e306, where the
+density is finite and its slope overflows in any backend.
+"""
+function replay_points()
+    name = "Renewal+UncertainLatentDelay posterior"
+    x = only(s.x for s in scenarios() if s.name == name)
+    points = [x .+ d for d in (0.4, -0.4, 0.8, -1.2, 2.5, -2.5)]
+    append!(points, [x .* m for m in (0.1, 0.3, 3, 10)])
+    for i in 1:6, d in (1.5, -1.5, 0.3, -0.3)
+        y = copy(x)
+        y[i] += d
+        push!(points, y)
+    end
+    return Dict(name => points)
 end
 
 @doc """

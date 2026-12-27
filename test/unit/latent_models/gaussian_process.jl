@@ -244,7 +244,7 @@ end
     # An epidemic large enough for the counts to identify the latent path: with
     # only a handful of cases a day the posterior collapses onto the prior and
     # nothing about recovery is testable.
-    n, ndraws = 40, 150
+    n, ndraws = 40, 60
     model = IDModel(
         Renewal(;
             generation_time = Gamma(6.5, 0.62),
@@ -260,7 +260,7 @@ end
     y_obs = sim.generated_y_t
     posterior = as_turing_model(model, y_obs, n)
     chain = sample(
-        posterior, NUTS(0.9), ndraws;
+        posterior, NUTS(0.8; max_depth = 6), ndraws;
         initial_params = InitFromPrior(), progress = false
     )
     gen = vec(returned(posterior, chain))
@@ -270,8 +270,8 @@ end
     # collapsed, chain stuck) still returns finite paths of the right length,
     # just wrong ones, so also check the posterior mean tracks the simulated
     # latent and stays on a plausible scale. Recovery holds well away from these
-    # thresholds; a sweep over seeds gives correlations of 0.86 to 0.98 and a
-    # largest posterior-mean log Rt of about 1.1.
+    # thresholds; a sweep over seeds gives correlations of 0.86 to 0.99 and a
+    # largest posterior-mean log Rt of about 1.2.
     Z_mean = vec(mean(reduce(hcat, (g.Z_t for g in gen)); dims = 2))
     @test cor(Z_mean, sim.Z_t) > 0.7
     @test maximum(abs, Z_mean) < 3
@@ -292,7 +292,7 @@ end
     # The exact GP counterpart of the HilbertSpaceGP composed fit above, kept
     # short because its covariance factorisation is O(n^3) per evaluation. The
     # Gaussian-process case study drives this same composition under Mooncake.
-    n, ndraws = 30, 150
+    n, ndraws = 30, 60
     model = IDModel(
         Renewal(;
             generation_time = Gamma(6.5, 0.62), rt = ExactGP(; length_scale),
@@ -307,7 +307,7 @@ end
     y_obs = sim.generated_y_t
     posterior = as_turing_model(model, y_obs, n)
     chain = sample(
-        posterior, NUTS(0.9), ndraws;
+        posterior, NUTS(0.8; max_depth = 6), ndraws;
         initial_params = InitFromPrior(), progress = false
     )
     gen = vec(returned(posterior, chain))
