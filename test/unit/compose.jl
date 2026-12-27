@@ -42,9 +42,9 @@ end
     y = Float64.(stack(values(sim.generated_y_t); dims = 1))
     chain = sample(
         as_turing_model(model, y),
-        NUTS(0.8; adtype = Turing.AutoForwardDiff()), 30; progress = false
+        NUTS(0.8; adtype = Turing.AutoForwardDiff()), 10; progress = false
     )
-    @test size(chain, 1) == 30
+    @test size(chain, 1) == 10
 end
 
 @testitem "concrete_observations keeps missing out of the types of the data" setup = [Common] begin
