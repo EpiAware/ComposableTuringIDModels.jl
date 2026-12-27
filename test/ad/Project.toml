@@ -35,7 +35,7 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 ADFixtures = {path = "../ADFixtures"}
 CensoredDistributions = {rev = "3cd1b98028d89def103056714a21d01f64252950", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
 ComposableRecurrences = {rev = "bb71e20db7f9961b5ae4fc1cc86fb89a6ab8b989", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
-ComposableTimeSeries = {rev = "bd9b6e2ae10198d2f7ec0b3110796365c73e4443", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
+ComposableTimeSeries = {rev = "c655dcaecbb3fc466c41d9d4f9b0688727a8183d", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
 ComposableTuringIDModels = {path = "../.."}
 ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 ComposedDistributions = {rev = "b7e1e9c8cfa4c7c169b2227028089cbf1849c1b1", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
@@ -45,7 +45,7 @@ EpiAwareADTools = {rev = "47c66224f70e08388ffecfef80064b6e1c9517c5", url = "http
 EpiAwarePackageTools = {rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 LoweredDistributions = {rev = "3b0b93f1336660ca05ecf9e2f3a8f91c4e9e59b5", url = "https://github.com/EpiAware/LoweredDistributions.jl"}
 ReparameterisedDistributions = {rev = "a3db773dc587e1e27d69ad9e6ccdc402ebb20cb6", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
-ReproductionNumber = {rev = "91a2332f71bb6d9122524a61aafa17cfcdae8736", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
+ReproductionNumber = {rev = "8a0301a4831c9a8d8531d9e946717243dcedf9b0", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
 
 [compat]
 ADTypes = "1.23.0"
