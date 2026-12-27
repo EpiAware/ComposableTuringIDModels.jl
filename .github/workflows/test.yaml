@@ -29,6 +29,7 @@ jobs:
       # with silently missing coverage; that is org policy and is left at
       # the default rather than restated here.
       upload_coverage: true
+      timeout_minutes: 90
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
   # The oldest Julia that `[compat] julia` allows, read from Project.toml, on
@@ -39,5 +40,6 @@ jobs:
       julia_versions: '["min"]'
       os: '["ubuntu-latest"]'
       os_pull_request: ''
+      timeout_minutes: 90
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

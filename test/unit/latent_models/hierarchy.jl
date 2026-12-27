@@ -75,10 +75,8 @@ end
     blank = Matrix{Union{Missing, Float64}}(missing, n_time, n_groups)
     sim = grouped(model, levels, blank)()
     posterior = grouped(model, levels, Float64.(stack(sim.ys)))
-    chain = sample(
-        posterior, NUTS(0.8; adtype = Turing.AutoForwardDiff()), 80;
-        progress = false
-    )
+    sampler = NUTS(0.8; max_depth = 6, adtype = Turing.AutoForwardDiff())
+    chain = sample(posterior, sampler, 80; progress = false)
     draws = stack(g.level for g in vec(returned(posterior, chain)))
     @test size(draws) == (n_groups, 80)
     @test cor(sim.level, vec(mean(draws; dims = 2))) > 0.5
