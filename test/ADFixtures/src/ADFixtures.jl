@@ -302,21 +302,30 @@ function _models()
     )
 
     # Both nowcasts with a day-of-week effect on the day of the report.
-    report_effects = ReportEffects(
-        UncertainDelay(
-            LogNormal,
-            [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-            max_delay = 3, cutoff = nothing
-        );
+    report_effects(meanlog, sdlog; options...) = ReportEffects(
+        UncertainDelay(LogNormal, [meanlog, sdlog]; options...);
         report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity)
     )
+    effects = report_effects(
+        Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf); max_delay = 3,
+        cutoff = nothing
+    )
     nowcast_effects = IDModel(
-        nowcast.infection_model,
-        RightTruncate(NegativeBinomialError(), report_effects)
+        nowcast.infection_model, RightTruncate(NegativeBinomialError(), effects)
+    )
+    # Hardly anything is left to report for most of these days.
+    nowcast_short_delay = IDModel(
+        nowcast.infection_model, RightTruncate(
+            NegativeBinomialError(),
+            report_effects(
+                Normal(log(2.0), 0.01), truncated(Normal(0.07, 0.001), 0, Inf);
+                max_delay = 30
+            )
+        )
     )
     triangle_effects = IDModel(
         triangle.infection_model,
-        ReportTriangle(NegativeBinomialError(), report_effects)
+        ReportTriangle(NegativeBinomialError(), effects)
     )
 
     # --- observation modifiers / error families over a composed model
@@ -856,6 +865,10 @@ function _models()
         (
             "Renewal+RightTruncate report day effects posterior",
             as_turing_model(nowcast_effects, y_nowcast_effects, n),
+        ),
+        (
+            "Renewal+RightTruncate report day effects short delay posterior",
+            as_turing_model(nowcast_short_delay, y_nowcast_effects, n),
         ),
         (
             "Renewal+ReportTriangle report day effects posterior",
