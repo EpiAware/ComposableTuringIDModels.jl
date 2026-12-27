@@ -46,7 +46,7 @@ end
     Random.seed!(7)
     draws(d) = [rand(d) for _ in 1:20_000]
     # Small and large means are drawn in different ways.
-    for μ in (3.0, 10.0)
+    for μ in (0.5, 10.0)
         y = draws(SafePoisson(μ))
         @test mean(y) ≈ μ rtol = 0.02
         @test var(y) ≈ μ rtol = 0.06
