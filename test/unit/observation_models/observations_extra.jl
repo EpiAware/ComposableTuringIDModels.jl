@@ -322,10 +322,37 @@ end
     end
 end
 
+@testitem "ReportEffects is right for a delay much shorter than the longest" setup = [Common] begin
+    n, longest = 6, 30
+    effects = [5 * sin(t) for t in 1:(n + longest)]
+    fixed(x) = TransformLatentModel(FixedIntercept(0.0), _ -> x)
+    given = LogNormal(log(2.0), 0.07)
+    pmf = simulate(ReportingPMF(given; max_delay = longest), n)
+    @test sum(pmf[5:end]) < 1.0e-6
+    # Summed from the last day back, no share still to report is lost to
+    # rounding.
+    left = reverse(cumsum(reverse(big.(pmf))))
+    function expected(t)
+        still = big(1.0)
+        return map(eachindex(pmf)) do d
+            odds = (left[d] - pmf[d]) / pmf[d] * exp(-effects[t + d - 1])
+            last_day = iszero(pmf[d]) || d == lastindex(pmf)
+            h = last_day ? big(1.0) : 1 / (1 + odds)
+            mass = still * h
+            still -= mass
+            Float64(mass)
+        end
+    end
+    delay = ReportEffects(
+        given; report_day = fixed(effects), max_delay = longest
+    )
+    @test simulate(delay, n) ≈ stack(expected, 1:n) rtol = 1.0e-8
+end
+
 @testitem "ReportEffects takes any process and names what it draws" setup = [Common] begin
     estimated = UncertainDelay(
         LogNormal, [Normal(1, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)];
-        max_delay = 4
+        max_delay = 4, cutoff = nothing
     )
     for (report_day, drawn) in (
             (
@@ -389,9 +416,22 @@ end
     @test simulate(truncate, missing, Y).expected ≈ so_far
 end
 
+@testitem "an estimated delay that is cut short is refused" setup = [Common] begin
+    long(; kwargs...) = UncertainDelay(
+        Gamma, [Normal(5, 0.1), Normal(3, 0.1)]; kwargs...
+    )
+    @test_throws "loses 0.89 of the delay" long(; max_delay = 7)
+    @test_throws "loses 0.89 of the delay" long(; max_delay = 7, cutoff = 0.5)
+    @test long(; max_delay = 60) isa UncertainDelay
+    @test sum(simulate(long(; max_delay = 7, cutoff = nothing))) < 0.2
+    # A process has no single mean to check at.
+    @test UncertainDelay(LogNormal, [walk(), Gamma()]; max_delay = 1) isa
+        UncertainDelay
+end
+
 @testitem "LatentDelay takes a PMF, a distribution or priors on one" setup = [Common] begin
     priors = [Normal(1.5, 0.4), truncated(Normal(0.4, 0.2), 0, Inf)]
-    delay = UncertainDelay(LogNormal, priors; max_delay = 15)
+    delay = UncertainDelay(LogNormal, priors; max_delay = 15, cutoff = nothing)
     @test delay isa C.AbstractPriorModel
     # The PMF has to keep its length across draws.
     @test_throws ArgumentError UncertainDelay(
@@ -447,6 +487,36 @@ end
     @test ReportingCDF(d).cdf == cumsum(masses(d))
     # A PMF given as a vector still has to sum to one.
     @test_throws "sum to 1" LatentDelay(PoissonError(), masses(d))
+end
+
+@testitem "a delay on whole days gives its own share of each day" setup = [Common] begin
+    using CensoredDistributions: double_interval_censored, primary_censored
+
+    d, day = Gamma(5.0, 1.0), Uniform(0, 1)
+    censored(; kwargs...) = double_interval_censored(d, day; kwargs...)
+    delayed(d) = LatentDelay(PoissonError(), d)
+    # Censoring by hand gives what an uncensored delay is turned into.
+    @test delayed(censored(; interval = 1)).delay.kernel ≈
+        delayed(d).delay.kernel
+    for given in (censored(; interval = 1, upper = 15), Poisson(4))
+        shares = pdf.(given, 0:15)
+        kernel = delayed(given).delay.kernel
+        @test kernel ≈ shares[eachindex(kernel)]
+        @test ReportingPMF(given).pmf.kernel == kernel
+        @test ReportingCDF(given).cdf == cumsum(kernel)
+        for component in (RightTruncate, ReportTriangle)
+            @test component(PoissonError(), given) isa component
+        end
+    end
+    # A delay censored in part, or by the week, has no share for each day.
+    for component in (LatentDelay, RightTruncate, ReportTriangle)
+        @test_throws "a second time" component(
+            PoissonError(), primary_censored(d, day)
+        )
+        @test_throws "interval 7" component(
+            PoissonError(), censored(; interval = 7)
+        )
+    end
 end
 
 @testitem "LatentDelay recovers an uncertain delay's parameters" tags = [:sample] setup = [Common] begin
@@ -653,7 +723,7 @@ end
     Random.seed!(5)
     n, Y = 15, collect(50.0:5.0:120.0)
     priors = [Normal(1.0, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)]
-    steady = UncertainDelay(LogNormal, priors; max_delay = 6)
+    steady = UncertainDelay(LogNormal, priors; max_delay = 6, cutoff = nothing)
     θ = [1.1, 0.4]
     delay = LogNormal(θ...)
     masses = C.CR.delay_masses(delay, 7)
@@ -733,7 +803,9 @@ end
 @testitem "a model with an estimated reporting delay has an inferred log density" setup = [Common, LogDensities] begin
     spread = truncated(Normal(0.4, 0.2), 0, Inf)
     steady, drifting = (
-        UncertainDelay(LogNormal, [meanlog, spread]; max_delay = 6)
+        UncertainDelay(
+            LogNormal, [meanlog, spread]; max_delay = 6, cutoff = nothing
+        )
             for meanlog in (Normal(1.0, 0.3), walk())
     )
     # Enzyme forward can be wrong without an error when this is not inferred.
@@ -757,7 +829,9 @@ end
 
 @testitem "the parameters of an estimated delay are drawn by name" setup = [Common] begin
     meanlog, sdlog = Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)
-    delay = UncertainDelay(LogNormal, [meanlog, sdlog]; max_delay = 6)
+    delay = UncertainDelay(
+        LogNormal, [meanlog, sdlog]; max_delay = 6, cutoff = nothing
+    )
     Y, y = collect(20.0:39.0), fill(25, 14)
 
     # The joint density is the priors' plus that of the delayed series.

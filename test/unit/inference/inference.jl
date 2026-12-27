@@ -279,7 +279,7 @@ end
     )
     interval = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        max_delay = 10
+        max_delay = 10, cutoff = nothing
     )
     gaps = Vector{Union{Missing, Int}}(fill(5, T))
     gaps[[4, 9]] .= missing

@@ -80,8 +80,8 @@ using Statistics: Statistics
 using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
     valid_moments
 using ModifiedDistributions: apply_hazard_effects
-using SciMLBase: SciMLBase, ODEProblem, ODEFunction, ReturnCode,
-    build_solution, remake, solve
+using SciMLBase: SciMLBase, AbstractSciMLSolution, ODEProblem, ODEFunction,
+    ReturnCode, build_solution, remake, solve, successful_retcode
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel

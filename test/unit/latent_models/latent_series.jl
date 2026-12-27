@@ -192,10 +192,8 @@ end
             z[t] ~ Normal(latent[t], 0.1)
         end
     end
-    chain = sample(
-        observe_path(z, n), NUTS(0.8; adtype = Turing.AutoForwardDiff()), 100;
-        progress = false
-    )
+    sampler = NUTS(0.8; max_depth = 6, adtype = Turing.AutoForwardDiff())
+    chain = sample(observe_path(z, n), sampler, 100; progress = false)
     draws = stack(vec(chain[@varname(φ.exp_latent)]))
     @test size(draws, 1) == n - 1
     @test cor(vec(mean(draws; dims = 2)), ρ) > 0.6

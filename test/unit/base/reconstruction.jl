@@ -49,7 +49,8 @@
             Normal(5.0, 2.0), 0.0, 15.0
         ), truncated(Normal(3.0, 1.0), 0.0, 15.0)
     ud(mu) = UncertainDelay(
-        LogNormal, [Normal(mu, 0.4), Normal(0.4, 0.2)]; max_delay = 10
+        LogNormal, [Normal(mu, 0.4), Normal(0.4, 0.2)];
+        max_delay = 10, cutoff = nothing
     )
     di, di2 = DirectInfections(; Z = Normal()), DirectInfections(
             ; Z = LatentSeries(ComposableTimeSeries.RandomWalk())
@@ -343,17 +344,20 @@
             (di,), (di2,),
         ),
         (
-            "UncertainDelay", (p, f, d, dd) -> UncertainDelay(
-                f, p; max_delay = d, width = dd
+            "UncertainDelay", (p, f, d, dd, c) -> UncertainDelay(
+                f, p; max_delay = d, width = dd, cutoff = c
             ),
-            (:params, :family, :max_delay, :width),
-            ([Normal(1.5, 0.4), Normal(0.4, 0.2)], LogNormal, 10.0, 1.0),
+            (:params, :family, :max_delay, :width, :cutoff),
+            (
+                [Normal(1.5, 0.4), Normal(0.4, 0.2)], LogNormal, 10.0, 1.0,
+                nothing,
+            ),
             (
                 [
                     LatentSeries(ComposableTimeSeries.RandomWalk()),
                     Normal(0.5, 0.2),
                 ],
-                Gamma, 20.0, 2.0,
+                Gamma, 20.0, 2.0, 0.5,
             ),
         ),
         (

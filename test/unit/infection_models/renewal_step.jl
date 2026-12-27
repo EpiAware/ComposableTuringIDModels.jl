@@ -67,7 +67,7 @@ end
     # An estimated interval is drawn each time under its own name.
     estimated = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        max_delay = 14
+        max_delay = 14, cutoff = nothing
     )
     @test Renewal(estimated).generation_time isa UncertainDelay
     level = (; rt = FixedIntercept(log(2.0)), initialisation = Dirac(log(10.0)))
@@ -237,4 +237,18 @@ end
         later = diff(log.(out.I_t); dims = 2)[:, end]
         @test all(isapprox.(later, window[1]; rtol = 1.0e-3))
     end
+end
+
+@testitem "a generation time distribution discretises into its masses" begin
+    using ComposableTuringIDModels, Distributions
+    using ComposableTuringIDModels: Renewal
+    interval(d; kwargs...) =
+        Renewal(; generation_time = d, kwargs...).generation_time
+    g = interval(Gamma(2.0, 1.0))
+    @test g.same_day + sum(g.kernel) ≈ 1 atol = 1.0e-3
+    @test all(>=(0), g.kernel)
+    # A bound of 15 days gives 15 lags after the day of infection.
+    bounded = interval(truncated(Gamma(2.0, 1.0); upper = 15))
+    @test length(bounded.kernel) == 15
+    @test_throws "max_delay = 2" interval(Gamma(2.0, 1.0); max_delay = 2)
 end
