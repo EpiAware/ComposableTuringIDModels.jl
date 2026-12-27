@@ -97,6 +97,20 @@ at_report = truncated(tree; on = :report)
 
 The first two are close to 1.6, and the last is too low.
 
+`from_inference` from DistributionsInference puts the estimates back in the tree.
+It needs `prefix = :events`, as the parameters are named `events.…` in the chain:
+
+```@example records
+using DistributionsInference: from_inference
+
+chain = sample(Xoshiro(2), as_turing_model(
+        ObservedEvents(at_report), (records = listed,), missing),
+    NUTS(), 500; progress = false)
+from_inference(tree, chain, mean; prefix = :events)
+```
+
+[From a line list to a nowcast](@ref tutorial-line-list) uses the fitted delay in a model of counts.
+
 An [`IDProblem`](@ref) holds the model and the list together, which is how to fit one with [Wren](@ref extension-wren):
 
 ```julia

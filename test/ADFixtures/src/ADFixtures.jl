@@ -282,7 +282,7 @@ function _models()
             UncertainDelay(
                 LogNormal,
                 [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-                max_delay = 6
+                max_delay = 6, cutoff = nothing
             )
         )
     )
@@ -302,12 +302,13 @@ function _models()
     )
 
     # Both nowcasts with a day-of-week effect on the day of the report.
-    report_effects(meanlog, sdlog; max_delay) = ReportEffects(
-        UncertainDelay(LogNormal, [meanlog, sdlog]; max_delay);
+    report_effects(meanlog, sdlog; options...) = ReportEffects(
+        UncertainDelay(LogNormal, [meanlog, sdlog]; options...);
         report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity)
     )
     effects = report_effects(
-        Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf); max_delay = 3
+        Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf); max_delay = 3,
+        cutoff = nothing
     )
     nowcast_effects = IDModel(
         nowcast.infection_model, RightTruncate(NegativeBinomialError(), effects)
@@ -383,7 +384,7 @@ function _models()
             UncertainDelay(
                 LogNormal,
                 [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-                max_delay = 6
+                max_delay = 6, cutoff = nothing
             )
         )
     )
@@ -413,7 +414,7 @@ function _models()
             generation_time = UncertainDelay(
                 LogNormal,
                 [Normal(0.7, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-                max_delay = 6
+                max_delay = 6, cutoff = nothing
             ),
             rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
@@ -425,14 +426,14 @@ function _models()
         [
             truncated(Normal(2.0, 0.5), 0, Inf),
             truncated(Normal(1.2, 0.4), 0, Inf),
-        ]; max_delay = 6
+        ]; max_delay = 6, cutoff = nothing
     )
     weibull_delay = UncertainDelay(
         Weibull,
         [
             truncated(Normal(1.5, 0.4), 0, Inf),
             truncated(Normal(3.0, 0.6), 0, Inf),
-        ]; max_delay = 6
+        ]; max_delay = 6, cutoff = nothing
     )
     delayed(delay) = IDModel(
         Renewal(; generation_time = gen_int, initialisation = Normal()),

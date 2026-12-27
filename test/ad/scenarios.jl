@@ -110,6 +110,17 @@ end
         @test DI.gradient(g, backend, at) ≈ want rtol = 1.0e-6
     end
 
+    # A solver that gives up leaves no density, and no error in the gradient.
+    # At its limit it finishes without derivatives, and may not with them.
+    limited(maxiters) = process(leave!, (0.0, 6.0); maxiters)
+    total(solve, z) = sum(_ode_incidence(solve, z[1:2], z[3:4], 7))
+    at = [0.9, 0.1, 0.5, 0.2]
+    limit = findfirst(i -> isfinite(total(limited(i), at)), 1:200)
+    for maxiters in (limit - 1, limit), backend in backends
+        q = Base.Fix1(total, limited(maxiters))
+        @test length(DI.gradient(q, backend, at)) == 4
+    end
+
     # A number in the equation could be fitted or data, so it is refused.
     function h(z)
         extra = z[3]
@@ -134,6 +145,26 @@ end
     for backend in (enzyme(Reverse), AutoMooncake())
         @test DI.gradient(f, backend, at) ≈ want rtol = 1.0e-6
     end
+end
+
+@testitem "ReverseDiff steps back from an ODE solve that gives up" tags = [:ad, :reversediff] setup = [ADHelpers, FittedODE] begin
+    using ADTypes: AutoReverseDiff
+    using SciMLSensitivity: SciMLSensitivity
+
+    limited(maxiters) = process(leave!, (0.0, 6.0); maxiters)
+    total(solve, z) = sum(_ode_incidence(solve, z[1:2], z[3:4], 7))
+    at = [0.9, 0.1, 0.5, 0.2]
+    whole, short = limited(1000), limited(1)
+    @test total(short, at) == Inf
+    value, gradient = DI.value_and_gradient(
+        z -> total(whole, z), AutoReverseDiff(), at
+    )
+    @test value ≈ total(whole, at) rtol = 1.0e-6
+    want = only(grad(central_fdm(5, 1), z -> total(whole, z), at))
+    @test gradient ≈ want rtol = 1.0e-4
+    @test first(
+        DI.value_and_gradient(z -> total(short, z), AutoReverseDiff(), at)
+    ) == Inf
 end
 
 @testsnippet FittedODE begin

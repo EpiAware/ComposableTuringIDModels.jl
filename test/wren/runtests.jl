@@ -137,7 +137,7 @@ end
     delay(meanlog) = UncertainDelay(
         LogNormal,
         [Normal(meanlog, 0.1), truncated(Normal(0.5, 0.05); lower = 0)];
-        max_delay = 8
+        max_delay = 8, cutoff = nothing
     )
     walk, level = LatentSeries(RandomWalk()), Normal(4, 0.3)
     counts, g = NegativeBinomialError(), [0.2, 0.5, 0.3]

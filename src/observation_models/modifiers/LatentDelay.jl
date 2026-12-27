@@ -24,13 +24,15 @@ delay composes exactly like a prior anywhere else in the model.
 ## Constructors
   - `LatentDelay(model, pmf)` — from a fixed delay PMF (non-negative, sums to 1).
   - `LatentDelay(model, distribution; max_delay = nothing, cutoff = 1.0e-3,
-    width = 1)` — discretise a fixed continuous delay distribution once, with a
+    width = 1)` — discretise a fixed delay distribution once, with a
     primary event uniform over `width` (CensoredDistributions.jl).
     The delay runs to its upper bound when it has one, as a `truncated`
     distribution does, and otherwise until at most `cutoff` of it is left out.
     `max_delay` sets the longest delay kept, whatever the distribution, and one
     that leaves out more than `cutoff` is an error.
     The share left out is lost rather than spread over the delays kept.
+    A distribution on whole days gives its own share of each day, such as a
+    delay from `double_interval_censored` with an `interval` of one day.
   - `LatentDelay(model, pmfs::AbstractVector{<:AbstractVector})` — a deterministic
     time-varying delay from a per-time sequence of PMFs (one per time point, all
     the same length, each non-negative and summing to 1).
@@ -106,11 +108,11 @@ function LatentDelay(
     return LatentDelay{typeof(model), typeof(pmf)}(model, pmf)
 end
 
-# Fixed continuous distribution: discretise once at construction.
+# Fixed distribution: discretise once at construction.
 # The masses sum to less than one by the share past the last lag, so they are
 # held as the operator they build and not as a PMF, which must sum to one.
 function LatentDelay(
-        model::AbstractObservationModel, distribution::ContinuousDistribution;
+        model::AbstractObservationModel, distribution::UnivariateDistribution;
         kwargs...
     )
     return LatentDelay(model, _delay_operator(distribution; kwargs...))
@@ -204,6 +206,11 @@ constant across draws and across time points (only the parameters vary), which t
 convolution relies on.
 The share of a drawn delay past `max_delay` is lost, so set it beyond the longest
 delay the priors make likely.
+A `max_delay` that loses more than `cutoff` of the delay is an error, checked at
+the means of the priors only.
+Other draws can lose more, and a delay with a process as a parameter is not
+checked.
+Set `cutoff = nothing` to lose a share on purpose.
 `width` is the width of a lag.
 
 The parameters are named `param1`, `param2` and so on, in the order of `params`,
@@ -218,7 +225,8 @@ week, use [`ReportEffects`](@ref), which discretises a fixed delay once.
 
 ## Constructor
 
-  - `UncertainDelay(family, params; max_delay, width = 1)` — `family` is a distribution
+  - `UncertainDelay(family, params; max_delay, width = 1, cutoff = 1.0e-3)` —
+    `family` is a distribution
     constructor (e.g. `LogNormal`, `Gamma`) called as `family(θ...)`, and `params`
     is a vector or tuple of priors (a `Distribution` or a process), one per
     positional parameter of `family`.
@@ -229,6 +237,8 @@ week, use [`ReportEffects`](@ref), which discretises a fixed delay once.
   - `family`: the distribution constructor built from the sampled parameters.
   - `max_delay`: the longest delay kept, which fixes the PMF length.
   - `width`: the width of a lag, in the delay's own unit.
+  - `cutoff`: the share of the delay at the prior means that may be lost, or
+    `nothing` for no check.
 
 # Examples
 
@@ -265,13 +275,15 @@ struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
     family::F
     max_delay::T
     width::T
+    cutoff::Union{Nothing, Float64}
 
     # The fields in declaration order, which is the form a field-wise rebuild
     # supplies and the keyword constructor below has no signature for.
     # `TV` is read off `params` rather than taken, so it cannot come to describe
     # parameters the delay no longer holds.
     function UncertainDelay(
-            params::Union{AbstractVector, Tuple}, family, max_delay, width
+            params::Union{AbstractVector, Tuple}, family, max_delay, width,
+            cutoff::Union{Nothing, Real} = 1.0e-3
         )
         !isnothing(max_delay) || throw(
             ArgumentError(
@@ -299,25 +311,46 @@ struct UncertainDelay{P <: Tuple, F, T <: Real, TV} <: AbstractPriorModel
         # Held as a `Tuple` so priors of different types keep their own
         # concrete types.
         ps = Tuple(params)
+        tv || isnothing(cutoff) ||
+            _check_kept_at_means(family, ps, dmax, w, cutoff)
         # The family reaches the field as `Type{F}`, not a `UnionAll`, so the
         # distribution it builds infers a concrete type, see `_family_type`.
         return new{typeof(ps), _family_type(family), typeof(dmax), tv}(
-            ps, family, dmax, w
+            ps, family, dmax, w, cutoff
         )
     end
 end
 
 function UncertainDelay(
-        family, params::Union{AbstractVector, Tuple}; max_delay, width = 1
+        family, params::Union{AbstractVector, Tuple}; max_delay, width = 1,
+        cutoff = 1.0e-3
     )
-    return UncertainDelay(params, family, max_delay, width)
+    return UncertainDelay(params, family, max_delay, width, cutoff)
+end
+
+# A prior with no mean, such as a Cauchy, gives no delay to check.
+function _check_kept_at_means(family, priors, max_delay, width, cutoff)
+    means = map(mean, priors)
+    all(isfinite, means) || return nothing
+    typical = family(means...)
+    masses = CR.delay_masses(typical, _lag_count(max_delay, width); width)
+    lost = 1 - sum(masses)
+    lost <= cutoff || throw(
+        ArgumentError(
+            "`max_delay = $max_delay` loses $(round(lost; sigdigits = 2)) of " *
+                "the delay at the means of its priors, $typical. Raise it, " *
+                "or set `cutoff = nothing` to lose that share on purpose"
+        )
+    )
+    return nothing
 end
 
 # The number of lags from 0 to the longest delay kept.
 # A ratio within rounding of a whole number, such as `0.6 / 0.2`, is that
 # number.
-function _uncertain_lags(u::UncertainDelay)
-    n = u.max_delay / u.width
+_uncertain_lags(u::UncertainDelay) = _lag_count(u.max_delay, u.width)
+function _lag_count(max_delay, width)
+    n = max_delay / width
     return ceil(Int, isapprox(n, round(n)) ? round(n) : n) + 1
 end
 
