@@ -106,7 +106,7 @@ chain = sample(
 [36m[1m└ [22m[39m  ϵ = 0.025
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mVerbosity toggle: dt_epsilon
 [33m[1m│ [22m[39m Initial timestep too small (near machine epsilon), using default: dt = 1.0e-6
-[33m[1m└ [22m[39m[90m@ OrdinaryDiffEqCore ~/.julia/packages/OrdinaryDiffEqCore/COAsM/src/initdt.jl:23[39m
+[33m[1m└ [22m[39m[90m@ OrdinaryDiffEqCore ~/.julia/packages/OrdinaryDiffEqCore/Yhe8j/src/initdt.jl:23[39m
 ```
 
 ## Prior versus posterior
@@ -123,7 +123,7 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](blalwki.png){width=525px height=455px}
+![](mzsceuv.png){width=525px height=455px}
 
 Both rates collapse from broad priors onto tight, correlated posteriors. $\beta$ and $\gamma$ trade off along the $R_0 = \beta/\gamma$ ridge that the 14 days of data constrain.
 
@@ -162,7 +162,7 @@ axislegend(ax2; position = :rt)
 fig
 ```
 
-![](sprmrjb.png){width=760px height=620px}
+![](dkxujzw.png){width=760px height=620px}
 
 The declarative SIR dynamics, scaled by the population and Poisson observation model, reproduce the boarding-school outbreak.
 
@@ -231,7 +231,7 @@ axislegend(ax; position = :rt)
 fig
 ```
 
-![](mzsceuv.png){width=760px height=300px}
+![](azmxfce.png){width=760px height=300px}
 
 Adding a fourth compartment, a vaccinated class, or a second strain is a matter of writing a different reaction network and passing it to the same type, and the vector field and Jacobian follow automatically. The Catalyst extension trades a one-off symbolic-compilation cost and a heavier dependency tree for declarative, model-agnostic dynamics.
 

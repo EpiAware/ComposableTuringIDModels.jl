@@ -59,18 +59,9 @@ sir_params = SIRParams(
 [`ODEProcess`](/lib/public#ComposableTuringIDModels.ODEProcess) composes those parameters with a solver and a `sol2infs` link that pulls the infected compartment out of the ODE solution. This is the standard SciML pattern, a problem definition composed with a solution method, specialised to probabilistically sampled parameters. The default solver switches between explicit and implicit methods, which keeps the solve stable when the sampler proposes stiff parameter values. For an ordinary epidemic model, `solver = Tsit5()` from [OrdinaryDiffEq.jl](https://docs.sciml.ai/OrdinaryDiffEq/stable/) compiles and runs faster.
 
 ```julia
-# Pull the infected compartment from the ODE solution. A solve that fails under
-# an extreme sampler proposal returns fewer than `n` saved points; map that to a
-# series the observation likelihood rejects, so the sampler steps away rather
-# than erroring on the shortened series.
-function infected(sol)
-    infs = sol[2, :]
-    length(infs) == n ? infs : fill(eltype(infs)(Inf), n)
-end
-
 sir_process = ODEProcess(
     params = sir_params,
-    sol2infs = infected,
+    sol2infs = sol -> sol[2, :],   # the infected compartment
     solver_options = Dict(:saveat => ts))
 ```
 
@@ -110,9 +101,9 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.025
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.0125
 ```
 
 The posterior gives the transmission and recovery rates directly, and the basic reproduction number $R_0 = \beta / \gamma$ is a deterministic function of them. The outbreak was explosive: each case infected several others early on.

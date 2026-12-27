@@ -1339,13 +1339,15 @@ delay composes exactly like a prior anywhere else in the model.
 ## Constructors
   - `LatentDelay(model, pmf)` — from a fixed delay PMF (non-negative, sums to 1).
   - `LatentDelay(model, distribution; max_delay = nothing, cutoff = 1.0e-3,
-    width = 1)` — discretise a fixed continuous delay distribution once, with a
+    width = 1)` — discretise a fixed delay distribution once, with a
     primary event uniform over `width` (CensoredDistributions.jl).
     The delay runs to its upper bound when it has one, as a `truncated`
     distribution does, and otherwise until at most `cutoff` of it is left out.
     `max_delay` sets the longest delay kept, whatever the distribution, and one
     that leaves out more than `cutoff` is an error.
     The share left out is lost rather than spread over the delays kept.
+    A distribution on whole days gives its own share of each day, such as a
+    delay from `double_interval_censored` with an `interval` of one day.
   - `LatentDelay(model, pmfs::AbstractVector{<:AbstractVector})` — a deterministic
     time-varying delay from a per-time sequence of PMFs (one per time point, all
     the same length, each non-negative and summing to 1).
@@ -1718,6 +1720,9 @@ nothing
   - `sol2infs`: link mapping the ODE solution to an infection series.
   - `solver_options`: extra options passed to `solve`, as a `NamedTuple` (a
     `Dict` is converted to one when the process is built).
+
+A solve that the solver gives up on rejects the draw, so `sol2infs` only sees
+finished ones.
 
 # Gradients
 
@@ -2212,7 +2217,7 @@ using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: RandomWalk
 gen = UncertainDelay(
     LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-    max_delay = 14)
+    max_delay = 40)
 renewal = Renewal(; generation_time = gen, rt = LatentSeries(RandomWalk()),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
@@ -2445,7 +2450,7 @@ Any share past it is missing from the triangle but still counted in `Y_t`, so a
 long delay that is cut short gives a higher total than a rescaled one would.
 Truncate a fixed distribution to rescale it.
 
-A distribution is discretised as [`LatentDelay`](@ref) discretises it, so the
+A distribution is read as [`LatentDelay`](@ref) reads it, so the
 triangle's per-cell means and the right-truncation nowcast share one delay.
 
 ## Constructors
@@ -2456,7 +2461,7 @@ triangle's per-cell means and the right-truncation nowcast share one delay.
   - `ReportTriangle(error_model, pmf::AbstractVector)` — wrap a precomputed delay
     PMF (non-negative, sums to 1) in the default [`ReportingPMF`](@ref).
   - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` —
-    wrap a continuous reporting-delay distribution in a
+    wrap a reporting-delay distribution in a
     [`ReportingPMF`](@ref).
 
 ## The `y_t` data contract
@@ -2501,7 +2506,7 @@ A log-normal delay whose parameters are estimated from the triangle:
 ```jldoctest ReportTriangle; output = false
 delay = UncertainDelay(
     LogNormal, [Normal(1.0, 0.3), truncated(Normal(0.5, 0.2), 0, Inf)];
-    max_delay = 10)
+    max_delay = 20)
 obs = ReportTriangle(NegativeBinomialError(), delay)
 rand(as_turing_model(obs, missing, fill(50.0, 15)))
 nothing
@@ -2530,7 +2535,7 @@ off its own delay when that delay changes over time.
 ## Constructors
 
   - `ReportingCDF(distribution; max_delay, cutoff, width)` — discretise a
-    continuous reporting-delay distribution, with the keywords of
+    reporting-delay distribution, with the keywords of
     [`LatentDelay`](@ref), and take the cumulative sum of its masses.
   - `ReportingCDF(delay::UncertainDelay)` — an estimated delay, whose
     parameters are named `delay.…` in a chain.
@@ -2572,7 +2577,7 @@ For a delay with priors, give [`ReportTriangle`](@ref) an
 ## Constructors
 
   - `ReportingPMF(distribution; max_delay, cutoff, width)` — discretise a
-    continuous reporting-delay distribution, with the keywords of
+    reporting-delay distribution, with the keywords of
     [`LatentDelay`](@ref).
   - `ReportingPMF(pmf)` — from a precomputed delay PMF (non-negative, sums to 1).
 
@@ -2674,7 +2679,7 @@ fully-reported correction (all ones) leaves the inner model unchanged.
     correction component (a latent-role submodel producing the length-`n`
     completeness curve, e.g. a [`ReportingCDF`](@ref)).
   - `RightTruncate(model, distribution; max_delay, cutoff, width)` — wrap a
-    continuous reporting-delay distribution in the default
+    reporting-delay distribution in the default
     [`ReportingCDF`](@ref).
   - `RightTruncate(model, delay::UncertainDelay)` — estimate the reporting
     delay. The counts to date say little about it, so give it informative priors.
@@ -3389,6 +3394,11 @@ constant across draws and across time points (only the parameters vary), which t
 convolution relies on.
 The share of a drawn delay past `max_delay` is lost, so set it beyond the longest
 delay the priors make likely.
+A `max_delay` that loses more than `cutoff` of the delay is an error, checked at
+the means of the priors only.
+Other draws can lose more, and a delay with a process as a parameter is not
+checked.
+Set `cutoff = nothing` to lose a share on purpose.
 `width` is the width of a lag.
 
 The parameters are named `param1`, `param2` and so on, in the order of `params`,
@@ -3403,7 +3413,8 @@ week, use [`ReportEffects`](@ref), which discretises a fixed delay once.
 
 ## Constructor
 
-  - `UncertainDelay(family, params; max_delay, width = 1)` — `family` is a distribution
+  - `UncertainDelay(family, params; max_delay, width = 1, cutoff = 1.0e-3)` —
+    `family` is a distribution
     constructor (e.g. `LogNormal`, `Gamma`) called as `family(θ...)`, and `params`
     is a vector or tuple of priors (a `Distribution` or a process), one per
     positional parameter of `family`.
@@ -3414,6 +3425,8 @@ week, use [`ReportEffects`](@ref), which discretises a fixed delay once.
   - `family`: the distribution constructor built from the sampled parameters.
   - `max_delay`: the longest delay kept, which fixes the PMF length.
   - `width`: the width of a lag, in the delay's own unit.
+  - `cutoff`: the share of the delay at the prior means that may be lost, or
+    `nothing` for no check.
 
 # Examples
 
