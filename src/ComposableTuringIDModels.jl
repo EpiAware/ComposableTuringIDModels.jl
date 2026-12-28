@@ -66,7 +66,7 @@ using Tables: rowtable
 using Distributions: Distributions, Distribution, Sampleable,
     UnivariateDistribution, DiscreteUnivariateDistribution,
     MultivariateDistribution, ContinuousMultivariateDistribution,
-    ContinuousUnivariateDistribution, ContinuousDistribution,
+    ContinuousUnivariateDistribution,
     Normal, LogNormal, Poisson, NegativeBinomial, Binomial, Beta, Gamma,
     truncated,
     cdf, ccdf, logcdf, logccdf, logpdf, quantile,
