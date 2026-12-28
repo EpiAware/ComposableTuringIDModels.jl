@@ -252,3 +252,14 @@ end
     @test length(bounded.kernel) == 15
     @test_throws "max_delay = 2" interval(Gamma(2.0, 1.0); max_delay = 2)
 end
+
+@testitem "a day whose infections have no limit is rejected" setup = [Common, LogDensities] begin
+    generation_time = Gamma(1.4, 1 / 0.38)
+    g₀ = renewal(; generation_time).generation_time.same_day
+    for (R, possible) in ((0.9 / g₀, true), (1.1 / g₀, false))
+        infections = renewal(; generation_time, rt = FixedIntercept(log(R)))
+        model = as_turing_model(IDModel(infections, PoissonError()), [2, 5])
+        density, x = log_density(model)
+        @test (LDP.logdensity(density, x) > -1.0e6) == possible
+    end
+end

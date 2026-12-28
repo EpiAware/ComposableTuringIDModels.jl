@@ -49,6 +49,9 @@ them, so the sum starts at ``i = 0``. Leaving them out would make ``R_t`` too
 large for the same growth. A pmf starts at day 1, whether it is a vector or a
 prior of your own that draws one.
 
+Where ``\mathcal R_t g_0`` reaches 1 the infections of a single day have no limit.
+They come out as huge or infinite, so a fit rejects such a value.
+
 The recursion is run by ComposableRecurrences.jl as a `Recurrence` whose kernel
 is the generation interval and whose gain is ``\mathcal R_t``.
 [`AbstractRenewalModifier`](@ref)s, given positionally or through the
