@@ -98,6 +98,11 @@ A `sensealg` is also faster in reverse mode with more than about 100 initial
 states and parameters.
 Do not set one with a compiled ReverseDiff tape, which then gives wrong
 gradients.
+
+Differentiating a solve can take more steps than the solve alone.
+A solver that then reaches its limit gives `NaN` gradients, which a sampler
+shows as many rejected or divergent steps, and raising `maxiters` in
+`solver_options` stops them.
 """
 struct ODEProcess{
         P <: AbstractPriorModel, S, F <: Function, D <: NamedTuple,
