@@ -1,6 +1,6 @@
 # From a line list to a nowcast
 
-A line list has a row for each reported case, with the dates of its events. This tutorial takes a list with dates of onset and report, estimates the delay between the two, and uses it to estimate how many people became ill on each of the last few days.
+A line list has a row for each reported case, with the dates of its events. This tutorial takes a list with dates of onset and report, and estimates the delay between the two together with how many people became ill on each of the last few days.
 
 ## The line list
 
@@ -8,6 +8,7 @@ We simulate 800 cases of a growing outbreak, and keep those reported by the day 
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: define_y_t
 using ComposableTimeSeries: RandomWalk
 using DataFrames, Dates, Statistics
 
@@ -42,83 +43,94 @@ fig
 
 ![](pfoezxh.png){width=780px height=320px}
 
-## Estimate the delay
+## One model for the delay and the onsets
 
-A case with a long delay is less likely to be in the list yet, so the average delay in the list is too short. [`ObservedEvents`](/lib/public#ComposableTuringIDModels.ObservedEvents) corrects for this when the tree is truncated on the report. It takes days as numbers, counted from any day.
-
-```julia
-using ComposedDistributions, DistributionsInference, LoweredDistributions
-
-number(date) = Dates.value(date - first_day)
-records = (onset = number.(linelist.onset), report = number.(linelist.report),
-    cut_off = fill(number(last_day), nrow(linelist)))
-
-tree = sequential(:onset_report => uncertain(LogNormal(1.0, 0.5);
-    mu = Normal(1, 1), sigma = truncated(Normal(0, 1); lower = 0)))
-events = ObservedEvents(truncated(tree; on = :report))
-delay_chain = sample(Xoshiro(2),
-    as_turing_model(events, (records = records,), missing),
-    NUTS(; adtype = AutoForwardDiff()), 500; progress = false)
-```
-
-```ansi
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.025
-```
-
-`from_inference` puts the posterior means back in the tree. The parameters are named `events.…` in the chain, so it needs `prefix = :events`.
-
-```julia
-using DistributionsInference: from_inference
-
-fitted = from_inference(tree, delay_chain, mean; prefix = :events)
-onset_report = ComposedDistributions.event(fitted, :onset_report)
-(fitted = mean(onset_report), in_the_list = mean(records.report .- records.onset),
-    truth = mean(LogNormal(1.6, 0.5)))
-```
-
-```ansi
-(fitted = 5.32337999121387, in_the_list = 4.804469273743017, truth = 5.612521029693157)
-```
-
-## Nowcast the onsets
-
-[`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate) takes the fitted delay and reduces the expected count of each day to the share reported so far. A delay that is already censored to days, from `double_interval_censored`, can be given in the same way.
+Count the cases in the list by their day of onset and their delay in days. [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) compares each count with the onsets expected that day times the share of cases with that delay, and estimates both. A case with a long delay is less likely to be in the list yet, so the delays in the list are too short. The model allows for this, as it leaves out the counts that could not have been seen by the last day.
 
 ```julia
 n = length(days)
-infections = DirectInfections(;
+delay = UncertainDelay(LogNormal,
+    [Normal(1, 1), truncated(Normal(0.5, 0.5); lower = 0)]; max_delay = 30)
+onsets = DirectInfections(;
     Z = LatentSeries(RandomWalk()), initialisation = Normal(1, 1))
-counts = NegativeBinomialError()
-model = IDModel(infections, RightTruncate(counts, onset_report))
-chain = sample(Xoshiro(3), as_turing_model(model, so_far, n),
-    NUTS(1000, 0.95; adtype = AutoMooncake()), 500; progress = false)
+model = IDModel(onsets, ReportTriangle(NegativeBinomialError(), delay))
+
+cases = (reference = Dates.value.(linelist.onset .- first_day) .+ 1,
+    delay = Dates.value.(linelist.report .- linelist.onset),
+    count = ones(Int, nrow(linelist)))
+triangle = define_y_t(model.observation_model, cases, zeros(n); now = n)
+chain = sample(Xoshiro(2), as_turing_model(model, triangle, n),
+    NUTS(1000, 0.9; adtype = AutoMooncake()), MCMCThreads(), 500, 2;
+    progress = false)
 ```
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0125
+[36m[1m└ [22m[39m  ϵ = 0.05
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.00625
 ```
 
-The nowcast is the cases in the list plus a draw of those not reported yet. Those are a share $1 - F$ of each day's cases, where $F$ is the share reported by each age.
+`max_delay` is the longest delay the model allows for, in days.
+
+## The delay
+
+Each draw of the two parameters gives a delay.
 
 ```julia
-F = ReportingCDF(onset_report).cdf
-unreported = zeros(n)
-unreported[eachindex(F)] = 1 .- F
-rest = as_turing_model(
-    IDModel(infections, RightTruncate(counts, unreported)), missing, n)
-drawn = vec(returned(rest, predict(Xoshiro(4), rest, chain)))
-nowcast = so_far .+ stack(draw -> draw.generated_y_t, drawn)
+delays = LogNormal.(
+    vec(chain[@varname(delay.param1)]), vec(chain[@varname(delay.param2)]))
 
-bands = mapslices(x -> quantile(x, [0.025, 0.25, 0.5, 0.75, 0.975]),
-    nowcast; dims = 2)
+function ribbon!(ax, x, draws; label)
+    q = mapslices(
+        row -> quantile(row, [0.025, 0.25, 0.5, 0.75, 0.975]), draws; dims = 2)
+    band!(ax, x, q[:, 1], q[:, 5]; color = (:seagreen, 0.2))
+    band!(ax, x, q[:, 2], q[:, 4]; color = (:seagreen, 0.35))
+    lines!(ax, x, q[:, 3]; color = :seagreen, label)
+end
+
+x = 0.1:0.1:20
+fig = Figure(; size = (780, 320))
+ax = Axis(fig[1, 1]; xlabel = "Days from onset to report", ylabel = "Density")
+hist!(ax, cases.delay; bins = -0.5:20.5, normalization = :pdf,
+    color = (:steelblue, 0.3), label = "in the list")
+ribbon!(ax, x, stack(d -> pdf.(d, x), delays); label = "estimate")
+lines!(ax, x, pdf.(LogNormal(1.6, 0.5), x); color = :black, label = "truth")
+axislegend(ax)
+fig
+```
+
+![](rsrjsoc.png){width=780px height=320px}
+
+The mean delay has this median and 95% interval, in days, for a true mean of 5.6.
+
+```julia
+round.(quantile(mean.(delays), [0.5, 0.025, 0.975]); digits = 1)
+```
+
+```ansi
+3-element Vector{Float64}:
+ 5.3
+ 5.1
+ 5.7
+```
+
+## The nowcast
+
+The nowcast is the cases in the list plus a draw of those not reported yet. Give the counts not seen yet as `missing`, and `predict` draws them for each draw of the delay and the onsets. The uncertainty in the delay is then part of the nowcast.
+
+```julia
+unseen = ReportingTriangle(
+    ifelse.(triangle.observed, triangle.counts, missing),
+    trues(size(triangle.observed)), triangle.Dmax)
+complete = as_turing_model(model, unseen, n)
+drawn = vec(returned(complete, predict(Xoshiro(3), complete, chain)))
+nowcast = stack(d -> vec(sum(d.generated_y_t.counts; dims = 2)), drawn)
+
 fig = Figure(; size = (780, 360))
 ax = Axis(fig[1, 1]; xlabel = "Day of onset", ylabel = "Cases",
     xtickformat = xs -> string.(first_day .+ Day.(round.(Int, xs) .- 1)))
-band!(ax, 1:n, bands[:, 1], bands[:, 5]; color = (:seagreen, 0.2))
-band!(ax, 1:n, bands[:, 2], bands[:, 4]; color = (:seagreen, 0.35))
-lines!(ax, 1:n, bands[:, 3]; color = :seagreen, label = "nowcast")
+ribbon!(ax, 1:n, nowcast; label = "nowcast")
 lines!(ax, 1:n, eventual; color = :black, label = "eventual cases")
 scatter!(ax, 1:n, so_far; color = :steelblue, markersize = 6,
     label = "in the list")
@@ -126,10 +138,8 @@ axislegend(ax; position = :lt)
 fig
 ```
 
-![](rsrjsoc.png){width=780px height=360px}
+![](sbzjpye.png){width=780px height=360px}
 
-The bands are the middle 50% and 95% of the draws.
+In both plots the bands are the middle 50% and 95% of the draws.
 
-## What this leaves out
-
-The nowcast treats the fitted delay as known, so its bands are a little too narrow. To estimate the delay and the nowcast together, count the cases by onset and delay and use a [`ReportTriangle`](/lib/public#ComposableTuringIDModels.ReportTriangle) with an [`UncertainDelay`](/lib/public#ComposableTuringIDModels.UncertainDelay), as in [the nowcasting tutorial](/tutorials/realtime-nowcast#tutorial-nowcast). A [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) in place of [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) estimates a reproduction number from the same counts.
+A [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) in place of [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) estimates a reproduction number from the same list. For a list with more than two events, or with outcomes, see [`ObservedEvents`](/lib/public#ComposableTuringIDModels.ObservedEvents).

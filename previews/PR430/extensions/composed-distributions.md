@@ -126,7 +126,7 @@ at_report = truncated(tree; on = :report)
 ```
 
 ```ansi
-(followed = 1.6, listed = 1.62, wrong = 1.4)
+(followed = 1.59, listed = 1.62, wrong = 1.4)
 ```
 
 The first two are close to 1.6, and the last is too low.
@@ -147,8 +147,6 @@ Sequential (1 steps)
 └─ onset_report: LogNormal(1.6154268823844389, 0.5290690797037212)
 
 ```
-
-[From a line list to a nowcast](/tutorials/line-list-nowcast#tutorial-line-list) uses the fitted delay in a model of counts.
 
 An [`IDProblem`](/lib/public#ComposableTuringIDModels.IDProblem) holds the model and the list together, which is how to fit one with [Wren](/extensions/wren#extension-wren):
 

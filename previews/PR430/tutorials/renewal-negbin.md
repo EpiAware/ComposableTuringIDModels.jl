@@ -68,7 +68,7 @@ axislegend(ax)
 fig
 ```
 
-![](inytjsi.png){width=760px height=300px}
+![](fkigdpw.png){width=760px height=300px}
 
 ## The infection process in isolation
 
@@ -87,7 +87,7 @@ axislegend(ax; position = :lt)
 fig
 ```
 
-![](fkigdpw.png){width=760px height=300px}
+![](cdcpngt.png){width=760px height=300px}
 
 Reported cases are overdispersed counts of the latent infections. The prior is placed on the cluster factor $\sqrt{1/\phi}$, which is roughly the coefficient of variation of the observation noise and so easier to reason about a priori.
 
@@ -135,7 +135,7 @@ scatter!(ax, 1:n, y_obs; color = :black)
 fig
 ```
 
-![](cdcpngt.png){width=760px height=300px}
+![](rpebugb.png){width=760px height=300px}
 
 ## Fit
 
@@ -150,9 +150,9 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.0015625
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.003125
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.0015625
 ```
 
 Sampling returns a chain whose parameter names are flat. Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `φ` and `std` below belong to the AR process folded into the renewal model. A few components deliberately prefix their children, and two components that would otherwise use the same name are separated by wrapping one in `PrefixLatentModel` or `PrefixObservationModel`. The `sample` function returns a [FlexiChains](https://github.com/penelopeysm/FlexiChains.jl) chain, which `summarystats` summarises directly.
@@ -181,25 +181,25 @@ summarystats(chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       0.0358   0.1919     1.0035  -0.2802  0.0356   0.3458          [90m│[39m
-[90m│[39m  init[2]       -0.0029  0.1918     1.0067  -0.3223  0.0089   0.3074          [90m│[39m
-[90m│[39m  φ[1]          0.8116   0.0382     1.0253  0.7513   0.8096   0.8771          [90m│[39m
-[90m│[39m  φ[2]          0.0886   0.0396     1.0627  0.0215   0.0863   0.1550          [90m│[39m
-[90m│[39m  std           0.4194   0.0499  …  1.0125  0.3366   0.4192   0.5017          [90m│[39m
-[90m│[39m  ϵ_t[1]        0.5182   0.8169     1.0351  -0.8507  0.5674   1.7529          [90m│[39m
-[90m│[39m  ϵ_t[2]        0.9642   0.8548     1.0707  -0.3370  0.9183   2.4990          [90m│[39m
-[90m│[39m  ϵ_t[3]        1.1743   0.8252     1.0431  -0.2691  1.2425   2.4735          [90m│[39m
-[90m│[39m  ϵ_t[4]        1.2235   0.8663     1.0480  -0.2632  1.2670   2.5602          [90m│[39m
+[90m│[39m  init[1]       0.0232   0.1944     1.0033  -0.3103  0.0214   0.3374          [90m│[39m
+[90m│[39m  init[2]       -0.0023  0.1956     1.0001  -0.3145  0.0004   0.2924          [90m│[39m
+[90m│[39m  φ[1]          0.8206   0.0426     1.0068  0.7486   0.8254   0.8874          [90m│[39m
+[90m│[39m  φ[2]          0.0794   0.0411     1.0120  0.0105   0.0786   0.1495          [90m│[39m
+[90m│[39m  std           0.4183   0.0460  …  1.0054  0.3408   0.4179   0.4872          [90m│[39m
+[90m│[39m  ϵ_t[1]        0.4432   0.8455     1.0092  -0.8112  0.3777   1.8462          [90m│[39m
+[90m│[39m  ϵ_t[2]        1.0147   0.8447     1.0205  -0.3569  1.0088   2.4960          [90m│[39m
+[90m│[39m  ϵ_t[3]        1.1889   0.9307     1.0140  -0.3203  1.1928   2.7281          [90m│[39m
+[90m│[39m  ϵ_t[4]        1.3099   0.8071     0.9993  -0.0806  1.2782   2.6981          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[28]       -0.0585  0.4205     0.9971  -0.7913  -0.0415  0.6223          [90m│[39m
-[90m│[39m  ϵ_t[29]       0.1754   0.4267     1.0188  -0.4612  0.2030   0.8427          [90m│[39m
-[90m│[39m  ϵ_t[30]       -0.3010  0.4643  …  1.0051  -0.9743  -0.3219  0.5408          [90m│[39m
-[90m│[39m  ϵ_t[31]       0.1976   0.4436     1.0063  -0.5040  0.2109   0.9599          [90m│[39m
-[90m│[39m  ϵ_t[32]       0.5625   0.4672     1.0082  -0.2104  0.5798   1.3159          [90m│[39m
-[90m│[39m  ϵ_t[33]       0.6238   0.4593     1.0084  -0.1397  0.6392   1.2897          [90m│[39m
-[90m│[39m  ϵ_t[34]       1.2775   0.4588     1.0264  0.4821   1.3197   1.9966          [90m│[39m
-[90m│[39m  init_incide…  -0.0363  0.0937  …  1.0038  -0.1945  -0.0305  0.1015          [90m│[39m
-[90m│[39m  cluster_fac…  0.0999   0.0703     1.1059  0.0158   0.0829   0.2380          [90m│[39m
+[90m│[39m  ϵ_t[28]       -0.0110  0.4411     1.0210  -0.8263  0.0031   0.6723          [90m│[39m
+[90m│[39m  ϵ_t[29]       0.1874   0.4261     1.0056  -0.5580  0.2045   0.8563          [90m│[39m
+[90m│[39m  ϵ_t[30]       -0.3484  0.4750  …  1.0113  -1.0593  -0.3729  0.4369          [90m│[39m
+[90m│[39m  ϵ_t[31]       0.2025   0.4551     1.0016  -0.5491  0.2026   0.9590          [90m│[39m
+[90m│[39m  ϵ_t[32]       0.5215   0.4448     1.0213  -0.2073  0.5067   1.2306          [90m│[39m
+[90m│[39m  ϵ_t[33]       0.6704   0.4052     1.0083  -0.0009  0.6711   1.3242          [90m│[39m
+[90m│[39m  ϵ_t[34]       1.2847   0.4390     1.0188  0.5761   1.3027   1.9896          [90m│[39m
+[90m│[39m  init_incide…  -0.0381  0.0942  …  1.0010  -0.1839  -0.0386  0.1085          [90m│[39m
+[90m│[39m  cluster_fac…  0.0946   0.0584     1.0635  0.0215   0.0821   0.2068          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -218,7 +218,7 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](rpebugb.png){width=1035px height=963px}
+![](xwedxtm.png){width=1035px height=963px}
 
 The innovation scale $\sigma$ (`std`) is sharply updated away from its prior, so the data are informative about how much $\log R_t$ moves. The autoregressive damping (`φ`), the cluster factor and the initial infections stay closer to their priors on this short window.
 
@@ -256,7 +256,7 @@ axislegend(ax2; position = :lt)
 fig
 ```
 
-![](xwedxtm.png){width=760px height=620px}
+![](wbcfgya.png){width=760px height=620px}
 
 The posterior-predictive band tracks the observed South Korean series closely. The $R_t$ path recovers the first-wave turn-over, with an early rise well above one, a fall through $R_t = 1$ as the wave peaks, and a decline below one as cases drop.
 
@@ -285,7 +285,7 @@ axislegend(ax2; position = :lt)
 fig
 ```
 
-![](wbcfgya.png){width=760px height=620px}
+![](xpodimj.png){width=760px height=620px}
 
 ## Swap a component
 

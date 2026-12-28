@@ -137,7 +137,7 @@ scatter!(ax, 1:n, y_obs; color = :black)
 fig
 ```
 
-![](sbzjpye.png){width=760px height=300px}
+![](blalwki.png){width=760px height=300px}
 
 ## Assemble and fit
 
@@ -235,7 +235,7 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](blalwki.png){width=1035px height=965px}
+![](sprmrjb.png){width=1035px height=965px}
 
 The innovation scale $\sigma$ (`std`) and the negative-binomial overdispersion (`cluster_factor`) tighten under the data. The autoregressive damping (`φ`) and moving-average (`θ`) coefficients of the ARIMA process stay close to their weakly informative priors.
 
@@ -283,7 +283,7 @@ hidexdecorations!(ax1; grid = false)
 fig
 ```
 
-![](sprmrjb.png){width=760px height=620px}
+![](mzsceuv.png){width=760px height=620px}
 
 Both panels are drawn on one calendar, numbered so that day 1 is the first Italian report. The $R_t$ panel runs to the left of day 1 as well, over the lead-in the two delays consume. The dotted line on both panels marks where the reports begin. Nothing is observed on the lead-in days themselves. They are estimated from the reports they feed into through the two convolutions, so the band is at its widest there and narrows once the data starts.
 

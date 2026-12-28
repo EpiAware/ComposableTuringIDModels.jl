@@ -107,7 +107,7 @@ axislegend(ax1; position = :lt)
 fig
 ```
 
-![](ihgcprz.png){width=760px height=560px}
+![](wdzbxdp.png){width=760px height=560px}
 
 The plain renewal grows exponentially without bound. Susceptible depletion turns that growth over, because as susceptibles are used up the effective reproduction number falls below one and incidence peaks and declines. Importation keeps seeding the epidemic instead of leaving it to grow from the initial incidence alone. That front-loads it, so it peaks earlier and higher and spends the susceptible pool sooner.
 
@@ -151,7 +151,7 @@ axislegend(ax3; position = :rt)
 fig2
 ```
 
-![](wdzbxdp.png){width=760px height=300px}
+![](wyvmpwr.png){width=760px height=300px}
 
 ## Stochastic infections
 
@@ -189,7 +189,7 @@ axislegend(ax4; position = :lt)
 fig3
 ```
 
-![](wyvmpwr.png){width=760px height=300px}
+![](efhmrac.png){width=760px height=300px}
 
 ## Centred and non-centred
 
@@ -253,7 +253,7 @@ axislegend(ax5; position = :rt)
 fig4
 ```
 
-![](efhmrac.png){width=760px height=300px}
+![](isszlyl.png){width=760px height=300px}
 
 `predict` on the model with `missing` observations draws new reports for each posterior sample, and `returned` gives each draw's reported series. `obs_days` puts those reports on the infection process's day axis.
 
@@ -283,7 +283,7 @@ axislegend(ax6; position = :rt)
 fig5
 ```
 
-![](isszlyl.png){width=760px height=300px}
+![](ipqepoo.png){width=760px height=300px}
 
 ## Fitting the stochastic renewal
 
@@ -325,7 +325,7 @@ axislegend(ax7; position = :lt)
 fig6
 ```
 
-![](ipqepoo.png){width=760px height=300px}
+![](inytjsi.png){width=760px height=300px}
 
 The simulated path sits inside the 90% interval on most days.
 

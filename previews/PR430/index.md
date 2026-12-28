@@ -85,7 +85,7 @@ draw(
 )
 ```
 
-![](mffcexe.png){width=600px height=450px}
+![](lztxioo.png){width=600px height=450px}
 
 `Rt` falls through the outbreak and drops below 1 after cases peak.
 

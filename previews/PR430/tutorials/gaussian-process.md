@@ -33,7 +33,7 @@ end
 fig
 ```
 
-![](xpodimj.png){width=760px height=300px}
+![](mgfqfyc.png){width=760px height=300px}
 
 Both sample a length scale $\ell$ and a marginal standard deviation $\sigma$. The length scale is in time steps, days here, and is about how long the path takes to change direction. It has no default, because it depends on the setting. This prior expects $R_t$ to change over one to three weeks, as behaviour and control measures do, and rules out changes from one day to the next. [`HilbertSpaceGP`](/lib/public#ComposableTuringIDModels.HilbertSpaceGP) then draws $m$ standard-normal basis weights $\beta$, and [`ExactGP`](/lib/public#ComposableTuringIDModels.ExactGP) draws $n$ weights $z$ that it pushes through the Cholesky factor of the full covariance. Both are non-centred parameterisations, which NUTS handles well.
 
@@ -69,7 +69,7 @@ axislegend(ax; position = :rt)
 fig
 ```
 
-![](mgfqfyc.png){width=760px height=320px}
+![](wxficuu.png){width=760px height=320px}
 
 A short length scale needs more basis functions, because the basis cannot resolve wiggles finer than $2L/m$. A long one feels the $[-L, L]$ boundary and needs a wider `c`, which more basis functions do not fix. A series of 40 days with a length scale below 3 days wants more than the default 20 functions.
 
@@ -106,7 +106,7 @@ axislegend(ax_y; position = :lt)
 fig_sim
 ```
 
-![](wxficuu.png){width=760px height=480px}
+![](zleugik.png){width=760px height=480px}
 
 ## Fit both GPs and compare
 
@@ -135,21 +135,21 @@ exact_chain = fit_gp(exact, n_exact)
 [36m[1m└ [22m[39m  ϵ = 0.0015625
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0015625
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 6 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 5 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 7 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
-[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.00625
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.00625
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 4 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 10 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
-[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 14 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.00625
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.00625
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 1 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 3 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
 [33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
@@ -196,7 +196,7 @@ axislegend(ax2; position = :lt)
 fig
 ```
 
-![](zleugik.png){width=760px height=620px}
+![](enijfyc.png){width=760px height=620px}
 
 The two fits agree where they overlap, and both follow the simulated $R_t$.
 
@@ -228,7 +228,7 @@ axislegend(ax2; position = :lt)
 fig
 ```
 
-![](enijfyc.png){width=760px height=620px}
+![](lhmorua.png){width=760px height=620px}
 
 The reproduction number turns down just after the fit ends, which the counts up to then do not show. The forecast expects growth to go on, and its interval widens enough to hold what followed.
 
@@ -264,7 +264,7 @@ axislegend(ax; position = :lt)
 fig
 ```
 
-![](lhmorua.png){width=760px height=320px}
+![](mzrdgjh.png){width=760px height=320px}
 
 >
 > This example uses a short sampler run and simulated data to stay fast to build. For a real analysis you would use more iterations, check convergence diagnostics, tune the number of basis functions `m` to the expected smoothness, and supply observed data.

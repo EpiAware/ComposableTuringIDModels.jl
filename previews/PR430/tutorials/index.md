@@ -27,7 +27,7 @@ The table groups the pages by theme. The infection, observation, and latent them
 
 - [Real-time nowcasting: correcting right-truncation](/tutorials/realtime-nowcast#tutorial-nowcast). The same renewal core fit to a right-truncated real-time snapshot, contrasting a naive fit (which shows the artefactual recent-$R_t$ down-turn) with a [`RightTruncate`](/lib/public#ComposableTuringIDModels.RightTruncate)-corrected fit that removes it, again following real-time estimation practice [[3](/reference/references#abbott2020estimating)].
 
-- [From a line list to a nowcast](/tutorials/line-list-nowcast#tutorial-line-list). The delay from onset to report is estimated from a dated list of reported cases, and then gives the number of onsets in the last few days.
+- [From a line list to a nowcast](/tutorials/line-list-nowcast#tutorial-line-list). One model estimates the delay from onset to report and the number of onsets in the last few days from a dated list of reported cases.
 
 - [Multiple observation streams: cases, deaths, and strata](/tutorials/split-observations#tutorial-split). One renewal infection process observed through several named streams with a single [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) construct. It covers parallel streams (cases and deaths off shared infections), a cascade (deaths downstream of reported cases) and data-driven strata (one stream per age band). The design follows from the differing biases of surveillance streams [[4](/reference/references#sherratt2021surveillance)].
 
