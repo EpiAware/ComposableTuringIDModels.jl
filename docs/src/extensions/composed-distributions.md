@@ -109,8 +109,6 @@ chain = sample(Xoshiro(2), as_turing_model(
 from_inference(tree, chain, mean; prefix = :events)
 ```
 
-[From a line list to a nowcast](@ref tutorial-line-list) uses the fitted delay in a model of counts.
-
 An [`IDProblem`](@ref) holds the model and the list together, which is how to fit one with [Wren](@ref extension-wren):
 
 ```julia
