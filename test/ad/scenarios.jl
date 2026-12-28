@@ -116,9 +116,14 @@ end
     total(solve, z) = sum(_ode_incidence(solve, z[1:2], z[3:4], 7))
     at = [0.9, 0.1, 0.5, 0.2]
     limit = findfirst(i -> isfinite(total(limited(i), at)), 1:200)
+    want = only(grad(central_fdm(5, 1), Base.Fix1(total, limited(1000)), at))
     for maxiters in (limit - 1, limit), backend in backends
         q = Base.Fix1(total, limited(maxiters))
-        @test length(DI.gradient(q, backend, at)) == 4
+        found = DI.gradient(q, backend, at)
+        @test length(found) == 4
+        # Each slope of a finite value is right or `NaN`.
+        isfinite(q(at)) || continue
+        @test all(isnan.(found) .| isapprox.(found, want; rtol = 1.0e-6))
     end
 
     # A number in the equation could be fitted or data, so it is refused.
@@ -131,6 +136,51 @@ end
     for backend in backends
         @test_throws "holds numbers" DI.gradient(h, backend, [0.5, 0.2, 0.1])
     end
+end
+
+# With runtime activity a constant array can come with itself as its derivative,
+# which is then not a direction to follow or a place to add to.
+@testitem "Enzyme takes the inputs of an ODE solve as data" tags = [:ad, :enzyme, :enzyme_forward, :enzyme_reverse] setup = [ADHelpers, FittedODE] begin
+    using ComposableTuringIDModels: _ode_states
+    using Enzyme: Active, BatchDuplicated, Duplicated, autodiff
+
+    solve = Ref(process(leave!, (0.0, 6.5)))
+    total(solve, x) = sum(first(_ode_states(solve, x, 2, (2,))))
+    f(scale, solve, x) = scale[1]^2 * total(solve, x)
+    # The start, the rates and the times.
+    inputs = [0.9, 0.1, 0.5, 0.2, 0.0, 6.5]
+    data, along = copy(inputs), [1.0, 0, 0, 0, 0, 0]
+    at, step = [3.0], [1.0]
+    slope = 6 * total(solve, data)
+    moved(d) = ForwardDiff.derivative(h -> total(solve, data .+ h .* d), 0.0)
+
+    forward, reverse = set_runtime_activity.((Forward, Reverse))
+    alone = autodiff(
+        forward, Const(f), Duplicated(at, step), Const(solve),
+        Duplicated(inputs, inputs)
+    )
+    @test only(alone) ≈ slope
+    # One direction leaves the inputs alone and the other moves them.
+    both = autodiff(
+        forward, Const(f), BatchDuplicated(at, (step, zero(step))),
+        Const(solve), BatchDuplicated(inputs, (inputs, along))
+    )
+    @test collect(only(both)) ≈ [slope, 9 * moved(along)]
+
+    found = zero(at)
+    autodiff(
+        reverse, Const(f), Active, Duplicated(at, found), Const(solve),
+        Duplicated(inputs, inputs)
+    )
+    @test found ≈ [slope]
+    @test inputs == data
+
+    # Without the setting the same array is a direction as any other.
+    itself = autodiff(
+        Forward, Const(total), Const(solve), Duplicated(inputs, inputs)
+    )
+    @test abs(moved(data)) > 1
+    @test only(itself) ≈ moved(data)
 end
 
 @testitem "a sensealg leaves an ODE solve to SciMLSensitivity" tags = [:ad, :enzyme, :enzyme_reverse, :mooncake, :mooncake_reverse] setup = [ADHelpers, FittedODE] begin
