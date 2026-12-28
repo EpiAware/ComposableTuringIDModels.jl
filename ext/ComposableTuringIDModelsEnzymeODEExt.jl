@@ -10,10 +10,16 @@ using Enzyme.EnzymeRules: EnzymeRules, needs_primal, needs_shadow, primal_type,
     shadow_type
 using ForwardDiff: ForwardDiff
 
-# The derivatives of an argument in each of the `W` directions.
-_shadows(::Const, ::Val{W}) where {W} = ntuple(_ -> nothing, Val(W))
-_shadows(x::Duplicated, ::Val{1}) = (x.dval,)
-_shadows(x::BatchDuplicated, ::Val) = x.dval
+# The derivatives of an argument in each of the `W` directions, and `nothing`
+# where it is constant.
+# With runtime activity a constant array can come with itself as its derivative.
+_shadows(config, ::Const, ::Val{W}) where {W} = ntuple(_ -> nothing, Val(W))
+_shadows(config, x::Duplicated, ::Val{1}) = (_moving(config, x, x.dval),)
+_shadows(config, x::BatchDuplicated, ::Val) =
+    map(d -> _moving(config, x, d), x.dval)
+
+_moving(config, x, d) =
+    EnzymeRules.runtime_activity(config) && d === x.val ? nothing : d
 
 _shadow(::Val{1}, shadows) = only(shadows)
 _shadow(::Val, shadows) = shadows
@@ -26,10 +32,8 @@ function EnzymeRules.forward(
     primal = _ode_states(process.val, inputs.val, k.val, dims.val)
     needs_shadow(config) || return needs_primal(config) ? primal : nothing
     states, retcode = primal
-    at = _differentiable_states(
-        process.val, k.val, dims.val, size(states)
-    )
-    shadows = map(_shadows(inputs, Val(W))) do d
+    at = _differentiable_states(process.val, k.val, dims.val, primal)
+    shadows = map(_shadows(config, inputs, Val(W))) do d
         moved = d === nothing ? zero(states) :
             ForwardDiff.derivative(h -> at(inputs.val .+ h .* d), 0.0)
         return (moved, retcode)
@@ -46,9 +50,8 @@ function EnzymeRules.augmented_primal(
     primal = _ode_states(process.val, inputs.val, k.val, dims.val)
     states, retcode = primal
     slope = ForwardDiff.jacobian(
-        _differentiable_states(
-            process.val, k.val, dims.val, size(states)
-        ), inputs.val
+        _differentiable_states(process.val, k.val, dims.val, primal),
+        inputs.val
     )
     shadows = ntuple(_ -> (zero(states), retcode), Val(W))
     tape = (slope, shadows)
@@ -62,11 +65,11 @@ function EnzymeRules.augmented_primal(
 end
 
 function EnzymeRules.reverse(
-        ::EnzymeRules.RevConfigWidth{W}, ::Const{typeof(_ode_states)},
+        config::EnzymeRules.RevConfigWidth{W}, ::Const{typeof(_ode_states)},
         ::Type{RT}, (slope, shadows), process::Annotation,
         inputs::Annotation, k::Const, dims::Const
     ) where {W, RT <: Annotation}
-    foreach(shadows, _shadows(inputs, Val(W))) do (dstates, _), dinputs
+    foreach(shadows, _shadows(config, inputs, Val(W))) do (dstates, _), dinputs
         dinputs === nothing || (dinputs .+= slope' * vec(dstates))
         fill!(dstates, 0)
     end

@@ -194,14 +194,16 @@ end
 end
 
 # The states as a function of the inputs, for ForwardDiff. It takes its own
-# steps, so a solver close to its limit can give up here after it finished
-# without derivatives, which leaves no slope.
-function _differentiable_states(process::Ref, k, dims, shape)
+# steps, so a solver close to its limit can give up here after it finished as
+# `solved` without derivatives, which leaves no slope.
+# `NaN` times the inputs has `NaN` as its slope too, where a bare one has zero.
+function _differentiable_states(process::Ref, k, dims, solved)
     _refuse_held_numbers(process[])
+    shape, ended = size(first(solved)), last(solved)
     return function (inputs)
-        states = first(_ode_states(process, inputs, k, dims))
-        return size(states) == shape ? states :
-            fill(eltype(states)(NaN), shape)
+        states, retcode = _ode_states(process, inputs, k, dims)
+        return size(states) == shape && retcode == ended ? states :
+            fill(NaN * sum(inputs), shape)
     end
 end
 
