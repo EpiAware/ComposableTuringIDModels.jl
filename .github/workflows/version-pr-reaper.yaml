@@ -47,7 +47,7 @@ permissions:
 
 jobs:
   reap:
-    uses: EpiAware/.github/.github/workflows/version-pr-reaper.yml@a6d230a9b2338d2802d8876f9e8b5377489dcdb6
+    uses: EpiAware/.github/.github/workflows/version-pr-reaper.yml@221c2a744d46cf23f81ca3e93f96e3e7a06cb49c
     with:
       # The reusable honours `dry_run` on whatever trigger fires, so the
       # caller decides when a run is a preview: only a dispatch with the

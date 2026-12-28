@@ -47,16 +47,16 @@ ComposableTuringIDModelsMooncakeODEExt = ["Mooncake", "ForwardDiff"]
 ComposableTuringIDModelsWrenExt = ["Wren", "EnzymeCore", "LogDensityProblems"]
 
 [sources]
-ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "c655dcaecbb3fc466c41d9d4f9b0688727a8183d"}
+ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "f9cd2e2614bc2233b55cc43f10efeedc6f18303f"}
 ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
-ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "bb71e20db7f9961b5ae4fc1cc86fb89a6ab8b989"}
+ComposableRecurrences = {url = "https://github.com/EpiAware/ComposableRecurrences.jl", rev = "34c1b7dc2538a474d05fa6884588f81fe829f3f1"}
 CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistributions.jl", rev = "3cd1b98028d89def103056714a21d01f64252950"}
 ComposedDistributions = {rev = "b7e1e9c8cfa4c7c169b2227028089cbf1849c1b1", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
-DistributionsInference = {rev = "0d22c24e88a96fcbf4196297e5ce07ca16af2d2a", url = "https://github.com/EpiAware/DistributionsInference.jl"}
+DistributionsInference = {rev = "fe2d476ed1f8bf210c359b98d0c6fe992b81b399", url = "https://github.com/EpiAware/DistributionsInference.jl"}
 LoweredDistributions = {rev = "3b0b93f1336660ca05ecf9e2f3a8f91c4e9e59b5", url = "https://github.com/EpiAware/LoweredDistributions.jl"}
-ReparameterisedDistributions = {url = "https://github.com/EpiAware/ReparameterisedDistributions.jl", rev = "a3db773dc587e1e27d69ad9e6ccdc402ebb20cb6"}
+ReparameterisedDistributions = {url = "https://github.com/EpiAware/ReparameterisedDistributions.jl", rev = "fc1cc2f9f60837907b61bd3096e06dbc9031e5fa"}
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "50dd8aceaec2e9a1fd80be0920699bbb970940a7"}
-EpiAwareADTools = {rev = "47c66224f70e08388ffecfef80064b6e1c9517c5", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+EpiAwareADTools = {rev = "83cc03d72662341293970f2596556f4ac6028fe7", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 
 [extras]
 ComposedDistributions = "2f642b71-32a9-4f47-97c4-6deb7517f7a7"
@@ -77,7 +77,7 @@ Distributions = "0.25.128"
 DistributionsInference = "0.2"
 DocStringExtensions = "0.9.5, 0.10"
 DynamicPPL = "0.42.1"
-Enzyme = "0.13"
+Enzyme = "0.13.228"
 EnzymeCore = "0.8"
 EpiAwareADTools = "0.2.5"
 FlexiChains = "0.6.13, 0.7"
