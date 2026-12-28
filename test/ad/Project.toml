@@ -34,7 +34,7 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 ADFixtures = {path = "../ADFixtures"}
 CensoredDistributions = {rev = "3cd1b98028d89def103056714a21d01f64252950", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
 ComposableRecurrences = {rev = "34c1b7dc2538a474d05fa6884588f81fe829f3f1", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
-ComposableTimeSeries = {rev = "f9cd2e2614bc2233b55cc43f10efeedc6f18303f", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
+ComposableTimeSeries = {rev = "2fa347ce09f5977678f664dddb9fe39605d59a54", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
 ComposableTuringIDModels = {path = "../.."}
 ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 ComposedDistributions = {rev = "b7e1e9c8cfa4c7c169b2227028089cbf1849c1b1", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
