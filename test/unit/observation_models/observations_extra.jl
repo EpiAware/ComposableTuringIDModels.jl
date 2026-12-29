@@ -638,6 +638,8 @@ end
         out = simulate(agg, data, Y)
         @test ismissing(out.y_t[14])
         @test out.y_t[[7, 21, 28]] == [10, 12, 14]
+        # The days that close no window stay at zero.
+        @test all(iszero, out.y_t[setdiff(1:28, 7:7:28)])
         @test out.expected[7:7:28] == fill(7.0, 4)
         @test log_joint(as_turing_model(agg, data, Y)) ≈
             sum(logpdf.(Poisson(7.0), [10, 12, 14]))
