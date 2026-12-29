@@ -1,6 +1,5 @@
 # Tests for the moment-matching core: the closed-form fast paths, the guards
-# that keep an invalid moment pair off `rand` and `quantile`, and the link that
-# keeps a positive number below a limit.
+# that keep an invalid moment pair off `rand` and `quantile`.
 
 @testitem "the fast draw agrees with the generic moment-matched path" setup = [Common] begin
     using ReparameterisedDistributions
@@ -96,27 +95,6 @@ end
     @test isnan(_moment_draw(Normal, NaN, 1.0, 0.5))
     # A valid pair still draws.
     @test _moment_draw(LogNormal, 10.0, 1.0, 0.0) ≈ 10.0 / sqrt(1.01)
-end
-
-@testitem "the limit link keeps small values and flattens at its limit" setup = [Common] begin
-    using ForwardDiff
-    import ComposableTuringIDModels: _limit_link
-
-    link(x) = _limit_link(x, 0.5, 5.0)
-    for x in (1.0e-8, 1.0e-3, 0.03)
-        @test link(x) ≈ x rtol = 1.0e-6
-    end
-    @test link(0.5) ≈ 0.5 / 2^(1 / 5)
-    # Raising a value this large to a power would overflow.
-    @test link(1.0e200) ≈ 0.5
-    @test ForwardDiff.derivative(link, 1.0e200) ≈ 0 atol = 1.0e-200
-    # It never turns back, so it is one to one.
-    xs = exp.(-12:0.1:2)
-    @test issorted(link.(xs))
-    @test all(x -> 0 < link(x) < 0.5, xs)
-    @test all(>(0), ForwardDiff.derivative.(link, xs))
-    # An infinite limit is none.
-    @test _limit_link(50.0, Inf, 5.0) == 50.0
 end
 
 @testitem "the moment core is type stable and gradient safe" setup = [Common] begin

@@ -246,13 +246,13 @@ end
 # ReverseDiff records a broadcast as one step of its tape, and not one or more
 # for each number, when the function holds no data and is given only numbers.
 struct _DayScore{D} <: Function end
-function (::_DayScore{D})(ι, ξ, x, cv_cap, cv_sharpness) where {D}
-    sd = _noise_sd(ι, ξ, cv_cap, cv_sharpness)
+function (::_DayScore{D})(ι, ξ, x, inv_cap4) where {D}
+    sd = _noise_sd(ι, ξ, inv_cap4)
     lp = logpdf(_moment_dist(D, ι, sd), x)
     return convert(float(promote_type(typeof(ι), typeof(ξ), typeof(x))), lp)
 end
 _day_scores(noise::InfectionNoise{Type{D}}, ι, ξ, x) where {D} =
-    _DayScore{D}().(ι, ξ, x, noise.cv_cap, noise.cv_sharpness)
+    _DayScore{D}().(ι, ξ, x, _inv_cap4(noise))
 
 # What each day's draw is expected to be, given the draws of every day.
 # The draws make the infections, those lead to the next ones, and what they lead

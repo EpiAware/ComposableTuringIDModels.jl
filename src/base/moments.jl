@@ -179,28 +179,3 @@ function _moment_draw(family::Type{F}, mean, sd, z) where {F}
         return convert(typeof(float(mean + sd * z)), NaN)
     return _moment_quantile(family, mean, sd, z)
 end
-
-# --- a limit on a positive number --------------------------------------------
-
-@doc raw"""
-A smooth one-to-one map from ``(0, \infty)`` to ``(0, u)``,
-
-```math
-\frac{x}{\left(1 + (x / u)^k\right)^{1 / k}},
-```
-
-which leaves `x` alone well below `u` and flattens out at it above.
-`k` sets how sharply the two meet.
-An infinite `u` is no limit, and returns `x` unchanged.
-
-# Arguments
-
-  - `x`: the positive quantity being limited.
-  - `u`: the upper limit.
-  - `k`: the sharpness of the limit.
-"""
-function _limit_link(x, u, k)
-    isfinite(u) || return x
-    # On the log scale, as the power overflows for a large `x`.
-    return exp(log(x) - log1pexp(k * log(x / u)) / k)
-end

@@ -17,10 +17,10 @@ The coefficient of variation that follows is ``c_t = \sqrt{1/\iota_t + \xi^2}``,
 A `LogNormal` that wide puts nearly every draw near zero, so ``c_t`` goes through a smooth link that keeps it below a limit:
 
 ```math
-\frac{c_t}{\left(1 + (c_t / u)^k\right)^{1 / k}},
+\frac{c_t}{\left(1 + (c_t / u)^4\right)^{1 / 4}},
 ```
 
-with `cv_cap` = ``u`` and `cv_sharpness` = ``k``.
+with `cv_cap` = ``u``.
 It leaves a small ``c_t`` as it is, so the variance is that of the negative binomial once many infections are expected.
 An infinite `cv_cap` removes the limit.
 
@@ -51,7 +51,6 @@ The same specification drives both parameterisations.
   - `dist`: the noise family (default `LogNormal`).
   - `overdispersion`: the prior for ``\xi``, or a fixed scalar that costs no parameter.
   - `cv_cap`: the upper limit on the coefficient of variation (default 0.5).
-  - `cv_sharpness`: how sharply that limit is approached (default 5).
 
 # Examples
 
@@ -74,7 +73,6 @@ nothing
   - `dist`: the noise family, matched to the negative-binomial moments.
   - `overdispersion`: the prior for ``\xi``, or a fixed scalar.
   - `cv_cap`: the upper limit on the coefficient of variation.
-  - `cv_sharpness`: the sharpness of that limit.
 """
 struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
     "The noise family, matched to the negative-binomial moments."
@@ -83,15 +81,11 @@ struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
     overdispersion::X
     "Upper limit on the coefficient of variation."
     cv_cap::C
-    "Sharpness of that limit."
-    cv_sharpness::C
 
     # An inner constructor so no default one is generated. The family has to
     # reach the field as `Type{F}` rather than as a `UnionAll`, see
     # `_moment_family`.
-    function InfectionNoise(
-            dist, overdispersion, cv_cap::C, cv_sharpness::C
-        ) where {C}
+    function InfectionNoise(dist, overdispersion, cv_cap::C) where {C}
         dist isa Type && dist <: DiscreteUnivariateDistribution && throw(
             ArgumentError(
                 "infection noise needs a continuous family, and " *
@@ -100,32 +94,31 @@ struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
             )
         )
         return new{_moment_family(dist), typeof(overdispersion), C}(
-            dist, overdispersion, cv_cap, cv_sharpness
+            dist, overdispersion, cv_cap
         )
     end
 end
 
 function InfectionNoise(;
-        dist = LogNormal, overdispersion = 0.1, cv_cap = 0.5,
-        cv_sharpness = 5.0
+        dist = LogNormal, overdispersion = 0.1, cv_cap = 0.5
     )
-    cap, sharp = promote(cv_cap, cv_sharpness)
-    return InfectionNoise(dist, overdispersion, cap, sharp)
+    return InfectionNoise(dist, overdispersion, float(cv_cap))
 end
 
-# The negative-binomial standard deviation `sqrt(iota (1 + iota ξ²))`, written
-# as `c_t ι` so the limit applies to the coefficient of variation.
+# The standard deviation, from the coefficient of variation `c` after its link.
+# `inv(c^2)` stays finite as infections fall to zero and `inv_cap4`, which is
+# `inv(cv_cap^4)`, is zero with no limit, so neither case needs a branch.
 #
 # A non-positive expectation has no such moment pair, so it returns `NaN`, which
 # the moment core's guards turn into a `-Inf` score or a `NaN` draw.
-function _noise_sd(ι, ξ, cv_cap, cv_sharpness)
-    ι > 0 || return convert(typeof(float(ι * ξ * cv_cap)), NaN)
-    return _limit_link(sqrt(inv(ι) + ξ^2), cv_cap, cv_sharpness) * ι
+function _noise_sd(ι, ξ, inv_cap4)
+    ι > 0 || return convert(typeof(float(ι * ξ * inv_cap4)), NaN)
+    inv_c2 = ι / (1 + ι * ξ^2)
+    return ι / sqrt(sqrt(inv_c2^2 + inv_cap4))
 end
+_inv_cap4(noise::InfectionNoise) = inv(noise.cv_cap^4)
 
-function _noise_sd(noise::InfectionNoise, ι, ξ)
-    return _noise_sd(ι, ξ, noise.cv_cap, noise.cv_sharpness)
-end
+_noise_sd(noise::InfectionNoise, ι, ξ) = _noise_sd(ι, ξ, _inv_cap4(noise))
 
 _can_be_negative(::Any) = false
 _can_be_negative(noise::InfectionNoise) =
@@ -137,10 +130,8 @@ function _noise_dist(noise::InfectionNoise, ι, ξ)
 end
 
 # The per-step draw the NON-CENTRED form transforms a standard normal into.
-function _noise_draw(
-        dist::Type{D}, ι, ξ, z, cv_cap, cv_sharpness
-    ) where {D}
-    return _moment_draw(dist, ι, _noise_sd(ι, ξ, cv_cap, cv_sharpness), z)
+function _noise_draw(dist::Type{D}, ι, ξ, z, inv_cap4) where {D}
+    return _moment_draw(dist, ι, _noise_sd(ι, ξ, inv_cap4), z)
 end
 
 # The overdispersion slot, drawn once per model. A fixed scalar is a constant
@@ -165,25 +156,21 @@ end
 # only parameter fields so `ComposableRecurrences` runs its pure-step adjoint;
 # passive state `s` enables `CR.trace` of the pre-noise expectation.
 struct _InfectionNoiseStep{D, C, X, V}
-    cv_cap::C
-    cv_sharpness::C
+    inv_cap4::C
     overdispersion::X
     raw::V
 end
 
 function _infection_noise_step(noise::InfectionNoise{Type{D}}, ξ, raw) where {D}
     return _InfectionNoiseStep{D, typeof(noise.cv_cap), typeof(ξ), typeof(raw)}(
-        noise.cv_cap, noise.cv_sharpness, ξ, raw
+        _inv_cap4(noise), ξ, raw
     )
 end
 
 CR.init(::_InfectionNoiseStep, θ, history) = zero(float(first(history)))
 
 function CR.step(::_InfectionNoiseStep{D}, θ, v, s) where {D}
-    drawn = _noise_draw(
-        D, v, θ.overdispersion, θ.raw, θ.cv_cap, θ.cv_sharpness
-    )
-    return drawn, s
+    return _noise_draw(D, v, θ.overdispersion, θ.raw, θ.inv_cap4), s
 end
 
 CR.ntrace(::_InfectionNoiseStep, S) = S

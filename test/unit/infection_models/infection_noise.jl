@@ -11,8 +11,7 @@
         ξ = noise.overdispersion
         step = _infection_noise_step(noise, ξ, _time_param([z]))
         θ = (;
-            overdispersion = ξ, raw = z, cv_cap = noise.cv_cap,
-            cv_sharpness = noise.cv_sharpness,
+            overdispersion = ξ, raw = z, inv_cap4 = inv(noise.cv_cap^4),
         )
         state = CR.init(step, (;), [10.0])
         value, next = @inferred CR.step(step, θ, ι, state)
@@ -47,10 +46,13 @@ end
     @test cv(exact, 1.0e-4) ≈ sqrt(1.0e4 + 0.01)
     for ι in (1.0e-4, 1.0, 4.0, 1.0e4)
         c = cv(exact, ι)
-        @test cv(limited, ι) ≈ c / (1 + (c / 0.5)^5)^(1 / 5)
+        @test cv(limited, ι) ≈ c / (1 + (c / 0.5)^4)^(1 / 4)
     end
     @test cv(limited, 1.0e-4) ≈ 0.5
-    @test cv(limited, 1.0e4) ≈ cv(exact, 1.0e4) rtol = 1.0e-4
+    @test cv(limited, 1.0e-200) ≈ 0.5
+    @test cv(limited, 1.0e4) ≈ cv(exact, 1.0e4) rtol = 1.0e-3
+    # The limit never turns back, so more infections always vary less.
+    @test issorted(cv.(Ref(limited), exp10.(8:-0.1:-8)))
 
     # Many infections keep the variation of a Poisson.
     none = InfectionNoise(; overdispersion = 0.0)
