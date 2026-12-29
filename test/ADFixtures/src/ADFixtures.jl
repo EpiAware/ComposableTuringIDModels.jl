@@ -66,8 +66,8 @@ const _FAR_OUT = (;
     point = 3 .* randn(Random.Xoshiro(5), 43),
 )
 
-# `Normal` noise allows negative infections, where the density is `-Inf`, so this
-# model is differentiated at a draw from its prior.
+# `Normal` noise allows negative infections, where the density is `-Inf`, so
+# this model is differentiated at a draw from its prior.
 const _NORMAL_NOISE = "StochasticRenewal+Normal noise posterior"
 function _prior_draw(model)
     return link(VarInfo(Random.Xoshiro(1), model), model)[:]
