@@ -25,7 +25,8 @@ using ComposedDistributions: resolve, sequential, uncertain
 using Distributions
 import DistributionsInference, LoweredDistributions
 using Random: Random, MersenneTwister
-using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, link, getlogjoint
+using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, filldist,
+    getlogjoint, link
 import LogDensityProblems as LDP
 # Reverse-mode differentiation through an ODE solve needs SciMLSensitivity
 # loaded; it is never called by name.
@@ -229,6 +230,18 @@ function _models()
         ), NegativeBinomialError()
     )
     y_far = round.(Int, range(20, 90; length = 20))
+
+    # Infections drawn from the other noise families.
+    noise_family(dist) = IDModel(
+        StochasticRenewal(
+            gen_int; rt = LatentSeries(AR(1)),
+            initialisation = Normal(log(50.0), 0.2),
+            noise = InfectionNoise(; dist)
+        ), NegativeBinomialError()
+    )
+    gamma_noise, normal_noise = noise_family(Gamma), noise_family(Normal)
+    y_gamma = sim(gamma_noise, n, 131)
+    y_normal = sim(normal_noise, n, 132)
 
     # Noise whose draws go through a pool of susceptibles.
     noisy_pool(model, modifiers...; kwargs...) = IDModel(
@@ -784,7 +797,18 @@ function _models()
         ),
         PoissonError()
     )
+    # A seed for each stratum, all from one prior.
+    patch_seeds = IDModel(
+        DirectInfections(;
+            Z = rt_process,
+            initialisation = filldist(
+                truncated(Normal(3.0, 0.5); lower = 0), strat_panel[1]
+            )
+        ),
+        PoissonError()
+    )
     y_noise = sim(patch_noise, strat_panel, 124)
+    y_seeds = sim(patch_seeds, strat_panel, 125)
     y_independent = sim(patch_independent, strat_panel, 119)
     y_pooled = sim(patch_pooled, strat_panel, 120)
     y_mixk = sim(patch_mixk, strat_panel, 121)
@@ -1019,6 +1043,23 @@ function _models()
         (
             "ObservedEvents outcomes posterior",
             as_turing_model(outcomes, (records = admitted,), missing),
+        ),
+        # one prior for several values
+        ("AR(2) latent logjoint", as_turing_model(LatentSeries(AR(2)), n)),
+        ("AR(3) latent logjoint", as_turing_model(LatentSeries(AR(3)), n)),
+        ("MA(2) latent logjoint", as_turing_model(LatentSeries(MA(2)), n)),
+        (
+            "DirectInfections+a seed for each stratum posterior",
+            as_turing_model(patch_seeds, y_seeds, strat_panel),
+        ),
+        # noise families other than the default
+        (
+            "StochasticRenewal+Gamma noise posterior",
+            as_turing_model(gamma_noise, y_gamma, n),
+        ),
+        (
+            "StochasticRenewal+Normal noise posterior",
+            as_turing_model(normal_noise, y_normal, n),
         ),
     ]
 end

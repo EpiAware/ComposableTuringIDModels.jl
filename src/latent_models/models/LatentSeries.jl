@@ -18,6 +18,14 @@ LatentSeries(AR(2))
 LatentSeries(AR(2); φ = [Normal(0.8, 0.05), Normal(0.1, 0.05)])
 ```
 
+Use a vector only for priors that differ.
+One prior given alone is used for every value, and can be much faster to
+differentiate than a vector that repeats it:
+
+```julia
+LatentSeries(AR(2); φ = truncated(Normal(0.4, 0.1), 0, 1))
+```
+
 A prior can be a process, which makes a coefficient of an order 1 model change
 over time.
 It is used as drawn, so map one that must stay between -1 and 1:
@@ -34,7 +42,7 @@ An ARIMA starts its autoregression from differences, then the series from its
 first values:
 
 ```julia
-LatentSeries(ARIMA(2, 1, 1); init = ([Normal(), Normal()], [Normal(5, 1)]))
+LatentSeries(ARIMA(2, 1, 1); init = (Normal(), Normal(5, 1)))
 ```
 
 A moving average draws none and takes the innovations before its start as zero.
@@ -164,14 +172,8 @@ function _series_priors(series)
     return merge((;), map(_block_priors, TS.blocks(series))...)
 end
 _block_priors(block) = (;)
-function _block_priors(block::TS.AR)
-    φ = fill(truncated(Normal(0.0, 0.05), 0, 1), TS.nhistory(block))
-    return (; φ)
-end
-function _block_priors(block::TS.MA)
-    θ = fill(truncated(Normal(0.0, 0.05), -1, 1), TS.nhistory(block))
-    return (; θ)
-end
+_block_priors(::TS.AR) = (; φ = truncated(Normal(0.0, 0.05), 0, 1))
+_block_priors(::TS.MA) = (; θ = truncated(Normal(0.0, 0.05), -1, 1))
 
 # The starting values each block draws.
 # A moving average starts from innovations of zero, so it draws none.
@@ -201,8 +203,11 @@ _init_fits(init::AbstractVector, block) = length(init) == _n_init(block)
 # One prior for each of `n` values.
 # A single value is drawn as a scalar, which strict Enzyme can differentiate
 # where an array of priors stops it.
+# `filldist` has one transform for every value, and a vector of priors has a
+# transform for each, which can be many times slower to differentiate.
 _per_value(prior, n) = prior
-_per_value(prior::UnivariateDistribution, n) = n == 1 ? prior : fill(prior, n)
+_per_value(prior::UnivariateDistribution, n) =
+    n == 1 ? prior : filldist(prior, n)
 _per_value(prior::AbstractVector, n) =
     n == 1 ? only(prior) : _concrete_prior(prior)
 function _init_message(drawing)
