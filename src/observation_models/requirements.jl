@@ -767,3 +767,51 @@ function _check_stream(r::StreamRequirement)
     )
     return nothing
 end
+
+# Refuse data that a count model can never score.
+# Its density is `-Inf` whatever the parameters are, so sampling would stop on
+# the initial values and not say why.
+# The walk follows a chain to the error model that reads each stream.
+function _check_counts(model::AbstractObservationModel, y_t, stream)
+    return _check_counts(_wrapped_model(model), y_t, stream)
+end
+_check_counts(::Nothing, y_t, stream) = nothing
+function _check_counts(model::SplitObservations, y_t, stream)
+    foreach(_split_streams(y_t)) do (name, y)
+        _check_counts(_stream_model(model, name), y, name)
+    end
+    return nothing
+end
+_split_streams(y_t::NamedTuple) = pairs(y_t)
+_split_streams(::Any) = ()
+# The values on days without a report are never read, so they can be anything.
+function _check_counts(model::Aggregate, y_t::AbstractVector, stream)
+    seen = _present_mask(model, length(y_t))
+    return _check_counts(model.model, y_t[seen], stream)
+end
+_check_counts(::Aggregate, y_t, stream) = nothing
+# A triangle has cells that are not reported yet, which hold any value.
+_check_counts(::ReportTriangle, y_t, stream) = nothing
+function _check_counts(
+        model::Union{PoissonError, NegativeBinomialError}, y_t, stream
+    )
+    _each_count(y_t) do y
+        ismissing(y) || (isinteger(y) && y >= 0) ||
+            _throw_not_count(model, y, stream)
+    end
+    return nothing
+end
+_each_count(f, y_t::AbstractArray) = foreach(f, y_t)
+_each_count(f, y_t::MissingObservations) = foreach(f, y_t.value[y_t.present])
+_each_count(f, y_t::NamedTuple) = haskey(y_t, :y) && _each_count(f, y_t.y)
+_each_count(f, ::Any) = nothing
+@noinline function _throw_not_count(model, y, stream)
+    throw(
+        ArgumentError(
+            "as_turing_model: `$(nameof(typeof(model)))` needs whole numbers " *
+                "from 0 up, but the data in `$stream` holds $y. Use `missing` " *
+                "for a day without a count, or an error model for continuous " *
+                "data, such as `NormalError`"
+        )
+    )
+end
