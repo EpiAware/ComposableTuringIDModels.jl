@@ -24,7 +24,7 @@
             (LatentDelay(counts, fill(delay(4), 40)), 3),
             # Modifiers that keep the length pass it on.
             (Ascertainment(delayed, level), 4),
-            (RightTruncate(delayed, ones(10)), 4),
+            (RightTruncate(delayed, [0.5, 0.5]), 4),
             (TransformObservationModel(delayed), 4),
             (PrefixObservationModel(delayed, "a"), 4),
             (RecordExpectedObs(delayed), 4),
@@ -60,7 +60,7 @@
             LatentDelay(delayed, delay(4)),
             LatentDelay(Ascertainment(counts, level), delay(6)),
             Ascertainment(delayed, level), TransformObservationModel(delayed),
-            RightTruncate(delayed, ones(40)),
+            RightTruncate(delayed, [0.5, 0.5]),
             LatentDelay(NegativeBinomialError(), priors),
             LatentDelay(counts, fill(delay(4), 40)),
         )
@@ -178,6 +178,47 @@ end
         )
         @test_throws part as_turing_model(exact, fill(10, 20), 28)
     end
+end
+
+@testitem "data that cannot be counts is refused before sampling" setup = [Common] begin
+    build(obs, y, n = 3; infections = direct()) = as_turing_model(
+        IDModel(infections, obs), y, n
+    )
+    refused(args...) = @test_throws "whole numbers" build(args...)
+    accepted(args...) = @test build(args...) isa DynamicPPL.Model
+
+    for obs in (
+            PoissonError(), NegativeBinomialError(),
+            LatentDelay(PoissonError(), [0.5, 0.5]),
+        )
+        refused(obs, [1.0, 2.5, 3.0])
+        refused(obs, [1, -2, 3])
+        refused(obs, [1.0, NaN, 3.0])
+        refused(obs, [1.5, missing, 3.0])
+        refused(obs, MissingObservations([1.5, 0.0, 1.0], [true, false, true]))
+        accepted(obs, [1, 0, 3])
+        accepted(obs, [1.0, 0.0, 3.0])
+        accepted(obs, [1, missing, 3])
+        accepted(obs, MissingObservations([1.0, NaN, 1.0], [true, false, true]))
+        accepted(obs, missing)
+    end
+    accepted(NormalError(), [1.5, -2.0, 3.0])
+
+    # The message names the error model, the value and the stream.
+    split = SplitObservations((cases = PoissonError(), sites = NormalError()))
+    accepted(split, (cases = [1, 2, 3], sites = [0.5, -1.5, 2.0]))
+    @test_throws ["PoissonError", "`cases`", "2.5"] build(
+        split, (cases = [1, 2.5, 3], sites = [0.5, -1.5, 2.0])
+    )
+    infections = direct(; Z = Stratify(walk(), Hierarchy()))
+    @test_throws "whole numbers" build(
+        SplitObservations(PoissonError()), [1 2 3; 1 2.5 3], (2, 3); infections
+    )
+
+    # Only the days an aggregation reports on are read.
+    windows = Aggregate(PoissonError(), [0, 2])
+    accepted(windows, [NaN, 3.0, NaN, 4.0], 4)
+    refused(windows, [0.0, 3.5, 0.0, 4.0], 4)
 end
 
 @testitem "data_requirements reports what a model needs" setup = [Common] begin

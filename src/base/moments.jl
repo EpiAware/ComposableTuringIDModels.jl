@@ -179,29 +179,3 @@ function _moment_draw(family::Type{F}, mean, sd, z) where {F}
         return convert(typeof(float(mean + sd * z)), NaN)
     return _moment_quantile(family, mean, sd, z)
 end
-
-# --- the soft cap -----------------------------------------------------------
-
-# `softplus(x, k) = log1p(exp(k x)) / k`, through `log1pexp` because the naive
-# form overflows to `Inf` once `k x` passes about 709 and a diverging proposal
-# reaches that. `log1pexp` returns its argument there instead.
-_softplus(x, k) = log1pexp(k * x) / k
-
-@doc raw"""
-A smooth upper limit on `x`,
-
-```math
-\mathrm{soft\_upper}(x, u, k) = u - \mathrm{softplus}(u - x, k),
-```
-
-which tracks `x` well below the limit `u` and saturates at it above. `k` sets
-how sharply the two meet. An infinite `u` is no limit at all and returns `x`
-unchanged, which is how a component offers the exact, uncapped quantity.
-
-# Arguments
-
-  - `x`: the quantity being limited.
-  - `u`: the upper limit.
-  - `k`: the sharpness of the limit.
-"""
-_soft_upper(x, u, k) = isfinite(u) ? u - _softplus(u - x, k) : x

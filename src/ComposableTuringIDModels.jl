@@ -113,8 +113,8 @@ export PoissonError, NegativeBinomialError, NormalError, LogNormalError,
     ObservationError, BinomialError, LatentDelay, UncertainDelay
 
 # --- observation modifiers / manipulators ---
-export Ascertainment, ascertainment_dayofweek, RightTruncate, ReportingCDF,
-    ReportTriangle, ReportingTriangle, ReportingPMF, ReportEffects,
+export Ascertainment, ascertainment_dayofweek, RightTruncate,
+    ReportTriangle, ReportingTriangle, ReportEffects,
     PrefixObservationModel,
     RecordExpectedObs, TransformObservationModel
 

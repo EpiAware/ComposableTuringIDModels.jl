@@ -1,5 +1,5 @@
 # Tests for the moment-matching core: the closed-form fast paths, the guards
-# that keep an invalid moment pair off `rand` and `quantile`, and the soft cap.
+# that keep an invalid moment pair off `rand` and `quantile`.
 
 @testitem "the fast draw agrees with the generic moment-matched path" setup = [Common] begin
     using ReparameterisedDistributions
@@ -95,29 +95,6 @@ end
     @test isnan(_moment_draw(Normal, NaN, 1.0, 0.5))
     # A valid pair still draws.
     @test _moment_draw(LogNormal, 10.0, 1.0, 0.0) ≈ 10.0 / sqrt(1.01)
-end
-
-@testitem "the soft cap holds and does not overflow" setup = [Common] begin
-    import ComposableTuringIDModels: _softplus, _soft_upper
-
-    # `soft_upper(x, u, k) = u - softplus(u - x, k)`, tracking `x` well below
-    # the cap and saturating at it above.
-    @test _soft_upper(0.01, 0.5, 10.0) ≈ 0.01 atol = 2.0e-3
-    @test _soft_upper(0.1, 0.5, 10.0) ≈ 0.1 atol = 2.0e-2
-    @test _soft_upper(50.0, 0.5, 10.0) ≈ 0.5 atol = 1.0e-6
-    # An infinite cap is no cap at all.
-    @test _soft_upper(50.0, Inf, 10.0) == 50.0
-
-    # The naive `log1p(exp(k x)) / k` overflows to `Inf` once `k x` passes
-    # about 709, which a diverging proposal reaches. The stable form is
-    # asymptotically `x` there.
-    @test isinf(log1p(exp(800.0)))
-    @test _softplus(80.0, 10.0) ≈ 80.0
-    @test _softplus(1.0e6, 10.0) ≈ 1.0e6
-    @test isfinite(_soft_upper(-1.0e6, 0.5, 10.0))
-    @test _soft_upper(-1.0e6, 0.5, 10.0) ≈ -1.0e6
-    # Below the overflow it is the naive form, exactly.
-    @test _softplus(0.3, 10.0) ≈ log1p(exp(3.0)) / 10.0
 end
 
 @testitem "the moment core is type stable and gradient safe" setup = [Common] begin

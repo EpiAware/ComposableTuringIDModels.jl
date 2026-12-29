@@ -2,6 +2,7 @@
 
 @doc raw"""
 A negative-binomial observation-error model with an inferred cluster factor.
+The data are whole numbers from 0 up, with `missing` where there is no count.
 
 The field `cluster_factor` sets the prior for the cluster factor — a
 `Distribution` (a constant, one scalar RV) or a process (a length-`n`, e.g.
