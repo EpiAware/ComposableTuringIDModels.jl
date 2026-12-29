@@ -809,9 +809,9 @@ _each_count(f, ::Any) = nothing
     throw(
         ArgumentError(
             "as_turing_model: `$(nameof(typeof(model)))` needs whole numbers " *
-                "from 0 up, but the data in `$stream` holds $y. Use `missing` " *
-                "for a day without a count, or an error model for continuous " *
-                "data, such as `NormalError`"
+                "from 0 up, but the data in `$stream` holds $y. Use " *
+                "`missing` for a day without a count, or an error model for " *
+                "continuous data, such as `NormalError`"
         )
     )
 end
