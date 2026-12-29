@@ -67,7 +67,7 @@ end
     # An estimated interval is drawn each time under its own name.
     estimated = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        max_delay = 14
+        max_delay = 14, cutoff = nothing
     )
     @test Renewal(estimated).generation_time isa UncertainDelay
     level = (; rt = FixedIntercept(log(2.0)), initialisation = Dirac(log(10.0)))
@@ -213,11 +213,17 @@ end
     average = mean(log.(fix(daily, drawn)().I_t))
     @test any(≈(average), last(linked(daily, drawn)))
 
-    # Nothing moves where the link between the seed and the average breaks.
-    for modifiers in (InfectionNoise(), SusceptibleDepletion(1.0e4))
-        noisy = renewal(; modifiers)
-        on = as_turing_model(noisy, 9)
-        off = as_turing_model((@set noisy.around_average = false), 9)
+    # Nothing moves where the link between the seed and the average breaks, or
+    # the average means nothing on the scale of the seed.
+    for still in (
+            renewal(; modifiers = InfectionNoise()),
+            renewal(; modifiers = SusceptibleDepletion(1.0e4)),
+            renewal(; modifiers = CR.Depletion(1.0e4, CR.Hazard())),
+            renewal(; initialisation = truncated(Normal(), -5, 5)),
+            renewal(; transformation = x -> exp(x)),
+        )
+        on = as_turing_model(still, 9)
+        off = as_turing_model((@set still.around_average = false), 9)
         drawn = rand(Xoshiro(1), on)
         @test last(linked(on, drawn)) ≈ last(linked(off, drawn))
     end

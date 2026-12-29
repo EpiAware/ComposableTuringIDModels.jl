@@ -59,7 +59,9 @@ Handing `rt` a [`Stratify`](@ref) (or [`Replicate`](@ref)) and calling
 `as_turing_model(renewal, (n_strata, n_time))` runs one renewal recursion per
 stratum. `R_t` is a `n_strata × n_time` matrix, each stratum has its own seed
 (from a vector-valued `initialisation`, or the same scalar seed broadcast to
-every stratum), and each stratum's incidence window advances on its own. The
+every stratum), and each stratum's incidence window advances on its own. To draw
+a seed for each stratum from one prior, use `filldist(prior, n_strata)`, which
+can be much faster to differentiate than a vector that repeats it. The
 `mixing` keyword couples the strata by mixing the generation-interval
 convolutions before ``R_t``, so the force of infection on stratum ``g`` is
 ``R_{g,t} \sum_h K_{gh} \sum_i g_i I_{h,t-i}``. It defaults to `I`
@@ -106,8 +108,10 @@ A partially pooled generation interval therefore needs no new component, e.g.
     series in place of the seed, as data on every day say more about it. The
     model, and the name and value of the seed in a chain, are the same either
     way. It has no effect with [`InfectionNoise`](@ref), a
-    [`SusceptibleDepletion`](@ref), a [`SeedingPath`](@ref), a prior with a
-    bound or a `transformation` other than `exp`.
+    [`SusceptibleDepletion`](@ref) or other depletion, an `initialisation` that
+    is not a single continuous distribution, such as a vector of priors or a
+    [`SeedingPath`](@ref), a prior with a bound, or a `transformation` other
+    than `exp`.
 
 ## Constructor
 
@@ -160,7 +164,7 @@ using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: RandomWalk
 gen = UncertainDelay(
     LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-    max_delay = 14)
+    max_delay = 40)
 renewal = Renewal(; generation_time = gen, rt = LatentSeries(RandomWalk()),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))
@@ -214,7 +218,7 @@ nothing
 ```
 """
 struct Renewal{
-        G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple,
+        G, F <: Function, L <: PriorLike, S <: PriorLike, K, M <: Tuple, Moves,
     } <: AbstractInfectionModel
     "Discrete generation interval, or a pmf prior model when inferred."
     generation_time::G
@@ -244,7 +248,12 @@ struct Renewal{
         _check_noise_order(modifiers)
         interval = _renewal_generation_time(generation_time)
         seed = _concrete_prior(initialisation)
-        return new{typeof(interval), F, typeof(path), typeof(seed), K, M}(
+        # Which prior the seed has is known from the type, so it stays inferred.
+        moves = around_average &&
+            _follows_seed(seed, transformation, modifiers)
+        return new{
+            typeof(interval), F, typeof(path), typeof(seed), K, M, moves,
+        }(
             interval, transformation, path, seed, mixing, modifiers,
             around_average
         )

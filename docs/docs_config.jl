@@ -18,6 +18,7 @@ const TUTORIALS = [
     "Renewal model with negative-binomial reporting" => "renewal-negbin.md",
     "Reporting delays and day-of-week effects" => "delays-dayofweek.md",
     "Real-time nowcasting: correcting right-truncation" => "realtime-nowcast.md",
+    "From a line list to a nowcast" => "line-list-nowcast.md",
     "An SIR compartmental model" => "sir-ode.md",
     "Declarative compartmental models with Catalyst" => "catalyst-ode.md",
     "Multiple observation streams: cases, deaths, and strata" => "split-observations.md",
@@ -30,6 +31,8 @@ const TUTORIALS = [
 
 const HOW_TO_GUIDES = [
     "Installation" => "installation.md",
+    "Make the first fit start sooner" => "faster-first-fit.md",
+    "Write your own component" => "own-component.md",
 ]
 
 const EXPLANATION = [

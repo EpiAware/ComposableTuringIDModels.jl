@@ -17,35 +17,22 @@ _has_bound(prior) = minimum(prior) > -Inf || maximum(prior) < Inf
 for f in (:minimum, :maximum)
     @eval Base.$f(d::_SampledAround) = $f(d.prior)
 end
-Distributions.insupport(d::_SampledAround, x::Real) =
-    Distributions.insupport(d.prior, x)
-Distributions.logpdf(d::_SampledAround, x::Real) = logpdf(d.prior, x)
+for f in (:mean, :var)
+    @eval Statistics.$f(d::_SampledAround) = Statistics.$f(d.prior)
+end
+for f in (:insupport, :logpdf, :cdf)
+    @eval Distributions.$f(d::_SampledAround, x::Real) =
+        Distributions.$f(d.prior, x)
+end
+Statistics.quantile(d::_SampledAround, p::Real) = quantile(d.prior, p)
 Base.rand(rng::AbstractRNG, d::_SampledAround) = rand(rng, d.prior)
 
-struct _LessOffset{F, T}
-    link::F
-    offset::T
-end
-(f::_LessOffset)(y::AbstractVector) = f.link(y .- f.offset)
-function Bijectors.with_logabsdet_jacobian(f::_LessOffset, y::AbstractVector)
-    return Bijectors.with_logabsdet_jacobian(f.link, y .- f.offset)
-end
-struct _PlusOffset{F, T}
-    link::F
-    offset::T
-end
-(f::_PlusOffset)(x::Real) = f.link(x) .+ f.offset
-function Bijectors.with_logabsdet_jacobian(f::_PlusOffset, x::Real)
-    y, logjac = Bijectors.with_logabsdet_jacobian(f.link, x)
-    return y .+ f.offset, logjac
-end
-
-Bijectors.VectorBijectors.from_linked_vec(d::_SampledAround) = _LessOffset(
-    Bijectors.VectorBijectors.from_linked_vec(d.prior), d.offset
-)
-Bijectors.VectorBijectors.to_linked_vec(d::_SampledAround) = _PlusOffset(
-    Bijectors.VectorBijectors.to_linked_vec(d.prior), d.offset
-)
+Bijectors.VectorBijectors.from_linked_vec(d::_SampledAround) =
+    Bijectors.VectorBijectors.from_linked_vec(d.prior) ∘
+    Bijectors.Shift(-d.offset)
+Bijectors.VectorBijectors.to_linked_vec(d::_SampledAround) =
+    Bijectors.Shift(d.offset) ∘
+    Bijectors.VectorBijectors.to_linked_vec(d.prior)
 for f in (:linked_vec_length, :linked_optic_vec)
     @eval Bijectors.VectorBijectors.$f(d::_SampledAround) =
         Bijectors.VectorBijectors.$f(d.prior)

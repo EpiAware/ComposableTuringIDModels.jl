@@ -43,7 +43,7 @@ arima211 = LatentSeries(ARIMA(2, 1, 1);
     φ = [
         truncated(Normal(0.1, 0.2), 0, 1), truncated(Normal(0.1, 0.05), 0, 1)],
     θ = [truncated(Normal(0.0, 0.2), -1, 1)],
-    init = ([Normal(0, 0.2), Normal(0, 0.2)], [Normal(0.3, 0.3)]),
+    init = (Normal(0, 0.2), Normal(0.3, 0.3)),
     ϵ_t = HierarchicalNormal(std = scale_prior))
 ```
 

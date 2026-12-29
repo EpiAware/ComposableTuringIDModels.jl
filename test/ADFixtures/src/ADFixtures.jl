@@ -25,7 +25,8 @@ using ComposedDistributions: resolve, sequential, uncertain
 using Distributions
 import DistributionsInference, LoweredDistributions
 using Random: Random, MersenneTwister
-using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, link, getlogjoint
+using DynamicPPL: DynamicPPL, LogDensityFunction, VarInfo, filldist,
+    getlogjoint, link
 import LogDensityProblems as LDP
 # Reverse-mode differentiation through an ODE solve needs SciMLSensitivity
 # loaded; it is never called by name.
@@ -59,10 +60,18 @@ const _GEN_INT = [0.2, 0.3, 0.5]
 
 # A model whose gradient is also right far from the data, where a warm-up can
 # take a sampler.
+# Much further out the infections overflow, and the density is `-Inf`.
 const _FAR_OUT = (;
     name = "StochasticRenewal far from the data",
-    point = 4 .* randn(Random.Xoshiro(5), 43),
+    point = 3 .* randn(Random.Xoshiro(5), 43),
 )
+
+# `Normal` noise allows negative infections, where the density is `-Inf`, so
+# this model is differentiated at a draw from its prior.
+const _NORMAL_NOISE = "StochasticRenewal+Normal noise posterior"
+function _prior_draw(model)
+    return link(VarInfo(Random.Xoshiro(1), model), model)[:]
+end
 
 # Build the registry's models once. Conditioned (posterior) scenarios use data
 # simulated from the prior with a fixed seed so the target is deterministic.
@@ -229,6 +238,18 @@ function _models()
     )
     y_far = round.(Int, range(20, 90; length = 20))
 
+    # Infections drawn from the other noise families.
+    noise_family(dist) = IDModel(
+        StochasticRenewal(
+            gen_int; rt = LatentSeries(AR(1)),
+            initialisation = Normal(log(50.0), 0.2),
+            noise = InfectionNoise(; dist)
+        ), NegativeBinomialError()
+    )
+    gamma_noise, normal_noise = noise_family(Gamma), noise_family(Normal)
+    y_gamma = sim(gamma_noise, n, 131)
+    y_normal = sim(normal_noise, n, 132)
+
     # Noise whose draws go through a pool of susceptibles.
     noisy_pool(model, modifiers...; kwargs...) = IDModel(
         model(
@@ -282,7 +303,7 @@ function _models()
             UncertainDelay(
                 LogNormal,
                 [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-                max_delay = 6
+                max_delay = 6, cutoff = nothing
             )
         )
     )
@@ -302,21 +323,30 @@ function _models()
     )
 
     # Both nowcasts with a day-of-week effect on the day of the report.
-    report_effects = ReportEffects(
-        UncertainDelay(
-            LogNormal,
-            [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-            max_delay = 3
-        );
+    report_effects(meanlog, sdlog; options...) = ReportEffects(
+        UncertainDelay(LogNormal, [meanlog, sdlog]; options...);
         report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity)
     )
+    effects = report_effects(
+        Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf); max_delay = 3,
+        cutoff = nothing
+    )
     nowcast_effects = IDModel(
-        nowcast.infection_model,
-        RightTruncate(NegativeBinomialError(), report_effects)
+        nowcast.infection_model, RightTruncate(NegativeBinomialError(), effects)
+    )
+    # Hardly anything is left to report for most of these days.
+    nowcast_short_delay = IDModel(
+        nowcast.infection_model, RightTruncate(
+            NegativeBinomialError(),
+            report_effects(
+                Normal(log(2.0), 0.01), truncated(Normal(0.07, 0.001), 0, Inf);
+                max_delay = 30
+            )
+        )
     )
     triangle_effects = IDModel(
         triangle.infection_model,
-        ReportTriangle(NegativeBinomialError(), report_effects)
+        ReportTriangle(NegativeBinomialError(), effects)
     )
 
     # --- observation modifiers / error families over a composed model
@@ -375,7 +405,7 @@ function _models()
             UncertainDelay(
                 LogNormal,
                 [Normal(1.0, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-                max_delay = 6
+                max_delay = 6, cutoff = nothing
             )
         )
     )
@@ -405,7 +435,7 @@ function _models()
             generation_time = UncertainDelay(
                 LogNormal,
                 [Normal(0.7, 0.3), truncated(Normal(0.4, 0.2), 0, Inf)];
-                max_delay = 6
+                max_delay = 6, cutoff = nothing
             ),
             rt = LatentSeries(RandomWalk()), initialisation = Normal()
         ),
@@ -417,14 +447,14 @@ function _models()
         [
             truncated(Normal(2.0, 0.5), 0, Inf),
             truncated(Normal(1.2, 0.4), 0, Inf),
-        ]; max_delay = 6
+        ]; max_delay = 6, cutoff = nothing
     )
     weibull_delay = UncertainDelay(
         Weibull,
         [
             truncated(Normal(1.5, 0.4), 0, Inf),
             truncated(Normal(3.0, 0.6), 0, Inf),
-        ]; max_delay = 6
+        ]; max_delay = 6, cutoff = nothing
     )
     delayed(delay) = IDModel(
         Renewal(; generation_time = gen_int, initialisation = Normal()),
@@ -774,7 +804,18 @@ function _models()
         ),
         PoissonError()
     )
+    # A seed for each stratum, all from one prior.
+    patch_seeds = IDModel(
+        DirectInfections(;
+            Z = rt_process,
+            initialisation = filldist(
+                truncated(Normal(3.0, 0.5); lower = 0), strat_panel[1]
+            )
+        ),
+        PoissonError()
+    )
     y_noise = sim(patch_noise, strat_panel, 124)
+    y_seeds = sim(patch_seeds, strat_panel, 125)
     y_independent = sim(patch_independent, strat_panel, 119)
     y_pooled = sim(patch_pooled, strat_panel, 120)
     y_mixk = sim(patch_mixk, strat_panel, 121)
@@ -856,6 +897,10 @@ function _models()
         (
             "Renewal+RightTruncate report day effects posterior",
             as_turing_model(nowcast_effects, y_nowcast_effects, n),
+        ),
+        (
+            "Renewal+RightTruncate report day effects short delay posterior",
+            as_turing_model(nowcast_short_delay, y_nowcast_effects, n),
         ),
         (
             "Renewal+ReportTriangle report day effects posterior",
@@ -1006,6 +1051,23 @@ function _models()
             "ObservedEvents outcomes posterior",
             as_turing_model(outcomes, (records = admitted,), missing),
         ),
+        # one prior for several values
+        ("AR(2) latent logjoint", as_turing_model(LatentSeries(AR(2)), n)),
+        ("AR(3) latent logjoint", as_turing_model(LatentSeries(AR(3)), n)),
+        ("MA(2) latent logjoint", as_turing_model(LatentSeries(MA(2)), n)),
+        (
+            "DirectInfections+a seed for each stratum posterior",
+            as_turing_model(patch_seeds, y_seeds, strat_panel),
+        ),
+        # noise families other than the default
+        (
+            "StochasticRenewal+Gamma noise posterior",
+            as_turing_model(gamma_noise, y_gamma, n),
+        ),
+        (
+            _NORMAL_NOISE,
+            as_turing_model(normal_noise, y_normal, n),
+        ),
     ]
 end
 
@@ -1028,6 +1090,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         _in_category(name, category) || continue
         f, θ0, _ = _logdensity(model; seed = i)
         name == _FAR_OUT.name && (θ0 = _FAR_OUT.point)
+        name == _NORMAL_NOISE && (θ0 = _prior_draw(model))
         ref = with_reference ?
             DifferentiationInterface.gradient(f, AutoForwardDiff(), θ0) :
             nothing
@@ -1280,6 +1343,30 @@ Add an entry only with a measured failure.
 """
 function backend_broken_scenarios()
     return Dict{String, Set{String}}()
+end
+
+@doc """
+    replay_points()
+
+The points to replay a compiled tape at, for a scenario that cannot use the
+harness's own.
+
+They are the harness's points with a shift of 0.8 in every element in place of
+its 1.2.
+The larger shift takes the infections of this scenario to about 1e306, where the
+density is finite and its slope overflows in any backend.
+"""
+function replay_points()
+    name = "Renewal+UncertainLatentDelay posterior"
+    x = only(s.x for s in scenarios() if s.name == name)
+    points = [x .+ d for d in (0.4, -0.4, 0.8, -1.2, 2.5, -2.5)]
+    append!(points, [x .* m for m in (0.1, 0.3, 3, 10)])
+    for i in 1:6, d in (1.5, -1.5, 0.3, -0.3)
+        y = copy(x)
+        y[i] += d
+        push!(points, y)
+    end
+    return Dict(name => points)
 end
 
 @doc """

@@ -199,6 +199,9 @@ The length is fixed by the vector, so `n` must match it. This is the explicit
 way a prior slot asks for `n` independent draws with per-element priors (e.g. an
 autoregression's per-lag coefficients).
 
+To repeat one prior, use `filldist(prior, n)`, which can be much faster to
+differentiate than a vector of equal priors.
+
 # Arguments
 
   - `prior`: the vector of prior distributions.

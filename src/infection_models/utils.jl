@@ -48,32 +48,29 @@ function _init_rate(Rt₀::AbstractVector, w::AbstractMatrix)
     end
 end
 
-# The prior of the seed, sampled as the average log infections over the series.
+# The prior of the seed, sampled as the average log infections over the series
+# when the seed moves that average.
 #
 # Data over the whole series say more about that average than about the day
 # before it. It is worked out from the growth that each day's reproduction
 # number gives, which is close enough for a coordinate and costs no second
 # renewal.
-# Noise and a pool that runs out break that link.
-_around_infections(infection::StochasticRenewal, Z_t, interval) =
-    infection.initialisation
-function _around_infections(infection::Renewal, Z_t, interval)
-    return _around_infections(
-        infection.initialisation, infection.transformation, infection, Z_t,
-        interval
-    )
-end
-_around_infections(prior, transformation, infection, Z_t, interval) = prior
-function _around_infections(
-        prior::UnivariateDistribution, ::typeof(exp), infection, Z_t, interval
-    )
+function _seed_prior(infection, Z_t, interval)
+    _moves_average(infection) || return infection.initialisation
     average = _average_level(Z_t) / _mean_lag(interval)
-    moves = infection.around_average && !_has_bound(prior) &&
-        !any(_breaks_the_link, infection.modifiers)
-    return _SampledAround(prior, moves ? average : zero(average))
+    return _SampledAround(infection.initialisation, average)
 end
-_breaks_the_link(modifier) =
-    is_noise(modifier) || modifier isa SusceptibleDepletion
+_moves_average(::StochasticRenewal) = false
+_moves_average(
+    ::Renewal{G, F, L, S, K, M, Moves}
+) where {G, F, L, S, K, M, Moves} = Moves
+
+# Whether the average log infections move with the seed, one for one.
+# Noise and a pool that runs out break that link.
+_follows_seed(prior, transformation, modifiers) = false
+_follows_seed(
+    prior::ContinuousUnivariateDistribution, ::typeof(exp), modifiers
+) = !_has_bound(prior) && !any(m -> is_noise(m) || _is_pool(m), modifiers)
 
 # The mean over days, and strata, of the sum of the days so far.
 function _average_level(steps::AbstractVecOrMat)
@@ -122,7 +119,7 @@ _mean_lag(g::AbstractMatrix) =
         )
     else
         init_incidence ~ as_turing_submodel(
-            _around_infections(infection, Z_t, interval), _n_strata(n);
+            _seed_prior(infection, Z_t, interval), _n_strata(n);
             prefix = true
         )
     end

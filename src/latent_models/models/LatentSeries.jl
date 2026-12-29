@@ -18,6 +18,14 @@ LatentSeries(AR(2))
 LatentSeries(AR(2); φ = [Normal(0.8, 0.05), Normal(0.1, 0.05)])
 ```
 
+Use a vector only for priors that differ.
+One prior given alone is used for every value, and can be much faster to
+differentiate than a vector that repeats it:
+
+```julia
+LatentSeries(AR(2); φ = truncated(Normal(0.4, 0.1), 0, 1))
+```
+
 A prior can be a process, which makes a coefficient of an order 1 model change
 over time.
 It is used as drawn, so map one that must stay between -1 and 1:
@@ -34,7 +42,7 @@ An ARIMA starts its autoregression from differences, then the series from its
 first values:
 
 ```julia
-LatentSeries(ARIMA(2, 1, 1); init = ([Normal(), Normal()], [Normal(5, 1)]))
+LatentSeries(ARIMA(2, 1, 1); init = (Normal(), Normal(5, 1)))
 ```
 
 A moving average draws none and takes the innovations before its start as zero.
@@ -42,10 +50,10 @@ A moving average draws none and takes the innovations before its start as zero.
 A sampler moves the average of a random walk, and not its first value, as data
 on every step say more about it.
 This holds for any series that ends in a `RandomWalk` or a first difference,
-such as an `ARIMA(p, 1, q)`.
-The model and the draws do not change: `init` is still the first value, with its
-own prior and its own name in a chain.
-Turn it off with `around_average = false`.
+such as an `ARIMA(p, 1, q)`, when the prior of its first value has no bounds.
+The model does not change: `init` is still the first value, with its own prior
+and its own name in a chain, but it is drawn after the innovations.
+Turn it off with `around_average = false`, which Turing's `ESS` sampler needs.
 
 ## Constructor
 
@@ -88,7 +96,7 @@ nothing
   - `around_average`: whether a sampler moves the average of the series.
 """
 struct LatentSeries{
-        B <: TS.AbstractBlock, P <: NamedTuple, I, E <: PriorLike,
+        B <: TS.AbstractBlock, P <: NamedTuple, I, E <: PriorLike, Moves,
     } <: AbstractPriorModel
     series::B
     priors::P
@@ -104,8 +112,11 @@ struct LatentSeries{
         fitted = _fit_priors(series, priors)
         inits = _series_init(series, init)
         wrapped = path_prior(ϵ_t)
+        # Which model to build is known from the type, so it stays inferred.
+        moves = around_average && _adds_level(series, inits)
         return new{
             typeof(series), typeof(fitted), typeof(inits), typeof(wrapped),
+            moves,
         }(series, fitted, inits, wrapped, around_average)
     end
 end
@@ -179,14 +190,8 @@ function _series_priors(series)
     return merge((;), map(_block_priors, TS.blocks(series))...)
 end
 _block_priors(block) = (;)
-function _block_priors(block::TS.AR)
-    φ = fill(truncated(Normal(0.0, 0.05), 0, 1), TS.nhistory(block))
-    return (; φ)
-end
-function _block_priors(block::TS.MA)
-    θ = fill(truncated(Normal(0.0, 0.05), -1, 1), TS.nhistory(block))
-    return (; θ)
-end
+_block_priors(::TS.AR) = (; φ = truncated(Normal(0.0, 0.05), 0, 1))
+_block_priors(::TS.MA) = (; θ = truncated(Normal(0.0, 0.05), -1, 1))
 
 # The starting values each block draws.
 # A moving average starts from innovations of zero, so it draws none.
@@ -216,8 +221,11 @@ _init_fits(init::AbstractVector, block) = length(init) == _n_init(block)
 # One prior for each of `n` values.
 # A single value is drawn as a scalar, which strict Enzyme can differentiate
 # where an array of priors stops it.
+# `filldist` has one transform for every value, and a vector of priors has a
+# transform for each, which can be many times slower to differentiate.
 _per_value(prior, n) = prior
-_per_value(prior::UnivariateDistribution, n) = n == 1 ? prior : fill(prior, n)
+_per_value(prior::UnivariateDistribution, n) =
+    n == 1 ? prior : filldist(prior, n)
 _per_value(prior::AbstractVector, n) =
     n == 1 ? only(prior) : _concrete_prior(prior)
 function _init_message(drawing)
@@ -353,7 +361,9 @@ _starting_values(drawn::AbstractVector) = drawn
 # This gives the start of the series and the history each block continues from.
 _start(::Tuple{}, ::Tuple{}, parameters, path) = path, ()
 function _start(blocks::Tuple, inits::Tuple, parameters, path)
-    out, history = _start_block(first(blocks), first(inits), parameters, path)
+    block = first(blocks)
+    own = parameters[keys(_series_space(block))]
+    out, history = _start_block(block, first(inits), own, path)
     start, histories = _start(
         Base.tail(blocks), Base.tail(inits), parameters, out
     )
@@ -419,7 +429,7 @@ for level in 1:_MAX_SERIES_DEPTH
         path = _run_series(
             model, (others..., zero(eltype(ϵ_t))), drawn, ϵ_t
         )
-        prior = _level_prior(model, path)
+        prior = _SampledAround(last(model.init), mean(path))
         init ~ to_submodel(
             last(
                 _init_draws(level, (Base.front(model.init)..., prior), blocks)
@@ -429,20 +439,19 @@ for level in 1:_MAX_SERIES_DEPTH
     end
 end
 
-# Whether the last block adds one starting value to the whole path, which has to
-# be known from types. A block with several values has several priors.
-_adds_level(block, init) = false
+# Whether the last block adds one starting value to the whole path, with a prior
+# that can be sampled as the average of the path.
+# A block with several values has several priors, and a prior with a bound is
+# linked to another scale, where the average means nothing.
+_adds_level(series, inits) =
+    _adds_level(last(TS.blocks(series)), last(inits))
+_adds_level(::TS.AbstractBlock, _) = false
 _adds_level(
-    ::Union{TS.RandomWalk, TS.Differencing}, ::UnivariateDistribution
-) = true
+    ::Union{TS.RandomWalk, TS.Differencing},
+    init::ContinuousUnivariateDistribution
+) = !_has_bound(init)
 
-# The prior of the level, sampled as the average of the path. A prior with a
-# bound is linked to another scale, where the average means nothing.
-function _level_prior(model, path)
-    prior = last(model.init)
-    moves = model.around_average && !_has_bound(prior)
-    return _SampledAround(prior, moves ? mean(path) : zero(mean(path)))
-end
+_moves_average(::LatentSeries{B, P, I, E, M}) where {B, P, I, E, M} = M
 
 function as_turing_model(model::LatentSeries, n::Int)
     n_init = sum(_n_init, TS.blocks(model.series))
@@ -452,8 +461,7 @@ function as_turing_model(model::LatentSeries, n::Int)
         )
     )
     depth = _series_level(model)
-    _adds_level(last(TS.blocks(model.series)), last(model.init)) &&
-        return _level_path(depth, model, n)
+    _moves_average(model) && return _level_path(depth, model, n)
     return _series_path(depth, model, n)
 end
 

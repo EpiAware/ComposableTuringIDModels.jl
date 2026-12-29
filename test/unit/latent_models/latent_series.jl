@@ -98,14 +98,14 @@ end
         Set(["θ"; "φ"; "init1"; "init2"; noise])
 
     prior = truncated(Normal(0.0, 0.05), 0, 1)
-    @test LatentSeries(AR(2)).priors == (; φ = fill(prior, 2))
+    @test LatentSeries(AR(2)).priors == (; φ = filldist(prior, 2))
     @test LatentSeries(AR(1)).priors == (; φ = prior)
     @test mean(LatentSeries(MA(1)).priors.θ) ≈ 0 atol = 1.0e-12
     @test LatentSeries(AR(1)).init == (Normal(),)
     mine = [Normal(0.8, 0.05), Normal(0.1, 0.05)]
     changed = LatentSeries(AR(2); φ = mine)
     @test changed.priors == (; φ = mine)
-    @test changed.init == (fill(Normal(), 2),)
+    @test changed.init == (filldist(Normal(), 2),)
 
     # A constant coefficient is one draw at any length.
     coefficients(φ, n) = filter(
@@ -114,6 +114,38 @@ end
     @test coefficients(Normal(), 10) == coefficients(Normal(), 100) ==
         Set(["φ"])
     @test length(coefficients(walk(), 10)) > 1
+end
+
+@testitem "One prior for several values draws as a vector of them does" setup = [Common, LogDensities] begin
+    using ComposableTimeSeries: AR, MA
+
+    alone = truncated(Normal(0.0, 0.05), 0, 1)
+    signed = truncated(Normal(0.0, 0.05), -1, 1)
+    start = truncated(Normal(3.0, 0.5); lower = 0)
+    seeds(initialisation) = as_turing_model(
+        DirectInfections(; Z = Replicate(walk(); n_strata = 3), initialisation),
+        (3, 8)
+    )
+    series(m) = as_turing_model(m, 8)
+    function same_model(model, listed)
+        @test variables(model) == variables(listed)
+        @test rand(Xoshiro(1), model) == rand(Xoshiro(1), listed)
+        density, x = log_density(model)
+        @test LDP.logdensity(density, x) ≈
+            LDP.logdensity(first(log_density(listed)), x)
+    end
+    for (model, listed) in (
+            (LatentSeries(AR(2)), LatentSeries(AR(2); φ = fill(alone, 2))),
+            (LatentSeries(AR(3)), LatentSeries(AR(3); φ = fill(alone, 3))),
+            (LatentSeries(MA(2)), LatentSeries(MA(2); θ = fill(signed, 2))),
+            (
+                LatentSeries(AR(2); init = start),
+                LatentSeries(AR(2); init = fill(start, 2)),
+            ),
+        )
+        same_model(series(model), series(listed))
+    end
+    same_model(seeds(filldist(start, 3)), seeds(fill(start, 3)))
 end
 
 @testitem "LatentSeries refuses priors and series it cannot use" setup = [Common] begin
@@ -192,10 +224,8 @@ end
             z[t] ~ Normal(latent[t], 0.1)
         end
     end
-    chain = sample(
-        observe_path(z, n), NUTS(0.8; adtype = Turing.AutoForwardDiff()), 100;
-        progress = false
-    )
+    sampler = NUTS(0.8; max_depth = 6, adtype = Turing.AutoForwardDiff())
+    chain = sample(observe_path(z, n), sampler, 100; progress = false)
     draws = stack(vec(chain[@varname(φ.exp_latent)]))
     @test size(draws, 1) == n - 1
     @test cor(vec(mean(draws; dims = 2)), ρ) > 0.6
@@ -204,7 +234,7 @@ end
 @testitem "a sampler moves the average of a series and nothing else changes" setup = [Common, LogDensities] begin
     using ComposableTimeSeries: AR, ARIMA, Differencing
     using DynamicPPL: InitFromParams, UnlinkAll
-    using Statistics: mean
+    using Statistics: mean, var
 
     n = 9
     for (series, first_value) in (
@@ -239,9 +269,13 @@ end
         @test y[i] ≈ drawn[first_value]
     end
 
-    # A prior with a bound, and a series with no level, are sampled as they are.
+    # A prior with a bound, one of whole numbers, and a series with no level are
+    # sampled as they are.
     for same in (
             a -> LatentSeries(RandomWalk(); init = Gamma(), around_average = a),
+            a -> LatentSeries(
+                RandomWalk(); init = Dirac(0.0), around_average = a
+            ),
             a -> LatentSeries(AR(1); around_average = a),
             a -> LatentSeries(Differencing(2); around_average = a),
         )
@@ -249,14 +283,37 @@ end
         density, x = log_density(on)
         @test LDP.logdensity(density, x) ≈
             LDP.logdensity(first(log_density(off)), x)
+        @test collect(keys(rand(on))) == collect(keys(rand(off)))
     end
 
-    # A value is in the support when it is in the support of the prior.
-    around = C._SampledAround(Normal(), 2.0)
+    # The wrapped prior reads as the prior.
+    prior = Normal(1.0, 2.0)
+    around = C._SampledAround(prior, 2.0)
     @test insupport(around, 0.5)
     @test !insupport(around, NaN)
+    @test (mean(around), var(around)) == (mean(prior), var(prior))
+    @test cdf(around, 0.3) == cdf(prior, 0.3)
+    @test quantile(around, 0.3) == quantile(prior, 0.3)
 
     # The first value can still be fixed.
     held = fix(as_turing_model(walk(), n), (; init = 3.0))
     @test first(held()) == 3.0
+end
+
+@testitem "a random walk is sampled with ESS when its average is not moved" setup = [Common] begin
+    using LinearAlgebra: I
+    using Turing: ESS, sample
+
+    @model function seen(series, y)
+        path ~ to_submodel(as_turing_model(series, length(y)), false)
+        y ~ MvNormal(path, I)
+    end
+    series = LatentSeries(
+        RandomWalk(); init = Normal(), ϵ_t = IID(Normal()),
+        around_average = false
+    )
+    chain = sample(
+        Xoshiro(1), seen(series, zeros(5)), ESS(), 5; progress = false
+    )
+    @test length(unique(chain[@varname(init)])) > 1
 end

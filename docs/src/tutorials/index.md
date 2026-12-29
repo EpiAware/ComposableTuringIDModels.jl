@@ -31,7 +31,7 @@ A page covering more than one theme appears under each.
 | Latent processes | [A Gaussian-process latent process](@ref tutorial-gp), [Time-varying damping in an AR process](@ref tutorial-tvdamp), [Renewal with negative-binomial reporting](@ref tutorial-renewal) |
 | Multiple strata and groups | [Multiple observation streams](@ref tutorial-split), [Partial pooling across groups](@ref tutorial-hierarchy), [Coupled patch models](@ref tutorial-patches) |
 | Mechanistic and ODE models | [An SIR compartmental model](@ref tutorial-sir), [Declarative compartmental models](@ref tutorial-catalyst) |
-| Nowcasting and forecasting | [Real-time nowcasting](@ref tutorial-nowcast), [Renewal with negative-binomial reporting](@ref tutorial-renewal) |
+| Nowcasting and forecasting | [From a line list to a nowcast](@ref tutorial-line-list), [Real-time nowcasting](@ref tutorial-nowcast), [Renewal with negative-binomial reporting](@ref tutorial-renewal) |
 
 ## The tutorials
 
@@ -42,6 +42,8 @@ A page covering more than one theme appears under each.
     The same renewal core wrapped in an observation model that convolves infections through reporting delays and modulates them with a day-of-week reporting pattern, in the style of real-time estimation tools [abbott2020estimating](@citep).
   - [Real-time nowcasting: correcting right-truncation](@ref tutorial-nowcast).
     The same renewal core fit to a right-truncated real-time snapshot, contrasting a naive fit (which shows the artefactual recent-``R_t`` down-turn) with a [`RightTruncate`](@ref)-corrected fit that removes it, again following real-time estimation practice [abbott2020estimating](@citep).
+  - [From a line list to a nowcast](@ref tutorial-line-list).
+    One model estimates the delay from onset to report and the number of onsets in the last few days from a dated list of reported cases.
   - [Multiple observation streams: cases, deaths, and strata](@ref tutorial-split).
     One renewal infection process observed through several named streams with a single [`SplitObservations`](@ref) construct.
     It covers parallel streams (cases and deaths off shared infections), a cascade (deaths downstream of reported cases) and data-driven strata (one stream per age band).
