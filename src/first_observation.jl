@@ -92,7 +92,7 @@ daily_slots(model) = nothing
 daily_slots(::IDModel) = (:infection_model, :observation_model)
 
 daily_slots(::Union{ExactGP, FixedIntercept, HilbertSpaceGP, IID}) = ()
-daily_slots(::Union{Intercept, Null, SeedingPath, ReportingPMF}) = ()
+daily_slots(::Union{Intercept, Null, SeedingPath}) = ()
 # Both parts are drawn once for each group.
 daily_slots(::Hierarchy) = ()
 daily_slots(::HierarchicalNormal) = (:std,)
@@ -108,7 +108,6 @@ daily_slots(::CombineLatentModels) = (:models,)
 daily_slots(model::Stratify) = across_shape(model.across, (1, 1)) isa Tuple ?
     (:shared, :across) : (:shared,)
 daily_slots(::UncertainDelay) = (:params,)
-daily_slots(::ReportingCDF) = (:cdf,)
 
 daily_slots(::Union{CatalystODEParams, Gravity, SEIRParams, SIRParams}) = ()
 daily_slots(::ODEProcess) = ()
@@ -134,12 +133,8 @@ daily_slots(
         PrefixObservationModel, RecordExpectedObs, TransformObservationModel,
     }
 ) = (:model,)
-daily_slots(::ReportTriangle) = (:error_model, :delay_model)
-# A reporting curve is by age, unless it is built from a delay for each day.
-daily_slots(model::RightTruncate) = _by_day(model.cdf_model) ?
-    (:model, :cdf_model) : (:model,)
-_by_day(::ReportingCDF) = true
-_by_day(cdf_model) = false
+daily_slots(::ReportTriangle) = (:error_model, :delay)
+daily_slots(::RightTruncate) = (:model, :delay)
 daily_slots(::SplitObservations) = (:streams,)
 daily_slots(::ObservedEvents) = (:counts,)
 

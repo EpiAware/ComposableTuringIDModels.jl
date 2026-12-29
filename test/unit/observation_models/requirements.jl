@@ -24,7 +24,7 @@
             (LatentDelay(counts, fill(delay(4), 40)), 3),
             # Modifiers that keep the length pass it on.
             (Ascertainment(delayed, level), 4),
-            (RightTruncate(delayed, ones(10)), 4),
+            (RightTruncate(delayed, [0.5, 0.5]), 4),
             (TransformObservationModel(delayed), 4),
             (PrefixObservationModel(delayed, "a"), 4),
             (RecordExpectedObs(delayed), 4),
@@ -60,7 +60,7 @@
             LatentDelay(delayed, delay(4)),
             LatentDelay(Ascertainment(counts, level), delay(6)),
             Ascertainment(delayed, level), TransformObservationModel(delayed),
-            RightTruncate(delayed, ones(40)),
+            RightTruncate(delayed, [0.5, 0.5]),
             LatentDelay(NegativeBinomialError(), priors),
             LatentDelay(counts, fill(delay(4), 40)),
         )

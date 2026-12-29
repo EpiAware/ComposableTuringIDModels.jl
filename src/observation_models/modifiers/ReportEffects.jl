@@ -41,8 +41,7 @@ effects.
 # Arguments
 
   - `delay`: the delay before the effects, as [`ReportTriangle`](@ref) takes it: a
-    pmf, a distribution, a [`ReportingPMF`](@ref) or an
-    [`UncertainDelay`](@ref).
+    pmf, a distribution or an [`UncertainDelay`](@ref).
 
 # Keyword Arguments
 
@@ -67,8 +66,7 @@ nothing
   - `delay`: the delay before the effects.
   - `report_day`: the latent process that gives the effects.
 """
-struct ReportEffects{D <: AbstractPriorModel, E <: AbstractPriorModel} <:
-    AbstractPriorModel
+struct ReportEffects{D, E <: AbstractPriorModel} <: AbstractPriorModel
     "The delay before the effects."
     delay::D
     "The latent process that gives the effects."
@@ -76,8 +74,6 @@ struct ReportEffects{D <: AbstractPriorModel, E <: AbstractPriorModel} <:
 
     function ReportEffects(delay, report_day)
         base = _reporting_delay(delay)
-        # Stops here if the delay has no longest delay.
-        _pmf_Dmax(base)
         effects = path_prior(report_day)
         return new{typeof(base), typeof(effects)}(base, effects)
     end
@@ -87,21 +83,49 @@ function ReportEffects(delay; report_day, kwargs...)
     return ReportEffects(_reporting_delay(delay; kwargs...), report_day)
 end
 
-_reporting_delay(delay::AbstractPriorModel) = delay
-_reporting_delay(delay; kwargs...) = ReportingPMF(delay; kwargs...)
+# The delay of a reporting triangle or of its totals, as the component holds it.
+# A fixed one is a pmf, or the operator built from a distribution, whose masses
+# sum to less than one by the share past the last lag.
+function _reporting_delay(distribution::UnivariateDistribution; kwargs...)
+    return _delay_operator(distribution; kwargs...)
+end
+function _reporting_delay(pmf::AbstractVector{<:Real})
+    _check_pmf(pmf)
+    return pmf
+end
+_reporting_delay(delay::Union{Convolution, UncertainDelay, ReportEffects}) =
+    delay
+function _reporting_delay(delay)
+    throw(
+        ArgumentError(
+            "a reporting delay is a pmf, a distribution, an UncertainDelay " *
+                "or ReportEffects; got a $(nameof(typeof(delay)))"
+        )
+    )
+end
 
-_pmf_Dmax(m::ReportEffects) = _pmf_Dmax(m.delay)
+_longest_delay(pmf::AbstractVector) = length(pmf) - 1
+_longest_delay(delay::Convolution) = CR.nlags(delay) - 1
+_longest_delay(u::UncertainDelay) = _uncertain_lags(u) - 1
+_longest_delay(m::ReportEffects) = _longest_delay(m.delay)
+
+# The pmf of a delay over `n` reference days, or one for each of them.
+# A fixed delay has nothing to draw.
+_delay_model(delay::AbstractPriorModel, n) = as_turing_model(delay, n)
+_delay_model(pmf::AbstractVector, n) = _fixed_delay(pmf)
+_delay_model(delay::Convolution, n) = _fixed_delay(delay.kernel)
+@model _fixed_delay(pmf) = pmf
 
 @model function as_turing_model(m::ReportEffects, n::Int)
     pmf ~ to_submodel(_base_delay(m.delay, n), false)
     report_day ~ as_turing_submodel(
-        m.report_day, n + _pmf_Dmax(m); prefix = true
+        m.report_day, n + _longest_delay(m); prefix = true
     )
     return _with_report_effects(pmf, report_day, n)
 end
 
 # A delay that does not change is drawn once and not once for each day.
-_base_delay(delay, n) = as_turing_model(delay, n)
+_base_delay(delay, n) = _delay_model(delay, n)
 _base_delay(delay::UncertainDelay{<:Any, <:Any, <:Any, false}, n) =
     as_turing_model(delay)
 
@@ -126,7 +150,7 @@ daily_slots(::ReportEffects) = (:delay, :report_day)
 function _from_first_observation(m::ReportEffects, observations)
     delay = _from_first_observation(m.delay, observations)
     report_day = _from_first_observation(
-        m.report_day, observations + _pmf_Dmax(m)
+        m.report_day, observations + _longest_delay(m)
     )
     return ReportEffects(delay, report_day)
 end

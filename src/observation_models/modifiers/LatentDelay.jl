@@ -16,7 +16,10 @@ whose distribution's parameters are prior slots, sampled and rediscretised per
 draw so the delay is inferred), or **time-varying** (a delay that changes with
 time). A time-varying delay is either a deterministic per-time sequence of PMFs or
 an [`UncertainDelay`](@ref) with a process-valued parameter; it is applied with a
-time-indexed convolution (one kernel per step). The uncertain and
+time-indexed convolution (one kernel per step). The delay of a day is that of
+the reports arriving on it, and not of the infections that day. In a
+[`ReportTriangle`](@ref) or a [`RightTruncate`](@ref) it is that of the
+reference day. The uncertain and
 process-valued cases thread their parameters through the same
 [`as_turing_submodel`](@ref) seam every other component uses, so a prior on the
 delay composes exactly like a prior anywhere else in the model.
@@ -103,9 +106,18 @@ end
 function LatentDelay(
         model::AbstractObservationModel, pmf::AbstractVector{<:Real}
     )
-    all(>=(0), pmf) || throw(ArgumentError("Delay PMF must be non-negative"))
-    isapprox(sum(pmf), 1) || throw(ArgumentError("Delay PMF must sum to 1"))
+    _check_pmf(pmf)
     return LatentDelay{typeof(model), typeof(pmf)}(model, pmf)
+end
+function _check_pmf(pmf)
+    all(>=(0), pmf) || throw(ArgumentError("Delay PMF must be non-negative"))
+    isapprox(sum(pmf), 1) || throw(
+        ArgumentError(
+            "Delay PMF must sum to 1, but it sums to $(sum(pmf)). It is the " *
+                "share at each delay and not the running total."
+        )
+    )
+    return nothing
 end
 
 # Fixed distribution: discretise once at construction.
