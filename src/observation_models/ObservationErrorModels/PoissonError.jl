@@ -2,6 +2,7 @@
 
 @doc raw"""
 A Poisson observation-error model.
+The data are whole numbers from 0 up, with `missing` where there is no count.
 
 A count above zero is impossible where the expected value is exactly zero, so
 it scores `-Inf`, and a sampler that starts there fails.
