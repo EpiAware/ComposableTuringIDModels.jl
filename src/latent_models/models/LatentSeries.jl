@@ -440,9 +440,9 @@ for level in 1:_MAX_SERIES_DEPTH
 end
 
 # Whether the last block adds one starting value to the whole path, with a prior
-# that can be sampled as the average of the path. A block with several values has
-# several priors, and a prior with a bound is linked to another scale, where the
-# average means nothing.
+# that can be sampled as the average of the path.
+# A block with several values has several priors, and a prior with a bound is
+# linked to another scale, where the average means nothing.
 _adds_level(series, inits) =
     _adds_level(last(TS.blocks(series)), last(inits))
 _adds_level(::TS.AbstractBlock, _) = false

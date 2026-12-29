@@ -312,6 +312,8 @@ end
         RandomWalk(); init = Normal(), ϵ_t = IID(Normal()),
         around_average = false
     )
-    chain = sample(Xoshiro(1), seen(series, zeros(5)), ESS(), 5; progress = false)
+    chain = sample(
+        Xoshiro(1), seen(series, zeros(5)), ESS(), 5; progress = false
+    )
     @test length(unique(chain[@varname(init)])) > 1
 end
