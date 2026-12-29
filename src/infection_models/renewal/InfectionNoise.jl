@@ -24,7 +24,7 @@ with `cv_cap` = ``u``.
 It leaves a small ``c_t`` as it is, so the variance is that of the negative binomial once many infections are expected.
 An infinite `cv_cap` removes the limit.
 
-The R package EpiSewer subtracts a softplus in place of this link, and its coefficient of variation differs by 1 to 3% where the limit matters.
+The R package EpiSewer subtracts a softplus in place of this link, and its coefficient of variation differs by up to about 3% where the limit matters.
 
 `dist` is the family those moments are matched onto.
 The default `LogNormal` keeps infections positive by construction, so no truncation is needed and no proposal can drive a downstream log-normal observation model to a negative mean.
@@ -85,7 +85,7 @@ struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
     # An inner constructor so no default one is generated. The family has to
     # reach the field as `Type{F}` rather than as a `UnionAll`, see
     # `_moment_family`.
-    function InfectionNoise(dist, overdispersion, cv_cap::C) where {C}
+    function InfectionNoise(dist, overdispersion, cv_cap)
         dist isa Type && dist <: DiscreteUnivariateDistribution && throw(
             ArgumentError(
                 "infection noise needs a continuous family, and " *
@@ -93,8 +93,11 @@ struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
                     "gradient sampler cannot. Use `LogNormal` or `Gamma`."
             )
         )
-        return new{_moment_family(dist), typeof(overdispersion), C}(
-            dist, overdispersion, cv_cap
+        limit = float(cv_cap)
+        return new{
+            _moment_family(dist), typeof(overdispersion), typeof(limit),
+        }(
+            dist, overdispersion, limit
         )
     end
 end
@@ -102,7 +105,7 @@ end
 function InfectionNoise(;
         dist = LogNormal, overdispersion = 0.1, cv_cap = 0.5
     )
-    return InfectionNoise(dist, overdispersion, float(cv_cap))
+    return InfectionNoise(dist, overdispersion, cv_cap)
 end
 
 # The standard deviation, from the coefficient of variation `c` after its link.

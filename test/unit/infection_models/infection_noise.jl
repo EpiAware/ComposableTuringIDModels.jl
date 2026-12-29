@@ -43,6 +43,7 @@ end
         InfectionNoise(; overdispersion = 0.1, cv_cap) for cv_cap in (0.5, Inf)
     )
     @test InfectionNoise().cv_cap == 0.5
+    @test drawn(InfectionNoise(LogNormal, 0.1, 1), 10.0, 0.5) > 0
     @test cv(exact, 1.0e-4) ≈ sqrt(1.0e4 + 0.01)
     for ι in (1.0e-4, 1.0, 4.0, 1.0e4)
         c = cv(exact, ι)
