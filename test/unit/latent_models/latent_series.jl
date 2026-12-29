@@ -234,7 +234,7 @@ end
 @testitem "a sampler moves the average of a series and nothing else changes" setup = [Common, LogDensities] begin
     using ComposableTimeSeries: AR, ARIMA, Differencing
     using DynamicPPL: InitFromParams, UnlinkAll
-    using Statistics: mean
+    using Statistics: mean, var
 
     n = 9
     for (series, first_value) in (
@@ -269,9 +269,13 @@ end
         @test y[i] ≈ drawn[first_value]
     end
 
-    # A prior with a bound, and a series with no level, are sampled as they are.
+    # A prior with a bound, one of whole numbers, and a series with no level are
+    # sampled as they are.
     for same in (
             a -> LatentSeries(RandomWalk(); init = Gamma(), around_average = a),
+            a -> LatentSeries(
+                RandomWalk(); init = Dirac(0.0), around_average = a
+            ),
             a -> LatentSeries(AR(1); around_average = a),
             a -> LatentSeries(Differencing(2); around_average = a),
         )
@@ -279,14 +283,35 @@ end
         density, x = log_density(on)
         @test LDP.logdensity(density, x) ≈
             LDP.logdensity(first(log_density(off)), x)
+        @test collect(keys(rand(on))) == collect(keys(rand(off)))
     end
 
-    # A value is in the support when it is in the support of the prior.
-    around = C._SampledAround(Normal(), 2.0)
+    # The wrapped prior reads as the prior.
+    prior = Normal(1.0, 2.0)
+    around = C._SampledAround(prior, 2.0)
     @test insupport(around, 0.5)
     @test !insupport(around, NaN)
+    @test (mean(around), var(around)) == (mean(prior), var(prior))
+    @test cdf(around, 0.3) == cdf(prior, 0.3)
+    @test quantile(around, 0.3) == quantile(prior, 0.3)
 
     # The first value can still be fixed.
     held = fix(as_turing_model(walk(), n), (; init = 3.0))
     @test first(held()) == 3.0
+end
+
+@testitem "a random walk is sampled with ESS when its average is not moved" setup = [Common] begin
+    using LinearAlgebra: I
+    using Turing: ESS, sample
+
+    @model function seen(series, y)
+        path ~ to_submodel(as_turing_model(series, length(y)), false)
+        y ~ MvNormal(path, I)
+    end
+    series = LatentSeries(
+        RandomWalk(); init = Normal(), ϵ_t = IID(Normal()),
+        around_average = false
+    )
+    chain = sample(Xoshiro(1), seen(series, zeros(5)), ESS(), 5; progress = false)
+    @test length(unique(chain[@varname(init)])) > 1
 end

@@ -50,10 +50,10 @@ A moving average draws none and takes the innovations before its start as zero.
 A sampler moves the average of a random walk, and not its first value, as data
 on every step say more about it.
 This holds for any series that ends in a `RandomWalk` or a first difference,
-such as an `ARIMA(p, 1, q)`.
-The model and the draws do not change: `init` is still the first value, with its
-own prior and its own name in a chain.
-Turn it off with `around_average = false`.
+such as an `ARIMA(p, 1, q)`, when the prior of its first value has no bounds.
+The model does not change: `init` is still the first value, with its own prior
+and its own name in a chain, but it is drawn after the innovations.
+Turn it off with `around_average = false`, which Turing's `ESS` sampler needs.
 
 ## Constructor
 
@@ -96,7 +96,7 @@ nothing
   - `around_average`: whether a sampler moves the average of the series.
 """
 struct LatentSeries{
-        B <: TS.AbstractBlock, P <: NamedTuple, I, E <: PriorLike,
+        B <: TS.AbstractBlock, P <: NamedTuple, I, E <: PriorLike, Moves,
     } <: AbstractPriorModel
     series::B
     priors::P
@@ -112,8 +112,11 @@ struct LatentSeries{
         fitted = _fit_priors(series, priors)
         inits = _series_init(series, init)
         wrapped = path_prior(ϵ_t)
+        # Which model to build is known from the type, so it stays inferred.
+        moves = around_average && _adds_level(series, inits)
         return new{
             typeof(series), typeof(fitted), typeof(inits), typeof(wrapped),
+            moves,
         }(series, fitted, inits, wrapped, around_average)
     end
 end
@@ -426,7 +429,7 @@ for level in 1:_MAX_SERIES_DEPTH
         path = _run_series(
             model, (others..., zero(eltype(ϵ_t))), drawn, ϵ_t
         )
-        prior = _level_prior(model, path)
+        prior = _SampledAround(last(model.init), mean(path))
         init ~ to_submodel(
             last(
                 _init_draws(level, (Base.front(model.init)..., prior), blocks)
@@ -436,21 +439,19 @@ for level in 1:_MAX_SERIES_DEPTH
     end
 end
 
-# Whether the last block adds one starting value to the whole path, which has to
-# be known from types. A block with several values has several priors.
-_adds_level(block, init) = false
+# Whether the last block adds one starting value to the whole path, with a prior
+# that can be sampled as the average of the path. A block with several values has
+# several priors, and a prior with a bound is linked to another scale, where the
+# average means nothing.
+_adds_level(series, inits) =
+    _adds_level(last(TS.blocks(series)), last(inits))
+_adds_level(::TS.AbstractBlock, _) = false
 _adds_level(
-    ::Union{TS.RandomWalk, TS.Differencing}, ::UnivariateDistribution
-) = true
+    ::Union{TS.RandomWalk, TS.Differencing},
+    init::ContinuousUnivariateDistribution
+) = !_has_bound(init)
 
-# The prior of the level, sampled as the average of the path. A prior with a
-# bound is linked to another scale, where the average means nothing.
-function _level_prior(model, path)
-    prior = last(model.init)
-    moves = model.around_average && minimum(prior) == -Inf &&
-        maximum(prior) == Inf
-    return _SampledAround(prior, moves ? mean(path) : zero(mean(path)))
-end
+_moves_average(::LatentSeries{B, P, I, E, M}) where {B, P, I, E, M} = M
 
 function as_turing_model(model::LatentSeries, n::Int)
     n_init = sum(_n_init, TS.blocks(model.series))
@@ -460,8 +461,7 @@ function as_turing_model(model::LatentSeries, n::Int)
         )
     )
     depth = _series_level(model)
-    _adds_level(last(TS.blocks(model.series)), last(model.init)) &&
-        return _level_path(depth, model, n)
+    _moves_average(model) && return _level_path(depth, model, n)
     return _series_path(depth, model, n)
 end
 
