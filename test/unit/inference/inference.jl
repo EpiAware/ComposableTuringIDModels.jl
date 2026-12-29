@@ -462,7 +462,7 @@ end
         Z = Stratify(FixedIntercept(0.0), FixedIntercept(0.0)),
         initialisation = million
     )
-    truncate = RightTruncate(PoissonError(), [0.2, 0.7, 1.0])
+    truncate = RightTruncate(PoissonError(), [0.2, 0.5, 0.3])
     n, h = 10, 4
     reported = 1.0e6 .* [ones(8); 0.7; 0.2]
     final = [reported; fill(1.0e6, h)]

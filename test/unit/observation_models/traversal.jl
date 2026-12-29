@@ -20,7 +20,7 @@
         RecordExpectedObs(counts) => (counts,),
         TransformObservationModel(counts) => (counts,),
         PrefixObservationModel(counts, "a") => (counts,),
-        RightTruncate(counts, [0.5, 1.0]) => (counts,),
+        RightTruncate(counts, [0.5, 0.5]) => (counts,),
         ReportTriangle(counts, [0.6, 0.4]) => (counts,),
         pair => (counts, negbin),
         # A template is one model however many streams the data has.
