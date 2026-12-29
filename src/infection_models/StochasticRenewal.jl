@@ -201,8 +201,12 @@ Base.eltype(::Type{<:_DrawnInfections{G, K, R}}) where {G, K, R} =
 
 # The support of a day's draw is the same at any expectation, so a sampler
 # transforms the draws as it does independent ones.
-_same_support(d::_DrawnInfections) =
-    product_distribution(fill(_noise_dist(d.noise, 1.0, 0.1), length(d)))
+# `_noise_dist` checks its moments and may return a `_NoDraw`, a `Union` that
+# Enzyme rejects, and these moments are always valid.
+function _same_support(d::_DrawnInfections)
+    day = _native_dist(d.noise.dist, 1.0, _noise_sd(d.noise, 1.0, 0.1))
+    return filldist(day, length(d))
+end
 for f in (
         :to_vec, :from_vec, :to_linked_vec, :from_linked_vec, :vec_length,
         :linked_vec_length, :optic_vec, :linked_optic_vec,

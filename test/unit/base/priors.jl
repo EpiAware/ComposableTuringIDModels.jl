@@ -48,11 +48,11 @@ end
     @test coefficient(d) === d
     @test coefficient(walk()) isa LatentSeries
     # One prior serves every lag, and one lag is a single value.
-    @test coefficient(d; order = 2) == fill(d, 2)
+    @test coefficient(d; order = 2) == filldist(d, 2)
     @test coefficient([d]) === d
     @test LatentSeries(MA(1); θ = [d]).priors.θ === d
     @test LatentSeries(AR(2); init = Normal(1, 1)).init ==
-        (fill(Normal(1, 1), 2),)
+        (filldist(Normal(1, 1), 2),)
 end
 
 @testitem "a slot that wants a path makes one of a distribution" setup = [Common] begin
