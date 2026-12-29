@@ -66,6 +66,13 @@ const _FAR_OUT = (;
     point = 3 .* randn(Random.Xoshiro(5), 43),
 )
 
+# `Normal` noise allows negative infections, where the density is `-Inf`, so this
+# model is differentiated at a draw from its prior.
+const _NORMAL_NOISE = "StochasticRenewal+Normal noise posterior"
+function _prior_draw(model)
+    return link(VarInfo(Random.Xoshiro(1), model), model)[:]
+end
+
 # Build the registry's models once. Conditioned (posterior) scenarios use data
 # simulated from the prior with a fixed seed so the target is deterministic.
 function _models()
@@ -1058,7 +1065,7 @@ function _models()
             as_turing_model(gamma_noise, y_gamma, n),
         ),
         (
-            "StochasticRenewal+Normal noise posterior",
+            _NORMAL_NOISE,
             as_turing_model(normal_noise, y_normal, n),
         ),
     ]
@@ -1083,6 +1090,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         _in_category(name, category) || continue
         f, θ0, _ = _logdensity(model; seed = i)
         name == _FAR_OUT.name && (θ0 = _FAR_OUT.point)
+        name == _NORMAL_NOISE && (θ0 = _prior_draw(model))
         ref = with_reference ?
             DifferentiationInterface.gradient(f, AutoForwardDiff(), θ0) :
             nothing
