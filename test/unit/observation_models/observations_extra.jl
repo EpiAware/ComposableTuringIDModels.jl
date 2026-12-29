@@ -147,9 +147,10 @@ end
 @testitem "both nowcasts read a reporting delay the same way" setup = [Common] begin
     for nowcast in (ReportTriangle, RightTruncate)
         # A vector is the share at each delay and not a running total.
-        for wrong in ([0.5, 0.3], [-0.1, 0.6, 0.5], [0.2, 0.7, 1.0])
+        for wrong in ([0.5, 0.3], [-0.1, 0.6, 0.5])
             @test_throws ArgumentError nowcast(PoissonError(), wrong)
         end
+        @test_throws "running total" nowcast(PoissonError(), [0.2, 0.7, 1.0])
         for wrong in (walk(), "delay")
             @test_throws "a reporting delay is" nowcast(PoissonError(), wrong)
         end

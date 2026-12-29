@@ -111,7 +111,12 @@ function LatentDelay(
 end
 function _check_pmf(pmf)
     all(>=(0), pmf) || throw(ArgumentError("Delay PMF must be non-negative"))
-    isapprox(sum(pmf), 1) || throw(ArgumentError("Delay PMF must sum to 1"))
+    isapprox(sum(pmf), 1) || throw(
+        ArgumentError(
+            "Delay PMF must sum to 1, but it sums to $(sum(pmf)). It is the " *
+                "share at each delay and not the running total."
+        )
+    )
     return nothing
 end
 
