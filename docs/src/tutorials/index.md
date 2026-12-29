@@ -43,7 +43,7 @@ A page covering more than one theme appears under each.
   - [Real-time nowcasting: correcting right-truncation](@ref tutorial-nowcast).
     The same renewal core fit to a right-truncated real-time snapshot, contrasting a naive fit (which shows the artefactual recent-``R_t`` down-turn) with a [`RightTruncate`](@ref)-corrected fit that removes it, again following real-time estimation practice [abbott2020estimating](@citep).
   - [From a line list to a nowcast](@ref tutorial-line-list).
-    The delay from onset to report is estimated from a dated list of reported cases, and then gives the number of onsets in the last few days.
+    One model estimates the delay from onset to report and the number of onsets in the last few days from a dated list of reported cases.
   - [Multiple observation streams: cases, deaths, and strata](@ref tutorial-split).
     One renewal infection process observed through several named streams with a single [`SplitObservations`](@ref) construct.
     It covers parallel streams (cases and deaths off shared infections), a cascade (deaths downstream of reported cases) and data-driven strata (one stream per age band).
