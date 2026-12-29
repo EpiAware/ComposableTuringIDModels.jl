@@ -297,7 +297,7 @@ Reports are often fewer at weekends, whichever day the cases began.
 [`ReportEffects`](@ref) adds an effect of the report day to a delay, and both corrections take it in place of the delay.
 
 ```@example nowcast
-weekend_delay = ReportEffects(delay_pmf;
+weekend_delay = ReportEffects(reporting_delay;
     report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity))
 weekend_obs = ReportTriangle(error, weekend_delay)
 weekend_model = @set naive_model.observation_model = weekend_obs
