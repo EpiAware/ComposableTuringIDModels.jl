@@ -3,7 +3,7 @@
 
 @testsnippet Noise begin
     using ComposableTuringIDModels: _infection_noise_step, _noise_dist,
-        _noise_sd, _soft_upper, _time_param
+        _noise_sd, _time_param
     import ComposableRecurrences as CR
 
     # The infections drawn around `ι` from the standard normal `z`.
@@ -11,8 +11,7 @@
         ξ = noise.overdispersion
         step = _infection_noise_step(noise, ξ, _time_param([z]))
         θ = (;
-            overdispersion = ξ, raw = z, cv_cap = noise.cv_cap,
-            cv_sharpness = noise.cv_sharpness,
+            overdispersion = ξ, raw = z, inv_cap4 = inv(noise.cv_cap^4),
         )
         state = CR.init(step, (;), [10.0])
         value, next = @inferred CR.step(step, θ, ι, state)
@@ -38,27 +37,27 @@ end
     @test_throws "continuous family" InfectionNoise(; dist = NegativeBinomial)
 end
 
-@testitem "InfectionNoise caps how much few infections vary" setup = [Common, Noise] begin
+@testitem "InfectionNoise limits how much few infections vary" setup = [Common, Noise] begin
     cv(noise, ι) = _noise_sd(noise, ι, noise.overdispersion) / ι
-    capped, exact = (
+    limited, exact = (
         InfectionNoise(; overdispersion = 0.1, cv_cap) for cv_cap in (0.5, Inf)
     )
     @test InfectionNoise().cv_cap == 0.5
-    smooth(x) = _soft_upper(x, 0.5, 10.0)
-    @test cv(capped, 1.0e-4) ≈ 0.5 atol = 1.0e-6
+    @test drawn(InfectionNoise(LogNormal, 0.1, 1), 10.0, 0.5) > 0
     @test cv(exact, 1.0e-4) ≈ sqrt(1.0e4 + 0.01)
-    # Above the cap's reach it costs little.
-    for ι in (1.0e-4, 1.0, 1.0e4)
-        @test cv(capped, ι) ≈ smooth(cv(exact, ι))
+    for ι in (1.0e-4, 1.0, 4.0, 1.0e4)
+        c = cv(exact, ι)
+        @test cv(limited, ι) ≈ c / (1 + (c / 0.5)^4)^(1 / 4)
     end
-    @test cv(capped, 1.0e4) > 0.97 * cv(exact, 1.0e4)
+    @test cv(limited, 1.0e-4) ≈ 0.5
+    @test cv(limited, 1.0e-200) ≈ 0.5
+    @test cv(limited, 1.0e4) ≈ cv(exact, 1.0e4) rtol = 1.0e-3
+    # The limit never turns back, so more infections always vary less.
+    @test issorted(cv.(Ref(limited), exp10.(8:-0.1:-8)))
 
-    # The smooth cap takes off a constant, which would make the variation of
-    # millions of infections negative. The exact value is used there.
+    # Many infections keep the variation of a Poisson.
     none = InfectionNoise(; overdispersion = 0.0)
-    @test cv(none, 1.0e5) ≈ smooth(sqrt(1.0e-5))
-    for ι in (3.0e6, 1.0e8)
-        @test smooth(sqrt(1 / ι)) < 0
+    for ι in (1.0e5, 2.1e6, 3.0e6, 1.0e8)
         @test cv(none, ι) ≈ sqrt(1 / ι)
     end
     level = (;
@@ -76,7 +75,7 @@ end
     # Infections that are not positive have no variation, which is not an error
     # in the middle of a gradient.
     for ι in (-1.0, 0.0)
-        @test isnan(_noise_sd(capped, ι, 0.1))
+        @test isnan(_noise_sd(limited, ι, 0.1))
     end
 end
 
