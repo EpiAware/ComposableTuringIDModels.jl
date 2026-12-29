@@ -18,12 +18,7 @@ const QA_CONFIG = (
     formatter_env = joinpath(@__DIR__, "..", "formatter"),
 
     # Per-check Aqua relaxations, e.g. (; ambiguities = false). Empty = all on.
-    # `undocumented_names` is off because the package reexports all of
-    # Distributions and Turing (`@reexport`), pulling their public names into
-    # this module's namespace; those names are documented in their home
-    # packages, not here, so the in-namespace undocumented-names check is not
-    # meaningful for a reexporting package.
-    aqua = (; undocumented_names = false),
+    aqua = (;),
 
     # ExplicitImports `ignore`: symbols an extension legitimately imports
     # non-publicly. Tuple of Symbols, e.g. (:_internal_helper,).

@@ -76,7 +76,7 @@ simulate, so `forecast` throws an `ArgumentError`.
   - `chain`: the posterior samples from fitting `model` to `y`.
   - `horizon`: the number of future time points ``h`` to forecast.
 
-# Keyword arguments
+# Keyword Arguments
 
   - `future`: the values over the horizon of any data field that is not a count.
     A [`BinomialError`](@ref) reads `(y = successes, N = trials)`, and future

@@ -11,6 +11,7 @@
 <!-- badges:end -->
 
 Build infectious disease models from interchangeable parts, and simulate or fit them.
+It is for people who model outbreaks and know some Julia.
 
 ## Why ComposableTuringIDModels?
 
@@ -22,7 +23,17 @@ Build infectious disease models from interchangeable parts, and simulate or fit 
 
 ## Getting started
 
-Estimate the reproduction number from daily case counts.
+Install the packages this example loads.
+
+```julia
+using Pkg
+Pkg.add([
+    "ComposableTuringIDModels", "Distributions", "Turing",
+    "AlgebraOfGraphics", "CairoMakie",
+])
+```
+
+Then estimate the reproduction number from daily case counts.
 
 ```julia
 using ComposableTuringIDModels, Distributions, Random, Turing
@@ -124,7 +135,6 @@ IDModel
 The modelling code in this package is **ported and adapted** from the open-source, Apache-2.0 licensed `EpiAware` package ([CDCgov/Rt-without-renewal](https://github.com/CDCgov/Rt-without-renewal), ported from the fork [seabbs/Rt-without-renewal](https://github.com/seabbs/Rt-without-renewal)).
 ComposableTuringIDModels is a modified, derived work: it has been renamed, re-architected around the generic `as_turing_model` constructor, and upgraded to build against the latest Turing.jl.
 See [`NOTICE`](NOTICE) for attribution and [`LICENSE`](LICENSE) for the Apache-2.0 terms.
-The commit history is the record of what changed.
 
 <!-- standard-sections:start -->
 <!-- MANAGED by EpiAwarePackageTools.scaffold — do not edit between the

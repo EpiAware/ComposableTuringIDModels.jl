@@ -173,8 +173,8 @@ function HilbertSpaceGP(;
     return HilbertSpaceGP(length_scale, marginal_std, m, c, kernel, steps)
 end
 
-# A plain function, so that the waves are worked out once and not each time the
-# density is.
+# A plain function, so that the waves are made when the model is and not each
+# time the density is evaluated.
 function as_turing_model(model::HilbertSpaceGP, n::Int)
     steps = something(model.steps, n)
     n <= steps || throw(

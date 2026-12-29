@@ -8,6 +8,21 @@ These worked examples build complete models from the package's components and fi
 Most use real epidemic surveillance data and recreate published analyses.
 The Gaussian-process study instead fits data simulated from the model itself, where the point is to recover a known truth.
 Each one is self-contained and runs when the documentation is built, so the numbers you see are produced by the code on the page.
+They are for people who model outbreaks and know some Julia and some Bayesian statistics.
+
+## [Set up](@id setup)
+
+Each page names the packages it loads.
+The docs environment of the repository has them all, at versions that work together:
+
+```sh
+git clone https://github.com/EpiAware/ComposableTuringIDModels.jl
+cd ComposableTuringIDModels.jl
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+julia --project=docs
+```
+
+## Where to start
 
 !!! note "Sampling settings"
     To keep the documentation build to a sensible time, these tutorials draw moderate NUTS samples, two chains of 200-300 draws each, run in parallel with `MCMCThreads()`.

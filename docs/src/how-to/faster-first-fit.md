@@ -12,8 +12,8 @@ Create the package beside your project, and add what your models use.
 using Pkg
 Pkg.generate("StartUp")
 Pkg.activate("StartUp")
-Pkg.add(["ComposableTimeSeries", "ComposableTuringIDModels", "Distributions",
-    "Mooncake", "PrecompileTools", "Turing"])
+Pkg.add(["ComposableTuringIDModels", "Distributions", "Mooncake",
+    "PrecompileTools", "Turing"])
 ```
 
 Replace `StartUp/src/StartUp.jl` with a short fit of a model like your own.
@@ -24,12 +24,11 @@ module StartUp
 
 using ComposableTuringIDModels, Distributions, Mooncake, Turing
 using ComposableTuringIDModels: Renewal
-using ComposableTimeSeries: RandomWalk
 using PrecompileTools: @compile_workload
 
 function small_model()
     renewal = Renewal(; generation_time = Gamma(6.5, 0.62),
-        rt = LatentSeries(RandomWalk()), initialisation = Normal(3, 0.5))
+        initialisation = Normal(3, 0.5))
     observation = LatentDelay(
         ascertainment_dayofweek(NegativeBinomialError()),
         truncated(LogNormal(1.6, 0.5); upper = 14))

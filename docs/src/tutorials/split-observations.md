@@ -29,7 +29,6 @@ Here, `LatentDelay(SplitObservations((cases = …, deaths = …)), pmf)` applies
 !!! note "The threaded quantity is the expected, not the realised, series"
     A downstream stream reads its upstream stream's **expected** (pre-error) series, never its realised, sampled counts.
     So a cascade threads the *mean* reported cases into deaths, not a noisy draw.
-    The case where an observation depends on another stream's *realised* observation is not covered here and is out of scope for now.
 
 `SplitObservations` also prefixes each stream's sampled variables with the stream name automatically, so the streams stay distinct without any manual prefix layer.
 
