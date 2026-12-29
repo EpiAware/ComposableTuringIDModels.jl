@@ -11,6 +11,7 @@ using ComposableTuringIDModels: Gravity, Hierarchy, Renewal, Stratify, forecast
 using ComposedDistributions: sequential, uncertain
 import DistributionsInference, LoweredDistributions
 import Enzyme, ForwardDiff
+using DynamicPPL: LogDensityProblems
 using Optimization: Optimization
 using OptimizationOptimJL: LBFGS
 using Test
@@ -90,11 +91,53 @@ const EXTENSION = Base.get_extension(
     ComposableTuringIDModels, :ComposableTuringIDModelsWrenExt
 )
 
+# A component of a user's own that holds data, of which it uses `n` rows.
+struct Regression{M} <: ComposableTuringIDModels.AbstractPriorModel
+    x::M
+end
+@model function ComposableTuringIDModels.as_turing_model(m::Regression, n::Int)
+    β ~ product_distribution(fill(Normal(0, 0.1), size(m.x, 2)))
+    return view(m.x, 1:n, :) * β
+end
+
+@testset "a gradient does not copy the data of the model" begin
+    θ = [0.1, 0.2, 0.3]
+    function gradient_and_bytes(x, adtype; options...)
+        model = IDModel(
+            DirectInfections(;
+                Z = Regression(x), initialisation = Normal(3, 0.2)
+            ), PoissonError()
+        )
+        target = EXTENSION._Density(
+            IDProblem(model, fill(20, 12)), DynamicPPL.getlogjoint_internal
+        )
+        density = WrenCore.VecModel(
+            EXTENSION._wren_model(target), adtype;
+            latent_source = EXTENSION._FromModelPrior(target, Xoshiro(1)),
+            options...
+        )
+        run() = LogDensityProblems.logdensity_and_gradient(density, θ)
+        run()
+        return last(run()), @allocated(run())
+    end
+    large = randn(Xoshiro(1), 100_000, 2)
+    small = large[1:12, :]
+    enzyme = AutoEnzyme(; mode = Enzyme.Reverse)
+    right, _ = gradient_and_bytes(small, AutoForwardDiff())
+    for options in ((;), (; reduce_copies = false))
+        _, bytes = gradient_and_bytes(small, enzyme; options...)
+        gradient, more = gradient_and_bytes(large, enzyme; options...)
+        @test gradient ≈ right
+        # Coverage and bounds checks allocate too, but the same for both.
+        @test more - bytes < sizeof(large) / 10
+    end
+end
+
 @testset "the default backend takes models with every kind of part" begin
     delay(meanlog) = UncertainDelay(
         LogNormal,
         [Normal(meanlog, 0.1), truncated(Normal(0.5, 0.05); lower = 0)];
-        max_delay = 8
+        max_delay = 8, cutoff = nothing
     )
     walk, level = LatentSeries(RandomWalk()), Normal(4, 0.3)
     counts, g = NegativeBinomialError(), [0.2, 0.5, 0.3]

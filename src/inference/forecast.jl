@@ -217,26 +217,25 @@ const _EXPECTED_CAP = 1.0e9
 _finite_expected(x::Real) =
     isnan(x) ? zero(x) : clamp(x, zero(x), oftype(x, _EXPECTED_CAP))
 
-# The reporting completeness of a series and its horizon, where the data end at
-# the last day before the horizon.
-struct _FinalCounts{C <: AbstractPriorModel} <: AbstractPriorModel
-    cdf_model::C
+# The reporting delay of a series and its horizon, where the data end at the
+# last day before the horizon and the days after it are reported in full.
+struct _FinalCounts{D}
+    delay::D
     horizon::Int
 end
+_reporting_delay(delay::_FinalCounts) = delay
 
-# The curve is by age, so the days of the horizon, which are the most recent,
-# come first.
-@model function as_turing_model(m::_FinalCounts, n::Int)
-    completeness ~ as_turing_submodel(m.cdf_model, n - m.horizon)
-    return vcat(ones(eltype(completeness), m.horizon), completeness)
+@model function _delay_model(m::_FinalCounts, n)
+    delay ~ to_submodel(_delay_model(m.delay, n - m.horizon), false)
+    return _FinalCounts(delay, m.horizon)
 end
-
-# The curve covers the data alone.
-_by_day(m::_FinalCounts) = _by_day(m.cdf_model)
+function _share_reported(m::_FinalCounts, n)
+    share = _share_reported(m.delay, n - m.horizon)
+    return vcat(share, ones(eltype(share), m.horizon))
+end
 function _from_first_observation(m::_FinalCounts, observations)
     return _FinalCounts(
-        _from_first_observation(m.cdf_model, observations - m.horizon),
-        m.horizon
+        _from_first_observation(m.delay, observations - m.horizon), m.horizon
     )
 end
 
@@ -255,7 +254,7 @@ end
 function _with_final_counts(obs::RightTruncate, n_time, horizon)
     return RightTruncate(
         _with_final_counts(obs.model, n_time, horizon),
-        _FinalCounts(obs.cdf_model, horizon)
+        _FinalCounts(obs.delay, horizon)
     )
 end
 # Inside an aggregation both lengths are counted in windows.

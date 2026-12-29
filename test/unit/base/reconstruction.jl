@@ -49,7 +49,8 @@
             Normal(5.0, 2.0), 0.0, 15.0
         ), truncated(Normal(3.0, 1.0), 0.0, 15.0)
     ud(mu) = UncertainDelay(
-        LogNormal, [Normal(mu, 0.4), Normal(0.4, 0.2)]; max_delay = 10
+        LogNormal, [Normal(mu, 0.4), Normal(0.4, 0.2)];
+        max_delay = 10, cutoff = nothing
     )
     di, di2 = DirectInfections(; Z = Normal()), DirectInfections(
             ; Z = LatentSeries(ComposableTimeSeries.RandomWalk())
@@ -343,17 +344,20 @@
             (di,), (di2,),
         ),
         (
-            "UncertainDelay", (p, f, d, dd) -> UncertainDelay(
-                f, p; max_delay = d, width = dd
+            "UncertainDelay", (p, f, d, dd, c) -> UncertainDelay(
+                f, p; max_delay = d, width = dd, cutoff = c
             ),
-            (:params, :family, :max_delay, :width),
-            ([Normal(1.5, 0.4), Normal(0.4, 0.2)], LogNormal, 10.0, 1.0),
+            (:params, :family, :max_delay, :width, :cutoff),
+            (
+                [Normal(1.5, 0.4), Normal(0.4, 0.2)], LogNormal, 10.0, 1.0,
+                nothing,
+            ),
             (
                 [
                     LatentSeries(ComposableTimeSeries.RandomWalk()),
                     Normal(0.5, 0.2),
                 ],
-                Gamma, 20.0, 2.0,
+                Gamma, 20.0, 2.0, 0.5,
             ),
         ),
         (
@@ -410,13 +414,13 @@
         ),
         (
             "RightTruncate", (m, c) -> RightTruncate(m, c), (
-                :model, :cdf_model,
+                :model, :delay,
             ),
-            (err, [0.5, 1.0]), (err2, [0.2, 0.6, 1.0]),
+            (err, [0.5, 0.5]), (err2, [0.2, 0.4, 0.4]),
         ),
         (
             "ReportTriangle", (m, d) -> ReportTriangle(m, d), (
-                :error_model, :delay_model,
+                :error_model, :delay,
             ),
             (err, [0.6, 0.4]), (err2, [0.2, 0.3, 0.5]),
         ),
@@ -425,14 +429,6 @@
                 :delay, :report_day,
             ),
             ([0.6, 0.4], Normal()), ([0.2, 0.3, 0.5], IID(Normal())),
-        ),
-        (
-            "ReportingCDF", c -> ReportingCDF(c), (:cdf,), ([0.5, 1.0],),
-            ([0.2, 0.6, 1.0],),
-        ),
-        (
-            "ReportingPMF", p -> ReportingPMF(p), (:pmf,), ([0.5, 0.5],),
-            ([0.2, 0.3, 0.5],),
         ),
         (
             "PrefixObservationModel", (m, p) -> PrefixObservationModel(m, p), (
@@ -557,8 +553,7 @@ end
             :PrefixLatentModel, :PrefixObservationModel,
             :RecordExpectedInfections, :RecordExpectedLatent,
             :RecordExpectedObs, :Renewal, :Replicate, :ReportEffects,
-            :ReportTriangle,
-            :ReportingCDF, :ReportingPMF, :RightTruncate, :SEIRParams,
+            :ReportTriangle, :RightTruncate, :SEIRParams,
             :SIRParams, :SeedingPath, :SplitObservations, :StochasticRenewal,
             :Stratify,
             :TransformLatentModel, :TransformObservationModel, :UncertainDelay,

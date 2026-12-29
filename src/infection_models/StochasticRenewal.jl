@@ -201,8 +201,12 @@ Base.eltype(::Type{<:_DrawnInfections{G, K, R}}) where {G, K, R} =
 
 # The support of a day's draw is the same at any expectation, so a sampler
 # transforms the draws as it does independent ones.
-_same_support(d::_DrawnInfections) =
-    product_distribution(fill(_noise_dist(d.noise, 1.0, 0.1), length(d)))
+# `_noise_dist` checks its moments and may return a `_NoDraw`, a `Union` that
+# Enzyme rejects, and these moments are always valid.
+function _same_support(d::_DrawnInfections)
+    day = _native_dist(d.noise.dist, 1.0, _noise_sd(d.noise, 1.0, 0.1))
+    return filldist(day, length(d))
+end
 for f in (
         :to_vec, :from_vec, :to_linked_vec, :from_linked_vec, :vec_length,
         :linked_vec_length, :optic_vec, :linked_optic_vec,
@@ -242,13 +246,13 @@ end
 # ReverseDiff records a broadcast as one step of its tape, and not one or more
 # for each number, when the function holds no data and is given only numbers.
 struct _DayScore{D} <: Function end
-function (::_DayScore{D})(ι, ξ, x, cv_cap, cv_sharpness) where {D}
-    sd = _noise_sd(ι, ξ, cv_cap, cv_sharpness)
+function (::_DayScore{D})(ι, ξ, x, inv_cap4) where {D}
+    sd = _noise_sd(ι, ξ, inv_cap4)
     lp = logpdf(_moment_dist(D, ι, sd), x)
     return convert(float(promote_type(typeof(ι), typeof(ξ), typeof(x))), lp)
 end
 _day_scores(noise::InfectionNoise{Type{D}}, ι, ξ, x) where {D} =
-    _DayScore{D}().(ι, ξ, x, noise.cv_cap, noise.cv_sharpness)
+    _DayScore{D}().(ι, ξ, x, _inv_cap4(noise))
 
 # What each day's draw is expected to be, given the draws of every day.
 # The draws make the infections, those lead to the next ones, and what they lead

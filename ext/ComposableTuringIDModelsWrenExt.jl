@@ -20,6 +20,9 @@ struct _Density{D}
     density::D
 end
 EnzymeRules.inactive_type(::Type{<:_Density}) = true
+# For Enzyme, Wren copies each argument for every gradient, or compiles another
+# gradient to find that it need not. A constant never needs the copy.
+WrenCore._needs_copy(::Type{<:_Density}) = false
 
 function _Density(problem::IDProblem, objective)
     return _Density(

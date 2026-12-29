@@ -81,8 +81,8 @@ using ReparameterisedDistributions: Reparameterised, reparameterise, to_native,
     valid_moments
 using ReproductionNumber: growth_rate, GrowthRate
 using ModifiedDistributions: apply_hazard_effects
-using SciMLBase: SciMLBase, ODEProblem, ODEFunction, ReturnCode,
-    build_solution, remake, solve
+using SciMLBase: SciMLBase, AbstractSciMLSolution, ODEProblem, ODEFunction,
+    ReturnCode, build_solution, remake, solve, successful_retcode
 
 # --- core architecture ---
 export as_turing_model, as_turing_submodel
@@ -114,8 +114,8 @@ export PoissonError, NegativeBinomialError, NormalError, LogNormalError,
     ObservationError, BinomialError, LatentDelay, UncertainDelay
 
 # --- observation modifiers / manipulators ---
-export Ascertainment, ascertainment_dayofweek, RightTruncate, ReportingCDF,
-    ReportTriangle, ReportingTriangle, ReportingPMF, ReportEffects,
+export Ascertainment, ascertainment_dayofweek, RightTruncate,
+    ReportTriangle, ReportingTriangle, ReportEffects,
     PrefixObservationModel,
     RecordExpectedObs, TransformObservationModel
 

@@ -65,7 +65,7 @@ nothing # hide
 ## Simulate a reporting triangle
 
 We take the fully-reported Italy confirmed-case series as the *eventual* totals, split each day's total across reporting delays with the delay PMF, then mask the cells not yet reported at ``\text{now} = n``.
-The [`ReportingPMF`](@ref) discretises the reporting delay with the same [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl) path the rest of the package uses.
+The delay in days is discretised with the same [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl) path the rest of the package uses.
 
 ```@example nowcast
 datapath = joinpath(pkgdir(ComposableTuringIDModels),
@@ -76,8 +76,8 @@ eventual = italy.confirm[1:n]                 # eventual (complete) totals
 
 # A log-normal delay with every report in by day 10.
 reporting_delay = truncated(LogNormal(1.6, 0.5); upper = 10)
-delay_pmf = ReportingPMF(reporting_delay)
-pmf = delay_pmf.pmf.kernel                     # delays 0 … Dmax
+tri_obs = ReportTriangle(error, reporting_delay)
+pmf = tri_obs.delay.kernel                     # delays 0 … Dmax
 Dmax = length(pmf) - 1
 nothing # hide
 ```
@@ -141,9 +141,8 @@ The corrections differ from the plain model only in their observation model, so 
 using Accessors
 
 naive_model = IDModel(renewal, error)
-rt_obs = RightTruncate(error, ReportingCDF(reporting_delay))
+rt_obs = RightTruncate(error, reporting_delay)
 rt_model = @set naive_model.observation_model = rt_obs
-tri_obs = ReportTriangle(error, delay_pmf)
 tri_model = @set naive_model.observation_model = tri_obs
 ```
 
@@ -192,9 +191,9 @@ This treats what is still to come as independent of the reports to date, as the 
 
 ```@example nowcast
 unreported = zeros(n)
-unreported[1:(Dmax + 1)] = max.(1 .- cumsum(pmf), 0)
+unreported[(n - Dmax):n] = reverse(max.(1 .- cumsum(pmf), 0))
 rest_model = @set naive_model.observation_model =
-    RightTruncate(error, unreported)
+    TransformObservationModel(error, Y_t -> Y_t .* unreported)
 rest = as_turing_model(rest_model, missing, n)
 drawn_rest = vec(returned(rest, predict(rest, chains.right_truncate)))
 truncate_nowcast = observed_so_far .+ stack(d -> d.generated_y_t, drawn_rest)
@@ -298,7 +297,7 @@ Reports are often fewer at weekends, whichever day the cases began.
 [`ReportEffects`](@ref) adds an effect of the report day to a delay, and both corrections take it in place of the delay.
 
 ```@example nowcast
-weekend_delay = ReportEffects(delay_pmf;
+weekend_delay = ReportEffects(reporting_delay;
     report_day = broadcast_dayofweek(HierarchicalNormal(); link = identity))
 weekend_obs = ReportTriangle(error, weekend_delay)
 weekend_model = @set naive_model.observation_model = weekend_obs

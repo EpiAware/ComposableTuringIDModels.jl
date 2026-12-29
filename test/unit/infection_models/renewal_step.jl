@@ -67,7 +67,7 @@ end
     # An estimated interval is drawn each time under its own name.
     estimated = UncertainDelay(
         LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-        max_delay = 14
+        max_delay = 14, cutoff = nothing
     )
     @test Renewal(estimated).generation_time isa UncertainDelay
     level = (; rt = FixedIntercept(log(2.0)), initialisation = Dirac(log(10.0)))

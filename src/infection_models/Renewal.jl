@@ -59,7 +59,9 @@ Handing `rt` a [`Stratify`](@ref) (or [`Replicate`](@ref)) and calling
 `as_turing_model(renewal, (n_strata, n_time))` runs one renewal recursion per
 stratum. `R_t` is a `n_strata × n_time` matrix, each stratum has its own seed
 (from a vector-valued `initialisation`, or the same scalar seed broadcast to
-every stratum), and each stratum's incidence window advances on its own. The
+every stratum), and each stratum's incidence window advances on its own. To draw
+a seed for each stratum from one prior, use `filldist(prior, n_strata)`, which
+can be much faster to differentiate than a vector that repeats it. The
 `mixing` keyword couples the strata by mixing the generation-interval
 convolutions before ``R_t``, so the force of infection on stratum ``g`` is
 ``R_{g,t} \sum_h K_{gh} \sum_i g_i I_{h,t-i}``. It defaults to `I`
@@ -153,7 +155,7 @@ using ComposableTuringIDModels: Renewal
 using ComposableTimeSeries: RandomWalk
 gen = UncertainDelay(
     LogNormal, [Normal(1.9, 0.2), truncated(Normal(0.5, 0.2), 0, Inf)];
-    max_delay = 14)
+    max_delay = 40)
 renewal = Renewal(; generation_time = gen, rt = LatentSeries(RandomWalk()),
     initialisation = Normal())
 rand(as_turing_model(renewal, 20))

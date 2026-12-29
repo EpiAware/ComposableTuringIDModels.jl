@@ -53,7 +53,7 @@ scale_prior = truncated(Normal(0, 0.125); lower = 0)
 latent = LatentSeries(
     AR(2); φ = [truncated(Normal(0.8, 0.05), 0, 1),
         truncated(Normal(0.1, 0.05), 0, 1)],
-    init = [Normal(0.0, 0.2), Normal(0.0, 0.2)],
+    init = Normal(0.0, 0.2),
     ϵ_t = HierarchicalNormal(std = scale_prior))
 renewal = Renewal(; generation_time = Gamma(6.5, 0.62),
     rt = latent, initialisation = Normal(log(100.0), 0.1))
