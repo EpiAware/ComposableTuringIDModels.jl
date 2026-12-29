@@ -13,15 +13,18 @@ A deterministic renewal fixes infections at the renewal expectation ``\iota_t``.
 ```
 
 ``\iota_t = R_t \sum_i I_{t-i} g_i`` is the renewal expectation and ``\xi`` the overdispersion, so ``\xi = 0`` leaves Poisson variance.
-The coefficient of variation that follows is ``c_t = \sqrt{1/\iota_t + \xi^2}``, which diverges as ``\iota_t`` approaches zero.
-An arbitrarily small expectation would then get an arbitrarily wide draw.
-A smooth upper limit ``u - \mathrm{softplus}(u - c_t, k)`` holds it, with `cv_cap` = ``u`` and `cv_sharpness` = ``k``.
-An infinite `cv_cap` removes the limit and restores the exact negative-binomial variance.
+The coefficient of variation that follows is ``c_t = \sqrt{1/\iota_t + \xi^2}``, which grows without bound as ``\iota_t`` approaches zero.
+A `LogNormal` that wide puts nearly every draw near zero, so ``c_t`` goes through a smooth link that keeps it below a limit:
 
-Being smooth costs the limit an absolute offset, ``\log(1 + e^{-k(u - c_t)}) / k``, which is 0.2% of the coefficient of variation at the defaults and ``6.7 \times 10^{-4}`` as ``c_t`` approaches zero.
-Subtracting it from a smaller coefficient of variation would leave zero or less, which is no distribution at all, so the limit applies only while it returns a positive value.
-Below that the limit is nowhere near binding, 0.5 against ``6.7 \times 10^{-4}``, and the exact coefficient of variation is used.
-This is reached with `overdispersion = 0` past a few million infections.
+```math
+\frac{c_t}{\left(1 + (c_t / u)^k\right)^{1 / k}},
+```
+
+with `cv_cap` = ``u`` and `cv_sharpness` = ``k``.
+It leaves a small ``c_t`` as it is, so the variance is that of the negative binomial once many infections are expected.
+An infinite `cv_cap` removes the limit.
+
+The R package EpiSewer subtracts a softplus in place of this link, and its coefficient of variation differs by 1 to 3% where the limit matters.
 
 `dist` is the family those moments are matched onto.
 The default `LogNormal` keeps infections positive by construction, so no truncation is needed and no proposal can drive a downstream log-normal observation model to a negative mean.
@@ -47,8 +50,8 @@ The same specification drives both parameterisations.
 
   - `dist`: the noise family (default `LogNormal`).
   - `overdispersion`: the prior for ``\xi``, or a fixed scalar that costs no parameter.
-  - `cv_cap`: the soft upper limit on the coefficient of variation.
-  - `cv_sharpness`: how sharply that limit is approached.
+  - `cv_cap`: the upper limit on the coefficient of variation (default 0.5).
+  - `cv_sharpness`: how sharply that limit is approached (default 5).
 
 # Examples
 
@@ -70,7 +73,7 @@ nothing
 
   - `dist`: the noise family, matched to the negative-binomial moments.
   - `overdispersion`: the prior for ``\xi``, or a fixed scalar.
-  - `cv_cap`: the soft upper limit on the coefficient of variation.
+  - `cv_cap`: the upper limit on the coefficient of variation.
   - `cv_sharpness`: the sharpness of that limit.
 """
 struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
@@ -78,9 +81,9 @@ struct InfectionNoise{D, X, C} <: AbstractRenewalModifier
     dist::D
     "Prior for the overdispersion ``\\xi``, or a fixed scalar."
     overdispersion::X
-    "Soft upper limit on the coefficient of variation."
+    "Upper limit on the coefficient of variation."
     cv_cap::C
-    "Sharpness of the soft limit."
+    "Sharpness of that limit."
     cv_sharpness::C
 
     # An inner constructor so no default one is generated. The family has to
@@ -104,28 +107,20 @@ end
 
 function InfectionNoise(;
         dist = LogNormal, overdispersion = 0.1, cv_cap = 0.5,
-        cv_sharpness = 10.0
+        cv_sharpness = 5.0
     )
     cap, sharp = promote(cv_cap, cv_sharpness)
     return InfectionNoise(dist, overdispersion, cap, sharp)
 end
 
 # The negative-binomial standard deviation `sqrt(iota (1 + iota ξ²))`, written
-# as `c_t ι` so the cap applies to the coefficient of variation.
+# as `c_t ι` so the limit applies to the coefficient of variation.
 #
 # A non-positive expectation has no such moment pair, so it returns `NaN`, which
 # the moment core's guards turn into a `-Inf` score or a `NaN` draw.
-#
-# The smooth cap costs an offset of `log1p(exp(-k(u - c)))/k`, 6.7e-4 at the
-# defaults, and a small `ξ` past a few million infections makes the raw
-# coefficient of variation smaller than that. The capped value is therefore used
-# only while it is positive, and below that a cap of 0.5 is nowhere near
-# binding.
 function _noise_sd(ι, ξ, cv_cap, cv_sharpness)
     ι > 0 || return convert(typeof(float(ι * ξ * cv_cap)), NaN)
-    raw = sqrt(inv(ι) + ξ^2)
-    capped = _soft_upper(raw, cv_cap, cv_sharpness)
-    return (capped > 0 ? capped : raw) * ι
+    return _limit_link(sqrt(inv(ι) + ξ^2), cv_cap, cv_sharpness) * ι
 end
 
 function _noise_sd(noise::InfectionNoise, ι, ξ)

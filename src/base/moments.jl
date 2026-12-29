@@ -182,26 +182,25 @@ end
 
 # --- the soft cap -----------------------------------------------------------
 
-# `softplus(x, k) = log1p(exp(k x)) / k`, through `log1pexp` because the naive
-# form overflows to `Inf` once `k x` passes about 709 and a diverging proposal
-# reaches that. `log1pexp` returns its argument there instead.
-_softplus(x, k) = log1pexp(k * x) / k
-
 @doc raw"""
-A smooth upper limit on `x`,
+A smooth one-to-one map from ``(0, \infty)`` to ``(0, u)``,
 
 ```math
-\mathrm{soft\_upper}(x, u, k) = u - \mathrm{softplus}(u - x, k),
+\frac{x}{\left(1 + (x / u)^k\right)^{1 / k}},
 ```
 
-which tracks `x` well below the limit `u` and saturates at it above. `k` sets
-how sharply the two meet. An infinite `u` is no limit at all and returns `x`
-unchanged, which is how a component offers the exact, uncapped quantity.
+which leaves `x` alone well below `u` and flattens out at it above.
+`k` sets how sharply the two meet.
+An infinite `u` is no limit, and returns `x` unchanged.
 
 # Arguments
 
-  - `x`: the quantity being limited.
+  - `x`: the positive quantity being limited.
   - `u`: the upper limit.
   - `k`: the sharpness of the limit.
 """
-_soft_upper(x, u, k) = isfinite(u) ? u - _softplus(u - x, k) : x
+function _limit_link(x, u, k)
+    isfinite(u) || return x
+    # On the log scale, as the power overflows for a large `x`.
+    return exp(log(x) - log1pexp(k * log(x / u)) / k)
+end

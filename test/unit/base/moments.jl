@@ -97,27 +97,25 @@ end
     @test _moment_draw(LogNormal, 10.0, 1.0, 0.0) ≈ 10.0 / sqrt(1.01)
 end
 
-@testitem "the soft cap holds and does not overflow" setup = [Common] begin
-    import ComposableTuringIDModels: _softplus, _soft_upper
+@testitem "the limit link keeps small values and flattens at its limit" setup = [Common] begin
+    using ForwardDiff
+    import ComposableTuringIDModels: _limit_link
 
-    # `soft_upper(x, u, k) = u - softplus(u - x, k)`, tracking `x` well below
-    # the cap and saturating at it above.
-    @test _soft_upper(0.01, 0.5, 10.0) ≈ 0.01 atol = 2.0e-3
-    @test _soft_upper(0.1, 0.5, 10.0) ≈ 0.1 atol = 2.0e-2
-    @test _soft_upper(50.0, 0.5, 10.0) ≈ 0.5 atol = 1.0e-6
-    # An infinite cap is no cap at all.
-    @test _soft_upper(50.0, Inf, 10.0) == 50.0
-
-    # The naive `log1p(exp(k x)) / k` overflows to `Inf` once `k x` passes
-    # about 709, which a diverging proposal reaches. The stable form is
-    # asymptotically `x` there.
-    @test isinf(log1p(exp(800.0)))
-    @test _softplus(80.0, 10.0) ≈ 80.0
-    @test _softplus(1.0e6, 10.0) ≈ 1.0e6
-    @test isfinite(_soft_upper(-1.0e6, 0.5, 10.0))
-    @test _soft_upper(-1.0e6, 0.5, 10.0) ≈ -1.0e6
-    # Below the overflow it is the naive form, exactly.
-    @test _softplus(0.3, 10.0) ≈ log1p(exp(3.0)) / 10.0
+    link(x) = _limit_link(x, 0.5, 5.0)
+    for x in (1.0e-8, 1.0e-3, 0.03)
+        @test link(x) ≈ x rtol = 1.0e-6
+    end
+    @test link(0.5) ≈ 0.5 / 2^(1 / 5)
+    # Raising a value this large to a power would overflow.
+    @test link(1.0e200) ≈ 0.5
+    @test ForwardDiff.derivative(link, 1.0e200) ≈ 0 atol = 1.0e-200
+    # It never turns back, so it is one to one.
+    xs = exp.(-12:0.1:2)
+    @test issorted(link.(xs))
+    @test all(x -> 0 < link(x) < 0.5, xs)
+    @test all(>(0), ForwardDiff.derivative.(link, xs))
+    # An infinite limit is none.
+    @test _limit_link(50.0, Inf, 5.0) == 50.0
 end
 
 @testitem "the moment core is type stable and gradient safe" setup = [Common] begin
