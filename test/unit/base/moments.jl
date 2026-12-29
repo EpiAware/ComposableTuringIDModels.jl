@@ -1,5 +1,5 @@
 # Tests for the moment-matching core: the closed-form fast paths, the guards
-# that keep an invalid moment pair off `rand` and `quantile`, and the soft cap.
+# that keep an invalid moment pair off `rand` and `quantile`, and the limit link.
 
 @testitem "the fast draw agrees with the generic moment-matched path" setup = [Common] begin
     using ReparameterisedDistributions

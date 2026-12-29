@@ -180,7 +180,7 @@ function _moment_draw(family::Type{F}, mean, sd, z) where {F}
     return _moment_quantile(family, mean, sd, z)
 end
 
-# --- the soft cap -----------------------------------------------------------
+# --- a limit on a positive number --------------------------------------------
 
 @doc raw"""
 A smooth one-to-one map from ``(0, \infty)`` to ``(0, u)``,
