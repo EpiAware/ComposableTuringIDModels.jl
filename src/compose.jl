@@ -72,51 +72,45 @@ observation_streams(model::IDModel, y_t) = observation_streams(
 )
 
 @doc raw"""
-Narrow a data argument to a concrete element type before conditioning a model
-on it, when nothing in it is actually `missing`.
+    concrete_observations(y)
 
-Data simulated from a model's prior keeps a `Union{Missing, T}` element type
-even once every entry is concrete. Conditioning on that makes DynamicPPL
-`deepcopy` the argument on every evaluation, which Enzyme cannot differentiate
-in reverse mode. Narrowing avoids both the copy and the failure.
+Prepare data for an observation model, so that the element type of a series
+does not allow `missing`.
 
-A vector with any `missing` in it is split into a [`MissingObservations`](@ref)
-carrier instead: a concrete value vector plus a presence mask, neither of which
-admits `Missing` in its type. An all-missing vector (such as
-`Vector{Union{Missing, Int}}(missing, n)`) is the exception: it returns a fresh
-`Vector{Missing}` sized off the input, taking the predictive route instead of a
-carrier. This is also what detaches the data from the
-caller: the carrier is scored by reading it, so a blank's draw can never be
-written back into the array that was handed over. Data reached through a
-`NamedTuple` field or a struct field is not a model argument, so this is the
-only thing standing between it and the `y_t[i] ~ …` sugar's `setindex!!`.
+An [`IDModel`](@ref) does this to its data. In a Turing model of your own, call
+it on the data before the data goes into the model, and give the streams of a
+[`SplitObservations`](@ref) as a `NamedTuple`.
 
-A partially- or fully-missing matrix (the strata data a data-driven
-[`SplitObservations`](@ref) reads shape from) and a scalar `missing` are returned
-unchanged, and so is an array whose element type is already concrete. A
-`Vector{Missing}` is returned unchanged too: it carries no value type to build
-a carrier from, and nothing can be written into it either (the sugar widens it
-into a fresh array). A `NamedTuple` of streams is narrowed field-wise, so each
-per-stream submodel receives a concrete vector (or a `MissingObservations`
-carrier).
-
-[`as_turing_model(::IDModel, y_t, n)`](@ref as_turing_model) applies this to
-its `y_t` automatically, and so does every observation model that reads its
-series out of a `NamedTuple` or a struct. It is exposed for data built
-elsewhere by simulating from a prior.
-
-A gap in a fitted series is marginalised out, as described under
-[`MissingObservations`](@ref).
+| Data | Result |
+|---|---|
+| a series with nothing missing | the same values with a concrete type |
+| a series with gaps | a [`MissingObservations`](@ref), with the gaps left out |
+| a series with nothing observed | a `Vector{Missing}`, which a model simulates |
+| a `NamedTuple` | each field prepared in the same way |
+| a matrix with gaps, or `missing` | returned unchanged |
 
 # Arguments
 
-  - `y`: the data argument to narrow — an `AbstractArray`, a `NamedTuple` of
-    them, or a scalar (e.g. `missing`, returned unchanged).
+  - `y`: the data, as an `AbstractArray`, a `NamedTuple` of them or `missing`.
+
+# Examples
+
+```jldoctest
+using ComposableTuringIDModels: concrete_observations
+y = concrete_observations((cases = [2, missing, 5], deaths = [0, 1, 1]))
+y.cases.value, y.cases.present, y.deaths
+# output
+([2, 0, 5], Bool[1, 0, 1], [0, 1, 1])
+```
 """
 function concrete_observations(y::AbstractArray)
     eltype(y) >: Missing || return y
     return any(ismissing, y) ? y : identity.(y)
 end
+# A model that holds data with a `Union{Missing, T}` element type copies it on
+# every evaluation, which Enzyme cannot differentiate in reverse.
+# A carrier is only read, so a gap's draw is never written into the caller's
+# array.
 function concrete_observations(y::AbstractVector)
     eltype(y) >: Missing || return y
     any(ismissing, y) || return identity.(y)

@@ -16,7 +16,7 @@ import DifferentiationInterfaceTest as DIT
 import ForwardDiff
 using ComposableTuringIDModels
 using ComposableTuringIDModels: Hierarchy, IID,
-    Renewal, Aggregate, Stratify, Replicate, Gravity
+    MissingObservations, Renewal, Aggregate, Stratify, Replicate, Gravity
 using ComposableTimeSeries: AR, ARIMA, Differencing, MA, RandomWalk
 using ComposableTuringIDModels: Intercept, pairwise_generation_time
 using ComposableTuringIDModels: Matern52Kernel
@@ -71,6 +71,22 @@ const _FAR_OUT = (;
 const _NORMAL_NOISE = "StochasticRenewal+Normal noise posterior"
 function _prior_draw(model)
     return link(VarInfo(Random.Xoshiro(1), model), model)[:]
+end
+
+# A series with a gap, in a model that reads what the `Aggregate` returns.
+# The gradient goes through a value in the data and through the expected
+# values, so it is wrong if either is taken for a constant.
+DynamicPPL.@model function _reads_aggregate(aggregate)
+    report ~ Normal(3.0, 1.0)
+    level ~ Normal()
+    y = MissingObservations(
+        [0.0, report, 0.0, 0.0, 0.0, 2 * report],
+        [true, true, true, false, true, true]
+    )
+    z ~ as_turing_submodel(aggregate, y, exp(level) .* (1:6))
+    total = sum(z.expected)
+    20.0 ~ Normal(total, 2.0)
+    return nothing
 end
 
 # Build the registry's models once. Conditioned (posterior) scenarios use data
@@ -501,6 +517,13 @@ function _models()
         ),
         Aggregate(PoissonError(), [0, 0, 0, 0, 0, 0, 7])
     )
+    # The same with a report that is blank, scored by a non-count error.
+    aggregate_gap = IDModel(
+        DirectInfections(
+            ; Z = LatentSeries(RandomWalk()), initialisation = Normal()
+        ),
+        Aggregate(NormalError(), [0, 2])
+    )
     # Partially-missing observations: the blank entries are marginalised out,
     # so the gradient covers the carrier's scoring loop skipping them.
     partialmiss = IDModel(
@@ -723,6 +746,10 @@ function _models()
     # Blank two entries so the scenario really is partially missing.
     y_partialmiss = Vector{Union{Missing, Float64}}(sim(partialmiss, n, 113))
     y_partialmiss[[3, 7]] .= missing
+    y_aggregate_gap = Vector{Union{Missing, Float64}}(
+        sim(aggregate_gap, 14, 134)
+    )
+    y_aggregate_gap[4] = missing
     y_transobs = sim(transobs, n, 114)
     y_normalobs = sim(normalobs, n, 115)
     y_split = sim(split, n, 116)
@@ -1100,6 +1127,15 @@ function _models()
         (
             _NORMAL_NOISE,
             as_turing_model(normal_noise, y_normal, n),
+        ),
+        # a report that did not arrive, in a series of reporting windows
+        (
+            "DirectInfections+Aggregate partially-missing posterior",
+            as_turing_model(aggregate_gap, y_aggregate_gap, 14),
+        ),
+        (
+            "Aggregate with a gap, read by another model",
+            _reads_aggregate(Aggregate(NormalError(), [0, 2])),
         ),
     ]
 end

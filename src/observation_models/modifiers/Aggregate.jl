@@ -14,6 +14,19 @@ function _return_aggregate(pred_obs, idx, n)
     return agg_obs
 end
 
+# The data an `Aggregate` returns, zero on the days without a report.
+# Data with gaps is read from the carrier it came in, because Enzyme cannot
+# compile a copy of a series that holds `missing`.
+_return_reports(y_t, pred_obs, idx, n) = _return_aggregate(pred_obs, idx, n)
+_return_reports(y_t::NamedTuple, pred_obs, idx, n) =
+    _return_reports(y_t.y, pred_obs, idx, n)
+function _return_reports(y_t::MissingObservations, _, idx, n)
+    reported = in(idx).(1:n)
+    return _restore_missing(
+        MissingObservations(y_t.value .* reported, y_t.present .| .!reported)
+    )
+end
+
 @doc raw"""
 Aggregate the expected observations of an underlying model over reporting windows.
 
@@ -180,7 +193,7 @@ end
     )
     # Scatter counts and means back into length-`n` vectors (zeros where
     # absent).
-    y_t = _return_aggregate(inner.y_t, idx, n)
+    y_t = _return_reports(y_t, inner.y_t, idx, n)
     expected = _return_aggregate(inner.expected, idx, n)
     return (; y_t, expected)
 end
