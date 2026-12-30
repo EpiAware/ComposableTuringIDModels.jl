@@ -251,6 +251,81 @@ end
     )
 end
 
+# A network from Catalyst has items of its own and is not in the registry, as
+# every backend's job would then load Catalyst and ModelingToolkit.
+@testsnippet NetworkGradient begin
+    using Catalyst: @reaction_network
+    using ComposableTuringIDModels, Distributions
+    using DynamicPPL: LinkAll, LogDensityFunction, getlogjoint_internal
+    using FiniteDifferences: central_fdm, grad
+    import LogDensityProblems as LDP, ModelingToolkit, SciMLSensitivity
+
+    # The species are given out of order, and one of them is fixed.
+    sir = @reaction_network begin
+        β, S + I --> 2I
+        γ, I --> R
+    end
+    network = CatalystODEParams(
+        sir;
+        tspan = (0.0, 15.0),
+        u0_priors = [sir.R => 0.0, sir.I => Beta(1, 99), sir.S => Beta(99, 1)],
+        p_priors = [
+            sir.γ => LogNormal(-1.6, 0.05), sir.β => LogNormal(-0.7, 0.05),
+        ]
+    )
+    infections = ODEProcess(;
+        params = network, sol2infs = sol -> 1000 .* sol[sir.I, :],
+        solver_options = (; saveat = 1.0, reltol = 1.0e-10, abstol = 1.0e-10)
+    )
+    counts = [10, 13, 18, 24, 31, 42, 55, 71, 90, 112, 135, 157, 178, 195]
+    posterior = as_turing_model(
+        IDModel(infections, PoissonError()), [counts; 207; 213], 16
+    )
+    density(; adtype...) =
+        LogDensityFunction(
+        posterior, getlogjoint_internal, LinkAll(); adtype...
+    )
+    function test_network(name)
+        named = filter(b -> b.name == name, ADFixtures.backends())
+        adtype = only(named).backend
+        at = [-4.0, 4.0, -1.6, -0.7]
+        want = only(
+            grad(central_fdm(5, 1), x -> LDP.logdensity(density(), x), at)
+        )
+        value, found = LDP.logdensity_and_gradient(density(; adtype), at)
+        @test value ≈ LDP.logdensity(density(), at)
+        return @test found ≈ want rtol = 1.0e-5
+    end
+end
+
+@testitem "ForwardDiff through a Catalyst network" tags = [:ad, :forwarddiff] setup = [ADHelpers, NetworkGradient] begin
+    test_network("ForwardDiff")
+end
+
+@testitem "compiled ReverseDiff through a Catalyst network" tags = [:ad, :reversediff_compiled] setup = [ADHelpers, NetworkGradient] begin
+    test_network("ReverseDiff (compiled)")
+end
+
+@testitem "ReverseDiff through a Catalyst network" tags = [:ad, :reversediff] setup = [ADHelpers, NetworkGradient] begin
+    test_network("ReverseDiff (tape)")
+end
+
+@testitem "Mooncake reverse through a Catalyst network" tags = [:ad, :mooncake, :mooncake_reverse] setup = [ADHelpers, NetworkGradient] begin
+    test_network("Mooncake reverse")
+end
+
+@testitem "Mooncake forward through a Catalyst network" tags = [:ad, :mooncake, :mooncake_forward] setup = [ADHelpers, NetworkGradient] begin
+    test_network("Mooncake forward")
+end
+
+@testitem "Enzyme reverse through a Catalyst network" tags = [:ad, :enzyme, :enzyme_reverse] setup = [ADHelpers, NetworkGradient] begin
+    test_network("Enzyme reverse (runtime activity)")
+end
+
+@testitem "Enzyme forward through a Catalyst network" tags = [:ad, :enzyme, :enzyme_forward] setup = [ADHelpers, NetworkGradient] begin
+    test_network("Enzyme forward (runtime activity)")
+end
+
 @testitem "Mooncake reverse gradients (marginal)" tags = [:ad, :mooncake, :mooncake_reverse] setup = [ADHelpers] begin
     test_working_backend("Mooncake reverse")
 end

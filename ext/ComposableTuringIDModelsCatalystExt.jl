@@ -19,18 +19,10 @@
 # this extension is purely additive and only pulls in the heavy symbolic stack
 # when a user explicitly `using Catalyst`.
 #
-# Sampling and problem rebuilding are fully SYMBOLIC. `as_turing_model` returns
-# `symbol => value` maps and `remake` places each value into the problem by
-# name, so we never resolve or sort stored indices and never assume a positional
-# layout (Catalyst sorts species/parameters internally, so that order is not the
-# order you wrote the network in). The solution is likewise indexed symbolically
-# with the network's own handles, e.g. `sol2infs = sol -> sol[rn.I, :]`.
-#
-# The MTK/Catalyst `ODEProblem` stores parameters as a structured
-# `MTKParameters`
-# object and runs an initialization system, so we rebuild with
-# `build_initializeprob = false`, which bypasses that init system and is the
-# reverse-mode-AD-safe path.
+# Catalyst sorts species and parameters itself, so the place of each one is
+# found by name when the network is read, and the sampled values go to the
+# problem as vectors in that order. The solution is read by name, with the
+# network's own handles, e.g. `sol2infs = sol -> sol[rn.I, :]`.
 
 module ComposableTuringIDModelsCatalystExt
 
@@ -44,28 +36,42 @@ using Catalyst: Catalyst, ReactionSystem
 # rather than importing the bare names (keeps the extension's explicit imports
 # public and owner-correct for ExplicitImports).
 using ModelingToolkit: ModelingToolkit
-using SciMLBase: ODEProblem, remake
+using SciMLBase: FullSpecialize, ODEFunction, ODEProblem, remake
+using SciMLStructures: Tunable, canonicalize, replace as replace_portion
+using SymbolicIndexingInterface: SymbolCache, parameter_index, variable_index,
+    variable_symbols
 using DynamicPPL: DynamicPPL, @model
 using Distributions: Distribution
 
-# A specification for one species or parameter: its symbolic handle (used to
-# build the symbolic `symbol => value` remake map), the flat Symbol `name` that
-# names the sampled Turing variable, and the `spec` giving its value — either a
-# `Distribution` (sampled) or a plain `Real` (a fixed constant, NOT sampled, so
-# fixed compartments / rates don't introduce discrete `Dirac` variables that
-# break NUTS gradient checks).
-struct SymbolSpec{S, D <: Union{Distribution, Real}}
-    symbol::S
-    name::Symbol
+# One species or parameter: the flat `name` of its Turing variable, its `place`
+# in the problem's vector and the `spec` that gives its value.
+# A `Distribution` is sampled and a plain `Real` is fixed, so a fixed value adds
+# no discrete `Dirac` variable, which NUTS cannot differentiate.
+# The name and the place are in the type, so that the values drawn have known
+# types and Enzyme does not meet whole numbers among them.
+struct SymbolSpec{name, place, D <: Union{Distribution, Real}}
     spec::D
 end
+SymbolSpec(name, place, spec) = SymbolSpec{name, place, typeof(spec)}(spec)
 
-# Build a `SymbolSpec` from a `symbol => spec` pair, deriving the flat variable
-# name from the symbol (`S(t)` -> `S`).
-function _spec(sym, spec)
-    v = Catalyst.value(sym)
-    name = Symbol(replace(string(Symbol(v)), "(t)" => ""))
-    return SymbolSpec(v, name, spec)
+# The flat variable name of a symbol, `S` for `S(t)`.
+_name(symbol) = Symbol(replace(string(Symbol(symbol)), "(t)" => ""))
+
+# A starting value for the problem, which a sampled one replaces.
+_start(spec::Distribution) = 0.0
+_start(spec::Real) = spec
+
+# Where the problem keeps a parameter among the numbers that can be fitted.
+function _parameter_place(prob, symbol, spec)
+    place = parameter_index(prob, symbol)
+    place.portion isa Tunable && return place.idx
+    spec isa Real && return nothing
+    throw(
+        ArgumentError(
+            "the parameter $(_name(symbol)) is not a real number in the " *
+                "network, so it can only be fixed"
+        )
+    )
 end
 
 function ComposableTuringIDModels.CatalystODEParams(
@@ -86,15 +92,77 @@ function ComposableTuringIDModels.CatalystODEParams(
         )
     )
 
-    # Build the problem with placeholder symbolic maps. `jac = true` makes
-    # ModelingToolkit emit the symbolic Jacobian the stiff/auto solver wants.
-    u0_map = [Catalyst.value(sym) => 0.0 for (sym, _) in u0_priors]
-    p_map = [Catalyst.value(sym) => 0.0 for (sym, _) in p_priors]
-    prob = ODEProblem(rn, u0_map, tspan, p_map; jac = true)
+    # `jac = true` makes ModelingToolkit write the symbolic Jacobian the
+    # stiff/auto solver wants.
+    u0 = [Catalyst.value(symbol) => spec for (symbol, spec) in u0_priors]
+    p = [Catalyst.value(symbol) => spec for (symbol, spec) in p_priors]
+    network = ODEProblem(
+        rn, [symbol => _start(spec) for (symbol, spec) in u0], tspan,
+        [symbol => _start(spec) for (symbol, spec) in p]; jac = true
+    )
 
-    u0_specs = Tuple(_spec(sym, spec) for (sym, spec) in u0_priors)
-    p_specs = Tuple(_spec(sym, spec) for (sym, spec) in p_priors)
-    return CatalystODEParams(prob, u0_specs, p_specs)
+    u0_specs = Tuple(
+        SymbolSpec(_name(symbol), variable_index(network, symbol), spec)
+            for (symbol, spec) in u0
+    )
+    places = [_parameter_place(network, symbol, spec) for (symbol, spec) in p]
+    p_specs = Tuple(
+        SymbolSpec(_name(symbol), place, spec)
+            for ((symbol, spec), place) in zip(p, places) if place !== nothing
+    )
+    return CatalystODEParams(
+        _problem(network), u0_specs, p_specs,
+        SymbolCache(variable_symbols(network))
+    )
+end
+
+# A function that ModelingToolkit wrote, taking the numbers that can be fitted
+# as a plain vector. `others` holds the rest of what it needs.
+struct PlainEquation{F, P} <: Function
+    written::F
+    others::P
+end
+(f::PlainEquation)(out, u, p, t) =
+    f.written(out, u, replace_portion(Tunable(), f.others, p), t)
+
+# The equations of a network with no symbols left in the problem, which the
+# gradient backends cannot follow.
+# The events of a network act on ModelingToolkit's own problem, so a network
+# with any keeps it, and is differentiated with ForwardDiff alone.
+function _problem(network)
+    haskey(network.kwargs, :callback) && return network
+    (; f, p) = network
+    # The default wraps the equations in a form that ReverseDiff cannot call.
+    equations = ODEFunction{true, FullSpecialize}(
+        PlainEquation(f.f, p); jac = PlainEquation(f.jac, p), f.mass_matrix
+    )
+    fitted = collect(first(canonicalize(Tunable(), p)))
+    return ODEProblem(equations, network.u0, network.tspan, fitted)
+end
+
+ComposableTuringIDModels.remake_ode_problem(
+    ::CatalystODEParams, prob, u0, p
+) = remake(prob; u0, _parameters(prob.p, p)...)
+_parameters(::AbstractVector, p) = (; p)
+# All the starting values are given, so none has to be solved for.
+_parameters(held, p) = (;
+    p = replace_portion(Tunable(), held, p), build_initializeprob = false,
+)
+
+# The place of a species, given by the handle of the network or its name.
+function ComposableTuringIDModels._species_place(species::SymbolCache, key)
+    place = variable_index(species, key)
+    place === nothing || return place
+    names = map(_name, variable_symbols(species))
+    place = findfirst(==(_name(key)), names)
+    place === nothing || return place
+    throw(
+        ArgumentError(
+            "`sol2infs` reads the solution by the name of a species, and " *
+                "$key is not one of $(join(names, ", ")). Combine species " *
+                "after reading them, as in `sol[S, :] .+ sol[I, :]`"
+        )
+    )
 end
 
 # DynamicPPL names a sampled variable after the literal left-hand side of `~`,
@@ -119,50 +187,36 @@ function _named_tilde!!(model, varinfo, dist, vn)
     )
 end
 
+# The value of each spec, in the order given, and what the model has recorded.
+_draw(model, varinfo, ::Tuple{}) = (), varinfo
+function _draw(model, varinfo, specs::Tuple)
+    value, varinfo = _draw(model, varinfo, first(specs))
+    others, varinfo = _draw(model, varinfo, Base.tail(specs))
+    return (value, others...), varinfo
+end
+_draw(model, varinfo, s::SymbolSpec{<:Any, <:Any, <:Real}) = s.spec, varinfo
+_draw(model, varinfo, s::SymbolSpec{name}) where {name} =
+    _named_tilde!!(model, varinfo, s.spec, DynamicPPL.VarName{name}())
+
 # Sample every distribution-valued spec into a flat, symbol-named Turing
-# variable (`β`, `S`, ...) — fixed `Real` specs are used as constants, NOT
-# sampled — and return the initial state and parameters as SYMBOLIC `symbol =>
-# value` maps.
-# The
-# symbolic `remake` below places each value into the problem by name, so the
-# stored (Catalyst-sorted) layout is never assumed and the ForwardDiff `Dual`
-# values propagate through `remake` unchanged.
+# variable (`β`, `S`, ...) and return the initial state and the parameters as
+# vectors in the problem's own order.
+# The place of each value was found by name when the network was read, because
+# the gradient backends cannot follow a `remake` by name.
 @model function ComposableTuringIDModels.as_turing_model(
         params::CatalystODEParams, n::Union{Int, Nothing}
     )
-    u0 = Vector{Pair}(undef, length(params.u0_specs))
-    p = Vector{Pair}(undef, length(params.p_specs))
-    for (k, s) in enumerate(params.u0_specs)
-        if s.spec isa Distribution
-            x, __varinfo__ = _named_tilde!!(
-                __model__, __varinfo__, s.spec, DynamicPPL.VarName{s.name}()
-            )
-            u0[k] = s.symbol => x
-        else
-            u0[k] = s.symbol => s.spec
-        end
-    end
-    for (k, s) in enumerate(params.p_specs)
-        if s.spec isa Distribution
-            x, __varinfo__ = _named_tilde!!(
-                __model__, __varinfo__, s.spec, DynamicPPL.VarName{s.name}()
-            )
-            p[k] = s.symbol => x
-        else
-            p[k] = s.symbol => s.spec
-        end
-    end
-    return (u0, p)
+    u0, __varinfo__ = _draw(__model__, __varinfo__, params.u0_specs)
+    p, __varinfo__ = _draw(__model__, __varinfo__, params.p_specs)
+    return (_in_order(params.u0_specs, u0), _in_order(params.p_specs, p))
 end
 
-# Catalyst/MTK `remake` hook: place the sampled values by symbolic name and
-# bypass the initialization system. `build_initializeprob = false` is the
-# reverse-mode-AD-safe path; the symbolic maps keep ordering out of the picture
-# and let promoted `Dual` values flow straight through `remake`.
-function ComposableTuringIDModels.remake_ode_problem(
-        ::CatalystODEParams, prob, u0, p
-    )
-    return remake(prob; u0 = u0, p = p, build_initializeprob = false)
+_place(::SymbolSpec{<:Any, place}) where {place} = place
+function _in_order(specs, values)
+    T = float(promote_type(map(typeof, values)...))
+    ordered = Vector{T}(undef, length(values))
+    foreach((s, x) -> ordered[_place(s)] = x, specs, values)
+    return ordered
 end
 
 end # module ComposableTuringIDModelsCatalystExt
