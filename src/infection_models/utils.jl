@@ -48,6 +48,44 @@ function _init_rate(Rt₀::AbstractVector, w::AbstractMatrix)
     end
 end
 
+# The prior of the seed, sampled as the average log infections over the series
+# when the seed moves that average.
+#
+# Data over the whole series say more about that average than about the day
+# before it. It is worked out from the growth that each day's reproduction
+# number gives, which is close enough for a coordinate and costs no second
+# renewal.
+function _seed_prior(infection, Z_t, interval)
+    _moves_average(infection) || return infection.initialisation
+    average = _average_level(Z_t) / _mean_lag(interval)
+    return _SampledAround(infection.initialisation, average)
+end
+_moves_average(::StochasticRenewal) = false
+_moves_average(
+    ::Renewal{G, F, L, S, K, M, Moves}
+) where {G, F, L, S, K, M, Moves} = Moves
+
+# Whether the average log infections move with the seed, one for one.
+# Noise and a pool that runs out break that link.
+_follows_seed(prior, transformation, modifiers) = false
+_follows_seed(
+    prior::ContinuousUnivariateDistribution, ::typeof(exp), modifiers
+) = !_has_bound(prior) && !any(m -> is_noise(m) || _is_pool(m), modifiers)
+
+# The mean over days, and strata, of the sum of the days so far.
+function _average_level(steps::AbstractVecOrMat)
+    n = size(steps, ndims(steps))
+    total = zero(eltype(steps))
+    for i in CartesianIndices(steps)
+        total += (n + 1 - last(Tuple(i))) * steps[i]
+    end
+    return total / length(steps)
+end
+
+_mean_lag(g::AbstractVector) = sum(i -> i * g[i], eachindex(g))
+_mean_lag(g::AbstractMatrix) =
+    sum(i -> last(Tuple(i)) * g[i], CartesianIndices(g)) / size(g, 1)
+
 # Everything both renewal models do before their recursions diverge.
 #
 # Called through `to_submodel(..., false)`, which keeps `Z_t`,
@@ -81,7 +119,8 @@ end
         )
     else
         init_incidence ~ as_turing_submodel(
-            infection.initialisation, _n_strata(n); prefix = true
+            _seed_prior(infection, Z_t, interval), _n_strata(n);
+            prefix = true
         )
     end
 

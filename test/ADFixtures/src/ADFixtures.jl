@@ -738,6 +738,15 @@ function _models()
     y_combine = sim(combine_strata, 10, 131)
     y_deplete = sim(deplete_only, n, 132)
     y_pairwise = sim(pairwise, (2, 8), 133)
+    # A sampler moves the average of the walk and of the infections.
+    average_walk = LatentSeries(RandomWalk(); around_average = true)
+    averaged(generation_time; rt = average_walk, options...) = IDModel(
+        Renewal(;
+            generation_time, rt, initialisation = Normal(log(20.0), 0.3),
+            around_average = true, options...
+        ),
+        NegativeBinomialError()
+    )
 
     # --- coupled / stratified 'patch' models (the patch-models tutorial) -----
     # Stratified latent seams (2-D `Dims{2}` shapes): a shared `RandomWalk` with
@@ -1115,6 +1124,22 @@ function _models()
             "ARIMA around its average latent logjoint",
             as_turing_model(
                 LatentSeries(ARIMA(2, 1, 1); around_average = true), n
+            ),
+        ),
+        # and the average of the infections
+        (
+            "Renewal around its averages uncertain generation-time posterior",
+            as_turing_model(
+                averaged(ugen.infection_model.generation_time), y_ugen, n
+            ),
+        ),
+        (
+            "Renewal around its averages mixing strata posterior",
+            as_turing_model(
+                averaged(
+                    gen_int; mixing = K_mix,
+                    rt = Stratify(average_walk, Hierarchy())
+                ), y_pairwise, (2, 8)
             ),
         ),
     ]
