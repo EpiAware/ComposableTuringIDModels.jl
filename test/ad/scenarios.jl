@@ -259,6 +259,47 @@ end
     test_working_backend("Mooncake forward")
 end
 
+# Enzyme refuses a `Union` array inside a gradient, and that error is wanted.
+# When `concrete_observations` is changed so that Enzyme compiles it, forward
+# mode gives [50, 76] for `inside`, where the slopes are [-16, 10], and says
+# nothing. Before allowing Enzyme here, check that number.
+# Data prepared before the gradient, as in an `IDModel`, work on every backend.
+@testitem "data with gaps can be prepared inside a gradient" tags = [:ad, :forwarddiff, :reversediff, :reversediff_compiled, :mooncake, :mooncake_forward, :mooncake_reverse, :enzyme, :enzyme_forward, :enzyme_reverse] setup = [ADHelpers] begin
+    using ADTypes: AutoEnzyme, AutoForwardDiff, AutoMooncake,
+        AutoMooncakeForward, AutoReverseDiff
+    using ComposableTuringIDModels: concrete_observations
+    using Enzyme: Const, Forward, Reverse, set_runtime_activity
+    using Enzyme.Compiler: IllegalTypeAnalysisException
+    import DifferentiationInterface as DI
+
+    function score(level, y)
+        data = concrete_observations(y)
+        return sum(eachindex(data.value)) do i
+            data.present[i] ? (level - 2 * data.value[i])^2 : zero(level)
+        end
+    end
+    y = Union{Missing, Float64}[1.0, missing, 3.0]
+    beside(x) = score(x[1], y)
+    inside(x) = score(x[1], Union{Missing, eltype(x)}[x[2], missing, 3.0])
+    enzyme(mode) = AutoEnzyme(;
+        mode = set_runtime_activity(mode), function_annotation = Const
+    )
+    for (f, want) in ((beside, [-14.0, 0.0]), (inside, [-16.0, 10.0]))
+        for backend in (
+                AutoForwardDiff(), AutoReverseDiff(),
+                AutoReverseDiff(; compile = true),
+                AutoMooncake(), AutoMooncakeForward(),
+            )
+            @test DI.gradient(f, backend, [0.5, 1.5]) ≈ want
+        end
+        for mode in (Forward, Reverse)
+            @test_throws IllegalTypeAnalysisException DI.gradient(
+                f, enzyme(mode), [0.5, 1.5]
+            )
+        end
+    end
+end
+
 # Add latent (or other) scenario groups as the package needs, e.g.:
 # @testitem "ForwardDiff gradients (latent)" tags = [:ad, :forwarddiff] \
 #     setup = [ADHelpers] begin
