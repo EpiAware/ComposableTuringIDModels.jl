@@ -114,7 +114,7 @@ end
 function concrete_observations(y::AbstractVector)
     eltype(y) >: Missing || return y
     any(ismissing, y) || return identity.(y)
-    T = nonmissingtype(eltype(y))
+    T = _value_type(y)
     # A `Vector{Missing}` has no value type to put in the carrier, and nothing
     # can be written into it either, so leave it.
     # A series with nothing observed in it is the same request as `missing`, a
@@ -129,6 +129,13 @@ function concrete_observations(y::AbstractVector)
     value = identity.(coalesce.(y, zero(T)))
     return MissingObservations(value, present)
 end
+
+# The type of the values beside `missing`, read from the method signature.
+# A call of `nonmissingtype` makes Mooncake build a rule that crashes Julia.
+_value_type(y::AbstractVector) = eltype(y)
+_value_type(::AbstractVector{Union{Missing, T}}) where {T} = T
+_value_type(::AbstractVector{Missing}) = Union{}
+
 concrete_observations(y::NamedTuple) = map(concrete_observations, y)
 concrete_observations(y) = y
 

@@ -259,6 +259,23 @@ end
     test_working_backend("Mooncake forward")
 end
 
+@testitem "Mooncake prepares data with gaps inside a gradient" tags = [:ad, :mooncake, :mooncake_forward, :mooncake_reverse] setup = [ADHelpers] begin
+    using ADTypes: AutoMooncake, AutoMooncakeForward
+    using ComposableTuringIDModels: concrete_observations
+    import DifferentiationInterface as DI
+
+    y = Union{Missing, Float64}[1.0, missing, 3.0]
+    function f(x)
+        data = concrete_observations(y)
+        return sum(eachindex(data.value)) do i
+            data.present[i] ? (x[1] - data.value[i])^2 : 0.0
+        end
+    end
+    for backend in (AutoMooncake(), AutoMooncakeForward())
+        @test DI.gradient(f, backend, [0.5]) ≈ [-6.0]
+    end
+end
+
 # Add latent (or other) scenario groups as the package needs, e.g.:
 # @testitem "ForwardDiff gradients (latent)" tags = [:ad, :forwarddiff] \
 #     setup = [ADHelpers] begin
