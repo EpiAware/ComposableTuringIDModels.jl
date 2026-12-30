@@ -113,7 +113,8 @@ struct LatentSeries{
         inits = _series_init(series, init)
         wrapped = path_prior(ϵ_t)
         # Which model to build is known from the type, so it stays inferred.
-        moves = around_average && _adds_level(series, inits)
+        moves = around_average &&
+            _adds_level(last(TS.blocks(series)), last(inits))
         return new{
             typeof(series), typeof(fitted), typeof(inits), typeof(wrapped),
             moves,
@@ -443,8 +444,6 @@ end
 # that can be sampled as the average of the path.
 # A block with several values has several priors, and a prior with a bound is
 # linked to another scale, where the average means nothing.
-_adds_level(series, inits) =
-    _adds_level(last(TS.blocks(series)), last(inits))
 _adds_level(::TS.AbstractBlock, _) = false
 _adds_level(
     ::Union{TS.RandomWalk, TS.Differencing},
