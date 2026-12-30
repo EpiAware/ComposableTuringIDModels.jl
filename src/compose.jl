@@ -130,11 +130,10 @@ function concrete_observations(y::AbstractVector)
     return MissingObservations(value, present)
 end
 
-# The type of the values beside `missing`, read from the method signature.
-# A call of `nonmissingtype` makes Mooncake build a rule that crashes Julia.
-_value_type(y::AbstractVector) = eltype(y)
-_value_type(::AbstractVector{Union{Missing, T}}) where {T} = T
-_value_type(::AbstractVector{Missing}) = Union{}
+# The type of the values beside `missing`, worked out when the method compiles.
+# A call of `nonmissingtype` at run time makes Mooncake build a rule that
+# crashes Julia.
+@generated _value_type(::AbstractVector{T}) where {T} = nonmissingtype(T)
 
 concrete_observations(y::NamedTuple) = map(concrete_observations, y)
 concrete_observations(y) = y
