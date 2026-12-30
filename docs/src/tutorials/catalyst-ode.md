@@ -81,12 +81,13 @@ nothing # hide
 
 Catalyst **sorts** the species and parameters when it builds the problem, so the internal layout is generally not the order you wrote the network in.
 We never rely on that order.
-The [`CatalystODEParams`](@ref) samples into **symbolic** `symbol => value` maps that `remake` places by name, and the `sol2infs` link indexes the solution **symbolically** with the network's own handle, so it pulls the infectious compartment out by identity rather than by a hard-coded position.
+[`CatalystODEParams`](@ref) finds the place of each species and parameter by name, and `sol2infs` reads the solution by name with the network's own handle.
 
 ```@example catalyst
+infected = sir.I
 sir_process = ODEProcess(
     params = sir_params,
-    sol2infs = sol -> sol[sir.I, :],
+    sol2infs = sol -> sol[infected, :],
     solver_options = Dict(:saveat => ts))
 nothing # hide
 ```
@@ -102,12 +103,7 @@ model = IDModel(sir_process, observation)
 nothing # hide
 ```
 
-!!! warning "Use forward-mode autodiff for the Catalyst model"
-    The rest of these docs recommend Mooncake as the default AD backend, but the Catalyst ODE model samples under **ForwardDiff** today.
-    The hand-coded ODE models also sample with Mooncake and Enzyme.
-    The Catalyst extension does not yet, because it remakes the problem with symbolic parameter maps and indexes the solution symbolically, which the reverse backends cannot differentiate.
-    We therefore pass `AutoForwardDiff()` to NUTS explicitly.
-
+Use ForwardDiff for an ODE model with few parameters, as here, with `adtype = AutoForwardDiff()`.
 Each chain starts from a draw of the prior, because a chain started far from it can get stuck at a much worse fit.
 
 ```@example catalyst
@@ -209,8 +205,9 @@ seir_params = CatalystODEParams(seir;
     p_priors = [seir.β => LogNormal(-0.5, 0.4),
         seir.α => Gamma(8, 0.05), seir.γ => Gamma(8, 0.03125)])
 
+seir_infected = seir.I
 seir_model = IDModel(
-    ODEProcess(params = seir_params, sol2infs = sol -> sol[seir.I, :],
+    ODEProcess(params = seir_params, sol2infs = sol -> sol[seir_infected, :],
         solver_options = Dict(:saveat => ts)),
     observation)
 

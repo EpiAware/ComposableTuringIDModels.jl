@@ -9,12 +9,8 @@ This is the single seam through which `ODEProcess` re-instantiates its problem o
 every sample. The default applies the plain-vector `remake(prob; u0, p)` that the
 hand-coded [`SIRParams`](@ref) / [`SEIRParams`](@ref) problems expect.
 
-Parameter models whose problem stores parameters differently — e.g. a
-`ModelingToolkit`/`Catalyst`-built problem carrying a structured `MTKParameters`
-object plus an initialization system — specialise this on their own type to inject
-the remake form they need.
-The Catalyst extension passes `symbol => value` maps for `u0` and `p`, with
-`build_initializeprob = false` to skip the initialization system.
+A parameter model whose problem stores its parameters in another form, such as
+the `MTKParameters` of a `Catalyst` network with events, has its own method.
 Dispatching on the parameter model keeps `ODEProcess` itself backend-agnostic.
 
 # Arguments
@@ -147,8 +143,10 @@ end
 # with any error model, so a sampler steps back from that draw.
 function _infections(infection::ODEProcess, sol, n)
     n === nothing || !_gave_up(sol, n) || return fill(_state_type(sol)(Inf), n)
-    return infection.sol2infs(sol)
+    return infection.sol2infs(_readable(infection.params, sol))
 end
+# What `sol2infs` is given.
+_readable(params, sol) = sol
 _gave_up(sol::AbstractSciMLSolution, n) = !successful_retcode(sol)
 _state_type(sol::AbstractSciMLSolution) = eltype(eltype(sol.u))
 # ReverseDiff gives the states with no return code, and too few of them when the
@@ -218,7 +216,7 @@ function _refuse_held_numbers(infection::ODEProcess)
         get(prob.kwargs, :callback, nothing),
         get(infection.solver_options, :callback, nothing),
     )
-    held = _can_hold_float(typeof(prob.f)) ||
+    held = _equation_holds_numbers(infection.params) ||
         any(c -> _can_hold_float(typeof(c)), callbacks)
     held && throw(
         ArgumentError(
@@ -233,6 +231,8 @@ function _refuse_held_numbers(infection::ODEProcess)
     )
     return nothing
 end
+
+_equation_holds_numbers(params) = _can_hold_float(typeof(params.prob.f))
 
 # Whether a value of type `T` can hold a floating point number.
 Base.@assume_effects :foldable function _can_hold_float(::Type{T}) where {T}

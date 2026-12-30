@@ -5,7 +5,8 @@
 # ForwardDiff differentiates the solve in both.
 module ComposableTuringIDModelsMooncakeODEExt
 
-using ComposableTuringIDModels: _differentiable_states, _ode_states
+using ComposableTuringIDModels: _differentiable_states, _ode_states,
+    _species_place
 using ForwardDiff: ForwardDiff
 using Mooncake: Mooncake, CoDual, Dual, MinimalCtx, NoRData, primal, tangent,
     zero_fcodual, zero_tangent
@@ -45,5 +46,8 @@ function Mooncake.rrule!!(
     end
     return out, states_pullback
 end
+
+# The place of a species is a whole number.
+Mooncake.@zero_derivative MinimalCtx Tuple{typeof(_species_place), Any, Any}
 
 end

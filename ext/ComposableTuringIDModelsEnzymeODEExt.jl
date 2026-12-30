@@ -4,7 +4,8 @@
 # run. ForwardDiff differentiates the solve in both.
 module ComposableTuringIDModelsEnzymeODEExt
 
-using ComposableTuringIDModels: _differentiable_states, _ode_states
+using ComposableTuringIDModels: _differentiable_states, _ode_states,
+    _species_place
 using Enzyme: Annotation, Const, Duplicated, BatchDuplicated
 using Enzyme.EnzymeRules: EnzymeRules, needs_primal, needs_shadow, primal_type,
     shadow_type
@@ -75,5 +76,8 @@ function EnzymeRules.reverse(
     end
     return (nothing, nothing, nothing, nothing)
 end
+
+# The place of a species is a whole number.
+EnzymeRules.inactive(::typeof(_species_place), args...) = nothing
 
 end
