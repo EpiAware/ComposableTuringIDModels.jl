@@ -230,3 +230,99 @@ end
     @test size(draws, 1) == n - 1
     @test cor(vec(mean(draws; dims = 2)), ρ) > 0.6
 end
+
+@testitem "a sampler moves the average of a series and nothing else changes" setup = [Common, LogDensities] begin
+    using ComposableTimeSeries: AR, ARIMA, Differencing
+    using DynamicPPL: InitFromParams, UnlinkAll
+    using Statistics: mean, var
+
+    n = 9
+    for (series, first_value) in (
+            RandomWalk() => @varname(init), Differencing(1) => @varname(init),
+            ARIMA(1, 1, 1) => @varname(init2),
+        )
+        moved, plain = map((true, false)) do around_average
+            as_turing_model(LatentSeries(series; around_average), n)
+        end
+        drawn = rand(Xoshiro(1), moved)
+        @test Set(keys(drawn)) == Set(keys(rand(plain)))
+        @test logjoint(moved, drawn) ≈ logjoint(plain, drawn)
+        path = fix(moved, drawn)()
+        @test path ≈ fix(plain, drawn)()
+
+        # One draw has the same density for both samplers. In place of the
+        # first value, one of them moves the average of the path.
+        function linked(model)
+            density = LogDensityFunction(model, getlogjoint_internal, LinkAll())
+            info = last(
+                DynamicPPL.init!!(
+                    model, VarInfo(), InitFromParams(drawn), LinkAll()
+                )
+            )
+            at = info[:]
+            return LDP.logdensity(density, at), at
+        end
+        (at_moved, x), (at_plain, y) = linked(moved), linked(plain)
+        @test at_moved ≈ at_plain
+        # The variables are in another order, so the one that differs is found
+        # by its value.
+        differs(at, from) = only(filter(v -> !any(≈(v), from), at))
+        @test differs(x, y) ≈ mean(path)
+        @test differs(y, x) ≈ drawn[first_value]
+    end
+
+    # The order of the draws, which a random seed depends on.
+    order(a) = variables(as_turing_model(walk(; around_average = a), n))
+    @test order(true) == ["std", "ϵ_t", "init"]
+    @test order(false) == ["init", "std", "ϵ_t"]
+    @test variables(as_turing_model(walk(), n)) == order(false)
+
+    # A prior with a bound, one of whole numbers, and a series with no level are
+    # sampled as they are.
+    for same in (
+            a -> LatentSeries(RandomWalk(); init = Gamma(), around_average = a),
+            a -> LatentSeries(
+                RandomWalk(); init = Dirac(0.0), around_average = a
+            ),
+            a -> LatentSeries(AR(1); around_average = a),
+            a -> LatentSeries(Differencing(2); around_average = a),
+        )
+        on, off = map(a -> as_turing_model(same(a), n), (true, false))
+        density, x = log_density(on)
+        @test LDP.logdensity(density, x) ≈
+            LDP.logdensity(first(log_density(off)), x)
+        @test collect(keys(rand(on))) == collect(keys(rand(off)))
+    end
+
+    # The wrapped prior reads as the prior.
+    prior = Normal(1.0, 2.0)
+    around = C._SampledAround(prior, 2.0)
+    @test insupport(around, 0.5)
+    @test !insupport(around, NaN)
+    @test (mean(around), var(around)) == (mean(prior), var(prior))
+    @test cdf(around, 0.3) == cdf(prior, 0.3)
+    @test quantile(around, 0.3) == quantile(prior, 0.3)
+
+    # The first value can still be fixed.
+    held = fix(
+        as_turing_model(walk(; around_average = true), n), (; init = 3.0)
+    )
+    @test first(held()) == 3.0
+end
+
+@testitem "a random walk is sampled with ESS" setup = [Common] begin
+    using LinearAlgebra: I
+    using Turing: ESS, sample
+
+    @model function seen(series, y)
+        path ~ to_submodel(as_turing_model(series, length(y)), false)
+        y ~ MvNormal(path, I)
+    end
+    series = LatentSeries(
+        RandomWalk(); init = Normal(), ϵ_t = IID(Normal())
+    )
+    chain = sample(
+        Xoshiro(1), seen(series, zeros(5)), ESS(), 5; progress = false
+    )
+    @test length(unique(chain[@varname(init)])) > 1
+end
