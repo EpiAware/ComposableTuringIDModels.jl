@@ -18,13 +18,11 @@ Jacobian to keep in sync, and nothing here is specialised to a particular
 compartmental model. Construct it for an SIR network, an SEIR network, or any
 other network the same way — only the reactions change.
 
-Sampling and problem rebuilding are **symbolic**: `as_turing_model` samples each
-supplied prior into a flat Turing variable named after its species / parameter
-symbol (e.g. `β`, `S`) and returns symbolic `symbol => value` maps, which
-`remake` places into the problem by name. There is no positional-index
-bookkeeping, so species / parameter ordering inside the compiled problem is never
-assumed. Index the resulting solution symbolically too, with the network's own
-handles: `sol2infs = sol -> sol[rn.I, :]`.
+Each prior is sampled into a flat Turing variable named after its species or
+parameter (e.g. `β`, `S`). The place of each value in the problem is found by
+name, so the order you give the priors in does not matter. Read the solution by
+name too, with a handle taken out of the network first: `infected = rn.I` and
+`sol2infs = sol -> sol[infected, :]`.
 
 !!! note "Optional extension"
     The constructor and sampling logic load only when `Catalyst` and
@@ -53,8 +51,9 @@ handles: `sol2infs = sol -> sol[rn.I, :]`.
 # Fields
 
   - `prob`: the `ODEProblem` built from `rn` (auto symbolic Jacobian).
-  - `u0_specs`: per-species specs (symbolic handle, flat name, prior-or-fixed).
-  - `p_specs`: per-parameter specs (symbolic handle, flat name, prior-or-fixed).
+  - `u0_specs`: the name, the prior or fixed value and the place of each species.
+  - `p_specs`: the same for each parameter.
+  - `species`: the names of the species, in the order of the problem.
 
 # Examples
 ```julia
@@ -70,17 +69,63 @@ params = CatalystODEParams(sir;
     p_priors = [
         sir.β => LogNormal(log(0.3), 0.1), sir.γ => LogNormal(log(0.1), 0.1),
     ])
-process = ODEProcess(params = params, sol2infs = sol -> sol[sir.I, :])
+infected = sir.I
+process = ODEProcess(params = params, sol2infs = sol -> sol[infected, :])
 ```
 """
-struct CatalystODEParams{P, U, R} <: AbstractPriorModel
+struct CatalystODEParams{P, U, R, S} <: AbstractPriorModel
     "The `ODEProblem` built from the reaction network (auto symbolic Jacobian)."
     prob::P
-    "Per-species specs (symbolic handle, flat name, prior-or-fixed)."
+    "The name, the prior or fixed value and the place of each species."
     u0_specs::U
-    "Per-parameter specs (symbolic handle, flat name, prior-or-fixed)."
+    "The same for each parameter."
     p_specs::R
+    "The names of the species, in the order of the problem."
+    species::S
 end
+
+# The solution of a network, whose species are read by name.
+# Finding the place of a name is kept to one function with no derivative, as
+# the backends cannot follow symbolic code.
+struct NetworkSolution{X, S}
+    solution::X
+    species::S
+end
+# `key` is the network's own handle or a `Symbol`.
+function _species_place(species, key)
+    place = findfirst(==(_flat_name(key)), species)
+    place === nothing || return place
+    throw(
+        ArgumentError(
+            "`sol2infs` reads the solution by the name of a species, and " *
+                "$key is not one of $(join(species, ", ")). Combine species " *
+                "after reading them, as in `sol[S, :] .+ sol[I, :]`"
+        )
+    )
+end
+# The flat variable name of a symbol, `S` for `S(t)`.
+_flat_name(name::Symbol) = name
+_flat_name(symbol) = Symbol(replace(string(symbol), "(t)" => ""))
+
+_readable(params::CatalystODEParams, sol) =
+    NetworkSolution(sol, params.species)
+
+const _Position = Union{Integer, Colon, AbstractArray{<:Integer}}
+_position(sol, key::_Position) = key
+_position(sol, key) = _species_place(getfield(sol, :species), key)::Int
+_position(sol, keys::AbstractVector) = Int[_position(sol, key) for key in keys]
+Base.getindex(sol::NetworkSolution, key, others...) =
+    getfield(sol, :solution)[_position(sol, key), others...]
+Base.getindex(sol::NetworkSolution, key::_Position) =
+    getfield(sol, :solution)[key]
+Base.getindex(sol::NetworkSolution, key) = sol[key, :]
+Base.lastindex(sol::NetworkSolution, dims...) =
+    lastindex(getfield(sol, :solution), dims...)
+Base.getproperty(sol::NetworkSolution, field::Symbol) =
+    getproperty(getfield(sol, :solution), field)
+
+# The numbers its equations hold were written in the network, so none is fitted.
+_equation_holds_numbers(::CatalystODEParams) = false
 
 # Fallback constructor: the real `ReactionSystem` method lives in the Catalyst
 # extension. Reaching this means `Catalyst`/`ModelingToolkit` are not loaded.

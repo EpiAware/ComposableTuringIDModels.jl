@@ -47,7 +47,7 @@ end
     @test length(u0) == 3
     @test length(p) == 2
     # What is fixed is passed through and not drawn.
-    @test 0.0 in last.(u0)
+    @test 0.0 in u0
     @test Set(variables(model)) == Set(["S", "I", "β", "γ"])
     @test ["ode.β", "ode.γ"] ⊆ variables(prefix(model, :ode))
 
@@ -56,7 +56,7 @@ end
             (condition(model, (β = 0.25,)), logpdf(β_prior, 0.25)),
             (fix(model, (β = 0.25,)), 0.0),
         )
-        @test 0.25 in last.(pinned()[2])
+        @test 0.25 in pinned()[2]
         @test !("β" in variables(pinned))
         likelihood = DynamicPPL.getlogp(VarInfo(pinned)).loglikelihood
         @test likelihood ≈ score
@@ -88,6 +88,66 @@ end
     @test length(out.I_t) == 61
     # The two solutions differ by about 3.5e-9.
     @test out.I_t ≈ simulate(other, nothing).I_t atol = 1.0e-7
+end
+
+@testitem "a network's species are read by name in any order" setup = [Common, Networks] begin
+    fixed = (β = 0.4, γ = 0.15, S = 0.97, I = 0.03, R = 0.0)
+    u0 = [sir.S => fixed.S, sir.I => fixed.I, sir.R => fixed.R]
+    p = [sir.β => fixed.β, sir.γ => fixed.γ]
+    path(sol2infs; u0_priors = u0, p_priors = p) = simulate(
+        ODEProcess(; params = sir_params(; u0_priors, p_priors), sol2infs),
+        nothing
+    ).I_t
+
+    infected = path(sol -> sol[sir.I, :])
+    @test path(
+        sol -> sol[sir.I, :]; u0_priors = reverse(u0), p_priors = reverse(p)
+    ) == infected
+    for read in (sol -> sol[:I, :], sol -> sol[sir.I], sol -> sol[2, :])
+        @test path(read) == infected
+    end
+    # The whole population stays at one.
+    @test path(sol -> vec(sum(sol[[sir.S, sir.I, sir.R], :]; dims = 1))) ≈
+        ones(length(infected))
+    @test path(sol -> sol.t) == 0:30
+    @test path(sol -> [sol[sir.I, end]]) == infected[[end]]
+    @test_throws "by the name of a species" path(sol -> sol[sir.S + sir.I, :])
+    @test_throws "by the name of a species" path(sol -> sol[:Q, :])
+end
+
+@testitem "a network keeps its events and its whole numbers" setup = [Common, Networks] begin
+    # Two in five of the susceptible are vaccinated on day 5.
+    vaccinated = @reaction_network begin
+        @parameters β γ
+        @discrete_events [5.0] => [S => 0.6 * S]
+        β, S + I --> 2I
+        γ, I --> R
+    end
+    run(network; more = []) = simulate(
+        process(
+            CatalystODEParams(
+                network;
+                tspan = (0.0, 30.0),
+                u0_priors = [
+                    network.S => 0.97, network.I => 0.03, network.R => 0.0,
+                ],
+                p_priors = [network.β => 0.4, network.γ => 0.15, more...]
+            ), network.I
+        ), nothing
+    ).I_t
+    plain, changed = run(sir), run(vaccinated)
+    @test changed[1:5] ≈ plain[1:5] rtol = 1.0e-5
+    @test maximum(changed) < 0.8 * maximum(plain)
+
+    stages = @reaction_network begin
+        @parameters n::Int
+        β, S + I --> 2I
+        n * γ / 2, I --> R
+    end
+    @test run(stages; more = [stages.n => 2]) ≈ plain rtol = 1.0e-5
+    @test_throws "can only be fixed" run(
+        stages; more = [stages.n => Poisson(2)]
+    )
 end
 
 @testitem "a Catalyst model samples under ForwardDiff NUTS" tags = [:forwarddiff] setup = [Common, Networks] begin
