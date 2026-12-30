@@ -84,9 +84,10 @@ We never rely on that order.
 [`CatalystODEParams`](@ref) finds the place of each species and parameter by name, and `sol2infs` reads the solution by name with the network's own handle.
 
 ```@example catalyst
+infected = sir.I
 sir_process = ODEProcess(
     params = sir_params,
-    sol2infs = sol -> sol[sir.I, :],
+    sol2infs = sol -> sol[infected, :],
     solver_options = Dict(:saveat => ts))
 nothing # hide
 ```
@@ -204,8 +205,9 @@ seir_params = CatalystODEParams(seir;
     p_priors = [seir.β => LogNormal(-0.5, 0.4),
         seir.α => Gamma(8, 0.05), seir.γ => Gamma(8, 0.03125)])
 
+seir_infected = seir.I
 seir_model = IDModel(
-    ODEProcess(params = seir_params, sol2infs = sol -> sol[seir.I, :],
+    ODEProcess(params = seir_params, sol2infs = sol -> sol[seir_infected, :],
         solver_options = Dict(:saveat => ts)),
     observation)
 

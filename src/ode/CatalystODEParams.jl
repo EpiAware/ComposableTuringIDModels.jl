@@ -21,7 +21,8 @@ other network the same way — only the reactions change.
 Each prior is sampled into a flat Turing variable named after its species or
 parameter (e.g. `β`, `S`). The place of each value in the problem is found by
 name, so the order you give the priors in does not matter. Read the solution by
-name too, with the network's own handles: `sol2infs = sol -> sol[rn.I, :]`.
+name too, with a handle taken out of the network first: `infected = rn.I` and
+`sol2infs = sol -> sol[infected, :]`.
 
 !!! note "Optional extension"
     The constructor and sampling logic load only when `Catalyst` and
@@ -68,7 +69,8 @@ params = CatalystODEParams(sir;
     p_priors = [
         sir.β => LogNormal(log(0.3), 0.1), sir.γ => LogNormal(log(0.1), 0.1),
     ])
-process = ODEProcess(params = params, sol2infs = sol -> sol[sir.I, :])
+infected = sir.I
+process = ODEProcess(params = params, sol2infs = sol -> sol[infected, :])
 ```
 """
 struct CatalystODEParams{P, U, R, S} <: AbstractPriorModel

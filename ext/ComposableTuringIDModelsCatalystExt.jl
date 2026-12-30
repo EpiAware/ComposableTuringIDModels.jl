@@ -21,8 +21,7 @@
 #
 # Catalyst sorts species and parameters itself, so the place of each one is
 # found by name when the network is read, and the sampled values go to the
-# problem as vectors in that order. The solution is read by name, with the
-# network's own handles, e.g. `sol2infs = sol -> sol[rn.I, :]`.
+# problem as vectors in that order. The solution is read by name too.
 
 module ComposableTuringIDModelsCatalystExt
 

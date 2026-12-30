@@ -273,13 +273,14 @@ end
             sir.γ => LogNormal(-1.6, 0.05), sir.β => LogNormal(-0.7, 0.05),
         ]
     )
-    infections = ODEProcess(;
-        params = network, sol2infs = sol -> 1000 .* sol[sir.I, :],
+    # Built in a function, as `sol2infs` then holds what it reads by.
+    infections(infected) = ODEProcess(;
+        params = network, sol2infs = sol -> 1000 .* sol[infected, :],
         solver_options = (; saveat = 1.0, reltol = 1.0e-10, abstol = 1.0e-10)
     )
     counts = [10, 13, 18, 24, 31, 42, 55, 71, 90, 112, 135, 157, 178, 195]
     posterior = as_turing_model(
-        IDModel(infections, PoissonError()), [counts; 207; 213], 16
+        IDModel(infections(sir.I), PoissonError()), [counts; 207; 213], 16
     )
     density(; adtype...) =
         LogDensityFunction(
