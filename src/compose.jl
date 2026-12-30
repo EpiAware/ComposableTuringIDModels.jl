@@ -103,14 +103,14 @@ y.cases.value, y.cases.present, y.deaths
 ([2, 0, 5], Bool[1, 0, 1], [0, 1, 1])
 ```
 """
-# A model that holds data with a `Union{Missing, T}` element type copies it on
-# every evaluation, which Enzyme cannot differentiate in reverse.
-# A carrier is only read, so a gap's draw is never written into the caller's
-# array.
 function concrete_observations(y::AbstractArray)
     eltype(y) >: Missing || return y
     return any(ismissing, y) ? y : identity.(y)
 end
+# A model that holds data with a `Union{Missing, T}` element type copies it on
+# every evaluation, which Enzyme cannot differentiate in reverse.
+# A carrier is only read, so a gap's draw is never written into the caller's
+# array.
 function concrete_observations(y::AbstractVector)
     eltype(y) >: Missing || return y
     any(ismissing, y) || return identity.(y)
