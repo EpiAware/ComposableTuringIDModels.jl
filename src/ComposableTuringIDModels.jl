@@ -164,7 +164,7 @@ public Kernel, SqExponentialKernel, Matern32Kernel, Matern52Kernel,
     AbstractRenewalModifier, is_noise,
     resolve_coupling, resolve_modifiers, renewal_recurrence,
     with_expected_infections,
-    MissingObservations, AbstractBroadcastRule,
+    MissingObservations, concrete_observations, AbstractBroadcastRule,
     at, path_prior, daily_slots,
     wrapped_models, observation_components, rewrap, swap
 
