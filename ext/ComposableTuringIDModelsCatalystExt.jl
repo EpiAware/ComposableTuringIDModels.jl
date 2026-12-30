@@ -29,7 +29,8 @@ module ComposableTuringIDModelsCatalystExt
 # `CatalystODEParams` (the public struct), `as_turing_model` and
 # `remake_ode_problem` are extended below as `ComposableTuringIDModels.<name>`
 # (qualified), so they are not imported as bare names.
-using ComposableTuringIDModels: ComposableTuringIDModels, CatalystODEParams
+using ComposableTuringIDModels: ComposableTuringIDModels, CatalystODEParams,
+    _flat_name
 using Catalyst: Catalyst, ReactionSystem
 # `unknowns` / `parameters` (the system's symbolic species / rate handles) are
 # owned by ModelingToolkit; we call them qualified as `ModelingToolkit.<name>`
@@ -38,7 +39,7 @@ using Catalyst: Catalyst, ReactionSystem
 using ModelingToolkit: ModelingToolkit
 using SciMLBase: FullSpecialize, ODEFunction, ODEProblem, remake
 using SciMLStructures: Tunable, canonicalize, replace as replace_portion
-using SymbolicIndexingInterface: SymbolCache, parameter_index, variable_index,
+using SymbolicIndexingInterface: parameter_index, variable_index,
     variable_symbols
 using DynamicPPL: DynamicPPL, @model
 using Distributions: Distribution
@@ -54,9 +55,6 @@ struct SymbolSpec{name, place, D <: Union{Distribution, Real}}
 end
 SymbolSpec(name, place, spec) = SymbolSpec{name, place, typeof(spec)}(spec)
 
-# The flat variable name of a symbol, `S` for `S(t)`.
-_name(symbol) = Symbol(replace(string(Symbol(symbol)), "(t)" => ""))
-
 # A starting value for the problem, which a sampled one replaces.
 _start(spec::Distribution) = 0.0
 _start(spec::Real) = spec
@@ -68,7 +66,7 @@ function _parameter_place(prob, symbol, spec)
     spec isa Real && return nothing
     throw(
         ArgumentError(
-            "the parameter $(_name(symbol)) is not a real number in the " *
+            "the parameter $(_flat_name(symbol)) is not a real number in the " *
                 "network, so it can only be fixed"
         )
     )
@@ -102,17 +100,17 @@ function ComposableTuringIDModels.CatalystODEParams(
     )
 
     u0_specs = Tuple(
-        SymbolSpec(_name(symbol), variable_index(network, symbol), spec)
+        SymbolSpec(_flat_name(symbol), variable_index(network, symbol), spec)
             for (symbol, spec) in u0
     )
     places = [_parameter_place(network, symbol, spec) for (symbol, spec) in p]
     p_specs = Tuple(
-        SymbolSpec(_name(symbol), place, spec)
+        SymbolSpec(_flat_name(symbol), place, spec)
             for ((symbol, spec), place) in zip(p, places) if place !== nothing
     )
     return CatalystODEParams(
         _problem(network), u0_specs, p_specs,
-        SymbolCache(variable_symbols(network))
+        map(_flat_name, variable_symbols(network))
     )
 end
 
@@ -148,22 +146,6 @@ _parameters(::AbstractVector, p) = (; p)
 _parameters(held, p) = (;
     p = replace_portion(Tunable(), held, p), build_initializeprob = false,
 )
-
-# The place of a species, given by the handle of the network or its name.
-function ComposableTuringIDModels._species_place(species::SymbolCache, key)
-    place = variable_index(species, key)
-    place === nothing || return place
-    names = map(_name, variable_symbols(species))
-    place = findfirst(==(_name(key)), names)
-    place === nothing || return place
-    throw(
-        ArgumentError(
-            "`sol2infs` reads the solution by the name of a species, and " *
-                "$key is not one of $(join(names, ", ")). Combine species " *
-                "after reading them, as in `sol[S, :] .+ sol[I, :]`"
-        )
-    )
-end
 
 # DynamicPPL names a sampled variable after the literal left-hand side of `~`,
 # so a name held at run time takes the calls `~` itself makes: a fixed value is

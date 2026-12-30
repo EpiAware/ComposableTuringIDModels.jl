@@ -52,6 +52,7 @@ name too, with the network's own handles: `sol2infs = sol -> sol[rn.I, :]`.
   - `prob`: the `ODEProblem` built from `rn` (auto symbolic Jacobian).
   - `u0_specs`: the name, the prior or fixed value and the place of each species.
   - `p_specs`: the same for each parameter.
+  - `species`: the names of the species, in the order of the problem.
 
 # Examples
 ```julia
@@ -77,7 +78,7 @@ struct CatalystODEParams{P, U, R, S} <: AbstractPriorModel
     u0_specs::U
     "The same for each parameter."
     p_specs::R
-    "The symbols of the species, in the order of the problem."
+    "The names of the species, in the order of the problem."
     species::S
 end
 
@@ -88,7 +89,21 @@ struct NetworkSolution{X, S}
     solution::X
     species::S
 end
-function _species_place end
+# `key` is the network's own handle or a `Symbol`.
+function _species_place(species, key)
+    place = findfirst(==(_flat_name(key)), species)
+    place === nothing || return place
+    throw(
+        ArgumentError(
+            "`sol2infs` reads the solution by the name of a species, and " *
+                "$key is not one of $(join(species, ", ")). Combine species " *
+                "after reading them, as in `sol[S, :] .+ sol[I, :]`"
+        )
+    )
+end
+# The flat variable name of a symbol, `S` for `S(t)`.
+_flat_name(name::Symbol) = name
+_flat_name(symbol) = Symbol(replace(string(symbol), "(t)" => ""))
 
 _readable(params::CatalystODEParams, sol) =
     NetworkSolution(sol, params.species)
