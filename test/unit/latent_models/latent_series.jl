@@ -266,9 +266,9 @@ end
         @test at_moved ≈ at_plain
         # The variables are in another order, so the one that differs is found
         # by its value.
-        others(at, in) = only(filter(v -> !any(≈(v), in), at))
-        @test others(x, y) ≈ mean(path)
-        @test others(y, x) ≈ drawn[first_value]
+        differs(at, from) = only(filter(v -> !any(≈(v), from), at))
+        @test differs(x, y) ≈ mean(path)
+        @test differs(y, x) ≈ drawn[first_value]
     end
 
     # A prior with a bound, one of whole numbers, and a series with no level are
