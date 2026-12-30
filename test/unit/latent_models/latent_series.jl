@@ -275,6 +275,7 @@ end
     order(a) = variables(as_turing_model(walk(; around_average = a), n))
     @test order(true) == ["std", "ϵ_t", "init"]
     @test order(false) == ["init", "std", "ϵ_t"]
+    @test variables(as_turing_model(walk(), n)) == order(false)
 
     # A prior with a bound, one of whole numbers, and a series with no level are
     # sampled as they are.
@@ -303,11 +304,13 @@ end
     @test quantile(around, 0.3) == quantile(prior, 0.3)
 
     # The first value can still be fixed.
-    held = fix(as_turing_model(walk(), n), (; init = 3.0))
+    held = fix(
+        as_turing_model(walk(; around_average = true), n), (; init = 3.0)
+    )
     @test first(held()) == 3.0
 end
 
-@testitem "a random walk is sampled with ESS when its average is not moved" setup = [Common] begin
+@testitem "a random walk is sampled with ESS" setup = [Common] begin
     using LinearAlgebra: I
     using Turing: ESS, sample
 
@@ -316,8 +319,7 @@ end
         y ~ MvNormal(path, I)
     end
     series = LatentSeries(
-        RandomWalk(); init = Normal(), ϵ_t = IID(Normal()),
-        around_average = false
+        RandomWalk(); init = Normal(), ϵ_t = IID(Normal())
     )
     chain = sample(
         Xoshiro(1), seen(series, zeros(5)), ESS(), 5; progress = false

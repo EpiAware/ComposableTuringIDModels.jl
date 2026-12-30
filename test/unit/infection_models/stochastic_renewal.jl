@@ -263,7 +263,7 @@ end
         max_delay = 14, cutoff = nothing
     )
     seeding = SeedingPath(walk(; init = Normal(log(50), 0.5)))
-    walked = ["std", "ϵ_t", "init"]
+    walked = ["init", "std", "ϵ_t"]
     noise = InfectionNoise(; overdispersion = Exponential(0.1))
     imports = ImportedCases(Normal(-1, 0.5))
     strata = Stratify(walk(), Hierarchy())
@@ -334,7 +334,6 @@ end
     )
     y = round.(Int, range(20, 90; length = 20))
     density, x = log_density(as_turing_model(model, y))
-    # A walk with steps this large takes the reproduction numbers past what a
-    # `Float64` holds.
-    @test LDP.logdensity(density, fill(4.0, length(x))) == -Inf
+    # Reproduction numbers here reach 1e239.
+    @test LDP.logdensity(density, 4 .* randn(Xoshiro(5), length(x))) == -Inf
 end

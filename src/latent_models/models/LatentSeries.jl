@@ -47,18 +47,18 @@ LatentSeries(ARIMA(2, 1, 1); init = (Normal(), Normal(5, 1)))
 
 A moving average draws none and takes the innovations before its start as zero.
 
-A sampler moves the average of a random walk, and not its first value, as data
-on every step say more about it.
+With `around_average = true` a sampler moves the average of a random walk, and
+not its first value, as data on every step say more about it.
 This holds for any series that ends in a `RandomWalk` or a first difference,
 such as an `ARIMA(p, 1, q)`, when the prior of its first value has no bounds.
 The model does not change: `init` is still the first value, with its own prior
 and its own name in a chain, but it is drawn after the innovations.
-Turn it off with `around_average = false`, which Turing's `ESS` sampler needs.
+Turing's `ESS` sampler needs it off.
 
 ## Constructor
 
   - `LatentSeries(series; init, ϵ_t = HierarchicalNormal(),
-    around_average = true, priors...)`
+    around_average = false, priors...)`
 
 # Arguments
 
@@ -71,7 +71,7 @@ Turn it off with `around_average = false`, which Turing's `ESS` sampler needs.
   - `ϵ_t`: the innovation model. A bare `Distribution` is one draw shared by
     every step, so use [`IID`](@ref) for independent draws.
   - `around_average`: whether a sampler moves the average of the series in place
-    of its first value.
+    of its first value, which can give many more effective samples.
   - `priors...`: a prior for each parameter of `series`, by name. One prior for
     a parameter with several values, such as the lags of an `AR(2)`, is used
     for each of them.
@@ -106,7 +106,7 @@ struct LatentSeries{
 
     function LatentSeries(
             series::TS.AbstractBlock, priors::NamedTuple, init, ϵ_t,
-            around_average::Bool = true
+            around_average::Bool = false
         )
         _check_series(series)
         fitted = _fit_priors(series, priors)
@@ -124,7 +124,7 @@ end
 
 function LatentSeries(
         series::TS.AbstractBlock; init = _default_init(series),
-        ϵ_t = HierarchicalNormal(), around_average::Bool = true, priors...
+        ϵ_t = HierarchicalNormal(), around_average::Bool = false, priors...
     )
     return LatentSeries(
         series, merge(_series_priors(series), NamedTuple(priors)), init, ϵ_t,

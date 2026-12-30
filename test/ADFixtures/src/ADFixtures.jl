@@ -1104,6 +1104,19 @@ function _models()
             "Aggregate with a gap, read by another model",
             _reads_aggregate(Aggregate(NormalError(), [0, 2])),
         ),
+        # a sampler moves the average of the series
+        (
+            "RandomWalk around its average latent logjoint",
+            as_turing_model(
+                LatentSeries(RandomWalk(); around_average = true), n
+            ),
+        ),
+        (
+            "ARIMA around its average latent logjoint",
+            as_turing_model(
+                LatentSeries(ARIMA(2, 1, 1); around_average = true), n
+            ),
+        ),
     ]
 end
 
