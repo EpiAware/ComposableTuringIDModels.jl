@@ -334,6 +334,7 @@ end
     )
     y = round.(Int, range(20, 90; length = 20))
     density, x = log_density(as_turing_model(model, y))
-    # Reproduction numbers here reach 1e239.
-    @test LDP.logdensity(density, 4 .* randn(Xoshiro(5), length(x))) == -Inf
+    # A walk with steps this large takes the reproduction numbers past what a
+    # `Float64` holds.
+    @test LDP.logdensity(density, fill(4.0, length(x))) == -Inf
 end
