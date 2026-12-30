@@ -271,6 +271,11 @@ end
         @test differs(y, x) ≈ drawn[first_value]
     end
 
+    # The order of the draws, which a random seed depends on.
+    order(a) = variables(as_turing_model(walk(; around_average = a), n))
+    @test order(true) == ["std", "ϵ_t", "init"]
+    @test order(false) == ["init", "std", "ϵ_t"]
+
     # A prior with a bound, one of whole numbers, and a series with no level are
     # sampled as they are.
     for same in (
