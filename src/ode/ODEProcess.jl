@@ -9,12 +9,8 @@ This is the single seam through which `ODEProcess` re-instantiates its problem o
 every sample. The default applies the plain-vector `remake(prob; u0, p)` that the
 hand-coded [`SIRParams`](@ref) / [`SEIRParams`](@ref) problems expect.
 
-Parameter models whose problem stores parameters differently — e.g. a
-`ModelingToolkit`/`Catalyst`-built problem carrying a structured `MTKParameters`
-object plus an initialization system — specialise this on their own type to inject
-the remake form they need.
-The Catalyst extension passes `symbol => value` maps for `u0` and `p`, with
-`build_initializeprob = false` to skip the initialization system.
+A parameter model whose problem stores its parameters in another form, such as
+the `MTKParameters` of a `Catalyst` network with events, has its own method.
 Dispatching on the parameter model keeps `ODEProcess` itself backend-agnostic.
 
 # Arguments
