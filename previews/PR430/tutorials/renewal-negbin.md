@@ -32,7 +32,7 @@ scale_prior = truncated(Normal(0, 0.125); lower = 0)
 latent = LatentSeries(
     AR(2); φ = [truncated(Normal(0.8, 0.05), 0, 1),
         truncated(Normal(0.1, 0.05), 0, 1)],
-    init = [Normal(0.0, 0.2), Normal(0.0, 0.2)],
+    init = Normal(0.0, 0.2),
     ϵ_t = HierarchicalNormal(std = scale_prior))
 ```
 
@@ -150,9 +150,13 @@ chain = sample(
 
 ```ansi
 [36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
-[36m[1m└ [22m[39m  ϵ = 0.003125
-[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
 [36m[1m└ [22m[39m  ϵ = 0.0015625
+[36m[1m┌ [22m[39m[36m[1mInfo: [22m[39mFound initial step size
+[36m[1m└ [22m[39m  ϵ = 0.003125
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
+[33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mThere were 2 divergent transitions. Consider reparameterising your model or using a smaller step size. For adaptive samplers such as NUTS and HMCDA, consider increasing `target_accept`.
+[33m[1m└ [22m[39m[90m@ Turing.Inference ~/.julia/packages/Turing/8gsLv/src/mcmc/hmc.jl:515[39m
 ```
 
 Sampling returns a chain whose parameter names are flat. Composition does not namespace by default, so a component's own parameter keeps its plain name however deeply it is nested, and `φ` and `std` below belong to the AR process folded into the renewal model. A few components deliberately prefix their children, and two components that would otherwise use the same name are separated by wrapping one in `PrefixLatentModel` or `PrefixObservationModel`. The `sample` function returns a [FlexiChains](https://github.com/penelopeysm/FlexiChains.jl) chain, which `summarystats` summarises directly.
@@ -181,25 +185,25 @@ summarystats(chain)
 [90m│[39m                                                                              [90m│[39m
 [90m│[39m [0m[1mSummary[22m                                                                      [90m│[39m
 [90m│[39m  param         mean     std     …  rhat    q5       q50      q95             [90m│[39m
-[90m│[39m  init[1]       0.0232   0.1944     1.0033  -0.3103  0.0214   0.3374          [90m│[39m
-[90m│[39m  init[2]       -0.0023  0.1956     1.0001  -0.3145  0.0004   0.2924          [90m│[39m
-[90m│[39m  φ[1]          0.8206   0.0426     1.0068  0.7486   0.8254   0.8874          [90m│[39m
-[90m│[39m  φ[2]          0.0794   0.0411     1.0120  0.0105   0.0786   0.1495          [90m│[39m
-[90m│[39m  std           0.4183   0.0460  …  1.0054  0.3408   0.4179   0.4872          [90m│[39m
-[90m│[39m  ϵ_t[1]        0.4432   0.8455     1.0092  -0.8112  0.3777   1.8462          [90m│[39m
-[90m│[39m  ϵ_t[2]        1.0147   0.8447     1.0205  -0.3569  1.0088   2.4960          [90m│[39m
-[90m│[39m  ϵ_t[3]        1.1889   0.9307     1.0140  -0.3203  1.1928   2.7281          [90m│[39m
-[90m│[39m  ϵ_t[4]        1.3099   0.8071     0.9993  -0.0806  1.2782   2.6981          [90m│[39m
+[90m│[39m  init[1]       0.0364   0.1901     1.0122  -0.2793  0.0428   0.3592          [90m│[39m
+[90m│[39m  init[2]       -0.0029  0.1733     0.9995  -0.2901  0.0059   0.2817          [90m│[39m
+[90m│[39m  φ[1]          0.8119   0.0413     1.0252  0.7485   0.8095   0.8834          [90m│[39m
+[90m│[39m  φ[2]          0.0849   0.0375     1.0201  0.0273   0.0815   0.1500          [90m│[39m
+[90m│[39m  std           0.4231   0.0519  …  1.0131  0.3445   0.4218   0.5092          [90m│[39m
+[90m│[39m  ϵ_t[1]        0.6393   0.8019     1.0499  -0.7117  0.6499   1.8332          [90m│[39m
+[90m│[39m  ϵ_t[2]        0.8348   0.8501     1.0615  -0.4832  0.8158   2.3456          [90m│[39m
+[90m│[39m  ϵ_t[3]        1.1462   0.8676     1.0009  -0.4435  1.2269   2.4687          [90m│[39m
+[90m│[39m  ϵ_t[4]        1.1682   0.9001     1.0153  -0.3202  1.2133   2.6140          [90m│[39m
 [90m│[39m  ⋮                              ⋱                                            [90m│[39m
-[90m│[39m  ϵ_t[28]       -0.0110  0.4411     1.0210  -0.8263  0.0031   0.6723          [90m│[39m
-[90m│[39m  ϵ_t[29]       0.1874   0.4261     1.0056  -0.5580  0.2045   0.8563          [90m│[39m
-[90m│[39m  ϵ_t[30]       -0.3484  0.4750  …  1.0113  -1.0593  -0.3729  0.4369          [90m│[39m
-[90m│[39m  ϵ_t[31]       0.2025   0.4551     1.0016  -0.5491  0.2026   0.9590          [90m│[39m
-[90m│[39m  ϵ_t[32]       0.5215   0.4448     1.0213  -0.2073  0.5067   1.2306          [90m│[39m
-[90m│[39m  ϵ_t[33]       0.6704   0.4052     1.0083  -0.0009  0.6711   1.3242          [90m│[39m
-[90m│[39m  ϵ_t[34]       1.2847   0.4390     1.0188  0.5761   1.3027   1.9896          [90m│[39m
-[90m│[39m  init_incide…  -0.0381  0.0942  …  1.0010  -0.1839  -0.0386  0.1085          [90m│[39m
-[90m│[39m  cluster_fac…  0.0946   0.0584     1.0635  0.0215   0.0821   0.2068          [90m│[39m
+[90m│[39m  ϵ_t[28]       -0.0333  0.4118     0.9999  -0.7530  -0.0141  0.6050          [90m│[39m
+[90m│[39m  ϵ_t[29]       0.1725   0.3971     1.0131  -0.4313  0.1749   0.7375          [90m│[39m
+[90m│[39m  ϵ_t[30]       -0.3438  0.4440  …  1.0096  -1.0158  -0.3360  0.4030          [90m│[39m
+[90m│[39m  ϵ_t[31]       0.1925   0.4534     1.0244  -0.5672  0.1991   0.9580          [90m│[39m
+[90m│[39m  ϵ_t[32]       0.5789   0.4377     1.0209  -0.1213  0.5720   1.3569          [90m│[39m
+[90m│[39m  ϵ_t[33]       0.6134   0.4278     1.0215  -0.0484  0.6097   1.2881          [90m│[39m
+[90m│[39m  ϵ_t[34]       1.2833   0.4352     1.0245  0.5005   1.3216   1.9396          [90m│[39m
+[90m│[39m  init_incide…  -0.0391  0.0913  …  1.0024  -0.1915  -0.0355  0.1069          [90m│[39m
+[90m│[39m  cluster_fac…  0.0973   0.0700     1.1766  0.0115   0.0862   0.2310          [90m│[39m
 [90m╰──────────────────────────────────────────────────────────────────────────────╯[39m
 ```
 
@@ -218,7 +222,7 @@ pairplot(
     PairPlots.Series(prior_chain[pp_keys]; label = "prior"))
 ```
 
-![](xwedxtm.png){width=1035px height=963px}
+![](xwedxtm.png){width=1035px height=962px}
 
 The innovation scale $\sigma$ (`std`) is sharply updated away from its prior, so the data are informative about how much $\log R_t$ moves. The autoregressive damping (`φ`), the cluster factor and the initial infections stay closer to their priors on this short window.
 

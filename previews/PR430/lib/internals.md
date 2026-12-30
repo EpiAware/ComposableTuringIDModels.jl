@@ -15,8 +15,6 @@ Documentation for `ComposableTuringIDModels`'s internal interface.
 - [`ComposableTuringIDModels._n_strata`](#ComposableTuringIDModels._n_strata)
 - [`ComposableTuringIDModels._n_time`](#ComposableTuringIDModels._n_time)
 - [`ComposableTuringIDModels._require_finite_for_int`](#ComposableTuringIDModels._require_finite_for_int)
-- [`ComposableTuringIDModels._soft_upper`](#ComposableTuringIDModels._soft_upper)
-- [`ComposableTuringIDModels.concrete_observations`](#ComposableTuringIDModels.concrete_observations)
 - [`ComposableTuringIDModels.remake_ode_problem`](#ComposableTuringIDModels.remake_ode_problem)
 
 ## Internal API
@@ -66,38 +64,6 @@ The time-axis length implied by a [`ModelShape`](/lib/public#ComposableTuringIDM
 ComposableTuringIDModels._require_finite_for_int
 
 Guard shared by every entry point that floors a `SafePoisson` / `SafeNegativeBinomial` parameter, quantile or summary statistic to an integer. Raises a clear `DomainError` naming the offending value for a non-finite input, instead of letting the eventual `floor`/`Int` conversion fail with an opaque `InexactError` deep in `Distributions.jl` or `Base`.
-
-ComposableTuringIDModels._soft_upper
-
-A smooth upper limit on `x`,
-
-$$\mathrm{soft\_upper}(x, u, k) = u - \mathrm{softplus}(u - x, k),$$
-
-which tracks `x` well below the limit `u` and saturates at it above. `k` sets how sharply the two meet. An infinite `u` is no limit at all and returns `x` unchanged, which is how a component offers the exact, uncapped quantity.
-
-**Arguments**
-- `x`: the quantity being limited.
-
-- `u`: the upper limit.
-
-- `k`: the sharpness of the limit.
-
-ComposableTuringIDModels.concrete_observations
-
-Narrow a data argument to a concrete element type before conditioning a model on it, when nothing in it is actually `missing`.
-
-Data simulated from a model's prior keeps a `Union{Missing, T}` element type even once every entry is concrete. Conditioning on that makes DynamicPPL `deepcopy` the argument on every evaluation, which Enzyme cannot differentiate in reverse mode. Narrowing avoids both the copy and the failure.
-
-A vector with any `missing` in it is split into a [`MissingObservations`](/lib/public#ComposableTuringIDModels.MissingObservations) carrier instead: a concrete value vector plus a presence mask, neither of which admits `Missing` in its type. An all-missing vector (such as `Vector{Union{Missing, Int}}(missing, n)`) is the exception: it returns a fresh `Vector{Missing}` sized off the input, taking the predictive route instead of a carrier. This is also what detaches the data from the caller: the carrier is scored by reading it, so a blank's draw can never be written back into the array that was handed over. Data reached through a `NamedTuple` field or a struct field is not a model argument, so this is the only thing standing between it and the `y_t[i] ~ …` sugar's `setindex!!`.
-
-A partially- or fully-missing matrix (the strata data a data-driven [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) reads shape from) and a scalar `missing` are returned unchanged, and so is an array whose element type is already concrete. A `Vector{Missing}` is returned unchanged too: it carries no value type to build a carrier from, and nothing can be written into it either (the sugar widens it into a fresh array). A `NamedTuple` of streams is narrowed field-wise, so each per-stream submodel receives a concrete vector (or a `MissingObservations` carrier).
-
-[`as_turing_model(::IDModel, y_t, n)`](/lib/public#ComposableTuringIDModels.as_turing_model) applies this to its `y_t` automatically, and so does every observation model that reads its series out of a `NamedTuple` or a struct. It is exposed for data built elsewhere by simulating from a prior.
-
-A gap in a fitted series is marginalised out, as described under [`MissingObservations`](/lib/public#ComposableTuringIDModels.MissingObservations).
-
-**Arguments**
-- `y`: the data argument to narrow — an `AbstractArray`, a `NamedTuple` of them, or a scalar (e.g. `missing`, returned unchanged).
 
 ComposableTuringIDModels.remake_ode_problem
 

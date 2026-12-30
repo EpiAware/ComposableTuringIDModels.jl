@@ -629,9 +629,11 @@ carries a generation interval).
 Handing `Z` a [`Stratify`](@ref) (or [`Replicate`](@ref)) and calling
 `as_turing_model(model, (n_strata, n_time))` gives one direct-infections series
 per stratum, each with its own seed (from a vector-valued `initialisation`, or
-the same scalar seed broadcast to every stratum). This model has no coupling
-slot. A plain transformation of the latent path has no incidence window for a
-mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
+the same scalar seed broadcast to every stratum). To draw a seed for each
+stratum from one prior, use `filldist(prior, n_strata)`, which can be much
+faster to differentiate than a vector that repeats it. This model has no
+coupling slot. A plain transformation of the latent path has no incidence window
+for a mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
 
 ## Fields
 
@@ -1231,15 +1233,18 @@ A deterministic renewal fixes infections at the renewal expectation ``\iota_t``.
 ```
 
 ``\iota_t = R_t \sum_i I_{t-i} g_i`` is the renewal expectation and ``\xi`` the overdispersion, so ``\xi = 0`` leaves Poisson variance.
-The coefficient of variation that follows is ``c_t = \sqrt{1/\iota_t + \xi^2}``, which diverges as ``\iota_t`` approaches zero.
-An arbitrarily small expectation would then get an arbitrarily wide draw.
-A smooth upper limit ``u - \mathrm{softplus}(u - c_t, k)`` holds it, with `cv_cap` = ``u`` and `cv_sharpness` = ``k``.
-An infinite `cv_cap` removes the limit and restores the exact negative-binomial variance.
+The coefficient of variation that follows is ``c_t = \sqrt{1/\iota_t + \xi^2}``, which grows without bound as ``\iota_t`` approaches zero.
+A `LogNormal` that wide puts nearly every draw near zero, so ``c_t`` goes through a smooth link that keeps it below a limit:
 
-Being smooth costs the limit an absolute offset, ``\log(1 + e^{-k(u - c_t)}) / k``, which is 0.2% of the coefficient of variation at the defaults and ``6.7 \times 10^{-4}`` as ``c_t`` approaches zero.
-Subtracting it from a smaller coefficient of variation would leave zero or less, which is no distribution at all, so the limit applies only while it returns a positive value.
-Below that the limit is nowhere near binding, 0.5 against ``6.7 \times 10^{-4}``, and the exact coefficient of variation is used.
-This is reached with `overdispersion = 0` past a few million infections.
+```math
+\frac{c_t}{\left(1 + (c_t / u)^4\right)^{1 / 4}},
+```
+
+with `cv_cap` = ``u``.
+It leaves a small ``c_t`` as it is, so the variance is that of the negative binomial once many infections are expected.
+An infinite `cv_cap` removes the limit.
+
+The R package EpiSewer subtracts a softplus in place of this link, and its coefficient of variation differs by up to about 3% where the limit matters.
 
 `dist` is the family those moments are matched onto.
 The default `LogNormal` keeps infections positive by construction, so no truncation is needed and no proposal can drive a downstream log-normal observation model to a negative mean.
@@ -1265,8 +1270,7 @@ The same specification drives both parameterisations.
 
   - `dist`: the noise family (default `LogNormal`).
   - `overdispersion`: the prior for ``\xi``, or a fixed scalar that costs no parameter.
-  - `cv_cap`: the soft upper limit on the coefficient of variation.
-  - `cv_sharpness`: how sharply that limit is approached.
+  - `cv_cap`: the upper limit on the coefficient of variation (default 0.5).
 
 # Examples
 
@@ -1288,8 +1292,7 @@ nothing
 
   - `dist`: the noise family, matched to the negative-binomial moments.
   - `overdispersion`: the prior for ``\xi``, or a fixed scalar.
-  - `cv_cap`: the soft upper limit on the coefficient of variation.
-  - `cv_sharpness`: the sharpness of that limit.
+  - `cv_cap`: the upper limit on the coefficient of variation.
 
 ## `Intercept`
 
@@ -1331,7 +1334,10 @@ whose distribution's parameters are prior slots, sampled and rediscretised per
 draw so the delay is inferred), or **time-varying** (a delay that changes with
 time). A time-varying delay is either a deterministic per-time sequence of PMFs or
 an [`UncertainDelay`](@ref) with a process-valued parameter; it is applied with a
-time-indexed convolution (one kernel per step). The uncertain and
+time-indexed convolution (one kernel per step). The delay of a day is that of
+the reports arriving on it, and not of the infections that day. In a
+[`ReportTriangle`](@ref) or a [`RightTruncate`](@ref) it is that of the
+reference day. The uncertain and
 process-valued cases thread their parameters through the same
 [`as_turing_submodel`](@ref) seam every other component uses, so a prior on the
 delay composes exactly like a prior anywhere else in the model.
@@ -1422,6 +1428,14 @@ LatentSeries(AR(2))
 LatentSeries(AR(2); φ = [Normal(0.8, 0.05), Normal(0.1, 0.05)])
 ```
 
+Use a vector only for priors that differ.
+One prior given alone is used for every value, and can be much faster to
+differentiate than a vector that repeats it:
+
+```julia
+LatentSeries(AR(2); φ = truncated(Normal(0.4, 0.1), 0, 1))
+```
+
 A prior can be a process, which makes a coefficient of an order 1 model change
 over time.
 It is used as drawn, so map one that must stay between -1 and 1:
@@ -1438,14 +1452,23 @@ An ARIMA starts its autoregression from differences, then the series from its
 first values:
 
 ```julia
-LatentSeries(ARIMA(2, 1, 1); init = ([Normal(), Normal()], [Normal(5, 1)]))
+LatentSeries(ARIMA(2, 1, 1); init = (Normal(), Normal(5, 1)))
 ```
 
 A moving average draws none and takes the innovations before its start as zero.
 
+With `around_average = true` a sampler moves the average of a random walk, and
+not its first value, as data on every step say more about it.
+This holds for any series that ends in a `RandomWalk` or a first difference,
+such as an `ARIMA(p, 1, q)`, when the prior of its first value has no bounds.
+The model does not change: `init` is still the first value, with its own prior
+and its own name in a chain, but it is drawn after the innovations.
+Turing's `ESS` sampler needs it off.
+
 ## Constructor
 
-  - `LatentSeries(series; init, ϵ_t = HierarchicalNormal(), priors...)`
+  - `LatentSeries(series; init, ϵ_t = HierarchicalNormal(),
+    around_average = false, priors...)`
 
 # Arguments
 
@@ -1457,6 +1480,8 @@ A moving average draws none and takes the innovations before its start as zero.
     prior for several values is used for each of them.
   - `ϵ_t`: the innovation model. A bare `Distribution` is one draw shared by
     every step, so use [`IID`](@ref) for independent draws.
+  - `around_average`: whether a sampler moves the average of the series in place
+    of its first value, which can give many more effective samples.
   - `priors...`: a prior for each parameter of `series`, by name. One prior for
     a parameter with several values, such as the lags of an `AR(2)`, is used
     for each of them.
@@ -1478,6 +1503,7 @@ nothing
   - `init`: the priors for the starting values, one entry for each block and
     `nothing` for a block that draws none.
   - `ϵ_t`: the innovation model.
+  - `around_average`: whether a sampler moves the average of the series.
 
 ## `LogNormalError`
 
@@ -1582,6 +1608,7 @@ nothing
 ## `NegativeBinomialError`
 
 A negative-binomial observation-error model with an inferred cluster factor.
+The data are whole numbers from 0 up, with `missing` where there is no count.
 
 The field `cluster_factor` sets the prior for the cluster factor — a
 `Distribution` (a constant, one scalar RV) or a process (a length-`n`, e.g.
@@ -1747,6 +1774,11 @@ states and parameters.
 Do not set one with a compiled ReverseDiff tape, which then gives wrong
 gradients.
 
+Differentiating a solve can take more steps than the solve alone.
+A solver that then reaches its limit gives `NaN` gradients, which a sampler
+shows as many rejected or divergent steps, and raising `maxiters` in
+`solver_options` stops them.
+
 ## `ObservationError`
 
 An observation-error model parameterised by the moments of any family.
@@ -1892,6 +1924,7 @@ as_turing_model(events, (report = fill(9, 9), records = table), fill(10.0, 30))
 ## `PoissonError`
 
 A Poisson observation-error model.
+The data are whole numbers from 0 up, with `missing` where there is no count.
 
 A count above zero is impossible where the expected value is exactly zero, so
 it scores `-Inf`, and a sampler that starts there fails.
@@ -2123,7 +2156,9 @@ Handing `rt` a [`Stratify`](@ref) (or [`Replicate`](@ref)) and calling
 `as_turing_model(renewal, (n_strata, n_time))` runs one renewal recursion per
 stratum. `R_t` is a `n_strata × n_time` matrix, each stratum has its own seed
 (from a vector-valued `initialisation`, or the same scalar seed broadcast to
-every stratum), and each stratum's incidence window advances on its own. The
+every stratum), and each stratum's incidence window advances on its own. To draw
+a seed for each stratum from one prior, use `filldist(prior, n_strata)`, which
+can be much faster to differentiate than a vector that repeats it. The
 `mixing` keyword couples the strata by mixing the generation-interval
 convolutions before ``R_t``, so the force of infection on stratum ``g`` is
 ``R_{g,t} \sum_h K_{gh} \sum_i g_i I_{h,t-i}``. It defaults to `I`
@@ -2166,12 +2201,21 @@ A partially pooled generation interval therefore needs no new component, e.g.
   - `modifiers`: the [`AbstractRenewalModifier`](@ref)s, or
     ComposableRecurrences modifiers, applied to each step's new infections,
     in order.
+  - `around_average`: whether a sampler moves the average log infections of the
+    series in place of the seed, which can give more effective samples, as data
+    on every day say more about it. The model, and the name and value of the
+    seed in a chain, are the same either way. It has no effect with
+    [`InfectionNoise`](@ref), a [`SusceptibleDepletion`](@ref) or other
+    depletion, an `initialisation` that is not a single continuous
+    distribution, such as a vector of priors or a [`SeedingPath`](@ref), a
+    prior with a bound, or a `transformation` other than `exp`.
 
 ## Constructor
 
   - `Renewal(; generation_time, modifiers = (), rt, initialisation,
-    transformation = exp, mixing = I, max_delay = nothing, cutoff = 1.0e-3,
-    width = 1)` — one keyword constructor that dispatches on `generation_time`:
+    transformation = exp, mixing = I, around_average = false,
+    max_delay = nothing, cutoff = 1.0e-3, width = 1)` — one keyword
+    constructor that dispatches on `generation_time`:
 
       + a discrete probability **vector** (non-negative, sums to 1) is used
         directly as the generation interval;
@@ -2391,8 +2435,7 @@ effects.
 # Arguments
 
   - `delay`: the delay before the effects, as [`ReportTriangle`](@ref) takes it: a
-    pmf, a distribution, a [`ReportingPMF`](@ref) or an
-    [`UncertainDelay`](@ref).
+    pmf, a distribution or an [`UncertainDelay`](@ref).
 
 # Keyword Arguments
 
@@ -2424,7 +2467,7 @@ A **2D reporting-triangle** observation model (epinowcast-style nowcasting), the
 
 `ReportTriangle` consumes the expected eventual totals `Y_t = μ_t` (per reference
 day, the same quantity the infection pipeline produces) together with a
-reporting-delay PMF `p` drawn from a **submodel**, expands them to per-cell
+reporting-delay PMF `p`, expands them to per-cell
 expected means `μ_{t,d} = μ_t · p[d + 1]`, and scores **only the observed cells**
 of a [`ReportingTriangle`](@ref) (`t + d ≤ now`) under a per-cell count error
 model. The not-yet-reported cells are never sampled in a fit, and `Y_t` stays the
@@ -2437,8 +2480,7 @@ the total for each day.
 
 Each observed cell is an independent draw about its mean from `error_model`.
 
-The delay is fixed when it is a PMF or a distribution, held in a
-[`ReportingPMF`](@ref).
+The delay is fixed when it is a PMF or a distribution.
 With an [`UncertainDelay`](@ref) it is estimated from the triangle, and its
 parameters are named `delay.…` in a chain.
 If one of those parameters is a process, each reference day has its own delay.
@@ -2455,14 +2497,15 @@ triangle's per-cell means and the right-truncation nowcast share one delay.
 
 ## Constructors
 
-  - `ReportTriangle(error_model, delay_model)` — from a
-    [`ReportingPMF`](@ref), an [`UncertainDelay`](@ref) or
-    [`ReportEffects`](@ref); `Dmax` is read from it.
-  - `ReportTriangle(error_model, pmf::AbstractVector)` — wrap a precomputed delay
-    PMF (non-negative, sums to 1) in the default [`ReportingPMF`](@ref).
-  - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` —
-    wrap a reporting-delay distribution in a
-    [`ReportingPMF`](@ref).
+  - `ReportTriangle(error_model, pmf)` — from the share of reports at each delay,
+    from a delay of 0 on (non-negative, sums to 1).
+  - `ReportTriangle(error_model, distribution; max_delay, cutoff, width)` — from a
+    distribution.
+  - `ReportTriangle(error_model, delay::UncertainDelay)` — estimate the delay.
+  - `ReportTriangle(error_model, delay::ReportEffects)` — a delay with effects of
+    the report day.
+
+The longest delay `Dmax` is read from the delay.
 
 ## The `y_t` data contract
 
@@ -2487,7 +2530,7 @@ triangle (`now = n + Dmax`) of `missing` cells and fills them predictively.
 
   - `error_model`: the per-cell count-error model (e.g. [`PoissonError`](@ref),
     [`NegativeBinomialError`](@ref)).
-  - `delay_model`: the reporting delay, over delays `0 … Dmax`; cell `(t, d)`
+  - `delay`: the reporting delay, over delays `0 … Dmax`; cell `(t, d)`
     has expected mean `Y_t[t] · p[d + 1]`.
 
 # Examples
@@ -2512,88 +2555,6 @@ rand(as_turing_model(obs, missing, fill(50.0, 15)))
 nothing
 # output
 ```
-
-## `ReportingCDF`
-
-A composable reporting-completeness component: a `Distribution` (or a precomputed
-vector) turned into the cumulative reporting proportion by age, for use as the
-correction submodel of [`RightTruncate`](@ref).
-
-Given a series length `n`, sampling `as_turing_model(c::ReportingCDF, n)` returns a
-length-`n` vector `F` where `F[a + 1]` is the fraction of a reference day's
-eventual total reported within `a` days (`a = 0, 1, …, n - 1`), in `[0, 1]`.
-Reference days older than the reporting delay's support are fully reported
-(`F = 1`), so the vector is padded with ones to length `n`. The CDF built from a
-delay distribution is non-decreasing, but `ReportingCDF` does **not** require
-monotonicity — a precomputed curve may be non-monotonic, so an over-/under-reporting
-correction that recovers can be expressed.
-
-From a distribution or a vector the curve is worked out once and held constant.
-From an [`UncertainDelay`](@ref) it is estimated, and each reference day is read
-off its own delay when that delay changes over time.
-
-## Constructors
-
-  - `ReportingCDF(distribution; max_delay, cutoff, width)` — discretise a
-    reporting-delay distribution, with the keywords of
-    [`LatentDelay`](@ref), and take the cumulative sum of its masses.
-  - `ReportingCDF(delay::UncertainDelay)` — an estimated delay, whose
-    parameters are named `delay.…` in a chain.
-  - `ReportingCDF(delay::ReportEffects)` — a delay with effects of the report
-    day.
-  - `ReportingCDF(cdf)` — from a precomputed completeness vector by age (in
-    `[0, 1]`; need not be monotonic).
-
-# Examples
-```jldoctest ReportingCDF; output = false
-using ComposableTuringIDModels, Distributions
-c = ReportingCDF(truncated(Normal(5.0, 2.0), 0.0, Inf))
-as_turing_model(c, 10)()
-nothing
-# output
-```
-
-## Fields
-
-  - `cdf`: the reporting-completeness curve by age (`cdf[a + 1]`), in `[0, 1]`
-    (need not be monotonic), or the [`UncertainDelay`](@ref) that gives it. A
-    vector is padded with ones up to the requested length when shorter.
-
-## `ReportingPMF`
-
-A composable reporting-delay PMF component: a `Distribution` (or a precomputed
-vector) turned into the reporting-delay PMF `p` (delays `0 … Dmax`), for use as
-the delay submodel of [`ReportTriangle`](@ref).
-
-Sampling `as_turing_model(c::ReportingPMF, n)` returns the length-`(Dmax + 1)` PMF
-(the argument `n` is the role-interface series length and is ignored — the PMF is
-indexed by delay, not reference day). The PMF is non-negative and sums to one;
-`Dmax = length(pmf) - 1`.
-
-The PMF is worked out once and held constant.
-For a delay with priors, give [`ReportTriangle`](@ref) an
-[`UncertainDelay`](@ref) instead.
-
-## Constructors
-
-  - `ReportingPMF(distribution; max_delay, cutoff, width)` — discretise a
-    reporting-delay distribution, with the keywords of
-    [`LatentDelay`](@ref).
-  - `ReportingPMF(pmf)` — from a precomputed delay PMF (non-negative, sums to 1).
-
-# Examples
-```jldoctest ReportingPMF; output = false
-using ComposableTuringIDModels, Distributions
-c = ReportingPMF(truncated(Normal(2.0, 1.0), 0.0, Inf))
-as_turing_model(c, 10)()
-nothing
-# output
-```
-
-## Fields
-
-  - `pmf`: the reporting-delay PMF `p` (delays `0 … Dmax`, non-negative, sums to
-    1); `Dmax = length(pmf) - 1`.
 
 ## `ReportingTriangle`
 
@@ -2645,48 +2606,32 @@ nothing
 ## `RightTruncate`
 
 Correct an underlying observation model for **right-truncation** (not-yet-reported
-counts), the EpiNow2-style CDF-scaling nowcast.
+counts).
 
-The infection → expected-observation pipeline produces ``Y_t = \mu_t``, the
-expected *eventual* total for reference day `t`. At the present time `now` (taken
-to be the last reference day, `now = n`) a reference day of age ``a = now - t`` has
-only had a fraction ``F[a + 1]`` of its eventual total reported, where ``F`` is the
-reporting-completeness CDF. The **expected observed-so-far** is therefore
-``\mu_t \cdot F[a + 1]``, and conditioning the inner observation error on that —
-rather than on the full ``\mu_t`` — corrects the right-truncation. Recent,
-still-maturing reference days are automatically down-weighted, while the model's
-`Y_t` remains the expected eventual total.
+The expected series ``Y_t`` is the total each reference day ends up with.
+On the last day `n`, a reference day `t` has had only the reports with a delay of
+up to `n - t` days, a share ``F(n - t)`` of them.
+The inner model is scored against ``Y_t F(n - t)``, so the drop in the last few
+days is put down to the delay and not to fewer infections.
 
-For a nowcast, `predict` from the same model with the completeness curve
-``1 - F``, which draws the counts not yet reported, and add those to the counts
-to date.
+For a nowcast, draw the counts not yet reported from the same fit, with
+``Y_t (1 - F(n - t))`` as their expected value, and add them to the counts to
+date.
+A [`TransformObservationModel`](@ref) sets that expected value.
 
-The modifier mirrors [`Ascertainment`](@ref): it wraps an inner observation model,
-draws a length-`n` correction series from a **submodel**, transforms the
-expected-observation vector, and delegates via `to_submodel(..., false)`. The
-correction `cdf_model` is any component producing a length-`n` completeness curve
-`F` (by age), which need not be monotonic. A [`ReportingCDF`](@ref) builds it
-from a fixed or an estimated reporting delay.
-
-The completeness is indexed by **age**: the most recent reference day (`t = n`,
-age `0`) is scaled by `F[1]` and the oldest (`t = 1`, age `n - 1`) by `F[n]`, so
-the age-indexed series is **reversed** onto the reference-day axis. A
-fully-reported correction (all ones) leaves the inner model unchanged.
+If a parameter of the delay is a process, each reference day has its own delay.
 
 ## Constructors
 
-  - `RightTruncate(model, cdf_model)` — from an inner observation model and a
-    correction component (a latent-role submodel producing the length-`n`
-    completeness curve, e.g. a [`ReportingCDF`](@ref)).
-  - `RightTruncate(model, distribution; max_delay, cutoff, width)` — wrap a
-    reporting-delay distribution in the default
-    [`ReportingCDF`](@ref).
+  - `RightTruncate(model, pmf)` — from the share of reports at each delay, from a
+    delay of 0 on (non-negative, sums to 1).
+  - `RightTruncate(model, distribution; max_delay, cutoff, width)` — from a
+    distribution, read as [`LatentDelay`](@ref) reads it.
   - `RightTruncate(model, delay::UncertainDelay)` — estimate the reporting
     delay. The counts to date say little about it, so give it informative priors.
+    Its parameters are named `delay.…` in a chain.
   - `RightTruncate(model, delay::ReportEffects)` — a delay with effects of the
     report day.
-  - `RightTruncate(model, cdf::AbstractVector)` — wrap a precomputed completeness
-    vector in a fixed [`ReportingCDF`](@ref).
 
 # Arguments
 
@@ -2708,8 +2653,7 @@ nothing
 
   - `model`: the inner observation-error model the corrected expected observations
     are passed to.
-  - `cdf_model`: the correction submodel producing the length-`n` reporting
-    completeness curve (by age).
+  - `delay`: the reporting delay.
 
 ## `SEIRParams`
 
@@ -3569,6 +3513,9 @@ The length is fixed by the vector, so `n` must match it. This is the explicit
 way a prior slot asks for `n` independent draws with per-element priors (e.g. an
 autoregression's per-lag coefficients).
 
+To repeat one prior, use `filldist(prior, n)`, which can be much faster to
+differentiate than a vector of equal priors.
+
 # Arguments
 
   - `prior`: the vector of prior distributions.
@@ -3990,6 +3937,39 @@ windowed = CombineLatentModels([base, broadcast_window(Normal(1, 0.2), 20:30)])
 rand(as_turing_model(windowed, 40))
 nothing
 # output
+```
+
+## `concrete_observations`
+
+    concrete_observations(y)
+
+Prepare data for an observation model, so that the element type of a series
+does not allow `missing`.
+
+An [`IDModel`](@ref) does this to its data. In a Turing model of your own, call
+it on the data before the data goes into the model, and give the streams of a
+[`SplitObservations`](@ref) as a `NamedTuple`.
+
+| Data | Result |
+|---|---|
+| a series with nothing missing | the same values with a concrete type |
+| a series with gaps | a [`MissingObservations`](@ref), with the gaps left out |
+| a series with nothing observed | a `Vector{Missing}`, which a model simulates |
+| a `NamedTuple` | each field prepared in the same way |
+| a matrix with gaps, or `missing` | returned unchanged |
+
+# Arguments
+
+  - `y`: the data, as an `AbstractArray`, a `NamedTuple` of them or `missing`.
+
+# Examples
+
+```jldoctest
+using ComposableTuringIDModels: concrete_observations
+y = concrete_observations((cases = [2, missing, 5], deaths = [0, 1, 1]))
+y.cases.value, y.cases.present, y.deaths
+# output
+([2, 0, 5], Bool[1, 0, 1], [0, 1, 1])
 ```
 
 ## `daily_slots`

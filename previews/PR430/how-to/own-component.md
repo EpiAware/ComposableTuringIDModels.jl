@@ -150,6 +150,39 @@ as_turing_model(IDModel(renewal, background), missing, 30)().expected_y_t[1:3]
 
 A wrapper that holds the inner model in a field works with the functions in [Inspecting and updating an observation chain](/explanation/design#obs-traversal).
 
+## The same parts in a model of your own
+
+A component also works in a Turing model that you write yourself, without an [`IDModel`](/lib/public#ComposableTuringIDModels.IDModel). Pass the data through `concrete_observations` before it goes into the model, and give the data of a [`SplitObservations`](/lib/public#ComposableTuringIDModels.SplitObservations) by name. An `IDModel` does this for you.
+
+```julia
+using ComposableTuringIDModels: concrete_observations
+
+streams = SplitObservations(
+    (cases = PoissonError(), deaths = NegativeBinomialError())
+)
+
+@model function outbreak(data, n)
+    infections ~ as_turing_submodel(renewal, n)
+    obs ~ as_turing_submodel(streams, data, infections.I_t)
+    return obs.expected
+end
+
+data = concrete_observations(
+    (cases = [2, missing, 5, 4], deaths = [0, 1, missing, 1])
+)
+outbreak(data, 4)().cases
+```
+
+```ansi
+4-element Vector{Float64}:
+ 163.64317287319227
+ 129.31796988348867
+  90.35986425142401
+  49.926470441143586
+```
+
+`concrete_observations` holds a series with gaps as its values and a record of which are there, so that the model can be differentiated.
+
 ## Check it
 
 `implements_prior_interface`, `implements_infection_interface` and `implements_observation_interface` build the model of a component and say whether it has the right form.
