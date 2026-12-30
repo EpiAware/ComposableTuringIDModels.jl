@@ -185,16 +185,17 @@ end
         return LDP.logdensity(density, info[:]), info[:]
     end
     seed = @varname(init_incidence)
+    around(; options...) = renewal(; around_average = true, options...)
     shared = Stratify(walk(), Hierarchy())
     for (moved, n) in (
-            renewal() => 9,
-            renewal(;
+            around() => 9,
+            around(;
                 generation_time = UncertainDelay(
                     LogNormal, [Normal(1, 0.1), Gamma(4, 0.1)]; max_delay = 9
                 )
             ) => 9,
-            renewal(; rt = shared) => (2, 9),
-            renewal(; rt = shared, mixing = [0.9 0.1; 0.2 0.8]) => (2, 9),
+            around(; rt = shared) => (2, 9),
+            around(; rt = shared, mixing = [0.9 0.1; 0.2 0.8]) => (2, 9),
         )
         plain = @set moved.around_average = false
         on, off = as_turing_model(moved, n), as_turing_model(plain, n)
@@ -208,7 +209,7 @@ end
     end
 
     # With one generation a day the coordinate is the average itself.
-    daily = as_turing_model(renewal(; generation_time = [1.0]), 9)
+    daily = as_turing_model(around(; generation_time = [1.0]), 9)
     drawn = rand(Xoshiro(1), daily)
     average = mean(log.(fix(daily, drawn)().I_t))
     @test any(≈(average), last(linked(daily, drawn)))
@@ -216,11 +217,11 @@ end
     # Nothing moves where the link between the seed and the average breaks, or
     # the average means nothing on the scale of the seed.
     for still in (
-            renewal(; modifiers = InfectionNoise()),
-            renewal(; modifiers = SusceptibleDepletion(1.0e4)),
-            renewal(; modifiers = CR.Depletion(1.0e4, CR.Hazard())),
-            renewal(; initialisation = truncated(Normal(), -5, 5)),
-            renewal(; transformation = x -> exp(x)),
+            around(; modifiers = InfectionNoise()),
+            around(; modifiers = SusceptibleDepletion(1.0e4)),
+            around(; modifiers = CR.Depletion(1.0e4, CR.Hazard())),
+            around(; initialisation = truncated(Normal(), -5, 5)),
+            around(; transformation = x -> exp(x)),
         )
         on = as_turing_model(still, 9)
         off = as_turing_model((@set still.around_average = false), 9)
@@ -239,7 +240,7 @@ end
             rt = Stratify(
                 LatentSeries(
                     RandomWalk(); init = Normal(0, 0.2),
-                    ϵ_t = IID(Normal(0, 0.1))
+                    ϵ_t = IID(Normal(0, 0.1)), around_average
                 ), Hierarchy()
             ),
             initialisation = Normal(log(100), 0.3), around_average

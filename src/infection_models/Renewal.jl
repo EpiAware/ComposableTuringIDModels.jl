@@ -105,18 +105,18 @@ A partially pooled generation interval therefore needs no new component, e.g.
     ComposableRecurrences modifiers, applied to each step's new infections,
     in order.
   - `around_average`: whether a sampler moves the average log infections of the
-    series in place of the seed, as data on every day say more about it. The
-    model, and the name and value of the seed in a chain, are the same either
-    way. It has no effect with [`InfectionNoise`](@ref), a
-    [`SusceptibleDepletion`](@ref) or other depletion, an `initialisation` that
-    is not a single continuous distribution, such as a vector of priors or a
-    [`SeedingPath`](@ref), a prior with a bound, or a `transformation` other
-    than `exp`.
+    series in place of the seed, which can give more effective samples, as data
+    on every day say more about it. The model, and the name and value of the
+    seed in a chain, are the same either way. It has no effect with
+    [`InfectionNoise`](@ref), a [`SusceptibleDepletion`](@ref) or other
+    depletion, an `initialisation` that is not a single continuous
+    distribution, such as a vector of priors or a [`SeedingPath`](@ref), a
+    prior with a bound, or a `transformation` other than `exp`.
 
 ## Constructor
 
   - `Renewal(; generation_time, modifiers = (), rt, initialisation,
-    transformation = exp, mixing = I, around_average = true,
+    transformation = exp, mixing = I, around_average = false,
     max_delay = nothing, cutoff = 1.0e-3, width = 1)` — one keyword
     constructor that dispatches on `generation_time`:
 
@@ -238,7 +238,7 @@ struct Renewal{
     function Renewal(
             generation_time::GenerationTime, transformation::F, rt,
             initialisation::PriorLike, mixing::K, modifiers::M,
-            around_average::Bool = true
+            around_average::Bool = false
         ) where {F <: Function, K, M <: Tuple}
         # `rt` is a length-`n` path slot, so a bare `Distribution` is wrapped in
         # an `Intercept` rather than left as a scalar.
@@ -263,7 +263,7 @@ end
 function Renewal(;
         generation_time, modifiers = (), rt = LatentSeries(TS.RandomWalk()),
         initialisation = Normal(), transformation::Function = exp,
-        mixing = I, around_average::Bool = true, max_delay = nothing,
+        mixing = I, around_average::Bool = false, max_delay = nothing,
         cutoff = 1.0e-3, width = 1
     )
     # The delay settings are not fields, so the discretisation they
@@ -285,7 +285,7 @@ function Renewal(
         rt = LatentSeries(
             TS.RandomWalk()
         ), mixing = I, initialisation = Normal(),
-        transformation::Function = exp, around_average::Bool = true,
+        transformation::Function = exp, around_average::Bool = false,
         max_delay = nothing, cutoff = 1.0e-3, width = 1
     )
     return Renewal(;
