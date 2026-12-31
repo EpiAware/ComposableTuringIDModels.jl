@@ -227,9 +227,9 @@ as_turing_model(recording, 20)().exp_I_t[1:3]
 
 ```ansi
 3-element Vector{Float64}:
- 0.3000497730373051
- 0.26257882581884645
- 0.2686138035980921
+ 0.2596377499988616
+ 0.1734918518842854
+ 0.10517842819050452
 ```
 
 Where the incidence stops being an expectation is set by the `is_noise` trait on each modifier. The recorded value is the one entering the first modifier that draws, so under `(InfectionNoise, SusceptibleDepletion)` it is before both the draw and the depletion. Noise comes before a depletion, so that the pool loses the infections that happened. A model whose chain draws nothing commits its own expectation, so wrapping a [`DirectInfections`](/lib/public#ComposableTuringIDModels.DirectInfections) or a plain [`Renewal`](/lib/public#ComposableTuringIDModels.Renewal) records `I_t` itself.
@@ -249,9 +249,9 @@ as_turing_model(seeding, 20)().I_seed
 
 ```ansi
 3-element Vector{Float64}:
- 64.0914935145345
- 64.65992610093011
- 63.87765275487695
+ 71.46901480454437
+ 63.37684600667287
+ 57.35827429386568
 ```
 
 The window is returned as `I_seed`, whether it was drawn or decayed, and is not part of `I_t`.

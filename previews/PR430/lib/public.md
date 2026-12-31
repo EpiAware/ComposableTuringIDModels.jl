@@ -3462,6 +3462,9 @@ implement `as_turing_model`, which keeps the public surface honest.
   - `args...`: positional arguments forwarded to the component's method, such as
     the series length `n` (latent models) or the expected/observed series
     (infection and observation models).
+
+# Keyword Arguments
+
   - `kwargs...`: keyword arguments forwarded to the component's method.
 
 # Examples
@@ -3830,6 +3833,9 @@ back.
 # Arguments
 
   - `model`: the inner latent model.
+
+# Keyword Arguments
+
   - `link`: link applied before broadcasting (default `x -> 7 * softmax(x)`,
     constraining the week effects to sum to 7).
 
@@ -4313,7 +4319,7 @@ simulate, so `forecast` throws an `ArgumentError`.
   - `chain`: the posterior samples from fitting `model` to `y`.
   - `horizon`: the number of future time points ``h`` to forecast.
 
-# Keyword arguments
+# Keyword Arguments
 
   - `future`: the values over the horizon of any data field that is not a count.
     A [`BinomialError`](@ref) reads `(y = successes, N = trials)`, and future
