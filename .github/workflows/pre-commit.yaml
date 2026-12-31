@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   pre-commit:
-    uses: EpiAware/.github/.github/workflows/runic-check.yml@c517224d4846cc3fb2ebc67374ad36f9c298db31
+    uses: EpiAware/.github/.github/workflows/runic-check.yml@221c2a744d46cf23f81ca3e93f96e3e7a06cb49c
     with:
       # `runic-check.yml` does not install Runic itself: pre-commit's native
       # `language: julia` builds the hook's own env from the
