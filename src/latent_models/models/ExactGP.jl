@@ -87,8 +87,8 @@ end
     # A sampler can reach σ = 0, where K is zero, and the `eps()` keeps the
     # factorisation defined there.
     # The lower triangle is factorised because Julia 1.13 stops finding `rmul!`
-    # for two upper triangular matrices once ArrayLayouts is loaded, and Mooncake
-    # forward calls it for an upper factor.
+    # for two upper triangular matrices once ArrayLayouts is loaded, and
+    # Mooncake forward calls it for an upper factor.
     jittered = K + (model.jitter * (σ^2 + eps())) * I
     L = cholesky(Symmetric(jittered, :L)).L
     # The product of a triangular matrix has no Enzyme forward rule and that of
