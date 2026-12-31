@@ -71,7 +71,7 @@ Rebuild an `ODEProcess`'s `ODEProblem` with freshly sampled state `u0` and param
 
 This is the single seam through which `ODEProcess` re-instantiates its problem on every sample. The default applies the plain-vector `remake(prob; u0, p)` that the hand-coded [`SIRParams`](/lib/public#ComposableTuringIDModels.SIRParams) / [`SEIRParams`](/lib/public#ComposableTuringIDModels.SEIRParams) problems expect.
 
-Parameter models whose problem stores parameters differently — e.g. a `ModelingToolkit`/`Catalyst`-built problem carrying a structured `MTKParameters` object plus an initialization system — specialise this on their own type to inject the remake form they need. The Catalyst extension passes `symbol => value` maps for `u0` and `p`, with `build_initializeprob = false` to skip the initialization system. Dispatching on the parameter model keeps `ODEProcess` itself backend-agnostic.
+A parameter model whose problem stores its parameters in another form, such as the `MTKParameters` of a `Catalyst` network with events, has its own method. Dispatching on the parameter model keeps `ODEProcess` itself backend-agnostic.
 
 **Arguments**
 - `params`: the ODE parameter model (the `ODEProcess`'s `params` field).

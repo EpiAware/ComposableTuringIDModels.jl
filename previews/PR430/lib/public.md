@@ -431,13 +431,11 @@ Jacobian to keep in sync, and nothing here is specialised to a particular
 compartmental model. Construct it for an SIR network, an SEIR network, or any
 other network the same way — only the reactions change.
 
-Sampling and problem rebuilding are **symbolic**: `as_turing_model` samples each
-supplied prior into a flat Turing variable named after its species / parameter
-symbol (e.g. `β`, `S`) and returns symbolic `symbol => value` maps, which
-`remake` places into the problem by name. There is no positional-index
-bookkeeping, so species / parameter ordering inside the compiled problem is never
-assumed. Index the resulting solution symbolically too, with the network's own
-handles: `sol2infs = sol -> sol[rn.I, :]`.
+Each prior is sampled into a flat Turing variable named after its species or
+parameter (e.g. `β`, `S`). The place of each value in the problem is found by
+name, so the order you give the priors in does not matter. Read the solution by
+name too, with a handle taken out of the network first: `infected = rn.I` and
+`sol2infs = sol -> sol[infected, :]`.
 
 !!! note "Optional extension"
     The constructor and sampling logic load only when `Catalyst` and
@@ -466,8 +464,9 @@ handles: `sol2infs = sol -> sol[rn.I, :]`.
 # Fields
 
   - `prob`: the `ODEProblem` built from `rn` (auto symbolic Jacobian).
-  - `u0_specs`: per-species specs (symbolic handle, flat name, prior-or-fixed).
-  - `p_specs`: per-parameter specs (symbolic handle, flat name, prior-or-fixed).
+  - `u0_specs`: the name, the prior or fixed value and the place of each species.
+  - `p_specs`: the same for each parameter.
+  - `species`: the names of the species, in the order of the problem.
 
 # Examples
 ```julia
@@ -483,7 +482,8 @@ params = CatalystODEParams(sir;
     p_priors = [
         sir.β => LogNormal(log(0.3), 0.1), sir.γ => LogNormal(log(0.1), 0.1),
     ])
-process = ODEProcess(params = params, sol2infs = sol -> sol[sir.I, :])
+infected = sir.I
+process = ODEProcess(params = params, sol2infs = sol -> sol[infected, :])
 ```
 
 ## `CombineInfections`
