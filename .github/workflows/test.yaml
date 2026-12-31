@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   test:
-    uses: EpiAware/.github/.github/workflows/tests.yml@221c2a744d46cf23f81ca3e93f96e3e7a06cb49c
+    uses: EpiAware/.github/.github/workflows/tests.yml@24b63398788bbfbdd86147ba52817798f1c60d81
     # The package floor is Julia 1.12, as ComposableRecurrences 0.2 requires
     # it. Pre-release Julia is omitted while the Mooncake compat floor required
     # by ComposableRecurrences 0.2 does not yet allow Julia 1.14.
@@ -35,7 +35,7 @@ jobs:
   # The oldest Julia that `[compat] julia` allows, read from Project.toml, on
   # Linux only.
   minimum:
-    uses: EpiAware/.github/.github/workflows/tests.yml@221c2a744d46cf23f81ca3e93f96e3e7a06cb49c
+    uses: EpiAware/.github/.github/workflows/tests.yml@24b63398788bbfbdd86147ba52817798f1c60d81
     with:
       julia_versions: '["min"]'
       os: '["ubuntu-latest"]'
