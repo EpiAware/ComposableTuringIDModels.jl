@@ -124,7 +124,8 @@ md"""
 md"""
 ## Benchmark
 
-`DifferentiationInterfaceTest.benchmark_differentiation` measures every (backend, scenario) pair the registry supports.
+`DifferentiationInterfaceTest.benchmark_differentiation` measures each backend on each timed scenario it supports.
+A package may time only a selection of its scenarios, which this page then says, while the gradient tests still cover them all.
 Where the package's benchmark suite already measures those pairs, this page renders that run's published results.
 Otherwise it measures them itself while the docs build runs.
 Combinations declared broken or skipped in the registry are excluded from their backend's rows.
@@ -539,7 +540,7 @@ md"""
 ### Per scenario
 
 The same data with one point per scenario, so individual outliers show rather than being summarised.
-Scenarios are on the horizontal axis and relative cost is on the vertical axis (log scale).
+Scenarios are on the vertical axis and relative cost is on the horizontal axis (log scale).
 Backends are coloured, and the plot is faceted by metric.
 """
 
@@ -549,24 +550,28 @@ md"""
 ```
 """
 
+## Scenarios run down the vertical axis, so long names stay readable, and the
+## figure grows with their number.
+scenario_height = max(500, 150 + 20 * length(unique(plot_df.scenario)))
+
 ## As above, the axes are skipped entirely when nothing was measured.
 fig_scenarios = if have_data
     draw(
         data(plot_df) *
             mapping(
-            :scenario => "",
             :value => "Cost relative to $baseline",
+            :scenario => "",
             color = :family => "Backend family",
             marker = :mode => "Mode",
             col = :metric => sorter(metric_order)
         ) *
             visual(Scatter, markersize = 11);
-        figure = (size = (1600, 800),),
-        axis = (yscale = log10, xticklabelrotation = pi / 4),
-        facet = (; linkyaxes = :none)
+        figure = (size = (1400, scenario_height),),
+        axis = (xscale = log10, yreversed = true),
+        facet = (; linkxaxes = :none)
     )
 else
-    fig = Figure(size = (1600, 800))
+    fig = Figure(size = (1400, scenario_height))
     Label(fig[1, 1], no_data_text; tellwidth = false)
     fig
 end;

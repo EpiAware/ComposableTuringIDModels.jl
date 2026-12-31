@@ -10,7 +10,8 @@
 # workflow opens a pull request.
 #
 # Left out: accounts of type Bot, logins ending in `[bot]` or `-bot`, the
-# org's own accounts, and any login listed under `exclude` in an optional
+# org's own accounts, AI and automation accounts that GitHub types as users,
+# and any login listed under `exclude` in an optional
 # `.github/contributors.toml` (a package's own exclusions and personal
 # opt-outs). Co-authors named in a commit trailer are not counted.
 #
@@ -42,10 +43,13 @@ jobs:
 
             // contributors:start
             // Pure rules, so the kit's tests run them against sample data.
-            // The org's own accounts. Logins ending in `[bot]` or `-bot` are
-            // left out by suffix, so a name here only repeats that rule.
+            // The org's own accounts, then AI and automation accounts that are
+            // ordinary users to GitHub, so neither type nor suffix gives them
+            // away. Lower case.
             const ORG_EXCLUDED = [
               'epiaware-agent[bot]', 'dependabot[bot]', 'github-actions[bot]',
+              'actions-user', 'claude', 'codex', 'cursoragent',
+              'openhands-agent',
             ];
             const START = '<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove ' +
               'or modify this section -->';

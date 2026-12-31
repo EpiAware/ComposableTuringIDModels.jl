@@ -17,7 +17,7 @@ ComposableTimeSeries = {rev = "2fa347ce09f5977678f664dddb9fe39605d59a54", url = 
 ComposableTuringIDModels = {path = "../.."}
 ConvolvedDistributions = {rev = "50dd8aceaec2e9a1fd80be0920699bbb970940a7", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "83cc03d72662341293970f2596556f4ac6028fe7", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
-EpiAwarePackageTools = {rev = "c69ae323a7e641cfd601e4dee1cda14442f9c289", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+EpiAwarePackageTools = {rev = "f90f6e769bfb5fd8035956096f26f4243714eab3", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 ReparameterisedDistributions = {rev = "fc1cc2f9f60837907b61bd3096e06dbc9031e5fa", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
 
