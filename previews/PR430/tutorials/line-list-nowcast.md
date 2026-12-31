@@ -111,7 +111,7 @@ round.(quantile(mean.(delays), [0.5, 0.025, 0.975]); digits = 1)
 ```ansi
 3-element Vector{Float64}:
  5.3
- 5.1
+ 5.0
  5.7
 ```
 
