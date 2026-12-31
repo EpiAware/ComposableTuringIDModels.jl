@@ -22,7 +22,11 @@ end
 EnzymeRules.inactive_type(::Type{<:_Density}) = true
 # For Enzyme, Wren copies each argument for every gradient, or compiles another
 # gradient to find that it need not. A constant never needs the copy.
-WrenCore._needs_copy(::Type{<:_Density}) = false
+# Wren has no public way to say so. This saves time and changes no result, so a
+# release of Wren without the function is slower and still works.
+if isdefined(WrenCore, :_needs_copy_enzyme)
+    WrenCore._needs_copy_enzyme(::Type{<:_Density}) = false
+end
 
 function _Density(problem::IDProblem, objective)
     return _Density(
