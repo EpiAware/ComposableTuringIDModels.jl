@@ -1,6 +1,6 @@
 # IID latent process model.
 
-@doc raw"
+@doc raw"""
 Model a latent process ``\epsilon_t`` as independent, identically distributed
 draws from `ϵ_t`.
 
@@ -11,14 +11,15 @@ draws from `ϵ_t`.
 # Examples
 ```jldoctest IID; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: IID
 model = IID(Normal(0, 1))
 mdl = as_turing_model(model, 10)
 rand(mdl)
 nothing
 # output
 ```
-"
-@kwdef struct IID{D <: Sampleable} <: AbstractLatentModel
+"""
+@kwdef struct IID{D <: Sampleable} <: AbstractPriorModel
     ϵ_t::D = Normal(0, 1)
 end
 

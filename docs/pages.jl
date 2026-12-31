@@ -34,6 +34,7 @@ pages = [
         "Renewal model with negative-binomial reporting" => "tutorials/renewal-negbin.md",
         "Reporting delays and day-of-week effects" => "tutorials/delays-dayofweek.md",
         "Real-time nowcasting: correcting right-truncation" => "tutorials/realtime-nowcast.md",
+        "From a line list to a nowcast" => "tutorials/line-list-nowcast.md",
         "An SIR compartmental model" => "tutorials/sir-ode.md",
         "Declarative compartmental models with Catalyst" => "tutorials/catalyst-ode.md",
         "Multiple observation streams: cases, deaths, and strata" => "tutorials/split-observations.md",
@@ -41,10 +42,12 @@ pages = [
         "Time-varying damping in an AR process" => "tutorials/time-varying-damping.md",
         "Partial pooling across groups" => "tutorials/hierarchy-stacked.md",
         "Coupled patch models" => "tutorials/patch-models.md",
-        "Renewal modifiers: depletion and importation" => "tutorials/renewal-modifiers.md",
+        "Renewal modifiers" => "tutorials/renewal-modifiers.md",
     ],
     "How-to guides" => [
         "Installation" => "how-to/installation.md",
+        "Make the first fit start sooner" => "how-to/faster-first-fit.md",
+        "Write your own component" => "how-to/own-component.md",
     ],
     "Explanation" => [
         "Overview" => "explanation/overview.md",
@@ -55,7 +58,11 @@ pages = [
         "Internal API" => "lib/internals.md",
         "Extensions" => [
             "Catalyst + ModelingToolkit" => "extensions/catalyst.md",
+            "ComposedDistributions + DistributionsInference + LoweredDistributions" => "extensions/composed-distributions.md",
             "Enzyme" => "extensions/enzyme.md",
+            "Enzyme + ForwardDiff" => "extensions/enzyme-ode.md",
+            "EnzymeCore + LogDensityProblems + Wren" => "extensions/wren.md",
+            "ForwardDiff + Mooncake" => "extensions/mooncake-ode.md",
         ],
         "References" => "reference/references.md",
     ],

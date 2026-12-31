@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
 # Composable design
 
 `ComposableTuringIDModels` treats an epidemiological model as a composition of independent parts.
@@ -30,12 +34,12 @@ z ~ as_turing_submodel(inner_model, n)
 Pass `prefix = true` to namespace a slot.
 
 Every component speaks the same `as_turing_model` protocol, so components nest freely.
-An [`AR`](@ref) process can carry a [`HierarchicalNormal`](@ref) error model, a [`DiffLatentModel`](@ref) can wrap that `AR` to produce an ARIMA-style process, and that whole latent process can be folded into a [`DirectInfections`](@ref) model observed with a [`NegativeBinomialError`](@ref).
+A [`LatentSeries`](@ref) of an ARIMA can take its innovations from a [`HierarchicalNormal`](@ref), and that whole latent process can be folded into a [`DirectInfections`](@ref) model observed with a [`NegativeBinomialError`](@ref).
 
 ## Parameter names, and prefixing where they clash
 
 A component names its own parameters for what they are rather than for which component owns them.
-An initial value is `init`, a damping coefficient is `damp`, a marginal standard deviation is `σ`.
+An initial value is `init`, an autoregressive coefficient is `φ`, a marginal standard deviation is `σ`.
 Names stay short because a component knows nothing about what it will be composed with, and a self-describing name would be wrong as soon as the same component appeared twice.
 
 The cost is that two components can want the same name.
@@ -44,12 +48,14 @@ Composed bare, both reach the top level of the same model and land on one variab
 
 ```@example prefixing
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal
 using DynamicPPL: DebugUtils, VarInfo
 
 renewal(rt) = Renewal(;
     generation_time = [0.3, 0.4, 0.3], rt = rt, initialisation = Normal())
+gp = HilbertSpaceGP(; length_scale = truncated(Normal(0, 7); lower = 1))
 bare = as_turing_model(
-    IDModel(renewal(HilbertSpaceGP()), NormalError()), fill(10.0, 20), 20)
+    IDModel(renewal(gp), NormalError()), fill(10.0, 20), 20)
 keys(VarInfo(bare))
 ```
 
@@ -62,26 +68,22 @@ DebugUtils.check_model(bare; error_on_failure = false)
 `sample` runs `check_model` first and refuses to run a model that fails it.
 
 The fix is a prefix applied where the conflict is, rather than a longer name everywhere.
-[`PrefixLatentModel`](@ref) wraps a latent process so its variables are namespaced, and [`PrefixObservationModel`](@ref) does the same for an observation model.
+The [`PrefixLatentModel`](@ref) wraps a latent process so its variables are namespaced, and [`PrefixObservationModel`](@ref) does the same for an observation model.
 
 ```@example prefixing
 prefixed = as_turing_model(
     IDModel(
-        renewal(PrefixLatentModel(; model = HilbertSpaceGP(), prefix = "gp")),
+        renewal(PrefixLatentModel(; model = gp, prefix = "gp")),
         NormalError()
     ), fill(10.0, 20), 20)
 keys(VarInfo(prefixed))
-```
-
-```@example prefixing
-DebugUtils.check_model(prefixed; error_on_failure = false)
 ```
 
 The Gaussian process's hyperparameters are now `gp.ℓ` and `gp.σ`, and the error model keeps its own `σ`.
 A chain reads each by its own path, `chain[@varname(gp.σ)]`, and a value is pinned the same way with `fix(prefixed, (gp = (σ = 0.2,),))`.
 
 Components that compose several children of the same kind prefix them already, so nothing needs adding there.
-[`CombineLatentModels`](@ref) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](@ref) uses `Concat.1`, `Concat.2`, [`DiffLatentModel`](@ref) namespaces the process it differences under `diff`, and [`Split`](@ref) prefixes each observation stream by its name.
+The [`CombineLatentModels`](@ref) names its components `Combine.1`, `Combine.2` and so on, [`ConcatLatentModels`](@ref) uses `Concat.1`, `Concat.2`, and [`SplitObservations`](@ref) prefixes each observation stream by its name.
 
 ## The latent is folded into the infection model
 
@@ -101,8 +103,10 @@ When they share almost everything, derive one from the other.
 
 ```@example design
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Renewal
+using ComposableTimeSeries: AR, RandomWalk
 base = IDModel(
-    DirectInfections(; Z = RandomWalk(), initialisation = Normal()),
+    DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal()),
     PoissonError())
 ```
 
@@ -120,7 +124,7 @@ A printed tree labels each branch with the `_model` suffix trimmed, so the `infe
 
 ```@example design
 using Accessors
-autoregressive = @set base.infection_model.Z = AR()
+autoregressive = @set base.infection_model.Z = LatentSeries(AR(1))
 ```
 
 The target does not have to be an observation model, and it does not have to be a whole component.
@@ -131,41 +135,48 @@ higher_start = @set base.infection_model.Z.init = Normal(log(2.0), 0.1)
 higher_start.infection_model.Z.init
 ```
 
-A path also reaches one branch of a [`Split`](@ref), and everything wrapped around it comes through untouched, down to a [`LatentDelay`](@ref)'s stored pmf.
+A path also reaches one branch of a [`SplitObservations`](@ref), and everything wrapped around it comes through untouched, down to a [`LatentDelay`](@ref)'s stored pmf.
 
 ```@example design
 split_obs = LatentDelay(
-    Split((cases = PoissonError(), deaths = PoissonError())), [0.5, 0.3, 0.2])
+    SplitObservations((cases = PoissonError(), deaths = PoissonError())), [0.5, 0.3, 0.2])
 deaths_negbin = @set split_obs.model.streams.deaths = NegativeBinomialError()
 ```
 
 Both tools rest on a seam a component *author* implements rather than one a user calls.
-`swap` walks a chain with `ComposableTuringIDModels.wrapped_models` and rebuilds it with `ComposableTuringIDModels.rewrap`.
-`@set` goes through `ConstructionBase.constructorof`, which a component whose public constructor derives a field defines for itself.
+The `swap` function walks a chain with `ComposableTuringIDModels.wrapped_models` and rebuilds it with `ComposableTuringIDModels.rewrap`.
+The `@set` macro goes through `ConstructionBase.constructorof`, which a component whose public constructor derives a field defines for itself.
 [Inspecting and updating an observation chain](@ref obs-traversal) covers the walk and both seams.
 
-## Composing accumulation steps
+## Composing recurrences
 
-The recurrences that drive the time series are expressed as [`accumulate_scan`](@ref) steps.
-Within the renewal family these steps compose.
-A [`RenewalStep`](@ref) is a force-of-infection core plus an ordered tuple of modifiers that share one incidence window.
-The first modifier, [`SusceptibleDepletion`](@ref), scales the proposed incidence by the available susceptible fraction and depletes the pool, turning the renewal process into one with a fixed population.
-[`Renewal`](@ref) is a step-composing helper, so passing the modifier composes it onto the step.
+The recurrences that drive the time series run on [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl).
+A [`Renewal`](@ref) is a `Recurrence` whose kernel is the generation interval and whose gain is ``R_t``, and a [`LatentDelay`](@ref) is a causal `Convolution`.
+Each operator brings its own gradient rules.
+The growth path of an [`ExpGrowthRate`](@ref) is a unit lag-1 `Recurrence`.
+Autoregressions, moving averages, random walks and differencing come from [ComposableTimeSeries.jl](https://github.com/EpiAware/ComposableTimeSeries.jl), and [`LatentSeries`](@ref) gives them priors.
+A new recursion is written as a `Recurrence`, or as a renewal modifier, so the package keeps no scan machinery of its own.
+
+Within the renewal family the recurrence's modifiers compose.
+A renewal is a generation-interval convolution plus an ordered tuple of modifiers that act on each step's new infections.
+The first modifier, [`SusceptibleDepletion`](@ref), draws the proposed incidence from a pool of susceptibles, turning the renewal process into one with a fixed population.
+Passing the modifier to [`Renewal`](@ref) composes it onto the recurrence.
 
 ```@example design
-gen_int = [0.2, 0.3, 0.5]
+generation_time = [0.2, 0.3, 0.5]
 
-depleting = Renewal(gen_int, SusceptibleDepletion(1000.0); rt = RandomWalk())
+depleting = Renewal(generation_time, SusceptibleDepletion(1000.0);
+    rt = LatentSeries(RandomWalk()))
 ```
 
-A scan step is a deterministic function, so a modifier that needs *sampled* parameters, an importation rate say, draws them before the scan runs.
-That is the modifier's optional `as_turing_model(mod, n)` method, which samples through the same [`as_turing_submodel`](@ref) seam as everything else and returns the modifier the scan uses.
-Modifiers that sample nothing return themselves, so the step resolves its whole modifier tuple through one call and nothing in the renewal model tests what a modifier is.
-[`ImportedCases`](@ref) is the worked example, and modifiers apply in the order given.
+A scan is a deterministic function, so a modifier that needs *sampled* parameters, an importation rate say, draws them before the scan runs.
+That is the modifier's `as_turing_model(mod, n)` method, which samples through the same [`as_turing_submodel`](@ref) seam as everything else and returns the ComposableRecurrences modifier the recurrence applies.
+A modifier that samples nothing returns its ComposableRecurrences form directly, so the renewal resolves its whole modifier tuple with one call and nothing in the renewal model tests what a modifier is.
+The [`ImportedCases`](@ref) is the worked example, and modifiers apply in the order given.
 
 ```@example design
-seeded = Renewal(gen_int, SusceptibleDepletion(1000.0),
-    ImportedCases(Normal(0.0, 1.0)); rt = RandomWalk())
+seeded = Renewal(generation_time, SusceptibleDepletion(1000.0),
+    ImportedCases(Normal(0.0, 1.0)); rt = LatentSeries(RandomWalk()))
 ```
 
 The generation time is a slot like any other, so a modifier composes onto a continuous generation time the constructor discretises for you.
@@ -173,10 +184,31 @@ The discretisation keywords stay available alongside the modifiers, which keeps 
 
 ```@example design
 discretised = Renewal(Gamma(2, 1.5), SusceptibleDepletion(1000.0);
-    D_gen = 15.0, rt = RandomWalk())
+    max_delay = 15, rt = LatentSeries(RandomWalk()))
 ```
 
 See [Renewal modifiers](@ref renewal-modifiers) for what each contributes to a fitted model.
+
+## Recording the noise-free expectation
+
+A stochastic infection process draws infections around an expectation.
+That expectation is a quantity to report rather than one to sample, so it is opt-in.
+Wrapping an infection model in a [`RecordExpectedInfections`](@ref) tracks it as `exp_I_t`, next to [`RecordExpectedLatent`](@ref) for a latent path and [`RecordExpectedObs`](@ref) for expected observations.
+
+```@example design
+recording = RecordExpectedInfections(
+    Renewal(generation_time, InfectionNoise(), SusceptibleDepletion(1000.0);
+        rt = LatentSeries(RandomWalk())))
+as_turing_model(recording, 20)().exp_I_t[1:3]
+```
+
+Where the incidence stops being an expectation is set by the `is_noise` trait on each modifier.
+The recorded value is the one entering the first modifier that draws, so under `(InfectionNoise, SusceptibleDepletion)` it is before both the draw and the depletion.
+Noise comes before a depletion, so that the pool loses the infections that happened.
+A model whose chain draws nothing commits its own expectation, so wrapping a [`DirectInfections`](@ref) or a plain [`Renewal`](@ref) records `I_t` itself.
+
+Only the wrapper records the series, via `ComposableRecurrences.Trace()` on `Renewal` or step tracking on `StochasticRenewal`.
+An unwrapped model computes no expectation at all.
 
 ## The seeding window
 
@@ -185,8 +217,9 @@ By default `initialisation` is a level at ``t_0``, one value decaying backwards 
 Wrapping a process in a [`SeedingPath`](@ref) estimates that run-up instead, so the data inform its shape rather than ``\mathcal R_1`` fixing it.
 
 ```@example design
-seeding = Renewal(; generation_time = gen_int, rt = RandomWalk(),
-    initialisation = SeedingPath(RandomWalk(; init = Normal(log(50), 0.5))))
+seeding = Renewal(; generation_time, rt = LatentSeries(RandomWalk()),
+    initialisation = SeedingPath(
+        LatentSeries(RandomWalk(); init = Normal(log(50), 0.5))))
 as_turing_model(seeding, 20)().I_seed
 ```
 
@@ -216,8 +249,15 @@ The `n` passed to `as_turing_model` is the number of **observations**.
 That is not always the length of the infection series behind it.
 Every [`LatentDelay`](@ref) in an observation chain convolves the expected series with a delay PMF and returns a series shorter by `length(pmf) - 1`.
 
-The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and hands the observation model exactly `n` expected values, so every observation is scored.
-[`observation_lead_in`](@ref) reads the number off an assembled model, and [`data_requirements`](@ref) reports what a caller must supply:
+The model reads the chain's lead-in, runs the infection process over `n + lead_in` time points, and leaves `n` expected values to compare with the observations after the delays, so every observation is scored.
+When streams have different delays, a stream with a shorter one has more expected values than observations, and the last `n` are used.
+
+Effects that count days start at the first observation, whatever the delays.
+This holds for a [`broadcast_dayofweek`](@ref), [`broadcast_weekly`](@ref) or [`broadcast_window`](@ref) effect and for the segments of a [`ConcatLatentModels`](@ref).
+Inside an [`Aggregate`](@ref) they count its windows, and across strata they count strata.
+A component of your own that can hold such an effect says which of its fields run over days with a method of [`daily_slots`](@ref ComposableTuringIDModels.daily_slots).
+[Write your own component](@ref own-component) shows how.
+The [`observation_lead_in`](@ref) function reads the number off an assembled model, and [`data_requirements`](@ref) reports what a caller must supply:
 
 ```@example design
 delayed = LatentDelay(
@@ -239,10 +279,10 @@ data_fits(delayed, y, length(y)), data_fits(delayed, vcat(y, y), length(y))
 ```
 
 An [`IDProblem`](@ref) holds a model and its data together, so [`data_requirements`](@ref) reads the observation count off the data rather than being told it.
-[`forecast`](@ref) extends the observations by the horizon and derives the rest.
+The [`forecast`](@ref) function extends the observations by the horizon and derives the rest.
 
-Length-preserving modifiers ([`Ascertainment`](@ref), [`RightTruncate`](@ref), [`ReportTriangle`](@ref), a [`Split`](@ref)'s streams) consume nothing of their own, so the lead-in comes from the delays alone.
-A [`Split`](@ref)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them.
+Length-preserving modifiers ([`Ascertainment`](@ref), [`RightTruncate`](@ref), [`ReportTriangle`](@ref), a [`SplitObservations`](@ref)'s streams) consume nothing of their own, so the lead-in comes from the delays alone.
+A [`SplitObservations`](@ref)'s streams run in parallel, so their lead-ins do not add up and the series covers the deepest of them.
 A stream with a shorter lead-in is then handed more expected values than `n`, which the report says as `up to`.
 Supply `n` for every stream and every one is scored, or supply the extra earlier values for that stream if you have them.
 
@@ -260,9 +300,10 @@ Two components widen `I_t` to an `inf_strata x time` matrix, one row per stratum
   - [`CombineInfections`](@ref) draws **several distinct** infection processes independently and stacks them.
     This is the "different many" case, such as a region-level epidemic where each region's curve is genuinely its own process.
 
-On the observation side, [`Split`](@ref) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](@ref) `obs_strata x inf_strata` weight.
+When the shape is read from the data, named streams share one series of infections unless a part of the infection model has strata.
+On the observation side, [`SplitObservations`](@ref) reads that matrix and projects it onto observation streams through an optional [`StrataMap`](@ref) `obs_strata x inf_strata` weight.
 One mechanism therefore covers every mapping cardinality.
-`map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many.
+Here, `map = I` is one-to-one, an aggregation row is many-to-one, and a general matrix is many-to-many.
 Build the infection side with [`Stratify`](@ref) and pass it straight to the plain `IDModel(infection_model, observation_model)` constructor.
 See [Partial pooling across groups](@ref tutorial-hierarchy) and [Multiple observation streams](@ref tutorial-split) for worked examples.
 
@@ -275,7 +316,7 @@ Displaying one prints the whole tree.
 using ComposableTuringIDModels, Distributions
 obs = LatentDelay(
     Ascertainment(
-        Split((cases = PoissonError(), deaths = PoissonError())),
+        SplitObservations((cases = PoissonError(), deaths = PoissonError())),
         FixedIntercept(log(0.1))
     ),
     [0.5, 0.3, 0.2]
@@ -283,8 +324,8 @@ obs = LatentDelay(
 ```
 
 Reading a component out of that structure without knowing where it sits goes through a walk rather than a field path.
-`ComposableTuringIDModels.wrapped_models` reports what a single component wraps.
-`ComposableTuringIDModels.observation_components` is the walk built on it, giving every component of a chain outermost first, with a [`Split`](@ref)'s branches followed in stream order.
+The `ComposableTuringIDModels.wrapped_models` function reports what a single component wraps.
+The `ComposableTuringIDModels.observation_components` function is the walk built on it, giving every component of a chain outermost first, with a [`SplitObservations`](@ref)'s branches followed in stream order.
 Both are public but not exported, so they are reached through the module name.
 
 Locating a component is a `filter` over the walk.
@@ -296,10 +337,10 @@ only(delays).delay
 ```
 
 A quantity accumulated over a chain is a `sum` over the same walk.
-A quantity that does not accumulate reads the branching structure through `wrapped_models` instead, because a `Split`'s streams run in parallel off one expected series rather than nesting.
+A quantity that does not accumulate reads the branching structure through `wrapped_models` instead, because a `SplitObservations`'s streams run in parallel off one expected series rather than nesting.
 
 `ComposableTuringIDModels.rewrap` is the other direction, rebuilding the same wrapper around new wrapped models with everything else it holds carried across.
-[`swap`](@ref) is those two together, applied to every component matching a predicate.
+The [`swap`](@ref) function is those two together, applied to every component matching a predicate.
 
 ```@example traversal
 using ComposableTuringIDModels: swap
@@ -307,7 +348,7 @@ swapped = swap(x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
 ```
 
 Neither is what you call to change one known component.
-That is `Accessors.@set` on its path, as in [Swap-in, swap-out](@ref swapping), and it reaches one stream of a [`Split`](@ref) the same way.
+That is `Accessors.@set` on its path, as in [Swap-in, swap-out](@ref swapping), and it reaches one stream of a [`SplitObservations`](@ref) the same way.
 
 ```@example traversal
 using Accessors
@@ -315,7 +356,7 @@ one_swapped = @set obs.model.model.streams.deaths = NegativeBinomialError()
 ```
 
 Several components derive a field from the others on construction.
-[`Ascertainment`](@ref) stores its prior already wrapped in a [`PrefixLatentModel`](@ref), [`Aggregate`](@ref) derives its presence mask from its window lengths, and [`Renewal`](@ref) bakes its accumulation step from the generation interval, the coupling operator and the modifiers.
+The [`Ascertainment`](@ref) stores its prior already wrapped in a [`PrefixLatentModel`](@ref), [`Aggregate`](@ref) derives its presence mask from its window lengths, and [`Renewal`](@ref) bakes its accumulation step from the generation interval, the coupling operator and the modifiers.
 None of them declares a `ConstructionBase.constructorof`.
 Two properties make that unnecessary.
 
@@ -329,7 +370,7 @@ The package already relies on this for `path_prior`, which widens a bare `Distri
 The same reasoning covers every other derived field.
 
 A field that is not stored is better still.
-[`HierarchicalNormal`](@ref) adds its `mean` only when it is non-zero and makes that test where it is used, so no stored flag can disagree with `mean`.
+The [`HierarchicalNormal`](@ref) adds its `mean` only when it is non-zero and makes that test where it is used, so no stored flag can disagree with `mean`.
 
 A modifier defined outside the package inherits both functions as long as it holds what it wraps in its own field.
 One that holds it somewhere the field walk cannot see, such as inside a container, must define `wrapped_models` and `rewrap` for itself.

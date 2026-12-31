@@ -1,6 +1,6 @@
 # Record-the-expected-observations modifier.
 
-@doc raw"
+@doc raw"""
 Record the expected observations as a tracked generated quantity (`exp_y_t`).
 
 The expected observations `Y_t` are tracked via the `:=` syntax before the inner
@@ -26,8 +26,9 @@ nothing
 ## Fields
 
   - `model`: the inner observation model whose expected observations are recorded.
-"
-struct RecordExpectedObs{M <: AbstractObservationModel} <: AbstractObservationModel
+"""
+struct RecordExpectedObs{M <: AbstractObservationModel} <:
+    AbstractObservationModel
     "The inner observation model whose expected observations are recorded."
     model::M
 end

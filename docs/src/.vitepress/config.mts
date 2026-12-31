@@ -8,6 +8,7 @@ import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs'
 import { mathjaxPlugin } from './mathjax-plugin'
 import { juliaReplTransformer } from './julia-repl-transformer'
 import footnote from "markdown-it-footnote";
+import fs from 'fs'
 import path from 'path'
 
 const mathjax = mathjaxPlugin()
@@ -33,8 +34,31 @@ const nav = [
   }
 ]
 
+// DocumenterVitepress writes every sidebar group with `collapsed: false`.
+// Fold them all, at every depth, so the reader opens one section at a time.
+// VitePress still opens a collapsed group that holds the current page.
+function foldGroups(items: any[]): any[] {
+  return items.map((item) =>
+    item.items
+      ? { ...item, collapsed: true, items: foldGroups(item.items) }
+      : item
+  )
+}
+
+function foldSidebar(sidebar: any): any {
+  if (Array.isArray(sidebar)) return foldGroups(sidebar)
+  return Object.fromEntries(
+    Object.entries(sidebar).map(([path, value]: [string, any]) => [
+      path,
+      Array.isArray(value)
+        ? foldGroups(value)
+        : { ...value, items: foldGroups(value.items ?? []) },
+    ])
+  )
+}
+
 // https://vitepress.dev/reference/site-config
-export default defineConfig({
+const config = defineConfig({
   base: 'REPLACE_ME_DOCUMENTER_VITEPRESS',// TODO: replace this in makedocs!
   title: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
   description: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
@@ -118,3 +142,24 @@ export default defineConfig({
     }
   }
 })
+
+config.themeConfig!.sidebar = foldSidebar(config.themeConfig!.sidebar)
+
+// A package that ships `docs/src/assets/logo-dark.svg` next to `logo.svg` gets
+// the dark logo on a dark theme. DocumenterVitepress copies both files to
+// `public/`, so their presence there decides. Without the dark file the single
+// logo DocumenterVitepress set is left as it is.
+const publicDir = path.resolve(__dirname, '../public')
+if (
+  fs.existsSync(path.join(publicDir, 'logo.svg')) &&
+  fs.existsSync(path.join(publicDir, 'logo-dark.svg'))
+) {
+  config.themeConfig!.logo = {
+    light: '/logo.svg',
+    dark: '/logo-dark.svg',
+    width: 24,
+    height: 24
+  }
+}
+
+export default config

@@ -1,9 +1,13 @@
 # PACKAGE-OWNED — scaffold writes this once and never overwrites it.
 #
 # Main test entry. Discovers `@testitem`s (the managed QA testset under
-# `test/package/` plus the package's own unit tests) with TestItemRunner. The
-# `:ad`-tagged items live under `test/ad/` with their own environment and run in
-# dedicated per-backend CI, so they are excluded here (see test/ad/runtests.jl).
+# `test/package/` plus the package's own unit tests) with TestItemRunner.
+# `:ad`-tagged items live under `test/ad/` with their own environment and
+# run in dedicated per-backend CI, so are excluded here (test/ad/runtests.jl).
+#
+# Which files are searched is scoped by the managed `JuliaTestItems.toml` at
+# the package root, so a nested worktree checked out under the repo cannot
+# inject test items or shadow a same-named `@testsnippet`.
 #
 # Filters:
 #   skip_quality  — skip the QA testset (fast local iteration)
@@ -12,23 +16,13 @@
 
 using TestItemRunner
 
-# Restrict discovery to THIS package's test tree so a nested worktree's items
-# are not globbed in. Trailing separator guards against sibling dirs sharing a
-# string prefix.
-const TEST_ROOT = normpath(@__DIR__) * Base.Filesystem.path_separator
-in_this_package(ti) = startswith(normpath(ti.filename), TEST_ROOT)
-
 if "skip_quality" in ARGS
-    @run_package_tests filter = ti -> in_this_package(ti) &&
-        !(:quality in ti.tags) &&
-        !(:ad in ti.tags)
+    @run_package_tests filter =
+        ti -> !(:quality in ti.tags) && !(:ad in ti.tags)
 elseif "quality_only" in ARGS
-    @run_package_tests filter = ti -> in_this_package(ti) &&
-        :quality in ti.tags
+    @run_package_tests filter = ti -> :quality in ti.tags
 elseif "readme_only" in ARGS
-    @run_package_tests filter = ti -> in_this_package(ti) &&
-        :readme in ti.tags
+    @run_package_tests filter = ti -> :readme in ti.tags
 else
-    @run_package_tests filter = ti -> in_this_package(ti) &&
-        !(:ad in ti.tags)
+    @run_package_tests filter = ti -> !(:ad in ti.tags)
 end

@@ -26,6 +26,7 @@ on:
       - '**/*.md'
       - 'LICENSE'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -33,9 +34,8 @@ on:
   merge_group:
 
 concurrency:
-  # A pull request keeps one group, so a new push cancels its superseded
-  # run. Every other run (each merge to `main`) gets its own group and
-  # completes.
+  # A new push cancels the older run on the same pull request. Every other run
+  # (each merge to `main`, a tag, a release) gets its own group and completes.
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 

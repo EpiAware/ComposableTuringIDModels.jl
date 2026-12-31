@@ -95,7 +95,9 @@
     # A child that dies takes the first scenario it had not reported with it, so
     # that one is recorded as crashed and the rest retried in a fresh child.
     function smoke_statuses(backend_name, all_names, skip)
-        statuses = Dict{String, String}(n => SKIPPED for n in all_names if n in skip)
+        statuses = Dict{String, String}(
+            n => SKIPPED for n in all_names if n in skip
+        )
         pending = filter(n -> !(n in skip), all_names)
         while !isempty(pending)
             out, how = run_child(backend_name, pending)
@@ -104,7 +106,8 @@
             end
             remaining = filter(n -> !haskey(statuses, n), pending)
             isempty(remaining) && break
-            statuses[first(remaining)] = "CRASH child process died (" * how * ")"
+            statuses[first(remaining)] =
+                "CRASH child process died (" * how * ")"
             pending = remaining[2:end]
         end
         return statuses
@@ -177,11 +180,11 @@ end
 end
 
 @testitem "Enzyme reverse sampling smoke" tags = [:ad, :smoke, :enzyme, :enzyme_reverse] setup = [SamplingSmoke] begin
-    test_sampling_smoke("Enzyme reverse")
+    test_sampling_smoke("Enzyme reverse (runtime activity)")
 end
 
 @testitem "Enzyme forward sampling smoke" tags = [:ad, :smoke, :enzyme, :enzyme_forward] setup = [SamplingSmoke] begin
-    test_sampling_smoke("Enzyme forward")
+    test_sampling_smoke("Enzyme forward (runtime activity)")
 end
 
 @testitem "Mooncake reverse sampling smoke" tags = [:ad, :smoke, :mooncake, :mooncake_reverse] setup = [SamplingSmoke] begin

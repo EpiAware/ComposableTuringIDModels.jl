@@ -22,9 +22,18 @@ function _sir_jac(J, u, p, t)
     return nothing
 end
 
-const _sir_function = ODEFunction(_sir_vf; jac = _sir_jac)
+# `FullSpecialize` keeps the vector field and its Jacobian generic over the
+# number type.
+# The default `AutoSpecialize` wraps both in `FunctionWrappers` typed for
+# `Float64` and a fixed set of `ForwardDiff` duals.
+# A reverse-mode solve that switches to the stiff half of the solver then calls
+# the Jacobian with a dual type no wrapper matches
+# (`NoFunctionWrapperFoundError`).
+const _sir_function = ODEFunction{true, SciMLBase.FullSpecialize}(
+    _sir_vf; jac = _sir_jac
+)
 
-@doc raw"
+@doc raw"""
 SIR compartmental model parameters and priors, usable as the latent component of
 an [`ODEProcess`](@ref).
 
@@ -34,7 +43,7 @@ an [`ODEProcess`](@ref).
 \frac{dR}{dt} = \gamma I
 ```
 
-!!! tip \"Declarative alternative\"
+!!! tip "Declarative alternative"
     This model's vector field and Jacobian are hand-coded. To build a new or
     custom compartmental network without hand-deriving a Jacobian, use
     [`CatalystODEParams`](@ref): it reads any `Catalyst` reaction network and
@@ -72,9 +81,10 @@ nothing
   - `infectiousness`: prior for ``\beta``.
   - `recovery_rate`: prior for ``\gamma``.
   - `initial_prop_infected`: prior for the initial infected proportion.
-"
-struct SIRParams{P <: ODEProblem, D <: Sampleable, E <: Sampleable, F <: Sampleable} <:
-    AbstractLatentModel
+"""
+struct SIRParams{
+        P <: ODEProblem, D <: Sampleable, E <: Sampleable, F <: Sampleable,
+    } <: AbstractPriorModel
     "The `ODEProblem` instance for the SIR model."
     prob::P
     "Prior for the infectiousness parameter."

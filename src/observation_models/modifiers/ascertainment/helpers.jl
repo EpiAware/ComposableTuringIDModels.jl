@@ -1,6 +1,6 @@
 # Ascertainment helper: day-of-week reporting effect.
 
-@doc raw"
+@doc raw"""
 Build an [`Ascertainment`](@ref) model for a day-of-week reporting effect.
 
 The latent model is wrapped with [`broadcast_dayofweek`](@ref) so a 7-day effect
@@ -18,7 +18,7 @@ with the expected observations by default.
   - `transform`: the function `(x, y)` combining expected observations with the
     broadcast effect (default `(x, y) -> x .* y`).
   - `latent_prefix`: the prefix applied to the latent model's variables (default
-    `\"DayofWeek\"`).
+    `"DayofWeek"`).
 
 # Examples
 ```jldoctest ascertainment_dayofweek; output = false
@@ -29,7 +29,7 @@ rand(mdl)
 nothing
 # output
 ```
-"
+"""
 function ascertainment_dayofweek(
         model; latent_model = HierarchicalNormal(),
         transform = (x, y) -> x .* y, latent_prefix = "DayofWeek"

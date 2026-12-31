@@ -1,15 +1,24 @@
 md"""
-# [Renewal modifiers: susceptible depletion and importation](@id renewal-modifiers)
+```@meta
+CurrentModule = ComposableTuringIDModels
+```
+
+# [Renewal modifiers](@id renewal-modifiers)
 
 A [`Renewal`](@ref) process can be extended by *modifiers* that change how the next incidence is formed.
-This page takes one delayed renewal process and adds two of them, so the contribution of each is visible against the same baseline.
-[`SusceptibleDepletion`](@ref) bounds the epidemic by a finite population, and [`ImportedCases`](@ref) seeds infections from outside it.
+This page takes one delayed renewal process and composes three of them onto it.
+[`SusceptibleDepletion`](@ref) bounds the epidemic by a finite population.
+[`ImportedCases`](@ref) seeds infections from outside it.
+[`InfectionNoise`](@ref) gives infections a distribution of their own rather than fixing them at the renewal expectation.
+Each is added against the same baseline, so its contribution is visible on its own.
 
-Everything else is held fixed: the same generation interval, the same reproduction number, the same reporting delay, and the same initial incidence.
-Only the modifier list changes.
+Everything else is held fixed.
+The generation interval, the reproduction number, the reporting delay and the initial incidence are the same in every run, and only the modifier list changes.
+The last two sections fit models carrying modifiers back to simulated data.
 """
 
 using ComposableTuringIDModels, Distributions, Random, Turing, Mooncake
+using ComposableTuringIDModels: Renewal
 using CairoMakie
 using ADTypes: AutoMooncake
 using DynamicPPL: fix
@@ -26,13 +35,13 @@ Fixing ``\log R_t`` with a [`FixedIntercept`](@ref) keeps the comparison clean.
 Any difference between the runs below is the modifiers' doing rather than a different draw of the reproduction number.
 """
 
-gen_int = [0.2, 0.3, 0.3, 0.2]
+generation_time = [0.2, 0.3, 0.3, 0.2]
 n = 60
 pop_size = 2_000.0
 
 function renewal(modifiers...)
     return Renewal(
-        gen_int, modifiers...;
+        generation_time, modifiers...;
         rt = FixedIntercept(log(1.3)), initialisation = Normal()
     )
 end
@@ -44,9 +53,10 @@ That is a [`LatentDelay`](@ref) wrapped around a [`NegativeBinomialError`](@ref)
 """
 
 delay = [0.1, 0.4, 0.3, 0.2]
-obs = LatentDelay(
-    NegativeBinomialError(cluster_factor = HalfNormal(0.1)), delay
+negbin = NegativeBinomialError(;
+    cluster_factor = truncated(Normal(0, 0.125); lower = 0)
 )
+obs = LatentDelay(negbin, delay)
 
 md"""
 ## Three models
@@ -120,19 +130,6 @@ The plain renewal grows exponentially without bound.
 Susceptible depletion turns that growth over, because as susceptibles are used up the effective reproduction number falls below one and incidence peaks and declines.
 Importation keeps seeding the epidemic instead of leaving it to grow from the initial incidence alone.
 That front-loads it, so it peaks earlier and higher and spends the susceptible pool sooner.
-"""
-
-function summarise(sim)
-    return (;
-        peak_day = argmax(sim.I_t),
-        peak = round(maximum(sim.I_t); digits = 1),
-        final = round(last(sim.I_t); digits = 1),
-    )
-end
-map(summarise, (depleting = sims.depleting, seeded = sims.seeded))
-
-md"""
-Late incidence in the seeded run is therefore the lower of the two, its epidemic already past.
 
 Importation also stops a process from dying out altogether.
 With ``R_t = 0.8`` and no susceptible depletion the plain process decays away, while a seeded one levels off where importation and decay balance, at ``\iota / (1 - R_t) = 10`` infections per day here.
@@ -143,7 +140,8 @@ function subcritical(modifiers...)
         as_turing_model(
             IDModel(
                 Renewal(
-                    gen_int, modifiers...; rt = FixedIntercept(log(0.8)),
+                    generation_time, modifiers...;
+                    rt = FixedIntercept(log(0.8)),
                     initialisation = Normal()
                 ),
                 obs
@@ -172,6 +170,73 @@ lines!(
 )
 axislegend(ax3; position = :rt)
 fig2
+
+md"""
+## Stochastic infections
+
+Both modifiers so far transform the incidence the renewal equation implies, and the result is still one number per day.
+[`InfectionNoise`](@ref) instead gives infections a distribution of their own, matched to the first two moments of a negative binomial about the renewal expectation ``\iota_t``.
+It composes positionally like the others, so a noisy, depleting, seeded renewal is one more argument.
+It goes before a depletion, so that the pool loses the infections that happened.
+"""
+
+noise = InfectionNoise(; overdispersion = 0.2)
+noisy = IDModel(
+    renewal(
+        noise,
+        SusceptibleDepletion(pop_size),
+        ImportedCases(FixedIntercept(log(2.0)))
+    ),
+    obs
+)
+
+paths = [simulate(noisy).I_t for _ in 1:20]
+nothing # hide
+
+md"""
+Each day's draw is centred on the incidence the renewal equation implies from the history it has reached.
+Noise moves that day off the deterministic path, and the recursion carries the displacement forward, so the paths separate rather than scattering about a common line.
+"""
+
+fig3 = Figure(; size = (760, 300))
+ax4 = Axis(
+    fig3[1, 1]; xlabel = "Day", ylabel = "Infections Iₜ", yscale = log10
+)
+for path in paths
+    lines!(ax4, inf_days, path; color = (:teal, 0.3), linewidth = 1)
+end
+lines!(
+    ax4, inf_days, sims.seeded.I_t; color = :black, linewidth = 2,
+    label = "deterministic"
+)
+axislegend(ax4; position = :lt)
+fig3
+
+md"""
+## Centred and non-centred
+
+A modifier is a deterministic function of the incidence reaching it, so as a modifier the noise has to be non-centred.
+The sampled parameters are standard normals and the location and scale are applied inside the scan.
+
+[`StochasticRenewal`](@ref) runs the same specification centred.
+It samples the numbers drawn, `drawn_I_t`, around their expectation, so the likelihood informs them directly.
+Without a depletion they are the infections, and with one they go through the pool first.
+It takes [`Renewal`](@ref)'s arguments with a `noise` keyword added, and the deterministic modifiers compose onto it unchanged.
+Reach for it first, and for the modifier when a non-centred draw is wanted or when the renewal is stratified.
+"""
+
+stochastic = IDModel(
+    StochasticRenewal(
+        generation_time,
+        SusceptibleDepletion(pop_size),
+        ImportedCases(FixedIntercept(log(2.0)));
+        rt = FixedIntercept(log(1.3)), initialisation = Normal(),
+        noise = noise
+    ),
+    obs
+)
+sim_stochastic = simulate(stochastic)
+nothing # hide
 
 md"""
 ## Fitting a model with modifiers
@@ -207,47 +272,99 @@ Exponentiating the draws puts it back on the scale of infections per day, where 
 """
 
 import_draws = exp.(vec(chain[@varname(modifier_2.import_rates)]))
-(
-    posterior = round.(quantile(import_draws, [0.05, 0.5, 0.95]), digits = 2),
-    truth = 2.0,
+
+fig4 = Figure(; size = (760, 300))
+ax5 = Axis(
+    fig4[1, 1]; xlabel = "Imported infections per day", ylabel = "Density"
 )
+density!(ax5, import_draws; color = (:teal, 0.4), label = "posterior")
+vlines!(ax5, [2.0]; color = :black, linestyle = :dash, label = "simulated")
+axislegend(ax5; position = :rt)
+fig4
 
 md"""
-The posterior predictive then tracks the simulated series.
-`y_t` is indexed on the reported series, which runs `1:n`.
-`obs_days` puts those reports back on the infection process's day axis for the plot.
+`predict` on the model with `missing` observations draws new reports for each posterior sample, and `returned` gives each draw's reported series.
+`obs_days` puts those reports on the infection process's day axis.
 """
 
-pred = predict(as_turing_model(model, fill(missing, n), n), chain)
-y_draws(i) = Float64.(vec(pred[@varname(y_t[i])]))
-quantiles(i) = quantile(y_draws(i), [0.05, 0.5, 0.95])
-bands = reduce(hcat, map(quantiles, 1:n))
+blank = as_turing_model(model, missing, n)
+draws = vec(returned(blank, predict(blank, chain)))
+bands = mapslices(
+    row -> quantile(row, [0.05, 0.5, 0.95]),
+    stack(d -> max.(d.generated_y_t, 1), draws); dims = 2
+)
 
-fig3 = Figure(; size = (760, 300))
-ax4 = Axis(
-    fig3[1, 1]; xlabel = "Day", ylabel = "Reported cases",
+fig5 = Figure(; size = (760, 300))
+ax6 = Axis(
+    fig5[1, 1]; xlabel = "Day", ylabel = "Reported cases",
     yscale = log10
 )
-band!(
-    ax4, obs_days, max.(bands[1, :], 1), max.(bands[3, :], 1);
-    color = (:teal, 0.25)
-)
+band!(ax6, obs_days, bands[:, 1], bands[:, 3]; color = (:teal, 0.25))
 lines!(
-    ax4, obs_days, max.(bands[2, :], 1); color = :teal, linewidth = 2,
+    ax6, obs_days, bands[:, 2]; color = :teal, linewidth = 2,
     label = "posterior predictive"
 )
 scatter!(
-    ax4, obs_days, max.(y_obs, 1); color = :black,
+    ax6, obs_days, max.(y_obs, 1); color = :black,
     markersize = 7, label = "simulated"
 )
-axislegend(ax4; position = :lt)
-fig3
+axislegend(ax6; position = :rt)
+fig5
 
 md"""
+## Fitting the stochastic renewal
+
+Nothing about the fit changes when the infections are stochastic.
+The model is passed to `sample` the same way, and the noise specification is the one used to simulate.
+What changes is that infections are no longer a deterministic function of the other parameters, so they carry a posterior of their own.
+The chain holds the numbers drawn before the pool, and `returned` gives the infections they make.
+"""
+
+y_stochastic = sim_stochastic.generated_y_t
+fitted_stochastic = as_turing_model(stochastic, y_stochastic, n)
+chain_stochastic = sample(
+    fitted_stochastic,
+    NUTS(0.95; adtype = AutoMooncake(; config = nothing)),
+    MCMCThreads(), 250, 2; progress = false
+)
+nothing # hide
+
+infections = [
+    draw.I_t for draw in vec(returned(fitted_stochastic, chain_stochastic))
+]
+infection_bands = mapslices(
+    row -> quantile(row, [0.05, 0.5, 0.95]), stack(infections); dims = 2
+)
+
+fig6 = Figure(; size = (760, 300))
+ax7 = Axis(
+    fig6[1, 1]; xlabel = "Day", ylabel = "Infections Iₜ", yscale = log10
+)
+band!(
+    ax7, inf_days, infection_bands[:, 1], infection_bands[:, 3];
+    color = (:teal, 0.25)
+)
+lines!(
+    ax7, inf_days, infection_bands[:, 2]; color = :teal, linewidth = 2,
+    label = "posterior"
+)
+lines!(
+    ax7, inf_days, sim_stochastic.I_t; color = :black, linewidth = 2,
+    label = "simulated"
+)
+axislegend(ax7; position = :lt)
+fig6
+
+md"""
+The simulated path sits inside the 90% interval on most days.
+
 ## Summary
 
-Both extensions are one positional argument on [`Renewal`](@ref), and neither changes the observation model, the latent process, or the fitting code.
+Each extension is one positional argument on [`Renewal`](@ref), and none of them changes the observation model, the latent process, or the fitting code.
 Each draws whatever it does not know through the same seam every other component uses.
-The importation rate can therefore be a fixed constant, an unknown constant, or a time-varying process such as a [`RandomWalk`](@ref).
+The importation rate can therefore be a fixed constant, an unknown constant, or a time-varying process such as a `RandomWalk`.
 In every case the prior is on the log scale.
+
+Stochastic infections are the one extension with a second form.
+As a modifier they are non-centred, and [`StochasticRenewal`](@ref) draws the same specification centred, which is the parameterisation to prefer when the data inform the infection path.
 """

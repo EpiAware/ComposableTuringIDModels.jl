@@ -1,7 +1,7 @@
 # Give a shared latent path a strata axis: a per-stratum offset (or
 # time-varying deviation) broadcast against a path drawn once over time.
 
-@doc raw"
+@doc raw"""
 Add a strata axis to a shared latent path.
 
 `Stratify(shared, across)` draws `shared` once over the time axis and `across`
@@ -36,13 +36,13 @@ The `across` slot is where the pooling choice lives:
   - [`IID`](@ref) draws each deviation independently, giving no pooling;
   - [`FixedIntercept`](@ref)`(0.0)` fixes every deviation to zero, giving full
     pooling — every stratum then shares `shared` exactly;
-  - a [`RandomWalk`](@ref) correlates neighbouring strata, useful when the
+  - a `RandomWalk` correlates neighbouring strata, useful when the
     strata are ordered (e.g. adjacent age bands).
 
 Both slots take a raw prior (a bare `Distribution`, or a latent/prior model),
 sampled through [`as_turing_submodel`](@ref); a bare `Distribution` is
 auto-wrapped in an [`Intercept`](@ref) (a constant path), the same PATH
-convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
+convention used elsewhere (e.g. `RandomWalk`'s `ϵ_t`).
 
 ## Fields
 
@@ -55,14 +55,16 @@ convention used elsewhere (e.g. [`RandomWalk`](@ref)'s `ϵ_t`).
 # Examples
 ```jldoctest Stratify; output = false
 using ComposableTuringIDModels, Distributions
+using ComposableTuringIDModels: Stratify, Hierarchy
+using ComposableTimeSeries: RandomWalk
 # A shared random walk in R_t-space with partially pooled per-stratum
 # deviations; the strata count (3) arrives through the shape, not a field.
-strat = Stratify(RandomWalk(), Hierarchy())
+strat = Stratify(LatentSeries(RandomWalk()), Hierarchy())
 size(as_turing_model(strat, (3, 20))())
 nothing
 # output
 ```
-"
+"""
 struct Stratify{S <: PriorLike, A <: PriorLike, F <: Function} <:
     AbstractPriorModel
     "The path drawn once over the time axis."
@@ -94,7 +96,7 @@ end
     return m.combine.(across, permutedims(shared))
 end
 
-@doc raw"
+@doc raw"""
 The shape `Stratify` draws its `across` slot at.
 
 The default method returns `n[1]`, the stratum count alone, so `across` draws
@@ -113,9 +115,10 @@ method here.
 # Examples
 ```jldoctest across_shape; output = false
 using ComposableTuringIDModels
+using ComposableTuringIDModels: Hierarchy
 ComposableTuringIDModels.across_shape(Hierarchy(), (3, 20))
 nothing
 # output
 ```
-"
+"""
 across_shape(across, n::Dims{2}) = n[1]

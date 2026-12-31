@@ -1,11 +1,11 @@
 # Role supertypes: the shallow layer beneath `AbstractComposableModel` encoding
 # what role a component plays.
-# Each role fixes the `as_turing_model` signature its members must implement, and
-# the composer and the manipulators constrain on these so a wrong-role component
-# fails at construction.
+# Each role fixes the `as_turing_model` signature its members must implement,
+# and the composer and the manipulators constrain on these so a wrong-role
+# component fails at construction.
 # This is the only type structure beyond the single root supertype.
 
-@doc raw"
+@doc raw"""
 Supertype for **prior** models — a parameter prior expressed as a length-`n`
 submodel rather than a bare `Distribution`.
 
@@ -20,27 +20,15 @@ A raw `Distribution` (or vector of them) is *not* a prior model but flows throug
 the same [`as_turing_submodel`](@ref) seam: `as_turing_model` has `Distribution`
 and `Vector{<:Distribution}` methods, so a bare distribution composes as a
 length-`n` prior submodel exactly like a model does. This is the single role for
-every parameter *process*: a latent process (a `RandomWalk` for a time-varying
-parameter, an [`AR`](@ref) process, …) satisfies the same
+every parameter *process*: a latent process (a random walk for a time-varying
+parameter, an autoregression, …) satisfies the same
 `as_turing_model(m, n) ⇒ length-n` contract, so it drops into any prior slot
 directly. A genuinely scalar parameter is drawn with a native tilde
 (`σ ~ model.std`), keeping the chain as small as a bare `~ dist`.
-"
+"""
 abstract type AbstractPriorModel <: AbstractComposableModel end
 
-@doc raw"
-Alias for [`AbstractPriorModel`](@ref).
-
-A latent process and a parameter prior share one role: both map a length `n`
-to a length-`n` vector via `as_turing_model(m, n)`.
-So `AbstractLatentModel` is a `const` alias for [`AbstractPriorModel`](@ref)
-(`AbstractLatentModel === AbstractPriorModel`).
-Either name refers to the same type.
-Use whichever reads better at the call site.
-"
-const AbstractLatentModel = AbstractPriorModel
-
-@doc raw"
+@doc raw"""
 Supertype for **infection process** models.
 
 An infection model maps a series length `n` to a path of unobserved infections
@@ -57,7 +45,7 @@ the model's internal latent draw `Z_t` (the (log) ``R_t`` / growth-rate path, or
 `nothing` for models with no exposable latent such as [`ODEProcess`](@ref)).
 Exposing `Z_t` keeps the latent recoverable as a generated quantity downstream.
 A model may return further quantities of its own alongside those two — a
-[`Renewal`](@ref) returns the seeding window it started from as `I_seed` — and a
+[`Renewal`](@ref) returns `Rt` and the seeding window `I_seed` — and a
 consumer reads the fields it needs by name rather than the whole tuple.
 
 Members include [`DirectInfections`](@ref), [`ExpGrowthRate`](@ref),
@@ -69,13 +57,13 @@ generation interval; the others take a `transformation` directly.
 `(n_strata, n_time)`, which is `size(I_t)` — one renewal recursion per stratum,
 each with its own seed. [`CombineInfections`](@ref) keeps the plain `Int` (its
 stratum count is fixed by how many models it holds) and returns an
-`n_strata x n_time` matrix. Any of these compose with [`Split`](@ref) /
+`n_strata x n_time` matrix. Any of these compose with [`SplitObservations`](@ref) /
 [`StrataMap`](@ref) on the observation side for the full range of
 infection↔observation mapping cardinalities.
-"
+"""
 abstract type AbstractInfectionModel <: AbstractComposableModel end
 
-@doc raw"
+@doc raw"""
 Supertype for **observation** models.
 
 An observation model maps a path of expected observations `Y_t` to observed
@@ -94,5 +82,5 @@ so only observation components can be wrapped.
 
 [`AbstractObservationErrorModel`](@ref) is the sub-role for the simple
 error families (Poisson, negative binomial).
-"
+"""
 abstract type AbstractObservationModel <: AbstractComposableModel end

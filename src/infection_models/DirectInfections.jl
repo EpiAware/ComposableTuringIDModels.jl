@@ -1,6 +1,6 @@
 # Direct-infections process model.
 
-@doc raw"
+@doc raw"""
 Model unobserved infections as a direct transformation of an internally
 generated latent path.
 
@@ -21,13 +21,15 @@ carries a generation interval).
 Handing `Z` a [`Stratify`](@ref) (or [`Replicate`](@ref)) and calling
 `as_turing_model(model, (n_strata, n_time))` gives one direct-infections series
 per stratum, each with its own seed (from a vector-valued `initialisation`, or
-the same scalar seed broadcast to every stratum). This model has no coupling
-slot. A plain transformation of the latent path has no incidence window for a
-mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
+the same scalar seed broadcast to every stratum). To draw a seed for each
+stratum from one prior, use `filldist(prior, n_strata)`, which can be much
+faster to differentiate than a vector that repeats it. This model has no
+coupling slot. A plain transformation of the latent path has no incidence window
+for a mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
 
 ## Fields
 
-  - `Z`: the latent process model (an [`AbstractLatentModel`](@ref)) generating
+  - `Z`: the latent process model (an [`AbstractPriorModel`](@ref)) generating
     ``Z_t``. A length-`n` PATH slot: a bare `Distribution` here is auto-wrapped
     in an [`Intercept`](@ref), giving a constant path (one shared draw broadcast
     to length `n`); use [`IID`](@ref) for `n` independent draws, or
@@ -40,7 +42,8 @@ mixing operator to act on. See [`Renewal`](@ref) for coupled strata.
 # Examples
 ```jldoctest DirectInfections; output = false
 using ComposableTuringIDModels, Distributions
-inf = DirectInfections(; Z = RandomWalk(), initialisation = Normal())
+using ComposableTimeSeries: RandomWalk
+inf = DirectInfections(; Z = LatentSeries(RandomWalk()), initialisation = Normal())
 mdl = as_turing_model(inf, 10)
 rand(mdl)
 nothing
@@ -50,13 +53,15 @@ nothing
 Stratified, sharing a random walk with partially pooled per-stratum deviations:
 
 ```jldoctest DirectInfections; output = false
-strat = DirectInfections(; Z = Stratify(RandomWalk(), Hierarchy()),
+using ComposableTuringIDModels: Stratify, Hierarchy
+using ComposableTimeSeries: RandomWalk
+strat = DirectInfections(; Z = Stratify(LatentSeries(RandomWalk()), Hierarchy()),
     initialisation = Normal())
 size(as_turing_model(strat, (3, 10))().I_t)
 nothing
 # output
 ```
-"
+"""
 struct DirectInfections{L <: PriorLike, F <: Function, S <: PriorLike} <:
     AbstractInfectionModel
     "Latent process model generating ``Z_t``."
@@ -70,14 +75,15 @@ struct DirectInfections{L <: PriorLike, F <: Function, S <: PriorLike} <:
         # `Z` is a length-`n` PATH slot: a bare `Distribution` is wrapped in an
         # `Intercept` (a constant path), never left as a scalar.
         wrapped = path_prior(Z)
-        return new{typeof(wrapped), typeof(transformation), typeof(initialisation)}(
-            wrapped, transformation, initialisation
-        )
+        seed = _concrete_prior(initialisation)
+        return new{
+            typeof(wrapped), typeof(transformation), typeof(seed),
+        }(wrapped, transformation, seed)
     end
 end
 
 function DirectInfections(;
-        Z = RandomWalk(),
+        Z = LatentSeries(TS.RandomWalk()),
         transformation::Function = exp, initialisation = Normal()
     )
     return DirectInfections(Z, transformation, initialisation)

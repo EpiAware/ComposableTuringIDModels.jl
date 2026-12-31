@@ -1,15 +1,16 @@
 # Structural traversal of an assembled observation chain.
-# `wrapped_models` is the contract a component implements, `observation_components`
-# is the walk built on it, and `rewrap` puts a component back together around new
-# wrapped models.
+# `wrapped_models` is the contract a component implements,
+# `observation_components`
+# is the walk built on it, and `rewrap` puts a component back together around
+# new wrapped models.
 
-@doc raw"
+@doc raw"""
 The observation models a component wraps directly, as a `Tuple`.
 
 This is the seam an observation chain is traversed through. A component that
 consumes the expected series itself — any [`AbstractObservationErrorModel`](@ref)
 — wraps nothing and returns `()`. A modifier wraps one model and returns it in a
-one-element tuple. A [`Split`](@ref) branches rather than nests, so it returns
+one-element tuple. A [`SplitObservations`](@ref) branches rather than nests, so it returns
 every stream at once, in stream order.
 
 ## The contract for a new modifier
@@ -40,7 +41,7 @@ ComposableTuringIDModels.wrapped_models(obs)
 nothing
 # output
 ```
-"
+"""
 function wrapped_models end
 
 # The default is the fields that are themselves observation models, in
@@ -53,7 +54,8 @@ function wrapped_models(model::AbstractObservationModel)
 end
 
 # Deliberately not the same walk as `_component_children` in
-# `base/prettyprinting.jl`, which also descends into `Vector` and `Tuple` fields.
+# `base/prettyprinting.jl`, which also descends into `Vector` and `Tuple`
+# fields.
 # This is the typed `Tuple` seam `rewrap` rebuilds against, so a component
 # holding its wrapped models in a container states its own `wrapped_models`
 # rather than having one inferred from field shapes.
@@ -71,20 +73,22 @@ end
 # a future error family holding one must not be mistaken for a wrapper.
 wrapped_models(::AbstractObservationErrorModel) = ()
 
-# A `Split`'s streams run in parallel off one expected series, so all of them are
-# wrapped at once.
-# In the data-driven strata mode `streams` is one template, so one wrapped model.
-function wrapped_models(model::Split)
+# A `SplitObservations`'s streams run in parallel off one expected series, so
+# all of them
+# are wrapped at once.
+# In the data-driven strata mode `streams` is one template, so one wrapped
+# model.
+function wrapped_models(model::SplitObservations)
     model.streams isa NamedTuple || return (model.streams,)
     return values(model.streams)
 end
 
-@doc raw"
+@doc raw"""
 Every component of an observation chain, outermost first.
 
 Returns a `Vector` holding `model` itself, then the models it wraps, depth first
 and in order — so a nesting of modifiers comes back in the order the expected
-series passes through them, and a [`Split`](@ref) is followed by each of its
+series passes through them, and a [`SplitObservations`](@ref) is followed by each of its
 streams in turn.
 
 This is what replaces reaching into a chain by field path. Locating a component
@@ -96,7 +100,7 @@ delays = filter(x -> x isa LatentDelay, observation_components(obs))
 
 and a quantity accumulated over a chain is a `sum` over it. A quantity that does
 *not* simply accumulate reads the branching structure through
-[`wrapped_models`](@ref) instead: a [`Split`](@ref)'s streams run in parallel off
+[`wrapped_models`](@ref) instead: a [`SplitObservations`](@ref)'s streams run in parallel off
 one expected series, so what each consumes is a property of the stream rather
 than of the chain as a whole.
 
@@ -114,7 +118,7 @@ ComposableTuringIDModels.observation_components(obs)
 nothing
 # output
 ```
-"
+"""
 function observation_components(model::AbstractObservationModel)
     return _push_components!(AbstractObservationModel[], model)
 end
@@ -132,13 +136,27 @@ function _push_components!(out::Vector, model::AbstractObservationModel)
     return out
 end
 
-@doc raw"
+# The prefixes of the ascertainment layers whose variables sit at the same level
+# as `model`'s own.
+# A named stream or a `PrefixObservationModel` puts everything inside it under
+# its own name, so the walk stops there.
+_layer_prefixes(::SplitObservations) = String[]
+_layer_prefixes(::PrefixObservationModel) = String[]
+function _layer_prefixes(model::AbstractObservationModel)
+    inner = _wrapped_model(model)
+    return inner === nothing ? String[] : _layer_prefixes(inner)
+end
+function _layer_prefixes(model::Ascertainment)
+    return push!(_layer_prefixes(model.model), model.latent_prefix)
+end
+
+@doc raw"""
 Rebuild a component around new wrapped models, returning a new component.
 
 The inverse of [`wrapped_models`](@ref): `rewrap(model, wrapped_models(model))`
 reproduces `model`, and passing different models in puts the same wrapper back
 around them. Everything else the component holds — a delay PMF, an ascertainment
-prior, a [`Split`](@ref)'s stream names and weight map — is carried across
+prior, a [`SplitObservations`](@ref)'s stream names and weight map — is carried across
 unchanged.
 
 Updating a whole chain is this plus [`wrapped_models`](@ref), via
@@ -149,7 +167,7 @@ Updating a whole chain is this plus [`wrapped_models`](@ref), via
 The default replaces the component's observation-model fields, in declaration
 order, with `models` and rebuilds through `ConstructionBase.constructorof`. A
 component that holds what it wraps somewhere the field walk cannot see it (a
-[`Split`](@ref)'s `NamedTuple` of streams) must define its own `rewrap`,
+[`SplitObservations`](@ref)'s `NamedTuple` of streams) must define its own `rewrap`,
 alongside its [`wrapped_models`](@ref).
 
 A component that transforms or derives a field at construction needs no `rewrap`
@@ -175,7 +193,7 @@ ComposableTuringIDModels.rewrap(obs, (NegativeBinomialError(),))
 nothing
 # output
 ```
-"
+"""
 function rewrap end
 
 function rewrap(model::AbstractObservationModel, models::Tuple)
@@ -211,20 +229,21 @@ function _substitute_observations(values::Tuple, models::Tuple)
     )
 end
 
-# A `Split` holds its streams in a `NamedTuple` rather than in fields of its own,
-# so the replacements go back under the same names.
+# A `SplitObservations` holds its streams in a `NamedTuple` rather than in
+# fields of its
+# own, so the replacements go back under the same names.
 # The stream names and the weight map are the split's own state and are carried
 # across.
-function rewrap(model::Split, models::Tuple)
+function rewrap(model::SplitObservations, models::Tuple)
     _check_rewrap_arity(model, models)
     model.streams isa NamedTuple ||
-        return Split(only(models), model.names, model.map)
-    return Split(
+        return SplitObservations(only(models), model.names, model.map)
+    return SplitObservations(
         NamedTuple{keys(model.streams)}(models), model.names, model.map
     )
 end
 
-@doc raw"
+@doc raw"""
 Rebuild every component of a given type in an observation chain.
 
 `swap(f, obs)` applies `f` to the whole chain and to every observation model it
@@ -237,7 +256,7 @@ swap(x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
 ```
 
 Everything a wrapper holds beyond its inner model — a delay PMF, an
-ascertainment prior, a [`Split`](@ref)'s stream names and weight map — is the
+ascertainment prior, a [`SplitObservations`](@ref)'s stream names and weight map — is the
 `rewrap` contract's to carry across, so it survives the swap. The original
 chain is left untouched.
 
@@ -261,14 +280,14 @@ inner = rewrap(obs, (NegativeBinomialError(), Base.tail(wrapped)...))
 ```jldoctest swap; output = false
 using ComposableTuringIDModels
 obs = LatentDelay(
-    Split((cases = PoissonError(), deaths = PoissonError())),
+    SplitObservations((cases = PoissonError(), deaths = PoissonError())),
     [0.5, 0.3, 0.2])
 ComposableTuringIDModels.swap(
     x -> x isa PoissonError ? NegativeBinomialError() : x, obs)
 nothing
 # output
 ```
-"
+"""
 function swap(f, model::AbstractObservationModel)
     return f(rewrap(model, map(x -> swap(f, x), wrapped_models(model))))
 end

@@ -1,7 +1,7 @@
 # Ascertainment observation modifier (scale expected observations by a latent
 # process).
 
-@doc raw"
+@doc raw"""
 Scale the expected observations of an underlying observation model by an
 ascertainment prior process.
 
@@ -22,6 +22,10 @@ the same prefixing, so a raw prior set into it gives the model the constructor
 would have built. `latent_prefix` is the single place the ascertainment's
 variables are named, so a [`PrefixLatentModel`](@ref) put in the slot is
 re-prefixed to it rather than nested under it.
+
+Two ascertainment layers on the same series need different prefixes, because
+their variables would otherwise share names, and a repeated prefix is an
+`ArgumentError`.
 
 # Arguments
 
@@ -53,7 +57,7 @@ nothing
   - `transform`: the function `(Y_t, x)` combining expected observations with the
     ascertainment effect.
   - `latent_prefix`: the prefix applied to the ascertainment prior's variables.
-"
+"""
 struct Ascertainment{
         M <: AbstractObservationModel, L <: AbstractPriorModel, F <: Function,
         P <: String,
@@ -62,7 +66,7 @@ struct Ascertainment{
     model::M
     "The prior model generating the ascertainment effect."
     latent_model::L
-    "The function combining expected observations with the ascertainment effect."
+    "The function combining expected observations with the effect."
     transform::F
     "The prefix applied to the ascertainment prior's variables."
     latent_prefix::P
@@ -74,7 +78,7 @@ struct Ascertainment{
             M <: AbstractObservationModel,
             F <: Function, P <: String,
         }
-        @assert hasmethod(transform, Tuple{Vector, Vector}) "transform must have a method for (Vector, Vector)"
+        _check_layer_prefix(model, latent_prefix)
         # A bare `Distribution` is wrapped in an `Intercept`, a single constant
         # factor drawn once and broadcast.
         # `PrefixLatentModel` namespaces it under `latent_prefix` so the
@@ -104,7 +108,19 @@ function Ascertainment(;
     return Ascertainment(model, latent_model, transform, latent_prefix)
 end
 
+function _check_layer_prefix(model, prefix)
+    prefix != "" && prefix in _layer_prefixes(model) || return nothing
+    throw(
+        ArgumentError(
+            "two nested `Ascertainment` layers both use the prefix " *
+                "\"$prefix\", so their variables would share names. Give " *
+                "one of them its own `latent_prefix`."
+        )
+    )
+end
+
 @model function as_turing_model(obs_model::Ascertainment, y_t, Y_t)
+    _check_one_series(:Ascertainment, Y_t)
     expected_obs_mod ~ as_turing_submodel(obs_model.latent_model, length(Y_t))
     expected_obs = obs_model.transform(Y_t, expected_obs_mod)
     inner ~ as_turing_submodel(obs_model.model, y_t, expected_obs)

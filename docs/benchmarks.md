@@ -65,5 +65,3 @@ Two workflows drive benchmarking in CI, both building on the shared kit.
   It benchmarks the recent tagged releases plus the current commit with
   AirspeedVelocity and publishes a timeline to the repository's `benchmarks`
   branch.
-  The kit's `asv_comment` / `flatten_asv` helpers read the same
-  AirspeedVelocity result format when a report is needed.
