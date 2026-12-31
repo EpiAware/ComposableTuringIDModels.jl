@@ -54,6 +54,9 @@ implement `as_turing_model`, which keeps the public surface honest.
   - `args...`: positional arguments forwarded to the component's method, such as
     the series length `n` (latent models) or the expected/observed series
     (infection and observation models).
+
+# Keyword Arguments
+
   - `kwargs...`: keyword arguments forwarded to the component's method.
 
 # Examples

@@ -5,8 +5,8 @@ Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
-ComposableTimeSeries = "c9820dea-cbf3-45c8-b407-826debc66822"
 ComposableRecurrences = "4e7e49c6-d082-4112-9a58-49588f39a74b"
+ComposableTimeSeries = "c9820dea-cbf3-45c8-b407-826debc66822"
 ComposableTuringIDModels = "cbebd14a-101c-4997-a79f-d008ad7c07b2"
 ComposedDistributions = "2f642b71-32a9-4f47-97c4-6deb7517f7a7"
 ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
@@ -40,18 +40,18 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
 CensoredDistributions = {rev = "3cd1b98028d89def103056714a21d01f64252950", url = "https://github.com/EpiAware/CensoredDistributions.jl"}
-ComposableTimeSeries = {url = "https://github.com/EpiAware/ComposableTimeSeries.jl", rev = "c655dcaecbb3fc466c41d9d4f9b0688727a8183d"}
 ComposableRecurrences = {rev = "bb71e20db7f9961b5ae4fc1cc86fb89a6ab8b989", url = "https://github.com/EpiAware/ComposableRecurrences.jl"}
+ComposableTimeSeries = {rev = "c655dcaecbb3fc466c41d9d4f9b0688727a8183d", url = "https://github.com/EpiAware/ComposableTimeSeries.jl"}
 ComposableTuringIDModels = {path = ".."}
-ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 ComposedDistributions = {rev = "b7e1e9c8cfa4c7c169b2227028089cbf1849c1b1", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
 ConvolvedDistributions = {rev = "50dd8aceaec2e9a1fd80be0920699bbb970940a7", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 DistributionsInference = {rev = "0d22c24e88a96fcbf4196297e5ce07ca16af2d2a", url = "https://github.com/EpiAware/DistributionsInference.jl"}
 EpiAwareADTools = {rev = "47c66224f70e08388ffecfef80064b6e1c9517c5", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
-EpiAwarePackageTools = {rev = "117d231c86e2d093f670e5d018a26804e2ae0183", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+EpiAwarePackageTools = {rev = "f90f6e769bfb5fd8035956096f26f4243714eab3", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 LoweredDistributions = {rev = "3b0b93f1336660ca05ecf9e2f3a8f91c4e9e59b5", url = "https://github.com/EpiAware/LoweredDistributions.jl"}
-ReparameterisedDistributions = {url = "https://github.com/EpiAware/ReparameterisedDistributions.jl", rev = "a3db773dc587e1e27d69ad9e6ccdc402ebb20cb6"}
-ReproductionNumber = {url = "https://github.com/EpiAware/ReproductionNumber.jl", rev = "8a0301a4831c9a8d8531d9e946717243dcedf9b0"}
+ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+ReparameterisedDistributions = {rev = "a3db773dc587e1e27d69ad9e6ccdc402ebb20cb6", url = "https://github.com/EpiAware/ReparameterisedDistributions.jl"}
+ReproductionNumber = {rev = "8a0301a4831c9a8d8531d9e946717243dcedf9b0", url = "https://github.com/EpiAware/ReproductionNumber.jl"}
 
 [compat]
 ADTypes = "1.23.0"
@@ -60,8 +60,8 @@ Aqua = "0.8.16"
 BenchmarkTools = "1.8.0"
 Catalyst = "16.2.3, 17.0"
 CensoredDistributions = "0.3"
-ComposableTimeSeries = "0.1"
 ComposableRecurrences = "0.3"
+ComposableTimeSeries = "0.1"
 ComposedDistributions = "0.2"
 DifferentiationInterface = "0.7.20"
 DifferentiationInterfaceTest = "0.11.0"

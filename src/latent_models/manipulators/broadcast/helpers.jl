@@ -12,6 +12,9 @@ back.
 # Arguments
 
   - `model`: the inner latent model.
+
+# Keyword Arguments
+
   - `link`: link applied before broadcasting (default `x -> 7 * softmax(x)`,
     constraining the week effects to sum to 7).
 
