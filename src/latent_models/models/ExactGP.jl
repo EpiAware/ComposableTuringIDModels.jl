@@ -86,7 +86,10 @@ end
     K = σ^2 .* kernel_matrix(model.kernel, 1:n, ℓ)
     # A sampler can reach σ = 0, where K is zero, and the `eps()` keeps the
     # factorisation defined there.
-    L = cholesky(Symmetric(K + (model.jitter * (σ^2 + eps())) * I)).L
+    # The lower triangle is factorised because on Julia 1.13, once ArrayLayouts
+    # is loaded, Mooncake forward has no derivative for an upper factor.
+    jittered = K + (model.jitter * (σ^2 + eps())) * I
+    L = cholesky(Symmetric(jittered, :L)).L
     # The product of a triangular matrix has no Enzyme forward rule and that of
     # a full one does.
     return Matrix(L) * z
